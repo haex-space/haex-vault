@@ -13,8 +13,10 @@ import type { Page } from '../lib/storage-files.ts'
 const REACHED_MS = 90_000
 /** A connection without an answer counts as lost after 30 seconds. */
 const NOTICED_MS = 60_000
-/** SC-004, and as long again for the rest of the file. */
-const CONTINUED_MS = 60_000
+/** SC-004. */
+const CONTINUED_MS = 30_000
+/** For the rest of the file after that. */
+const REST_MS = 60_000
 const SIZE = 96 * 1024 * 1024
 
 type Sources = { devices: { id: string; state: string }[] }
@@ -113,18 +115,41 @@ scenario('files-copy-resume', { timeoutMs: 600_000 }, async (ctx) => {
   )
   ctx.step('the copy waits for the laptop')
 
+  // The bar forgets a copy that ended, so the page notes every change before the next poll.
+  await phone.exec(
+    `const store = ${TRANSFERS};
+     const seen = (window.__copySeen = { wentOn: false, restarted: false });
+     store.$subscribe(() => {
+       const [copy] = store.transfers;
+       if (copy?.restarted) seen.restarted = true;
+       if (!copy || copy.progress?.bytesDone > arguments[0]) seen.wentOn = true;
+     }, { flush: 'sync', detached: true });
+     return true`,
+    [done],
+  )
+  const seen = () =>
+    phone.exec<{ wentOn: boolean; restarted: boolean }>(
+      `return window.__copySeen`,
+    )
+
   await laptop.start()
   const backAt = Date.now()
   await ctx.waitFor(
-    'the copy to go on by itself and end',
+    'the copy to go on by itself',
+    async () => (await seen()).wentOn,
+    { timeoutMs: CONTINUED_MS },
+  )
+  ctx.step(`the copy went on ${Date.now() - backAt} ms after the start`)
+  await ctx.waitFor(
+    'the copy to end',
     async () => {
       const [left] = await transfers(phone)
       assert.equal(left?.error ?? null, null, 'the copy failed')
-      assert.equal(left?.restarted ?? false, false, 'the copy started over')
       return left === undefined
     },
-    { timeoutMs: CONTINUED_MS },
+    { timeoutMs: REST_MS },
   )
+  assert.equal((await seen()).restarted, false, 'the copy started over')
   ctx.step(`the copy ended ${Date.now() - backAt} ms after the laptop was back`)
   assert.equal(sha256(phoneFiles.readBytes('film.mp4')), sha256(film))
   assert.deepEqual(phoneFiles.files(), ['film.mp4'], 'no part file is left')
