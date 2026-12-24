@@ -37,7 +37,7 @@ jobs:
       (github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.conclusion != 'skipped')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    # Two at once could restart the same run. GitHub refuses the second, which would show as an error.
+    # One job per run. The schedule can still meet it; the script then sees that the run was restarted.
     concurrency:
       group: restart-lost-runners-${{ github.event.workflow_run.id || 'recent' }}
     permissions:

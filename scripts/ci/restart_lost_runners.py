@@ -33,6 +33,9 @@ WORKFLOWS = (
     "Release",
     "llama.cpp platforms",
 )
+# CI's jobs that only add up the results of others (`if: always()`). They fail with an exit code of their
+# own whenever one of those lost its runner, and a restart runs them again.
+SUMMARY_JOBS = ("Android", "End-to-end suite")
 FAILED = {"failure", "cancelled", "timed_out", "startup_failure"}
 
 # GitHub's annotation on a job without a runner, or whose runner vanished, and the last attempt that is
@@ -88,13 +91,21 @@ def branch_head(branch: str) -> str | None:
     return next((ref["object"]["sha"] for ref in refs if ref["ref"] == f"refs/heads/{branch}"), None)
 
 
+def is_summary(job_name: str) -> bool:
+    """Whether the job only adds up others; a workflow that calls CI puts "<its job> / " before the name."""
+    return job_name.rsplit(" / ", 1)[-1] in SUMMARY_JOBS
+
+
 def failure_reasons(run_id: int) -> list[str | None]:
     """What stopped each failed job; ends at the first one that failed for another reason."""
     reasons: list[str | None] = []
     for job in api(f"actions/runs/{run_id}/jobs?per_page=100", ".jobs[]"):
         if job["conclusion"] in FAILED:
-            reasons.append(lost_runner(api(f"check-runs/{job['id']}/annotations", ".[]")))
-            if reasons[-1] is None:
+            reason = lost_runner(api(f"check-runs/{job['id']}/annotations", ".[]"))
+            if reason is None and is_summary(job["name"]):
+                continue
+            reasons.append(reason)
+            if reason is None:
                 break
     return reasons
 
@@ -113,9 +124,15 @@ def handle(run: dict, dry_run: bool) -> bool:
         return True
     path = f"repos/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{run['id']}/rerun-failed-jobs"
     result = subprocess.run(["gh", "api", "-X", "POST", path], capture_output=True, text=True)
-    if result.returncode != 0:
-        print(f"::error::could not restart {label}: {result.stderr.strip()}")
-    return result.returncode == 0
+    if result.returncode == 0:
+        return True
+    # The schedule, the end of the run and a person can all restart it at the same time.
+    now = api(f"actions/runs/{run['id']}")[0]
+    if now["run_attempt"] > run["run_attempt"] or now["status"] != "completed":
+        print(f"leave   {label}: somebody else restarted it")
+        return True
+    print(f"::error::could not restart {label}: {result.stderr.strip()}")
+    return False
 
 
 def recent_runs(now: datetime) -> list[dict]:

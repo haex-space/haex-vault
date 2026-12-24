@@ -46,6 +46,34 @@ class ReasonTest(unittest.TestCase):
             self.assertIsNone(restart.lost_runner(annotations(*entries)), entries)
 
 
+class FailedJobsTest(unittest.TestCase):
+    def reasons(self, *jobs: tuple[str, str, tuple[str, str]]) -> list:
+        """`failure_reasons` for jobs given as (name, conclusion, annotation)."""
+
+        def api(path: str, _jq: str = ".") -> list:
+            if path.startswith("check-runs/"):
+                return annotations(jobs[int(path.split("/")[1])][2])
+            return [{"id": i, "name": name, "conclusion": conclusion} for i, (name, conclusion, _) in enumerate(jobs)]
+
+        with mock.patch.object(restart, "api", side_effect=api):
+            return restart.failure_reasons(1)
+
+    def test_a_job_that_only_adds_up_others_does_not_count(self):
+        shard = ("End-to-end shard 1", "cancelled", NO_RUNNER)
+        for prefix in ("", "CI / "):
+            gates = [(f"{prefix}{name}", "failure", EXIT_CODE) for name in restart.SUMMARY_JOBS]
+            self.assertEqual(self.reasons(*gates, shard), [restart.NO_RUNNER])
+            self.assertEqual(self.reasons(*gates), [])
+
+    def test_such_a_job_without_a_runner_counts(self):
+        self.assertEqual(self.reasons(("Android", "cancelled", NO_RUNNER)), [restart.NO_RUNNER])
+
+    def test_a_real_failure_beside_a_lost_runner_counts(self):
+        shard = ("End-to-end shard 1", "cancelled", NO_RUNNER)
+        for name in ("End-to-end shard 2", "End-to-end suite smoke", "Android build / Debug APK"):
+            self.assertIn(None, self.reasons(shard, (name, "failure", EXIT_CODE)), name)
+
+
 class DecisionTest(unittest.TestCase):
     def test_a_run_restarts_only_when_every_failed_job_lost_its_runner(self):
         self.assertTrue(restart.decide(1, [restart.NO_RUNNER, restart.RUNNER_LOST])[0])
@@ -67,11 +95,14 @@ class DecisionTest(unittest.TestCase):
 
 
 class HandleTest(unittest.TestCase):
-    def posts(self, a_run: dict, reasons: list, head: str = "abc", dry_run: bool = False, code: int = 0) -> tuple[int, bool]:
+    def posts(
+        self, a_run: dict, reasons: list, head: str = "abc", dry_run: bool = False, code: int = 0, now: dict | None = None
+    ) -> tuple[int, bool]:
         """How many restarts were sent, and what `handle` answered."""
         with (
             mock.patch.object(restart, "failure_reasons", return_value=reasons),
             mock.patch.object(restart, "branch_head", return_value=head),
+            mock.patch.object(restart, "api", return_value=[now or a_run]),
             mock.patch.object(restart.subprocess, "run", return_value=mock.Mock(returncode=code, stderr="refused")) as sent,
             mock.patch.dict("os.environ", {"GITHUB_REPOSITORY": "o/r"}),
             mock.patch("builtins.print"),
@@ -92,6 +123,10 @@ class HandleTest(unittest.TestCase):
     def test_a_refused_restart_is_reported(self):
         self.assertEqual(self.posts(run(), [restart.NO_RUNNER], code=1), (1, False))
 
+    def test_a_run_somebody_else_restarted_is_no_error(self):
+        for now in (run(run_attempt=2), run(status="queued", conclusion=None)):
+            self.assertEqual(self.posts(run(), [restart.NO_RUNNER], code=1, now=now), (1, True))
+
 
 class WorkflowTest(unittest.TestCase):
     def test_the_workflow_covers_the_same_workflows_and_they_exist(self):
@@ -100,6 +135,12 @@ class WorkflowTest(unittest.TestCase):
         self.assertEqual(tuple(re.findall(r"- (.+)", block[1])), restart.WORKFLOWS)
         names = {re.search(r"^name: (.+)$", p.read_text(encoding="utf-8"), re.M)[1] for p in WORKFLOWS.glob("*.yml")}
         self.assertLessEqual(set(restart.WORKFLOWS), names)
+
+    def test_the_summary_jobs_are_those_ci_always_runs(self):
+        text = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
+        jobs = re.split(r"^  (?=[\w-]+:$)", text, flags=re.M)
+        always = {re.search(r"^    name: (.+)$", job, re.M)[1] for job in jobs if re.search(r"^    if: always\(\)$", job, re.M)}
+        self.assertEqual(always, set(restart.SUMMARY_JOBS))
 
     def test_every_workflow_with_a_macos_job_is_covered(self):
         for path in WORKFLOWS.glob("*.yml"):
