@@ -14,6 +14,7 @@ use crate::files::share::store::FileShareRow;
 use crate::files::share::{FileShareItemKind, FileShareLevel, FileShareSourceState};
 use crate::files::storage_source::StorageFiles;
 use crate::files::{FilesErrorCode, SourceRef};
+use crate::remote_storage::test_support::Op;
 use crate::remote_storage::StorageError;
 use crate::sync::test_support::Member;
 
@@ -306,6 +307,13 @@ async fn only_a_file_of_an_encrypted_folder_is_read_bound_to_its_version() {
     let files = Arc::new(files);
     let (_, _, mark) = read(files.clone(), "a.txt", None).await.expect("read");
     assert_eq!(mark, None);
-    let bound = read(files, "a.txt", Some("x".to_owned())).await;
+    let bound = read(files.clone(), "a.txt", Some("x".to_owned())).await;
     assert_eq!(bound, Err(StorageError::Unsupported));
+
+    // The device answers, but its provider does not: that is not a device out of reach.
+    for op in [Op::Head, Op::GetRange] {
+        scene.fake.fail_once(op, StorageError::Network);
+    }
+    let gone = read(files, "a.txt", None).await;
+    assert_eq!(gone, Err(StorageError::Protocol));
 }

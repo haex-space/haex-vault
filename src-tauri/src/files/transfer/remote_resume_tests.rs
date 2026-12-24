@@ -320,6 +320,24 @@ async fn a_file_that_opens_but_never_gives_a_byte_fails() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_device_without_its_source_is_waited_for_only_so_often() {
+    let gone = Fail(StorageError::Protocol);
+    let (fake, _) = source(&body(), Some("v1"), &[Break(10), gone, gone]);
+    let (outcome, _, copied) = run(&fake).await;
+    assert_eq!(outcome, Outcome::Done, "a short break passes");
+    assert!(copied == [(NAME.to_owned(), body())]);
+
+    let mut steps = vec![Break(10)];
+    steps.extend([gone; 100]);
+    let (fake, asked) = source(&body(), Some("v1"), &steps);
+    let (outcome, _, left) = run(&fake).await;
+    assert_eq!(code(outcome), FilesErrorCode::Unreachable);
+    assert!(left.is_empty(), "a part file stays");
+    let asked = asked.lock().expect("lock").len();
+    assert!(asked < 30, "asked {asked} times");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_cancel_ends_the_wait_at_once() {
     let (fake, _) = source(&body(), Some("v1"), &[Break(10)]);
     let dir = tempfile::tempdir().expect("dir");

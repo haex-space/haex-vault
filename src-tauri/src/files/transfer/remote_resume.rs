@@ -24,8 +24,8 @@ pub const WAITS: [Duration; 5] = [
 /// How long one try to open the file may take.
 const OPEN: Duration = Duration::from_secs(15);
 
-/// How often in a row the device may open the file without giving a byte: then its disk fails, not
-/// the connection, and waiting does not help.
+/// How often in a row the device may answer without giving a byte: then its disk or the storage behind
+/// it fails, not the connection, and waiting does not help.
 const IN_VAIN: usize = 20;
 
 /// Whether a read from `files` waits: only from another device, and only where the transfer may.
@@ -90,6 +90,11 @@ impl<'f> ResumingRead<'f> {
             let mut restart = self.offset > 0 && self.etag.is_none();
             match error {
                 StorageError::Network | StorageError::TimedOut if self.in_vain < IN_VAIN => {
+                    refused = false;
+                }
+                // The device is there, but not its source: a break of its own, or lost credentials.
+                StorageError::Protocol if self.in_vain < IN_VAIN => {
+                    self.in_vain += 1;
                     refused = false;
                 }
                 // A connection that breaks during the handshake looks like a refusal.

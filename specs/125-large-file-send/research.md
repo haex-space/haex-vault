@@ -93,9 +93,14 @@ range; otherwise a file changed between those requests could produce a copy with
 | ---------------------------------------------------- | ----------------------------------------------- |
 | `Network`, `TimedOut`                                | Waits and tries again                           |
 | `MissingRight`                                       | Tries once more after the next wait, then fails |
+| `Protocol` (the device cannot read its source)       | Waits; fails after 20 tries without a byte      |
 | `NotFound`                                           | Fails                                           |
 | `Conflict` (the source changed)                      | Drops the partial data and fails                |
 | No strong mark, or version-bound read is unsupported | Drops the partial data and starts from zero     |
+
+A device that answers but cannot read its source (its cloud storage is away, or refuses the credentials) is not a
+device out of reach. That may pass, but it need not, so the wait has an end. An older serving app does not have the
+bound read; there the two still look alike.
 
 The second try for `MissingRight` is there because a connection that breaks during the handshake looks like a refusal.
 

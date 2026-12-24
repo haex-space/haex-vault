@@ -7,12 +7,12 @@ use tokio::io::{AsyncRead, AsyncReadExt, ReadBuf};
 
 use crate::files::peer::client::PeerLink;
 use crate::files::peer::store::storage_error_of;
-use crate::files::peer::wire::{Caller, Op, Reply, READ_VERSION};
+use crate::files::peer::wire::{Caller, FailCode, Op, Reply, READ_VERSION};
 use crate::remote_storage::{StorageError, VersionedRead};
 
 impl PeerLink {
     /// Sends the [`Op::ReadVersion`] `op`; [`StorageError::Unsupported`] for a serving device that
-    /// does not know it.
+    /// does not know it, [`StorageError::Protocol`] for one that answers but cannot read its source.
     pub async fn read_version(
         &self,
         caller: Caller,
@@ -29,6 +29,7 @@ impl PeerLink {
                 etag,
                 reader: Box::new(ExactBytes::new(recv.take(len), len)),
             }),
+            Reply::Failed(FailCode::SourceUnavailable) => Err(StorageError::Protocol),
             Reply::Failed(code) => Err(storage_error_of(code)),
             _ => Err(StorageError::Protocol),
         }
