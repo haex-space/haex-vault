@@ -108,11 +108,13 @@ pub enum Reply {
     /// and settles the log row, which stays `accepted-pending` with the nonce until then.
     Deferred(AfterCommit),
     Refused(Reason),
+    /// Refused, with `data` in the result (`outdated` names `since`).
+    RefusedWith(Reason, Value),
 }
 
 impl Reply {
     fn is_accepted(&self) -> bool {
-        !matches!(self, Self::Refused(_))
+        !matches!(self, Self::Refused(_) | Self::RefusedWith(..))
     }
 }
 
@@ -338,6 +340,9 @@ impl Intake {
                 Reply::Pending(data, after) => (Some((Outcome::Accepted, None, data)), Some(after)),
                 Reply::Deferred(after) => (None, Some(after)),
                 Reply::Refused(reason) => (Some((Outcome::Refused, Some(reason), None)), None),
+                Reply::RefusedWith(reason, data) => {
+                    (Some((Outcome::Refused, Some(reason), Some(data))), None)
+                }
             };
             let received = match answer {
                 None => Received::Deferred,

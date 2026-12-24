@@ -111,7 +111,8 @@ sent again after its refusal was appended is evaluated anew (see "Nonces").
 `malformed`, `clockSkew`, `expired`, `validityTooLong`, `replay`, `unknownSession`, `rangeBeyondLatest`, `notOpen`, `alreadyAnswered`,
 `notAllowed` (sender not accepted), `unknownProject`, `unknownAgent`, `startFieldNotAllowed`, `storeUnavailable`, `limitReached` (the limit of
 parallel sessions, or a session's full delivery queue), `blobUnavailable` (the upload of an output failed), `hostRestarted`
-(the host restarted before the upload of an output ended).
+(the host restarted before the upload of an output ended), `outdated` (an instruction written before someone else's
+input, see "Outdated instructions").
 
 ### Outdated instructions
 
@@ -123,10 +124,6 @@ session's latest event is `rangeBeyondLatest`; a missing `basis` is `malformed`.
 `request`, `state`, `closed`, `linked`) do not count. `interrupt` and `stop` carry no basis and are never outdated. An
 `outdated` instruction spends its nonce like every refusal (see "Nonces"); the controller sends the wish again
 as a new command with a fresh basis.
-
-The amendment adds the reason `outdated` (an instruction written before someone else's input). It is not in the list
-above yet, because a test holds that list equal to the built reasons; T079 adds it there together with
-`Reason::Outdated`.
 
 ### Nonces
 

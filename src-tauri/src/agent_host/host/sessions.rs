@@ -14,15 +14,14 @@ use tokio::task::JoinHandle;
 use super::agent::{AgentSession, Line, LineReader, Next};
 use super::config::HostConfig;
 use super::control_queue::{ControlQueues, Job};
+use super::input::capped_text;
 use super::log::LogOutcome;
 use super::requests::{Asked, REQUEST_ID_MAX_BYTES};
 use super::session_store::SessionRow;
 use super::store::{Store, StoreError, Tx};
 use crate::agent_host::protocol::clock::Clock;
 use crate::agent_host::protocol::envelope::{Envelope, MessageType};
-use crate::agent_host::protocol::limits::{
-    BRANCH_MAX_BYTES, EVENT_VALIDITY_MS, STEP_TEXT_BYTES, TITLE_MAX_BYTES,
-};
+use crate::agent_host::protocol::limits::{BRANCH_MAX_BYTES, EVENT_VALIDITY_MS, TITLE_MAX_BYTES};
 use crate::agent_host::protocol::seal::{PeerKey, Seal};
 
 pub(crate) type HeldSettlements = HashMap<String, Vec<(i64, LogOutcome)>>;
@@ -213,6 +212,12 @@ impl Sessions {
                     };
                     self.record_request(id, &asked).map(|()| false)
                 }
+                Next::Line(Line::Answered { request }) => {
+                    self.record_machine_answer(id, &request).map(|()| false)
+                }
+                Next::Line(Line::Input { text }) => {
+                    self.record_machine_input(id, &text).map(|()| false)
+                }
                 Next::Line(line) => self.record_step(id, &line).map(|()| false),
                 Next::Finished => {
                     let stopped = self
@@ -278,31 +283,20 @@ impl Sessions {
             Line::Question {
                 request, prompt, ..
             } => ("raw", format!("question {request}: {prompt}"), false),
-            Line::Finish | Line::Copy { .. } => return Ok(()),
+            // An answer at the machine the host does not take is kept as it came.
+            Line::Answered { request } => (
+                "raw",
+                json!({ "t": "answered", "request": request }).to_string(),
+                false,
+            ),
+            Line::Finish | Line::Copy { .. } | Line::Input { .. } => return Ok(()),
         };
-        let (shown, cut) = shorten(&text, STEP_TEXT_BYTES);
-        // What the host cuts is stored whole and named; what the agent cut before is only marked.
-        let mut output_id = cut.then(|| uuid::Uuid::new_v4().to_string());
-        let mut body = json!({
-            "kind": kind,
-            "text": shown,
-            "outputId": output_id,
-            "truncated": cut || cut_before,
-        });
-        loop {
-            if fits_recovery_item(MessageType::Step, &body)? {
-                break;
-            }
-            let text = body["text"].as_str().unwrap_or_default();
-            let mut shortened = text.to_owned();
-            if shortened.pop().is_none() {
-                return Err(StoreError::Corrupt("a step cannot fit the recovery cap"));
-            }
-            let id = output_id.get_or_insert_with(|| uuid::Uuid::new_v4().to_string());
-            body["outputId"] = Value::String(id.clone());
-            body["text"] = Value::String(shortened);
-            body["truncated"] = Value::Bool(true);
-        }
+        let (body, output_id) = capped_text(
+            MessageType::Step,
+            json!({ "kind": kind }),
+            &text,
+            cut_before,
+        )?;
         let now = (self.clock)();
         self.store.transaction(|tx| {
             if let Some(output_id) = &output_id {

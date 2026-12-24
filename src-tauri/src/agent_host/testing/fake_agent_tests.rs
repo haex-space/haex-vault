@@ -5,8 +5,8 @@ use tokio::time::timeout;
 
 use super::{big_text, ControlCall, FakeLauncher, Script};
 use crate::agent_host::host::agent::{
-    parse_line, AgentLauncher, AgentSession, Line, LineReader, Next, RequestKind, StartError,
-    StartSpec,
+    parse_line, AgentError, AgentLauncher, AgentSession, Line, LineReader, Next, RequestKind,
+    StartError, StartSpec,
 };
 
 fn spec() -> StartSpec {
@@ -202,6 +202,59 @@ async fn the_host_instructions_and_interrupts_are_recorded_and_a_stop_ends_the_a
             ControlCall::Stop
         ]
     );
+}
+
+#[tokio::test]
+async fn an_answer_at_the_machine_ends_the_question_and_a_later_answer_is_already_answered() {
+    let (mut session, launcher) = start(Script::new().ask("r1", "Which branch?").finish()).await;
+    assert!(matches!(
+        parse_line(&session.driver.next_line().await.expect("the question")),
+        Line::Question { .. }
+    ));
+    let agent = launcher.agent(0);
+    agent.typed_at_machine("use main");
+    agent.answered_at_machine("r1");
+    assert_eq!(
+        parse_line(&session.driver.next_line().await.expect("input")),
+        Line::Input {
+            text: "use main".into()
+        }
+    );
+    assert_eq!(
+        parse_line(&session.driver.next_line().await.expect("answered")),
+        Line::Answered {
+            request: "r1".into()
+        }
+    );
+    assert_eq!(
+        parse_line(&session.driver.next_line().await.expect("finish")),
+        Line::Finish,
+        "the question is over, the script goes on"
+    );
+    assert_eq!(
+        session.control.answer("r1", "main").await,
+        Err(AgentError::AlreadyAnswered)
+    );
+    assert!(
+        session.driver.next_line().await.is_none(),
+        "the output ends"
+    );
+}
+
+#[tokio::test]
+async fn an_unseen_answer_at_the_machine_only_refuses_the_answer() {
+    let (mut session, launcher) = start(Script::new().ask("r1", "?").finish()).await;
+    session.driver.next_line().await.expect("the question");
+    launcher.agent(0).answered_at_machine_unseen("r1");
+    assert_eq!(
+        session.control.answer("r1", "main").await,
+        Err(AgentError::AlreadyAnswered)
+    );
+    assert_eq!(
+        parse_line(&session.driver.next_line().await.expect("finish")),
+        Line::Finish
+    );
+    assert!(launcher.agent(0).calls().is_empty());
 }
 
 #[tokio::test]
