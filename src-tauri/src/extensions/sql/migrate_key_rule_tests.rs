@@ -171,11 +171,11 @@ fn a_device_local_table_of_a_synced_migration_may_have_any_key() {
     add(
         &s,
         0,
-        "0000_cache",
-        "CREATE TABLE t:cache_no_sync (a TEXT, b TEXT, PRIMARY KEY (a, b))",
+        "0000_pairs",
+        "CREATE TABLE t:pairs_no_sync (a TEXT, b TEXT, PRIMARY KEY (a, b))",
     );
     migrate(&s).expect("the migration applies");
-    assert!(table_exists(&s, "t:cache_no_sync"));
+    assert!(table_exists(&s, "t:pairs_no_sync"));
 }
 
 #[test]
