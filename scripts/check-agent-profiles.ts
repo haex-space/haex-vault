@@ -64,6 +64,7 @@ test('a refused profile command is told by the code in its reason', () => {
     'name_empty',
     'standard_fixed',
     'profile_missing',
+    'profile_rights_changed',
     'subject_unknown',
   ]) {
     assert.equal(profileErrorCode({ kind: 'InvalidInput', reason: code }), code)
@@ -88,6 +89,7 @@ test('both languages have the texts of every profile code and kind', () => {
       'name_empty',
       'standard_fixed',
       'profile_missing',
+      'profile_rights_changed',
       'subject_unknown',
     ]) {
       assert.ok(texts.errors[code], `${language}: ${code}`)

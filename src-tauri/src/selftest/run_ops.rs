@@ -100,6 +100,7 @@ pub async fn begin_run(
             vault_kind,
             suites: &suites,
             reference_device,
+            extensions: &[],
         };
         if let Err(error) = runner::run(&*host, running, plan).await {
             log::warn!(target: super::run_log::TARGET, "{} failed: {error}", super::run_log::tag(&run_id));

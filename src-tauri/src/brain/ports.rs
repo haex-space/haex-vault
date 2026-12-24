@@ -91,6 +91,11 @@ impl VaultBlobs {
     }
 }
 
+/// Clears files left by an interrupted blob write once, before an opened vault is published.
+pub(crate) fn clear_staging_for_open(paths: &VaultPaths, vault: &str) -> std::io::Result<()> {
+    VaultBlobs::new(paths, vault).clear_staging()
+}
+
 impl BlobPort for VaultBlobs {
     fn put(&self, bytes: &[u8]) -> PortResult<BlobId> {
         let id = BlobId::of(bytes);
@@ -198,13 +203,6 @@ impl Ports {
         settings: Settings,
         device: Uuid,
     ) -> Result<Self, BrainError> {
-        let blobs = VaultBlobs::new(paths, vault);
-        blobs.clear_staging().map_err(|error| {
-            BrainError::Port(PortError::Failed {
-                port: "BlobPort",
-                detail: format!("could not clear staging files: {error}"),
-            })
-        })?;
         Ok(Self {
             permit: SettingsPermit::new(&settings),
             settings,
@@ -214,7 +212,7 @@ impl Ports {
             rules: Rules::builtin()?,
             fetch: NativeFetch::new(AccessRules::default(), SystemClock)?,
             pdf: VaultPdfText,
-            blobs,
+            blobs: VaultBlobs::new(paths, vault),
             clock: SystemClock,
         })
     }

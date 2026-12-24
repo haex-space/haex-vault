@@ -5,6 +5,12 @@
 #   docker run --rm -v "$PWD/scripts/ci:/probe:ro" -v "$PWD/installers:/pkg:ro" fedora:43 \
 #     bash /probe/linux-install-probe.sh /pkg/haexvault-<version>-linux-x86_64.rpm
 #
+# or runs one repository method with the commands of the install page (spec 124,
+# contracts/install-probes.md); <commands> is the folder scripts/ci/install_commands.py wrote:
+#
+#   linux-install-probe.sh --method <apt|dnf|zypper|pacman> --channel <stable|candidate> \
+#     --version <expected> --commands <folder> [--update-from <version>]
+#
 # deb: `apt-get install ./file.deb`, rpm: `dnf install ./file.rpm` or `zypper install`, AppImage:
 # extracted and started from there (a container has no FUSE). The package manager resolves the
 # package's declared dependencies from the distribution, so a library the package forgets to
@@ -12,9 +18,24 @@
 #
 # v3.2.2 installed fine and then stopped at start with "error while loading shared libraries:
 # libsherpa-onnx-c-api.so", because the program had no path to the libraries the package carried.
+#
+# The repository mode answers the package manager's questions as a user who accepts the default or
+# says yes; the commands themselves stay as the page shows them. Without --update-from it installs from
+# the channel. With it, the machine first has that earlier version from the stable repository, is
+# pointed to the channel, and runs the page's update command.
 set -euo pipefail
 
-file="$1"
+file="" method="" channel="" expected="" commands="" previous=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --method) method="$2"; shift 2 ;;
+    --channel) channel="$2"; shift 2 ;;
+    --version) expected="$2"; shift 2 ;;
+    --commands) commands="$2"; shift 2 ;;
+    --update-from) previous="$2"; shift 2 ;;
+    *) file="$1"; shift ;;
+  esac
+done
 log=$(mktemp)
 
 fail() {
@@ -26,7 +47,19 @@ fail() {
 # shellcheck source=/dev/null
 . /etc/os-release
 echo "distribution: $PRETTY_NAME"
-echo "package: $(basename "$file")"
+if [ -n "$method" ]; then
+  [ -f "$commands/install-$channel.sh" ] && [ -n "$expected" ] \
+    || fail "--method $method needs --version, --commands and a --channel its commands exist for"
+  case "$method" in
+    apt | dnf | zypper | pacman) ;;
+    *) fail "unknown repository method: $method" ;;
+  esac
+  subject="$method ($channel${previous:+, update from $previous})"
+else
+  [ -f "$file" ] || fail "no such package: $file"
+  subject=$(basename "$file")
+fi
+echo "under test: $subject"
 
 # The libraries a desktop always has and an AppImage does not carry (see `install_package`).
 # dnf and zypper install them by soname, apt by its package names.
@@ -76,11 +109,143 @@ install_package() {
   esac
 }
 
-if ! install_package > "$log" 2>&1; then
-  cat "$log"
-  fail "installing $(basename "$file") on $PRETTY_NAME failed (install log above)"
+# --- Repository methods --------------------------------------------------------------------------
+
+# What a desktop installation of the distribution has and its container image lacks, and nothing the
+# package itself needs: that has to come from the package's own dependencies.
+prepare_system() {
+  case "$method" in
+    apt)
+      apt-get update -o Acquire::Retries=3 || return
+      DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends sudo curl ca-certificates || return
+      # No terminal for debconf's questions; packages take their defaults.
+      echo 'debconf debconf/frontend select Noninteractive' | debconf-set-selections
+      ;;
+    dnf) dnf install -y sudo ;;
+    zypper) zypper --non-interactive install sudo ;;
+    pacman)
+      # An installed Arch has a pacman keyring with a local signing key, the image ships without one.
+      pacman-key --init && pacman-key --populate archlinux && pacman -Syu --noconfirm sudo
+      ;;
+  esac
+}
+
+# Runs a file of page commands, stopping at the first that fails. The answers come through standard
+# input: "y" where the default is no or a question has no default, an empty line (the default) for
+# pacman, which asks for a number when several packages provide a dependency. zypper refuses answers
+# that do not come from a terminal, so it gets one, with an answer every second until the commands end
+# (`script` does not stop while its input goes on, and does not pass the commands' status on).
+run_commands() { # <file>
+  local answer=y
+  [ "$method" = pacman ] && answer=""
+  echo "+ $(basename "$1"):"
+  sed 's/^/    /' "$1"
+  if [ "$method" = zypper ]; then
+    local result
+    result=$(mktemp -u)
+    TERM=dumb script -qc "stty -echo; bash -e -o pipefail '$1'; echo \$? > '$result'" /dev/null \
+      < <(while [ ! -e "$result" ]; do echo y; sleep 1; done)
+    return "$(< "$result")"
+  else
+    bash -e -o pipefail "$1" < <(yes "$answer")
+  fi
+}
+
+installed_version() {
+  case "$method" in
+    apt) dpkg-query -W -f '${Version}' haex-vault ;;
+    dnf | zypper) rpm -q --qf '%{VERSION}' haex-vault ;;
+    pacman) pacman -Q haex-vault | sed -E 's/^[^ ]+ //; s/-[^-]+$//' ;;
+  esac
+}
+
+require_version() { # <version> <after what>
+  local version
+  version=$(installed_version) || fail "$subject: haex-vault is not installed after $2"
+  echo "installed after $2: haex-vault $version"
+  [ "$version" = "$1" ] || fail "$subject: version $version is installed after $2, expected $1"
+}
+
+# The stable repository already offers the newer version once it is published, so the earlier one is
+# installed by its number.
+install_previous() {
+  case "$method" in
+    apt) apt-get install -y --allow-downgrades "haex-vault=$previous" ;;
+    dnf) dnf install -y --allow-downgrade "haex-vault-$previous" ;;
+    zypper) zypper --non-interactive install --oldpackage "haex-vault=$previous" ;;
+    pacman)
+      # The database names only the newest package; the earlier files stay beside it.
+      pacman -U --noconfirm "https://arch.haex.space/x86_64/haex-vault-$previous-1-x86_64.pkg.tar.zst"
+      ;;
+  esac
+}
+
+# Points the machine to the candidate channel by the method's own replacements. zypper writes its
+# repository file itself, so there only the address, the text's first word, is found.
+switch_to_candidate() {
+  local config from to content
+  case "$method" in
+    apt) config=/etc/apt/sources.list.d/haex-vault.list ;;
+    dnf) config=/etc/yum.repos.d/haex-vault.repo ;;
+    zypper) config=/etc/zypp/repos.d/haex-vault.repo ;;
+    pacman) config=/etc/pacman.conf ;;
+  esac
+  while IFS=$'\t' read -r from to; do
+    content=$(< "$config")
+    if [[ "$content" != *"$from"* ]]; then
+      from=${from%% *} to=${to%% *}
+    fi
+    [[ "$content" == *"$from"* ]] || { cat "$config"; fail "$subject: $config does not name $from"; }
+    printf '%s\n' "${content//"$from"/"$to"}" > "$config"
+  done < "$commands/candidate.tsv"
+  echo "switched to the candidate channel: $(grep -h candidate "$config")"
+}
+
+# The key the machine trusts must be the one whose fingerprint the page shows (FR-008).
+check_trusted_key() {
+  local shown
+  shown=$(sed -n 's/.*--lsign-key \([0-9A-F]\{40\}\).*/\1/p' "$commands/install-$channel.sh")
+  [ -n "$shown" ] || return 0
+  pacman-key --finger "$shown" | tr -d ' ' | grep -q "$shown" \
+    || fail "$subject: the imported key is not $shown, which the page shows"
+  echo "trusted key: $shown, as the page shows"
+}
+
+# Every step prints to the log; the log is shown whole when one fails.
+step() { # <what> <command...>
+  local what="$1"
+  shift
+  echo "== $what"
+  if ! "$@" > "$log" 2>&1; then
+    cat "$log"
+    fail "$subject on $PRETTY_NAME: $what failed (log above)"
+  fi
+  tail -n 5 "$log"
+}
+
+install_from_repository() {
+  step "preparing the system" prepare_system
+  if [ -z "$previous" ]; then
+    step "the page's install commands" run_commands "$commands/install-$channel.sh"
+    require_version "$expected" "the install"
+  else
+    step "the page's install commands (stable)" run_commands "$commands/install-stable.sh"
+    if [ "$(installed_version)" != "$previous" ]; then
+      step "going back to $previous" install_previous
+    fi
+    require_version "$previous" "the first install"
+    if [ "$channel" = candidate ]; then switch_to_candidate; fi
+    step "the page's update command" run_commands "$commands/update.sh"
+    require_version "$expected" "the update"
+  fi
+  if [ "$method" = pacman ]; then check_trusted_key; fi
+}
+
+if [ -n "$method" ]; then
+  install_from_repository
+else
+  step "installing $subject" install_package
 fi
-tail -n 5 "$log"
 
 case "$file" in
   *.AppImage)
@@ -118,7 +283,7 @@ output=$(timeout 60 "${start[@]}" --mcp-agent < /dev/null 2>&1) || status=$?
 echo "start: exit $status"
 echo "$output"
 grep -q "missing the agent's slug" <<< "$output" \
-  || fail "$(basename "$file") on $PRETTY_NAME did not start (exit $status): $(head -n 3 <<< "$output")"
+  || fail "$subject on $PRETTY_NAME did not start (exit $status): $(head -n 3 <<< "$output")"
 [[ $status -eq 1 ]] \
-  || fail "$(basename "$file") exited with status $status after the expected startup diagnostic"
-echo "OK: $(basename "$file") installs and starts on $PRETTY_NAME"
+  || fail "$subject exited with status $status after the expected startup diagnostic"
+echo "OK: $subject installs and starts on $PRETTY_NAME"

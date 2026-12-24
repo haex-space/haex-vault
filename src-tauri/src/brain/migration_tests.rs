@@ -21,11 +21,11 @@ use crate::identity::{
 };
 use crate::storage::{known_devices, query};
 
-#[path = "migration_test_rows.rs"]
+const PASSPHRASE: &str = "brain-migrations-test";
+
+#[path = "migration_rows.rs"]
 mod rows;
 use rows::ROWS;
-
-const PASSPHRASE: &str = "brain-migrations-test";
 
 fn hash(c: char) -> String {
     c.to_string().repeat(64)

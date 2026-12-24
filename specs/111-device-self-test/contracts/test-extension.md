@@ -26,6 +26,9 @@ each result with the extension's id and name. That is information, not trust (sp
 | `detail`                  | TEXT             | At most 8 KiB, shown as text only                              |
 | `value`, `unit`, `target` | REAL, TEXT, REAL | Only for `measurement`; finite numbers                         |
 
+The app calls the tool once per suite and empties the table of the run after each call (step 4), so `seq` must stay
+unique across those calls without reading it back from the table: a row that repeats a `seq` of the run is dropped.
+
 ## What the app does
 
 1. Calls the tool for each chosen suite with a deadline; the host opens the extension's window minimized when none is open.

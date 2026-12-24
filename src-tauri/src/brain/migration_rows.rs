@@ -1,4 +1,4 @@
-//! The rows the brain migration tests write: one valid row for every synchronised brain table.
+//! The rows of the migration tests of `migration_tests.rs`.
 
 /// One valid row for every synchronised brain table, in an order that satisfies their foreign keys
 /// and insert triggers (the rows of brain-store's `tests/common/synced_rows.rs`). `$A`, `$B` and

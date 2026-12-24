@@ -20,6 +20,7 @@ pub mod run_commands;
 pub mod run_log;
 pub mod run_ops;
 pub mod runner;
+pub mod runner_extensions;
 pub mod store;
 pub mod suite;
 pub mod suites;
@@ -77,6 +78,9 @@ mod report_tests;
 #[cfg(test)]
 #[path = "run_ops_tests.rs"]
 mod run_ops_tests;
+#[cfg(test)]
+#[path = "runner_extension_tests.rs"]
+mod runner_extension_tests;
 #[cfg(test)]
 #[path = "runner_sync_proof_tests.rs"]
 mod runner_sync_proof_tests;
