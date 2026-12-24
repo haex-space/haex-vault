@@ -2,6 +2,7 @@
 
 from pathlib import Path
 import re
+import subprocess
 import unittest
 from unittest import mock
 
@@ -30,6 +31,7 @@ def run(**changes) -> dict:
         "conclusion": "failure",
         "run_attempt": 1,
         "head_branch": "feat/x",
+        "head_repository": {"full_name": "o/r"},
         "head_sha": "abc",
         "html_url": "https://example.invalid/1",
         **changes,
@@ -64,6 +66,11 @@ class FailedJobsTest(unittest.TestCase):
             gates = [(f"{prefix}{name}", "failure", EXIT_CODE) for name in restart.SUMMARY_JOBS]
             self.assertEqual(self.reasons(*gates, shard), [restart.NO_RUNNER])
             self.assertEqual(self.reasons(*gates), [])
+
+    def test_such_a_job_somebody_cancelled_counts(self):
+        shard = ("End-to-end shard 1", "cancelled", NO_RUNNER)
+        for name in ("Android", "CI / End-to-end suite"):
+            self.assertIn(None, self.reasons(shard, (name, "cancelled", REPLACED)), name)
 
     def test_such_a_job_without_a_runner_counts(self):
         self.assertEqual(self.reasons(("Android", "cancelled", NO_RUNNER)), [restart.NO_RUNNER])
@@ -126,6 +133,25 @@ class HandleTest(unittest.TestCase):
     def test_a_run_somebody_else_restarted_is_no_error(self):
         for now in (run(run_attempt=2), run(status="queued", conclusion=None)):
             self.assertEqual(self.posts(run(), [restart.NO_RUNNER], code=1, now=now), (1, True))
+
+
+    def test_the_branch_is_looked_up_in_the_repository_it_is_in(self):
+        ref = {"ref": "refs/heads/feat/x", "object": {"sha": "abc"}}
+        longer = {"ref": "refs/heads/feat/x2", "object": {"sha": "def"}}
+        with mock.patch.object(restart, "api", return_value=[longer, ref]) as api:
+            self.assertEqual(restart.branch_head(run(head_repository={"full_name": "fork/r"})), "abc")
+            self.assertEqual(api.call_args.args[2], "fork/r")
+            self.assertIsNone(restart.branch_head(run(head_repository=None)))
+
+    def test_an_api_error_does_not_stop_the_next_runs(self):
+        gone = subprocess.CalledProcessError(1, "gh", stderr="HTTP 404")
+        with (
+            mock.patch.object(restart, "recent_runs", return_value=[run(id=1), run(id=2)]),
+            mock.patch.object(restart, "handle", side_effect=[gone, True]) as handle,
+            mock.patch("builtins.print"),
+        ):
+            self.assertEqual(restart.main(["x", "recent"]), 1)
+        self.assertEqual(handle.call_count, 2)
 
 
 class WorkflowTest(unittest.TestCase):

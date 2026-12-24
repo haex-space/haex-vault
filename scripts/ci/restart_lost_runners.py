@@ -78,16 +78,21 @@ def is_current(run: dict, branch_head: str | None) -> bool:
     return branch_head == run["head_sha"]
 
 
-def api(path: str, jq: str = ".") -> list:
+def api(path: str, jq: str = ".", repository: str | None = None) -> list:
     """The answer of a GET request, one entry per line `jq` prints, over all pages."""
-    command = ["gh", "api", "--paginate", f"repos/{os.environ['GITHUB_REPOSITORY']}/{path}", "--jq", f"{jq} | @json"]
+    repository = repository or os.environ["GITHUB_REPOSITORY"]
+    command = ["gh", "api", "--paginate", f"repos/{repository}/{path}", "--jq", f"{jq} | @json"]
     output = subprocess.run(command, check=True, capture_output=True, text=True).stdout
     return [json.loads(line) for line in output.splitlines()]
 
 
-def branch_head(branch: str) -> str | None:
+def branch_head(run: dict) -> str | None:
+    """The newest commit of the run's branch, which for a pull request from a fork is in the fork."""
+    if not run["head_repository"]:
+        return None  # The fork was deleted.
+    branch = run["head_branch"]
     # `matching-refs` answers an unknown branch with an empty list, not with an error.
-    refs = api(f"git/matching-refs/heads/{quote(branch)}", ".[]")
+    refs = api(f"git/matching-refs/heads/{quote(branch)}", ".[]", run["head_repository"]["full_name"])
     return next((ref["object"]["sha"] for ref in refs if ref["ref"] == f"refs/heads/{branch}"), None)
 
 
@@ -102,7 +107,8 @@ def failure_reasons(run_id: int) -> list[str | None]:
     for job in api(f"actions/runs/{run_id}/jobs?per_page=100", ".jobs[]"):
         if job["conclusion"] in FAILED:
             reason = lost_runner(api(f"check-runs/{job['id']}/annotations", ".[]"))
-            if reason is None and is_summary(job["name"]):
+            # A summary job somebody cancelled says that nobody wants the run.
+            if reason is None and is_summary(job["name"]) and job["conclusion"] == "failure":
                 continue
             reasons.append(reason)
             if reason is None:
@@ -117,7 +123,7 @@ def handle(run: dict, dry_run: bool) -> bool:
         print(f"leave   {label}: {run['status']}, {run['conclusion']}")
         return True
     restart, why = decide(run["run_attempt"], failure_reasons(run["id"]))
-    if restart and not is_current(run, branch_head(run["head_branch"])):
+    if restart and not is_current(run, branch_head(run)):
         restart, why = False, "its branch has a newer commit or is gone"
     print(f"{'restart' if restart else 'leave  '} {label}: {why}")
     if not restart or dry_run:
@@ -133,6 +139,15 @@ def handle(run: dict, dry_run: bool) -> bool:
         return True
     print(f"::error::could not restart {label}: {result.stderr.strip()}")
     return False
+
+
+def handle_safely(run: dict, dry_run: bool) -> bool:
+    """`handle`, but an API error (the run was deleted, GitHub is down) does not keep the next runs waiting."""
+    try:
+        return handle(run, dry_run)
+    except subprocess.CalledProcessError as error:
+        print(f"::error::could not look at {run['name']} {run['html_url']}: {(error.stderr or '').strip()}")
+        return False
 
 
 def recent_runs(now: datetime) -> list[dict]:
@@ -156,7 +171,7 @@ def main(argv: list[str]) -> int:
     else:
         print(__doc__, file=sys.stderr)
         return 2
-    results = [handle(run, dry_run) for run in runs]
+    results = [handle_safely(run, dry_run) for run in runs]
     print(f"{len(runs)} run(s) looked at")
     return 0 if all(results) else 1
 
