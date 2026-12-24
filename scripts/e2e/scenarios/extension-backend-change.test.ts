@@ -93,14 +93,17 @@ async function ready(page: Instance, extension: InstalledExtension) {
 }
 
 /** Starts the call that waits on the host until the wall clock ends it, without waiting for it. */
+/** Starts the call in the frame and returns when the frame sent it (the host's clock starts there). */
 async function startCall(page: Instance, extension: InstalledExtension) {
-  await inFrame(
+  return inFrame<number>(
     page,
     extension,
     `window.callEnded = 0
+     window.callStarted = Date.now()
      window.probe
        .request('extension_backend_call', { operation: 'wait', payload: null })
-       .then((a) => { window.callAnswer = JSON.parse(JSON.stringify(a)); window.callEnded = Date.now() })`,
+       .then((a) => { window.callAnswer = JSON.parse(JSON.stringify(a)); window.callEnded = Date.now() })
+     return window.callStarted`,
   )
 }
 
@@ -125,8 +128,9 @@ scenario('extension-backend-change', { timeoutMs: 420_000 }, async (ctx) => {
   const running = async () => {
     await openFromLauncher(page, backend)
     await ready(page, backend)
-    await startCall(page, backend)
+    const dispatched = await startCall(page, backend)
     await openDetail(page, backend)
+    return dispatched
   }
   const asked = async () => {
     await page.waitForDisplayed('extension-running-change', 10_000)
@@ -165,8 +169,7 @@ scenario('extension-backend-change', { timeoutMs: 420_000 }, async (ctx) => {
 
   // "End now": the call ends with `cancelled` and the extension is disabled at once.
   await openDetail(page, backend)
-  await running()
-  const before = Date.now()
+  const before = await running()
   await page.click('extension-enabled')
   await asked()
   await page.click('extension-running-end')
@@ -183,8 +186,7 @@ scenario('extension-backend-change', { timeoutMs: 420_000 }, async (ctx) => {
 
   // "Wait": the call runs to its end, the extension is disabled after it.
   await enable()
-  await running()
-  const started = Date.now()
+  const started = await running()
   await page.click('extension-enabled')
   await asked()
   await page.click('extension-running-wait')
