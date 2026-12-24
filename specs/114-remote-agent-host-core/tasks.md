@@ -419,7 +419,7 @@ contracts/seams.md host lines `answered` and `input`. Needs everything of A to G
 - [ ] T078 [US2] Implement the answer at the machine in `AH/host/requests.rs` and `AH/host/control_queue.rs`: take the line,
       cancel the overtaken queued `answer` in the same transaction, map `AlreadyAnswered` to `cancelled` (T074 passes).
 - [ ] T079 [US2] Implement `basis` and `outdated` in `AH/host/commands.rs` and `AH/host/handlers_write.rs`, `Reason::Outdated`
-      in `AH/protocol/envelope.rs` (T075 passes); add the new rows to `AH/host/commands_matrix_tests.rs` so SC-003 covers
+      in `AH/protocol/envelope.rs` and add `outdated` to the list under "Reasons" in contracts/protocol.md (T075 passes); add the new rows to `AH/host/commands_matrix_tests.rs` so SC-003 covers
       `outdated`.
 - [ ] T080 [US2] In `AH/controller/view.rs` and its tests: the `basis` of an instruction written now is the last applied
       event, and the last `answered` of a request is the one that counts.
