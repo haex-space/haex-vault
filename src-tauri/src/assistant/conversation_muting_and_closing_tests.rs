@@ -78,6 +78,18 @@ fn a_question_while_muted_is_only_shown_and_asked_once_unmuted() {
 }
 
 #[test]
+fn a_question_cut_off_from_its_answer_by_muting_is_asked_once_unmuted() {
+    let mut run = Run::asking(0);
+    run.send(Event::FirstWords, 500);
+    // It waits until the answer so far is spoken.
+    assert!(run.send(Event::Question(question("r1")), 800).is_empty());
+    run.send(Event::Mute(true), 900);
+    assert_eq!(run.phase(), Phase::AwaitingAnswer);
+    let effects = run.send(Event::Mute(false), 5_000);
+    assert!(effects.contains(&Effect::AskQuestion("r1".to_owned())));
+}
+
+#[test]
 fn a_question_while_paused_is_asked_when_the_pause_ends() {
     let mut run = Run::asking(0);
     run.send(Event::Pause(true), 500);

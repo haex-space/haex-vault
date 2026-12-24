@@ -58,7 +58,9 @@ impl AssistantState {
             c.speaking = false;
         }
         c.phase = match c.phase {
-            Phase::Speaking if c.running_turn => Phase::Working,
+            // A turn that asked while haex spoke waits for that answer: unless it goes to
+            // `AwaitingAnswer` here, the question is never asked.
+            Phase::Speaking if c.running_turn && c.open_questions.is_empty() => Phase::Working,
             Phase::Speaking | Phase::Listening => {
                 if c.open_questions.is_empty() {
                     Phase::FollowUp

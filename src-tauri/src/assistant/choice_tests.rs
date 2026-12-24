@@ -272,9 +272,12 @@ fn an_approved_action_runs_only_with_an_option_that_was_named() {
         "Die bitte",
         "Ähm, bitte",
         "Ähm, ja",
+        // A no that names no position: "lass" is no negation word, but it is a no.
+        "Lass es lieber",
     ] {
         assert_eq!(nothing.hear("de", text), Heard::Unclear, "{text}");
     }
+    assert_eq!(nothing.hear("en", "Never mind that"), Heard::Unclear);
     assert_eq!(nothing.hear("de", "Ähm, Kalender"), words("Ähm, Kalender"));
     assert_eq!(nothing.hear("de", "Nein, danke"), DECLINED);
 }

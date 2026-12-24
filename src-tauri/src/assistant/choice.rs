@@ -298,10 +298,11 @@ fn declines(language: &str, text: &str) -> bool {
     lexicon::hears("hear.no", language, text) && approval::consists_of(&said, &known)
 }
 
-/// Whether `text` can be the name an action asked for: no question, no negation, no bare yes, and
-/// more than filler words.
+/// Whether `text` can be the name an action asked for: no question, no no or negation, no bare
+/// yes, and more than filler words.
 fn names(language: &str, text: &str) -> bool {
     !text.contains('?')
+        && !lexicon::hears("hear.no", language, text)
         && !lexicon::hears("hear.not", language, text)
         && approval::classify(language, text) != Reply::Yes
         && !phrases::only_filler(language, content(&parts(language, &words(text), 0)))
