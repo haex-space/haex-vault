@@ -59,10 +59,9 @@ function share(transfer: TransferView): number {
 
 function detail(transfer: TransferView): string {
   const progress = transfer.progress
-  if (!progress) return ''
-  const items = `${progress.itemsDone} / ${progress.itemsTotal}`
+  const items = progress && `${progress.itemsDone} / ${progress.itemsTotal}`
   const text =
-    progress.bytesTotal > 0
+    progress && progress.bytesTotal > 0
       ? `${items} · ${formatFileSize(progress.bytesDone)} / ${formatFileSize(progress.bytesTotal)}`
       : items
   const notes = [

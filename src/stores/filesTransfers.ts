@@ -29,6 +29,8 @@ export type TransferView = {
   state: 'running' | 'waiting' | 'paused' | 'failed'
   /** The storage id of the other device or share it reads from; `null` for any other source. */
   remote: string | null
+  /** Whether that device is out of reach, also while the transfer is paused. */
+  away: boolean
   /** Whose device it waits for, once known. */
   waitsFor: string | null
   /** The source did not allow to go on after a break, so the file started again from zero. */
@@ -75,13 +77,18 @@ export const useFilesTransfersStore = defineStore('filesTransfers', () => {
       case 'paused':
         // A failure that came first stays: the transfer is not running any more.
         if (transfer.state !== 'failed')
-          transfer.state = event.paused ? 'paused' : 'running'
+          transfer.state = event.paused
+            ? 'paused'
+            : transfer.away
+              ? 'waiting'
+              : 'running'
         break
       case 'waiting':
-        if (event.waiting && transfer.state === 'running') {
+        transfer.away = event.waiting
+        if (event.waiting) void nameDeviceAsync(key)
+        if (event.waiting && transfer.state === 'running')
           transfer.state = 'waiting'
-          void nameDeviceAsync(key)
-        } else if (!event.waiting && transfer.state === 'waiting')
+        else if (!event.waiting && transfer.state === 'waiting')
           transfer.state = 'running'
         break
       case 'restarted':
@@ -134,6 +141,7 @@ export const useFilesTransfersStore = defineStore('filesTransfers', () => {
         from?.kind === 'storage' && isRemoteStorage(from.storageId)
           ? from.storageId
           : null,
+      away: false,
       waitsFor: null,
       restarted: false,
       error: null,
@@ -220,6 +228,7 @@ export const useFilesTransfersStore = defineStore('filesTransfers', () => {
     transfer.state = 'running'
     transfer.error = null
     transfer.progress = null
+    transfer.away = false
     transfer.restarted = false
     try {
       await files.transferRetryAsync(id)
