@@ -193,7 +193,8 @@ export function useErrorString() {
         // Spec 072: the chat with contacts names its cause by a language key.
         if (
           (reason.startsWith('chat.error.') ||
-            reason.startsWith('chat.file.')) &&
+            reason.startsWith('chat.file.') ||
+            reason.startsWith('chat.share.')) &&
           te(reason)
         )
           return t(reason)

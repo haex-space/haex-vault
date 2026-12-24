@@ -56,15 +56,14 @@ export function runComposable(
   req: (specifier: string) => unknown,
   autoImports: Record<string, unknown> = {},
 ) {
-  const autoImportNames = Object.keys(autoImports)
+  // `useModelsStore` (and `useErrorString`, which it depends on) call the
+  // real ambient `useI18n()` — no `import` in their source, same as the
+  // page's own macros — so it's injected here too, not just for the page.
+  const globals = { useI18n: useI18nDouble, ...autoImports }
   return new Function(
     'exports',
     'require',
-    // `useModelsStore` (and `useErrorString`, which it depends on) call the
-    // real ambient `useI18n()` — no `import` in their source, same as the
-    // page's own macros — so it's injected here too, not just for the page.
-    'useI18n',
-    ...autoImportNames,
+    ...Object.keys(globals),
     `${transpileFile(absPath)}\nreturn exports;`,
-  )({}, req, useI18nDouble, ...autoImportNames.map((name) => autoImports[name]))
+  )({}, req, ...Object.values(globals))
 }
