@@ -11,6 +11,7 @@ pub mod commands;
 pub mod declaration;
 pub mod eligibility;
 pub mod extension_backend;
+pub mod extension_buffers;
 pub mod extension_discovery;
 pub mod extension_suite;
 pub mod guard;
@@ -55,6 +56,9 @@ mod eligibility_tests;
 #[cfg(test)]
 #[path = "extension_backend_tests.rs"]
 mod extension_backend_tests;
+#[cfg(test)]
+#[path = "extension_buffers_tests.rs"]
+mod extension_buffers_tests;
 #[cfg(test)]
 #[path = "extension_discovery_tests.rs"]
 mod extension_discovery_tests;
