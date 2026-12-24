@@ -29,8 +29,8 @@ Dials the device the card names, so the window calls it only on the person's act
 { shareId: string; vaultPubkey: string } → nothing
 ```
 
-Ends the access of one vault to a file share and deletes the share when no access right is left, in one transaction
-(R10). A share that is already gone is no failure. Agents use `files.shares.revoke` and `files.shares.delete`.
+Ends the access of one vault to a file share and, on the serving device, deletes the share when no access right is
+left, in one transaction (R10). A share that is already gone is no failure. Agents use `files.shares.revoke` and `files.shares.delete`.
 
 ## `ChatPeerMessage.shares`
 
@@ -42,11 +42,12 @@ Ends the access of one vault to a file share and deletes the share when no acces
   mime: string | null
   size: number
   active: boolean | null
+  ending: boolean
 }
 ;[]
 ```
 
-The message keeps its fallback `text`; a window that shows the cards leaves it out. `active` is set on own messages only: whether the conversation's vault still has the access right.
+The message keeps its fallback `text`; a window that shows the cards leaves it out. `active` is set on own messages only: whether the conversation's vault still has the access right. `ending` says that it was taken away on another own device and the serving device does not know yet.
 
 ## `TransferEvent`
 

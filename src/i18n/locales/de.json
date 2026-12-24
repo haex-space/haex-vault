@@ -666,6 +666,7 @@
       "onlineHint": "Nur erreichbar, solange der Vault von {name} geöffnet und online ist.",
       "active": "Freigegeben",
       "ended": "Freigabe beendet",
+      "ending": "Endet, sobald das freigebende Gerät online ist",
       "end": "Freigabe beenden",
       "endConfirm": "{name} kann „{file}“ danach nicht mehr öffnen oder kopieren. Bereits kopierte Dateien bleiben erhalten.",
       "unreachable": "{name} ist gerade nicht erreichbar. Zum Öffnen und Kopieren muss der Vault dort geöffnet und online sein.",

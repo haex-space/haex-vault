@@ -97,8 +97,9 @@ pub fn add_reader(
 }
 
 /// Takes the access of `vault_pubkey` to `share_id` away, and the share with it when nobody else has
-/// access (research R10): one write, so a grant that came in between keeps its share. A share that is
-/// already gone is no failure.
+/// access (research R10): one write, so a grant that came in between keeps its share. Only the serving
+/// device deletes it: on another device the share stays and shows that the change is still on its way
+/// (spec 056 FR-026). A share that is already gone is no failure.
 pub async fn end_access(
     here: &Here<'_>,
     share_id: String,
@@ -108,11 +109,11 @@ pub async fn end_access(
     let device = here.device.to_owned();
     here.db
         .write(move |tx| {
-            if store::get_share(tx, &share_id)?.is_none() {
+            let Some(share) = store::get_share(tx, &share_id)? else {
                 return Ok(());
-            }
+            };
             store::delete_grant(tx, &share_id, &vault_pubkey, &clock::now())?;
-            if store::grants_of(tx, &share_id)?.is_empty() {
+            if share.vault_device_uuid == device && store::grants_of(tx, &share_id)?.is_empty() {
                 store::delete_share(tx, &share_id)?;
             } else {
                 served_here(tx, &device, &share_id)?;

@@ -150,6 +150,8 @@ export function usePeerConversation(
       'chat_threads',
       // A share card shows whether the access still exists (spec 125 FR-010).
       'haex_file_share_grants',
+      // Changes when the serving device has seen the end of an access.
+      'haex_file_shares',
     ],
     refresh,
   )

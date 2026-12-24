@@ -178,6 +178,30 @@ async fn ending_the_last_access_removes_the_share() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn another_device_ends_the_access_and_leaves_the_share_to_the_serving_one() {
+    let anna = Device::of(Member::genesis()).await;
+    let film = anna.write("Urlaub.mp4", b"mp4");
+    let id = share_with_ben(&anna, &film);
+    let own = OwnPlaces::new(vec![anna.own_place()]);
+    let elsewhere = Here {
+        db: &anna.db,
+        device: "00000000-0000-4000-8000-000000000001",
+        own: &own,
+        published_vault_restricted: false,
+    };
+    end_access(&elsewhere, id.clone(), hex(&BEN))
+        .await
+        .expect("end");
+    assert!(levels(&anna, &id).is_empty());
+    let share = anna
+        .db
+        .read_blocking(move |q| Ok(get_share(q, &id)?))
+        .expect("read")
+        .expect("the share stays");
+    assert!(share.is_pending(), "the serving device has not seen it");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn ending_an_access_keeps_the_share_for_the_others() {
     let anna = Device::of(Member::genesis()).await;
     let film = anna.write("Urlaub.mp4", b"mp4");

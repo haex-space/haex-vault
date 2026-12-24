@@ -23,6 +23,10 @@ const emit = defineEmits<{ open: []; copy: []; end: [] }>()
 
 const { t } = useI18n()
 const name = computed(() => props.share.name ?? t('chat.file.unnamed'))
+const state = computed(() => {
+  if (props.share.active) return t('chat.share.active')
+  return t(props.share.ending ? 'chat.share.ending' : 'chat.share.ended')
+})
 </script>
 
 <template>
@@ -49,7 +53,7 @@ const name = computed(() => props.share.name ?? t('chat.file.unnamed'))
           {{ formatFileSize(share.size) }}
           <span v-if="own" data-testid="chat-share-card-state">
             ·
-            {{ share.active ? t('chat.share.active') : t('chat.share.ended') }}
+            {{ state }}
           </span>
         </p>
       </div>

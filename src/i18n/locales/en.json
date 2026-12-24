@@ -666,6 +666,7 @@
       "onlineHint": "Only reachable while the vault of {name} is open and online.",
       "active": "Shared",
       "ended": "File share ended",
+      "ending": "Ends once the device that shares it is online",
       "end": "End file share",
       "endConfirm": "{name} can no longer open or copy “{file}” after this. Files already copied stay.",
       "unreachable": "{name} cannot be reached right now. To open or copy the file, the vault there must be open and online.",
