@@ -35,6 +35,15 @@ const transfers = (page: Page) =>
   page.exec<View[]>(`return JSON.parse(JSON.stringify(${TRANSFERS}.transfers))`)
 
 scenario('files-copy-resume', { timeoutMs: 600_000 }, async (ctx) => {
+  // The laptop always runs on Linux: its files are host files. Written before the devices start: a
+  // file changed in the last three seconds has no version yet, and its copy would start over.
+  const laptopFiles = deviceFiles('haex-copy-resume-laptop-', {
+    E2E_PLATFORM: 'linux',
+  })
+  ctx.onTeardown(() => laptopFiles.remove())
+  const film = randomBytes(SIZE)
+  laptopFiles.write('film.mp4', film)
+
   const group = await ctx.group({
     users: { anna: ['laptop', 'phone'] },
     irohRelay: true,
@@ -42,13 +51,6 @@ scenario('files-copy-resume', { timeoutMs: 600_000 }, async (ctx) => {
   const laptop = group.device('anna/laptop')
   const phone = group.device('anna/phone').page
 
-  // The laptop always runs on Linux: its files are host files.
-  const laptopFiles = deviceFiles('haex-copy-resume-laptop-', {
-    E2E_PLATFORM: 'linux',
-  })
-  ctx.onTeardown(() => laptopFiles.remove())
-  const film = randomBytes(SIZE)
-  laptopFiles.write('film.mp4', film)
   const phoneFiles = deviceFiles('haex-copy-resume-phone-')
   ctx.onTeardown(() => phoneFiles.remove())
   phoneFiles.ensureFolder()
@@ -101,7 +103,10 @@ scenario('files-copy-resume', { timeoutMs: 600_000 }, async (ctx) => {
   await phone.waitForDisplayed('files-transfer-waiting', NOTICED_MS)
   const [waiting] = await transfers(phone)
   const done = waiting?.progress?.bytesDone ?? 0
-  assert.ok(done < SIZE, `the copy stopped in the middle, at ${done}`)
+  assert.ok(
+    done > 0 && done < SIZE,
+    `the copy stopped in the middle, at ${done}`,
+  )
   assert.ok(
     !phoneFiles.files().includes('film.mp4'),
     'nothing under the final name while it waits (FR-014)',
