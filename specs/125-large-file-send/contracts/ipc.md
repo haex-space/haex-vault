@@ -9,8 +9,8 @@
 Shares every path of this device with the vault of the direct conversation at level `read` and queues one message with a
 card each (R3). An existing share gains the access right; an existing right of this vault keeps its level.
 
-Refused before anything is written: not a direct conversation, a path that is no file or lies in HaexVault's own data
-(`haexOwned`), no stored card for the vault (`chat.share.noCard`), more than 10 paths. Agents cannot call it: sharing
+Refused before anything is written: not a direct conversation, a path that is no regular file, that this device cannot
+serve, that is shared as a folder, or that lies in HaexVault's own data (`chat.share.ownData`), no stored card for the vault (`chat.share.noCard`), none or more than 10 paths. Agents cannot call it: sharing
 by agents goes through spec 056 FR-045 only.
 
 ## `chat_share_resolve`
@@ -21,7 +21,7 @@ by agents goes through spec 056 FR-045 only.
   | { state: 'unreachable' | 'notShared' | 'noContact' }
 ```
 
-Dials the contact's devices, so the window calls it only on the person's action (FR-008).
+Dials the device the card names, so the window calls it only on the person's action (FR-008).
 
 ## `ChatPeerMessage.shares`
 
@@ -37,11 +37,13 @@ Dials the contact's devices, so the window calls it only on the person's action 
 ;[]
 ```
 
-`active` is set on own messages only: whether the conversation's vault still has the access right.
+The message keeps its fallback `text`; a window that shows the cards leaves it out. `active` is set on own messages only: whether the conversation's vault still has the access right.
 
 ## `TransferEvent`
 
 New: `{ kind: 'waiting', waiting: boolean }`. While true, the transfer waits for the other device (R6).
+
+New: `{ kind: 'restarted' }`. The source cannot continue safely, so the file started again from zero (FR-013).
 
 `Failed` with code `conflict` after a break means that the file has changed.
 

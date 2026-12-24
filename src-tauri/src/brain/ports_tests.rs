@@ -13,7 +13,7 @@ use tauri::utils::config::{AppDirectoriesOverride, AppDirectoryOverrides};
 use tauri::AppHandle;
 use uuid::Uuid;
 
-use super::{open, Ports};
+use super::{clear_staging_for_open, open, Ports};
 use crate::brain::settings;
 use crate::identity::{installation_id_path, read_or_mint_installation_uuid, VAULT_SCOPE_UUID};
 use crate::instances::vault_paths::VaultPaths;
@@ -125,15 +125,31 @@ async fn a_full_copy_is_written_only_under_brain_and_touches_no_table() {
 }
 
 #[tokio::test]
-async fn opening_ports_clears_staging_files_left_by_an_interrupted_write() {
+async fn clearing_staging_on_open_removes_interrupted_writes() {
     let f = fixture();
     let staging = VaultPaths::new(f.dir.path()).brain(VAULT).join(".staging");
     std::fs::create_dir_all(&staging).expect("staging directory");
     std::fs::write(staging.join("abandoned"), b"partial blob").expect("partial write");
 
-    let _ports = ports(&f).await;
+    clear_staging_for_open(&VaultPaths::new(f.dir.path()), VAULT).expect("clear staging");
 
     assert!(!staging.exists());
+}
+
+#[tokio::test]
+async fn rebuilding_ports_preserves_a_live_staging_file() {
+    let f = fixture();
+    let staging = VaultPaths::new(f.dir.path()).brain(VAULT).join(".staging");
+    std::fs::create_dir_all(&staging).expect("staging directory");
+    let active = staging.join("active-write");
+    std::fs::write(&active, b"in flight").expect("active write");
+
+    let _ports = ports(&f).await;
+
+    assert_eq!(
+        std::fs::read(active).expect("active staging file"),
+        b"in flight"
+    );
 }
 
 #[tokio::test]

@@ -17,8 +17,9 @@
 //! a while, delaying contacts too. Upgrade: a token bucket per network address prefix, before
 //! the handshake.
 
+use crate::locks::lock_or_recover;
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 /// The fixed window of the counts below.
@@ -109,7 +110,7 @@ pub struct Throttle(Arc<Mutex<Counters>>);
 
 impl Throttle {
     fn counters(&self) -> MutexGuard<'_, Counters> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.0)
     }
 
     /// A new connection from `endpoint`: its handshake slot, or `None` when the endpoint tried
@@ -192,7 +193,7 @@ pub struct Slot {
 
 impl Drop for Slot {
     fn drop(&mut self) {
-        let mut counters = self.counters.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut counters = lock_or_recover(&self.counters);
         match self.kind {
             Kind::Handshake => counters.handshakes = counters.handshakes.saturating_sub(1),
             Kind::Pending => counters.pending = counters.pending.saturating_sub(1),

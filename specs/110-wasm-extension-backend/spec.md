@@ -202,8 +202,10 @@ Each call ends within the limits, and the vault's interface stays responsive thr
 
 **Acceptance Scenarios**:
 
-1. **Given** a backend that never returns, **When** it runs, **Then** the call ends with a timeout error shortly after
-   the wall-clock limit.
+1. **Given** a backend that never returns and waits on the host (a loop of requests that take time), **When** it runs,
+   **Then** the call ends with a timeout error shortly after the wall-clock limit. A backend that never returns and
+   burns its CPU bound first (pure computation, or a loop of very cheap requests) ends earlier with the CPU error of
+   the next scenario.
 2. **Given** a backend that computes without calling the host, **When** it exceeds the CPU bound, **Then** the call
    ends with a distinct error.
 3. **Given** a backend that grows its memory, **When** it passes the memory limit, **Then** the call ends with a
@@ -469,8 +471,11 @@ choose each answer in turn.
 
 - **SC-001**: An extension author can ship a backend and call it from the extension's frame, and the first working
   call needs no change to haex-vault itself.
-- **SC-002**: A backend that never returns ends with a timeout error within one second of the wall-clock limit, and
-  the vault's interface stays responsive for the whole time.
+- **SC-002**: A backend that never returns ends within one second of the wall-clock limit at the latest, and the
+  vault's interface stays responsive for the whole time. The error is the one of the bound it meets first: a backend
+  that waits on the host (requests that take time) always meets the wall clock and ends with a timeout error; one that
+  only computes, or loops over very cheap requests, may use up its CPU bound sooner and ends with the CPU error
+  (measured: about 7 s of the 10 s on a desktop, research R5).
 - **SC-003**: A test backend gets exactly what its extension gets from its frame: not more and not less. In a corpus
   of bypass attempts (methods not offered, core tables, forged identity, `backend.call`), none succeeds. For requests
   the user can grant (a foreign table, an undeclared permission) none succeeds without the user's answer. For every

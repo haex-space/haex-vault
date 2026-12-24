@@ -154,7 +154,11 @@ export async function shareLink(
   ).link
 }
 
-/** The vault address of the vault behind `instance`, named `name`, as the older import reads it. */
+/**
+ * The vault address of the vault behind `instance`, named `name`, as the older import reads it.
+ * A new vault seeds its own contact with a generated given and family name (spec 125); the family
+ * name is cleared so that `name` is the whole name.
+ */
 export async function ownCardText(
   instance: Pick<FlowInstance, 'invoke'>,
   name: string,
@@ -162,7 +166,10 @@ export async function ownCardText(
   unwrap(
     'contacts_update',
     await instance.invoke('contacts_update', {
-      args: { id: SELF_CONTACT_ID, patch: { givenName: name } },
+      args: {
+        id: SELF_CONTACT_ID,
+        patch: { givenName: name, familyName: null },
+      },
     }),
   )
   return cardTextOf(await shareLink(instance, SELF_CONTACT_ID))

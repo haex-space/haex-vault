@@ -1,6 +1,7 @@
 //! The endpoint's relay set and home relay, and its reaction to address and network changes.
 
 use super::SyncNode;
+use crate::locks::lock_or_recover;
 use iroh::{EndpointAddr, RelayConfig, RelayMode, RelayUrl};
 use std::sync::Arc;
 
@@ -14,11 +15,7 @@ impl SyncNode {
     pub async fn apply_relays(&self, mode: &RelayMode) {
         let want = mode.relay_map().urls::<Vec<RelayUrl>>();
         let have = {
-            let applied = self
-                .inner
-                .applied_relays
-                .lock()
-                .unwrap_or_else(|e| e.into_inner());
+            let applied = lock_or_recover(&self.inner.applied_relays);
             applied.clone()
         };
         let (to_insert, to_remove) = crate::sync::servers::diff_relays(&have, &want);
@@ -32,31 +29,19 @@ impl SyncNode {
                 .await;
         }
         if !to_insert.is_empty() || !to_remove.is_empty() {
-            let mut applied = self
-                .inner
-                .applied_relays
-                .lock()
-                .unwrap_or_else(|e| e.into_inner());
+            let mut applied = lock_or_recover(&self.inner.applied_relays);
             *applied = want;
         }
     }
 
     /// How many iroh-Relays this endpoint uses now (for the diagnostic log of a link, spec 106).
     pub fn relay_count(&self) -> usize {
-        self.inner
-            .applied_relays
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .len()
+        lock_or_recover(&self.inner.applied_relays).len()
     }
 
     /// Sets the relays every sync dial names besides what its address says (spec 105).
     pub fn set_dial_relays(&self, relays: Vec<RelayUrl>) {
-        *self
-            .inner
-            .dial_relays
-            .lock()
-            .unwrap_or_else(|e| e.into_inner()) = relays;
+        *lock_or_recover(&self.inner.dial_relays) = relays;
     }
 
     /// The relay this endpoint is connected to as its home relay, if any (spec 105, research R4).

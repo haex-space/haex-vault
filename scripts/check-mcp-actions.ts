@@ -1,13 +1,6 @@
-// `pnpm check:mcp-actions` (spec 021-mcp-server): what the frontend pushes for external agents
-// and the catalog rules the MCP server relies on. Rust refuses a whole push when one definition is
-// invalid, so the full list has to pass the same checks the built-in agent's share passes; the
-// guardrails of the MCP access must never reach any agent (FR-016).
-//
-// Maintainability exception (spaex 500-LoC rule): 25 tests of what the frontend pushes to the MCP
-// server and of the rights rows of an agent profile (specs 021, 065, 083). The rows were added here
-// because they produce the scopes the push carries. Split plan: move the rights-row tests (from
-// `every scope of "HaexVault bedienen" is in exactly one row` on, with `passwordRow`, `browserRow`
-// and `profileTakes`) to `check-mcp-rights-rows.ts`, added to `check:mcp-actions`.
+// `pnpm check:mcp-actions` validates the MCP catalog (FR-016); Maintainability exception (spaex 500-LoC rule): shared boundary.
+// Split plan: move rights-row tests from `every scope of "HaexVault bedienen" is in exactly one row`
+// to `check-mcp-rights-rows.ts`, which `check:mcp-actions` runs.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
@@ -153,14 +146,19 @@ test('changing a scope keeps the browser rights, and an off group is left out (s
     requests: {},
     sites: {
       'https://shop.example.de': {
-        level: 'operate' as const,
-        fillRemembered: false,
+        level: 'read' as const,
+        fillRemembered: true,
       },
     },
   }
   assert.deepEqual(rightsOf(draft({ 'wm.read': 'read' }, { browser })), {
     operate: { 'wm.read': 'read' },
-    browser,
+    browser: {
+      ...browser,
+      sites: {
+        'https://shop.example.de': { level: 'read', fillRemembered: false },
+      },
+    },
   })
   assert.deepEqual(rightsOf(draft({ 'wm.read': 'read' })), {
     operate: { 'wm.read': 'read' },
@@ -294,6 +292,7 @@ test('the profile page can save every rights group through its action (spec 083 
   assert.deepEqual(
     validate(action.input, {
       id: '1f6a2b3c-0d4e-4f5a-8b6c-7d8e9f0a1b2c',
+      expectedRights: rightsOf(draft({})),
       rights,
     }),
     { ok: true },
@@ -302,6 +301,7 @@ test('the profile page can save every rights group through its action (spec 083 
   assert.deepEqual(
     validate(action.input, {
       id: '1f6a2b3c-0d4e-4f5a-8b6c-7d8e9f0a1b2c',
+      expectedRights: rightsOf(draft({})),
       rights: rightsOf(draft({})),
     }),
     { ok: true },
@@ -411,6 +411,7 @@ function profileTakes(rights: BrowserRights | null) {
   assert.ok(action)
   return validate(action.input, {
     id: 'a-profile',
+    expectedRights: { operate: {} },
     rights: { operate: {}, browser: rights },
   })
 }
@@ -663,8 +664,7 @@ test('the registration answers with the chosen agent profile and stays open when
       profileId: STRICT,
     },
   ])
-  // The profile is deleted while the dialog is open: the answer is refused, the choices are
-  // reloaded, "Standard" is selected again and nothing was answered.
+  // A deleted profile is refused; Standard is selected without answering.
   gone = true
   await dialog.answerAsync(true)
   assert.equal(answers.length, 1, 'the question stays open')

@@ -158,6 +158,29 @@ The pull-request table of `tasks.md` is the order that counts; this list is the 
 Open for step 3 or 4 of the design, not this spec: the production seal (gift wrap, then the ratchet), whose persistence has to
 move behind a trait before a phone shows real agents (research R4, S6).
 
+## Amendment 2026-12-22: answer at the machine, outdated instructions
+
+Spec FR-012a and FR-012b, clarified 2026-12-23. No new table, no new dependency, no schema change beyond values: the
+`input` event and `by: "machine"` live in the existing `events` and `requests` columns.
+
+- **Lines.** `agent.rs` parses two more host lines, `answered` and `input` (contracts/seams.md). `AgentError` gains
+  `AlreadyAnswered`.
+- **Answer at the machine.** `requests.rs` takes an `answered` line: an open request is answered by the machine; a request answered by a controller whose `answer` is not delivered yet (waiting in `control_queue.rs`, or its call running) gets a second `answered` by the machine in one transaction, a waiting command is cancelled in it (log `cancelled`) and the request is not closed; anything else is a `raw` step. The worker of
+  `control_queue.rs` treats `AlreadyAnswered` from `AgentControl::answer` as `cancelled` and keeps the session running.
+- **Input events.** `handlers_write.rs` appends `input` (`instruction` with its text, `interrupt` without) in the
+  transaction that accepts the command; the session driver appends `input` by the machine for an `input` line. The text is
+  shortened as a step's (FR-017), with an output of kind `input` when it was cut.
+- **Outdated.** `commands.rs` reads `basis` from an `instruction` (missing: `malformed`); `handlers_write.rs` refuses
+  `rangeBeyondLatest` above the latest event and `outdated` when an `input` or `answered` event above `basis` names
+  another `by` (`json_extract` on `events.body`, one query in the accepting transaction). `Reason` gains `Outdated`.
+- **Controller.** `controller/view.rs` offers the `basis` of the last applied event and takes the last `answered` of a
+  request.
+- **Fake agent.** The script gains `answered_at_machine(request)` and `typed_at_machine(text)`, and the fake control can be
+  told to answer `AlreadyAnswered`, so every rule is tested without a CLI.
+
+Order: one pull request (H, tasks.md), tests first. It must land before the spec of step 2, whose adapters emit the two
+lines.
+
 ## Complexity Tracking
 
 No constitution violation to justify.

@@ -7,7 +7,7 @@
 //! the MCP access an external agent and its own mode.
 
 use std::collections::{HashMap, HashSet};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use futures::future::BoxFuture;
@@ -16,6 +16,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::permission::PermissionMode;
 use crate::caller::Caller;
+use crate::locks::lock_or_recover;
 
 use super::action_tool::{error_content, AgentActionDef, ACTION_SOURCE};
 use super::{RiskClass, Tool, ToolImage, ToolResult};
@@ -142,6 +143,12 @@ pub trait NativeExecutor: Send + Sync {
         &[]
     }
 
+    /// The action ids whose every call needs the user's approval; Plan mode still blocks their
+    /// non-safe effects through the global permission policy.
+    fn always_asking_action_ids(&self) -> &'static [&'static str] {
+        &[]
+    }
+
     /// Whether it runs calls of external agents (spec 021) as themselves; an executor that serves
     /// only the built-in agent is never offered to them.
     fn serves_external_agents(&self) -> bool {
@@ -167,16 +174,12 @@ pub struct NativeExecutors {
 impl NativeExecutors {
     /// Where calls of the built-in agent read the chat's approval mode; set in `setup()`.
     pub fn set_mode_source(&self, source: ModeSource) {
-        *self.mode.lock().unwrap_or_else(PoisonError::into_inner) = Some(source);
+        *lock_or_recover(&self.mode) = Some(source);
     }
 
     /// The chat's approval mode now; Manuell, the safest, when no source is set.
     pub async fn builtin_mode(&self) -> PermissionMode {
-        let source = self
-            .mode
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone();
+        let source = lock_or_recover(&self.mode).clone();
         match source {
             Some(source) => source().await,
             None => PermissionMode::Manual,
@@ -185,25 +188,19 @@ impl NativeExecutors {
 
     /// Adds `executor` under each of its ids; a later one wins an id.
     pub fn add(&self, executor: Arc<dyn NativeExecutor>) {
-        let mut by_id = self.by_id.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut by_id = lock_or_recover(&self.by_id);
         for id in executor.action_ids() {
             by_id.insert(id, executor.clone());
         }
     }
 
     pub fn get(&self, action_id: &str) -> Option<Arc<dyn NativeExecutor>> {
-        self.by_id
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .get(action_id)
-            .cloned()
+        lock_or_recover(&self.by_id).get(action_id).cloned()
     }
 
     /// The ids whose executor runs calls of external agents.
     pub fn external_ids(&self) -> HashSet<&'static str> {
-        self.by_id
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.by_id)
             .iter()
             .filter(|(_, executor)| executor.serves_external_agents())
             .map(|(id, _)| *id)
@@ -212,12 +209,7 @@ impl NativeExecutors {
 
     /// Every id with an executor.
     pub fn ids(&self) -> Vec<&'static str> {
-        self.by_id
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .keys()
-            .copied()
-            .collect()
+        lock_or_recover(&self.by_id).keys().copied().collect()
     }
 }
 
@@ -265,6 +257,16 @@ impl Tool for NativeActionTool {
 
     fn action_definition(&self) -> Option<&AgentActionDef> {
         Some(&self.def)
+    }
+
+    fn always_ask(&self) -> bool {
+        self.executor
+            .always_asking_action_ids()
+            .contains(&self.def.action_id.as_str())
+    }
+
+    fn plan_blocks_when_always_asking(&self) -> bool {
+        self.always_ask()
     }
 
     fn confirms_itself(&self) -> bool {

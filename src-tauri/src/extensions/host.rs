@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
 use uuid::Uuid;
 
@@ -13,6 +13,7 @@ use super::bridge::frames::FrameRegistry;
 use super::notifications::{NotificationSpec, NotificationState, Respond, ShownNotification};
 use super::permissions::prompts::PermissionState;
 use super::registry::start::Started;
+use crate::locks::lock_or_recover;
 use crate::model_jobs::delegate::ToolsOfOpenVault;
 use crate::model_jobs::local_slot::LocalSlot;
 use crate::model_jobs::model_source::{ModelSource, Providers};
@@ -169,7 +170,7 @@ pub struct SqlSlot {
 
 impl Drop for SqlSlot {
     fn drop(&mut self) {
-        let mut running = self.running.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut running = lock_or_recover(&self.running);
         if let Some(count) = running.get_mut(&self.extension_id) {
             *count = count.saturating_sub(1);
         }
@@ -306,7 +307,7 @@ impl ExtensionHost {
     }
 
     fn started_map(&self) -> MutexGuard<'_, HashMap<Uuid, Arc<Started>>> {
-        self.started.lock().unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.started)
     }
 
     pub fn remember_started(&self, started: Started) -> Arc<Started> {
@@ -322,27 +323,17 @@ impl ExtensionHost {
 
     /// Records that `extension_id` now runs `bundle_id`; returns the bundle it ran before.
     pub fn note_effective(&self, extension_id: Uuid, bundle_id: Uuid) -> Option<Uuid> {
-        self.effective
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert(extension_id, bundle_id)
+        lock_or_recover(&self.effective).insert(extension_id, bundle_id)
     }
 
     /// The bundle this process currently follows for the extension, if it has started one.
     pub fn effective_bundle_id(&self, extension_id: Uuid) -> Option<Uuid> {
-        self.effective
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .get(&extension_id)
-            .copied()
+        lock_or_recover(&self.effective).get(&extension_id).copied()
     }
 
     /// Forgets the bundle of a removed extension: its next start is not an update.
     pub fn forget_effective(&self, extension_id: Uuid) {
-        self.effective
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .remove(&extension_id);
+        lock_or_recover(&self.effective).remove(&extension_id);
     }
 
     /// Whether haex-vault's next document may frame development servers (`dev_csp`).
@@ -364,10 +355,7 @@ impl ExtensionHost {
     }
 
     pub fn context(&self) -> HostContext {
-        self.context
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+        lock_or_recover(&self.context).clone()
     }
 
     /// Takes over the color scheme, language and colour token map haex-vault's window reports (a
@@ -389,14 +377,14 @@ impl ExtensionHost {
             locale: locale.to_owned(),
             tokens: sanitize_tokens(tokens),
         };
-        let mut current = self.context.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut current = lock_or_recover(&self.context);
         let changed = *current != next;
         *current = next;
         changed
     }
 
     fn dialogs(&self) -> MutexGuard<'_, HashMap<String, (String, Sender<bool>)>> {
-        self.dialogs.lock().unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.dialogs)
     }
 
     /// Registers a dialog of `frame`; `false` while that frame already has one open.
@@ -440,10 +428,7 @@ impl ExtensionHost {
     /// A place for one more SQL call of `extension_id`, or `None` while `max` are running. Other
     /// extensions are not affected.
     pub fn enter_sql(&self, extension_id: Uuid, max: u64) -> Option<SqlSlot> {
-        let mut running = self
-            .running_sql
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
+        let mut running = lock_or_recover(&self.running_sql);
         let count = running.entry(extension_id).or_insert(0);
         if *count >= max {
             return None;

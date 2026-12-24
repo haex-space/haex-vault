@@ -41,6 +41,7 @@ pub mod link_camera;
 pub mod llm;
 pub mod local_data;
 pub mod local_time;
+pub mod locks;
 pub mod marketplace;
 pub mod mcp_server;
 pub mod message_history;
@@ -112,6 +113,7 @@ use chat::peer::commands::settings::{
     chat_blossom_check, chat_blossom_key, chat_blossom_key_candidates, chat_blossom_key_choose,
     chat_blossom_key_create, chat_blossom_key_remove, chat_blossom_server,
 };
+use chat::peer::commands::shares::{chat_peer_share_files, chat_share_resolve};
 use chat::search::chat_search;
 use chat::session::ChatState;
 use chat::thread_commands::{

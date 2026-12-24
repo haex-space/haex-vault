@@ -645,6 +645,15 @@
       "keyMissing": "Der Upload-Schlüssel fehlt im Passwort-Manager. Entferne ihn in den Chat-Einstellungen und lege einen neuen an.",
       "keySyncing": "Der Upload-Schlüssel ist noch nicht auf diesem Gerät angekommen. Versuche es gleich noch einmal."
     },
+    "share": {
+      "message": "Dateifreigabe: {files}",
+      "needsUpdate": "Zum Öffnen wird eine neuere Version von HaexVault gebraucht.",
+      "directOnly": "Dateien lassen sich nur in Unterhaltungen mit einem Kontakt freigeben.",
+      "noCard": "Für diesen Kontakt ist keine bestätigte Vault-Adresse gespeichert. Ohne sie lässt sich keine Datei für ihn freigeben.",
+      "tooMany": "Höchstens 10 Dateien auf einmal.",
+      "notAFile": "Hier lassen sich nur Dateien freigeben, keine Ordner.",
+      "ownData": "Die eigenen Daten von HaexVault lassen sich nicht freigeben."
+    },
     "error": {
       "tooLong": "Der Text ist zu lang (höchstens 1.000.000 Zeichen).",
       "tooLarge": "Die Nachricht ist zu groß.",
@@ -912,7 +921,7 @@
         },
         "brain": {
           "name": "Wissensbasis",
-          "purpose": "Wo die Wissensbasis ihre archivierten Dateien auf diesem Gerät ablegt, und der Suchindex ihrer Aussagen.",
+          "purpose": "Wo die Wissensbasis ihre archivierten Dateien auf diesem Gerät ablegt, und die Suchindizes ihrer Aussagen und Seiten.",
           "reason": "Noch nicht geklärt, welchen Verlust das bedeutet; bis dahin geschützt."
         },
         "storage-tests": {
@@ -2855,6 +2864,7 @@
     "vaultAlreadyOpenElsewhere": "Diese Vault ist in einer anderen HaexVault-Instanz geöffnet.",
     "vaultAlreadyActive": "In diesem Fenster ist bereits eine Vault geöffnet.",
     "vaultClosed": "Die Vault wurde geschlossen.",
+    "lockPoisoned": "Interner Fehler – bitte die App neu starten.",
     "publishedTestVault": "Diese veröffentlichte Test-Vault kann nicht synchronisieren, Geräte verknüpfen oder teilen.",
     "transactionTooLarge": "Die Änderung ist zu groß zum Speichern. Große Dateien gehören nicht in die Vault-Datenbank.",
     "unreadable": "Die gewählte Datei lässt sich nicht lesen.",
@@ -3043,6 +3053,7 @@
       },
       "peer": {
         "send": "Nachricht an Kontakt senden",
+        "shareFiles": "Dateien im Chat freigeben",
         "resend": "Nachricht erneut senden"
       },
       "request": {
@@ -3222,7 +3233,12 @@
         "read": "Gedächtnis lesen",
         "write": "Gedächtnis schreiben"
       },
-      "browser": "Webseiten im Agenten-Browser lesen und bedienen"
+      "browser": "Webseiten im Agenten-Browser lesen und bedienen",
+      "knowledge": {
+        "read": "Wissensbasis lesen",
+        "propose": "Wissen vorschlagen",
+        "user": "Entscheidungen zur Wissensbasis (fragt jedes Mal)"
+      }
     },
     "passwords": {
       "items": {
@@ -3306,6 +3322,17 @@
     },
     "assistant": {
       "toggle": "Sprachassistent ein- oder ausschalten"
+    },
+    "brain": {
+      "ask": "Die Wissensbasis fragen",
+      "search": "Die Wissensbasis durchsuchen",
+      "whereFrom": "Woher eine Aussage stammt",
+      "verify": "Ein Zitat an seiner Quelle prüfen",
+      "propose": "Wissen für die Wissensbasis vorschlagen",
+      "proposals": "Vorschläge an die Wissensbasis auflisten",
+      "addPage": "Eine Seite in der Wissensbasis anlegen",
+      "rateSource": "Eine Quelle bewerten",
+      "keepFullCopy": "Eine vollständige Kopie einer Quelle behalten"
     }
   },
   "passwords": {
@@ -4398,7 +4425,11 @@
       "pause": "Pausieren",
       "resume": "Fortsetzen",
       "paused": "Pausiert",
-      "cancel": "Abbrechen"
+      "cancel": "Abbrechen",
+      "waiting": "Wartet auf {device}",
+      "waitingUnnamed": "Wartet auf das andere Gerät",
+      "restarted": "Von vorn begonnen",
+      "sourceChanged": "Die Datei wurde auf dem anderen Gerät geändert, während sie kopiert wurde. Starte erneut, um die neue Fassung zu holen."
     },
     "view": {
       "label": "Ansicht",
@@ -5529,6 +5560,18 @@
         "models": {
           "title": "Modelle",
           "description": "Installierte Modelle ansehen, laden und löschen"
+        },
+        "knowledgeRead": {
+          "title": "Wissensbasis lesen und prüfen",
+          "description": "Wissensbasis fragen, durchsuchen, Quellen anzeigen und Zitate prüfen"
+        },
+        "knowledgePropose": {
+          "title": "Wissen vorschlagen",
+          "description": "Aussagen mit Quellen vorschlagen und Vorschläge ansehen"
+        },
+        "knowledgeUser": {
+          "title": "Wissensbasis verwalten",
+          "description": "Seiten anlegen, Quellen bewerten und Vollkopien behalten; jeder Aufruf wird einzeln bestätigt"
         }
       }
     },
@@ -6062,6 +6105,7 @@
       "name_empty": "Das Agentenprofil braucht einen Namen.",
       "standard_fixed": "„Standard“ lässt sich weder umbenennen noch löschen.",
       "profile_missing": "Dieses Agentenprofil gibt es nicht mehr.",
+      "profile_rights_changed": "Die Profilrechte wurden zwischenzeitlich geändert. Bitte prüfe die aktuellen Rechte.",
       "subject_unknown": "Diesen Agenten kenne ich nicht."
     },
     "provider": {

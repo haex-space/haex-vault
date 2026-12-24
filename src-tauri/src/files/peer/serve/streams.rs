@@ -9,6 +9,7 @@ use std::sync::Mutex;
 use tokio_util::sync::CancellationToken;
 
 use crate::files::share::FileShareLevel;
+use crate::locks::lock_or_recover;
 
 /// What a contact's request was allowed as.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -35,7 +36,7 @@ impl Default for Streams {
 
 impl Streams {
     fn map(&self) -> std::sync::MutexGuard<'_, HashMap<StreamKey, CancellationToken>> {
-        self.map.lock().unwrap_or_else(|error| error.into_inner())
+        lock_or_recover(&self.map)
     }
 
     /// The token requests allowed as `key` run under.
@@ -45,19 +46,13 @@ impl Streams {
 
     /// The token for requests from another own device.
     pub fn own_device_token(&self) -> CancellationToken {
-        self.own_device
-            .lock()
-            .unwrap_or_else(|error| error.into_inner())
-            .clone()
+        lock_or_recover(&self.own_device).clone()
     }
 
     /// Ends every own-device request; later ones get a new token.
     pub fn cancel_own_device(&self) {
         let token = {
-            let mut token = self
-                .own_device
-                .lock()
-                .unwrap_or_else(|error| error.into_inner());
+            let mut token = lock_or_recover(&self.own_device);
             std::mem::replace(&mut *token, CancellationToken::new())
         };
         token.cancel();

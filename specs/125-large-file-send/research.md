@@ -34,7 +34,7 @@ downloaded from a Blossom-Server.
 ## R3. Sharing and sending are one transaction
 
 **Decision**: a command `chat_peer_share_files` resolves the paths first, then grants and queues the message in one
-write. Granting is a new additive function in `files/share/manage.rs`, taken out of `save_from`, which calls it as well.
+write. Granting is a new additive function in `files/share/grant.rs` beside `save_from`.
 
 **Why**: `save_from` replaces all access rights of a share. A window that reads them, adds one and saves could drop a
 right given on another device in between, and could lower a level (FR-003). One transaction also gives FR-004: no
@@ -55,9 +55,9 @@ then, and `files/picked.rs` rules out deriving a path from it.
 ## R5. Using a card asks the contact's devices and tells three answers apart
 
 **Decision**: `chat_share_resolve` takes the card's id, finds the sender's contact, runs the query of
-`files/peer/contacts.rs` and answers `ready` (storage id and path), `unreachable`, `notShared` or `noContact`. The query
-notes per device whether it answered, refused or was not reached, instead of dropping the reason. The card names its
-serving device, so an answer of another device of the same contact does not count as "not shared".
+`files/peer/contacts.rs` for the one device the card names, and answers `ready` (storage id and path), `unreachable`, `notShared` or `noContact`. The query
+notes whether the device answered, refused or was not reached, instead of dropping the reason. The contact's other
+devices are not asked, so none of them delays the answer or counts as "not shared".
 
 **Why**: the query already writes the received share, which transfers and viewer need. A device that serves this vault
 nothing closes in the handshake, and `dial_error` maps that to `MissingRight`, not to `Network`. So "no longer shared"
@@ -66,8 +66,11 @@ and "not reachable" can be told apart, without the serving device saying more th
 **Limit**: the refusal carries no reason (spec 056 FR-009), and a connection that breaks during the handshake looks the
 same. The command therefore dials a refusing device a second time before it answers `notShared`.
 
-**Path**: the card points to one file share whose root is that file. Resolve that root directly; listing the parent's
-entries can exceed the existing per-request limit even though the share itself is valid.
+**Path**: the file's name on the disk may differ from the share's name, so the command lists the share's root. For a
+share of a single file the serving device answers that from the file itself. Reading the folder around it, as before,
+failed for a folder with more entries than a listing takes.
+
+**A file that is gone** at the sender counts as `notShared`: the device answers, but there is nothing to open.
 
 ## R6. A copy waits inside the reader
 
@@ -75,8 +78,8 @@ entries can exceed the existing per-request limit even though the share itself i
 ordinary local folder. It counts the bytes it handed out. When the stream breaks, it waits, asks for a strong source
 version mark again, compares it with the one from the start, and requests the remaining range using a version-bound
 read that the serving device checks before opening the same source handle. If the source cannot provide a reliable
-mark or version-bound read, the partial data is removed and the transfer asks to restart from zero. The new read
-operation is capability-gated; an older serving app gets the existing non-resuming read path after a restart. Remote
+mark or version-bound read, the partial data is dropped, the transfer starts again from zero and says so (FR-013).
+The new read operation is capability-gated; an older serving app gets the existing non-resuming read path after a restart. Remote
 storage and encrypted-folder targets keep their existing transfer behavior; the new waiting state is not used while a
 provider upload session is idle.
 
@@ -86,12 +89,18 @@ range; otherwise a file changed between those requests could produce a copy with
 
 **When it waits, when it stops**:
 
-| Answer                                                             | What happens                                    |
-| ------------------------------------------------------------------ | ----------------------------------------------- |
-| `Network`, `TimedOut`                                              | Waits and tries again                           |
-| `MissingRight`                                                     | Tries once more after the next wait, then fails |
-| `NotFound`                                                         | Fails                                           |
-| Head differs, no strong mark, or version-bound read is unsupported | Drops the partial data and asks to restart      |
+| Answer                                               | What happens                                    |
+| ---------------------------------------------------- | ----------------------------------------------- |
+| `Network`, `TimedOut`                                | Waits and tries again                           |
+| `MissingRight`                                       | Tries once more after the next wait, then fails |
+| `Protocol` (the device cannot read its source)       | Waits; fails after 20 tries without a byte      |
+| `NotFound`                                           | Fails                                           |
+| `Conflict` (the source changed)                      | Drops the partial data and fails                |
+| No strong mark, or version-bound read is unsupported | Drops the partial data and starts from zero     |
+
+A device that answers but cannot read its source (its cloud storage is away, or refuses the credentials) is not a
+device out of reach. That may pass, but it need not, so the wait has an end. An older serving app does not have the
+bound read; there the two still look alike.
 
 The second try for `MissingRight` is there because a connection that breaks during the handshake looks like a refusal.
 
@@ -111,11 +120,22 @@ longer `RETRIES` (cover the start of a call only, not a stream that breaks).
 the requested range to that mark. A local file uses its size, nanosecond modification time and inode and is read from
 the handle that was checked. A remote storage's ETag is accepted only if that provider documents it as a strong content
 version and can apply it as a conditional read. SFTP's size and second-resolution modification time are not enough.
-When a provider cannot give that guarantee, the app discards the partial data and tells the user to restart from zero.
+When a provider cannot give that guarantee, the app discards the partial data, starts again from zero and says so.
+
+A file system may round times (FAT to two seconds), so a write shortly after the last one can keep the same time. The
+mark of a local file therefore counts only once its last change is at least three seconds old; a younger file is served
+without a mark, and so is one dated before 1970. A bound read of a local file looks at the mark again before it gives
+its last bytes, so a file changed in place while it is read fails instead of ending as a mix. The first read already
+returns the mark (`ReadVersion` without `expected`), so a folder of many small
+files costs no extra round trip.
 
 **Why**: an authenticated and encrypted connection does not prevent the source file from changing between range reads.
 The expected mark is checked by the serving side as it opens the range; comparing only two separate `Stat` requests
 leaves a race.
+
+**The name at the target**: a copy may wait for hours, so a name that was free when it began can be taken at the end.
+The finished part file takes the name only if it is still free; otherwise the transfer asks as for any taken name.
+Without hard links (FAT, the shared storage of Android) the check comes just before the rename.
 
 **Compatibility**: clients use the version-bound read only when the serving device advertises it. If it does not, the
 copy can still use the existing read operation from byte zero, but it cannot resume a partial copy safely.

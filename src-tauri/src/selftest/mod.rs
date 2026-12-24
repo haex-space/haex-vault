@@ -10,6 +10,9 @@ pub mod cleanup;
 pub mod commands;
 pub mod declaration;
 pub mod eligibility;
+pub mod extension_backend;
+pub mod extension_buffers;
+pub mod extension_discovery;
 pub mod extension_suite;
 pub mod guard;
 pub mod host;
@@ -20,6 +23,7 @@ pub mod run_commands;
 pub mod run_log;
 pub mod run_ops;
 pub mod runner;
+pub mod runner_extensions;
 pub mod store;
 pub mod suite;
 pub mod suites;
@@ -50,6 +54,15 @@ mod declaration_tests;
 #[path = "eligibility_tests.rs"]
 mod eligibility_tests;
 #[cfg(test)]
+#[path = "extension_backend_tests.rs"]
+mod extension_backend_tests;
+#[cfg(test)]
+#[path = "extension_buffers_tests.rs"]
+mod extension_buffers_tests;
+#[cfg(test)]
+#[path = "extension_discovery_tests.rs"]
+mod extension_discovery_tests;
+#[cfg(test)]
 #[path = "extension_suite_tests.rs"]
 mod extension_suite_tests;
 
@@ -75,8 +88,14 @@ mod report_content_tests;
 #[path = "report_tests.rs"]
 mod report_tests;
 #[cfg(test)]
+#[path = "run_ops_selection_tests.rs"]
+mod run_ops_selection_tests;
+#[cfg(test)]
 #[path = "run_ops_tests.rs"]
 mod run_ops_tests;
+#[cfg(test)]
+#[path = "runner_extension_tests.rs"]
+mod runner_extension_tests;
 #[cfg(test)]
 #[path = "runner_sync_proof_tests.rs"]
 mod runner_sync_proof_tests;

@@ -14,6 +14,8 @@ use crate::files::share::store::FileShareRow;
 use crate::files::share::{FileShareItemKind, FileShareLevel, FileShareSourceState};
 use crate::files::storage_source::StorageFiles;
 use crate::files::{FilesErrorCode, SourceRef};
+use crate::remote_storage::test_support::Op;
+use crate::remote_storage::StorageError;
 use crate::sync::test_support::Member;
 
 /// The storage of `scene` as the serving device opens it.
@@ -270,4 +272,48 @@ async fn a_large_file_goes_into_an_encrypted_folder_in_parts_and_back_window_by_
         .await
         .expect("read");
     assert_eq!(tail, body[8 * 1024 * 1024 - 3..8 * 1024 * 1024 + 7]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn only_a_file_of_an_encrypted_folder_is_read_bound_to_its_version() {
+    let scene = Arc::new(filled(&tree(&[("b.txt", "geheim")])).await);
+    scene.fake.insert(BUCKET, "Offen/a.txt", b"im Speicher");
+    let read = |files: Arc<StorageFiles>, key: &'static str, expected: Option<String>| async move {
+        files
+            .store()
+            .read_version(
+                files.access(),
+                key,
+                2,
+                u64::MAX,
+                expected.as_deref(),
+                super::soon(),
+            )
+            .await
+            .map(|read| (read.size, read.len, read.etag))
+    };
+    let folder = FileShareItemKind::Folder;
+    let (_anna, files) = shared(&scene, "/Unterlagen", folder, FileShareLevel::Read).await;
+    let files = Arc::new(files);
+    let (size, len, mark) = read(files.clone(), "b.txt", None).await.expect("read");
+    assert_eq!((size, len), (6, 4));
+    assert!(mark.is_some());
+    read(files.clone(), "b.txt", mark).await.expect("the same");
+    let other = read(files, "b.txt", Some("anders".to_owned())).await;
+    assert_eq!(other, Err(StorageError::Conflict));
+
+    // A provider is not asked for a bound read, so there is no mark to go on from.
+    let (_anna, files) = shared(&scene, "/Offen", folder, FileShareLevel::Read).await;
+    let files = Arc::new(files);
+    let (_, _, mark) = read(files.clone(), "a.txt", None).await.expect("read");
+    assert_eq!(mark, None);
+    let bound = read(files.clone(), "a.txt", Some("x".to_owned())).await;
+    assert_eq!(bound, Err(StorageError::Unsupported));
+
+    // The device answers, but its provider does not: that is not a device out of reach.
+    for op in [Op::Head, Op::GetRange] {
+        scene.fake.fail_once(op, StorageError::Network);
+    }
+    let gone = read(files, "a.txt", None).await;
+    assert_eq!(gone, Err(StorageError::Protocol));
 }

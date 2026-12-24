@@ -5,7 +5,7 @@
 //! every open question, and a late answer to a question that is over is harmless.
 
 use std::collections::{HashMap, HashSet};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::Mutex;
 
 use serde::Deserialize;
 use tauri::{AppHandle, Emitter, Manager};
@@ -15,6 +15,7 @@ use uuid::Uuid;
 use super::events::{ChoiceResolvedEvent, EVENT_CHOICE_RESOLVED};
 use super::session::ChatState;
 use crate::error::{HaexError, Result};
+use crate::locks::lock_or_recover;
 
 /// What the user answered.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -37,24 +38,20 @@ pub struct PendingChoices {
     over: Mutex<HashSet<Uuid>>,
 }
 
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
 impl PendingChoices {
     /// Opens a question; the round waits on the receiver.
     pub fn open(&self) -> (Uuid, oneshot::Receiver<ChoiceAnswer>) {
         let id = Uuid::new_v4();
         let (sender, receiver) = oneshot::channel();
-        lock(&self.pending).insert(id, sender);
+        lock_or_recover(&self.pending).insert(id, sender);
         (id, receiver)
     }
 
     /// Delivers the user's answer and returns whether the round still waited for it. An unknown id
     /// is an input error; one that was answered already or whose turn was cancelled is not.
     pub fn resolve(&self, id: Uuid, answer: ChoiceAnswer) -> Result<bool> {
-        let mut pending = lock(&self.pending);
-        let mut over = lock(&self.over);
+        let mut pending = lock_or_recover(&self.pending);
+        let mut over = lock_or_recover(&self.over);
         let Some(sender) = pending.remove(&id) else {
             if over.contains(&id) {
                 return Ok(false);
@@ -70,23 +67,23 @@ impl PendingChoices {
 
     /// Gives up one question the round stopped waiting for.
     pub fn cancel(&self, id: Uuid) {
-        let mut pending = lock(&self.pending);
+        let mut pending = lock_or_recover(&self.pending);
         pending.remove(&id);
-        lock(&self.over).insert(id);
+        lock_or_recover(&self.over).insert(id);
     }
 
     /// Drops every open question (`abort_turn`); the waiting round sees its receiver fail.
     pub fn cancel_all(&self) {
-        let mut pending = lock(&self.pending);
-        lock(&self.over).extend(pending.keys().copied());
+        let mut pending = lock_or_recover(&self.pending);
+        lock_or_recover(&self.over).extend(pending.keys().copied());
         pending.clear();
     }
 
     /// Drops the open questions among `ids` (one turn's, spec 068 R1); the other turns' questions stay
     /// open. An id that is no longer pending is not remembered as cancelled.
     pub fn cancel_ids(&self, ids: &std::collections::HashSet<Uuid>) {
-        let mut pending = lock(&self.pending);
-        let mut over = lock(&self.over);
+        let mut pending = lock_or_recover(&self.pending);
+        let mut over = lock_or_recover(&self.over);
         for id in ids {
             if pending.remove(id).is_some() {
                 over.insert(*id);
@@ -96,8 +93,8 @@ impl PendingChoices {
 
     /// Forgets everything when the vault closes.
     pub fn reset(&self) {
-        lock(&self.pending).clear();
-        lock(&self.over).clear();
+        lock_or_recover(&self.pending).clear();
+        lock_or_recover(&self.over).clear();
     }
 }
 

@@ -13,7 +13,7 @@ use crate::navigation_guard;
 use crate::platform_probe;
 use crate::AppState;
 use crate::{
-    agent_browser, agent_memory, browser_bridge, chat, cli_tools, contacts, deep_link,
+    agent_browser, agent_memory, brain, browser_bridge, chat, cli_tools, contacts, deep_link,
     diagnostic_log, extensions, file_sync, files, hardware, instances, marketplace, mcp_server,
     message_history, notifications, panic_report, passwords, platform, remote_storage,
     shared_files, sync, tls,
@@ -47,6 +47,11 @@ pub(crate) fn setup(app: &mut tauri::App) -> std::result::Result<(), Box<dyn std
     diagnostic_log::level::LogLevel::Standard.apply();
     // Spec 117 (research R7): the one throttled event of new history entries reaches the window.
     message_history::notify::install(app.handle());
+    // ADR 0033: a poisoned lock of vault state ends its call; the window asks for a restart.
+    let app_for_locks = app.handle().clone();
+    crate::locks::on_failure(move || {
+        let _ = app_for_locks.emit(crate::locks::EVENT_FAILED, ());
+    });
     let app_local_data = instances::paths::get_app_local_data(app.handle())?;
     // Spec 084: vaults of the old layout move into their folders first, so the clean-up
     // below and every command see the new one only.
@@ -374,6 +379,12 @@ pub(crate) fn setup(app: &mut tauri::App) -> std::result::Result<(), Box<dyn std
                 agent_memory::executor::TauriMemoryEnv::new(app.handle().clone()),
             ),
         ));
+    // haex-brain T068: the knowledge base for the built-in agent; its user actions ask every call.
+    app.state::<ChatState>()
+        .native_actions
+        .add(std::sync::Arc::new(brain::tools::BrainActions::new(
+            brain::tools::TauriBrainEnv::new(app.handle().clone()),
+        )));
     // Spec 060 US5: the share action for contacts, confirmed in the window every time.
     let contact_share_confirm = contacts::agent_share_confirm::ContactShareConfirm::default();
     app.manage(contact_share_confirm.clone());

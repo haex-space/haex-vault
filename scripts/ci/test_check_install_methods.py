@@ -17,7 +17,10 @@ BUILT = {
     "haexvault-{version}-linux-x86_64.deb",
     "haexvault-{version}-linux-x86_64.rpm",
 }
-WORKFLOW = "matrix: ${{ fromJSON(needs.matrix.outputs.linux) }}"
+WORKFLOW = (
+    "matrix: ${{ fromJSON(needs.matrix.outputs.linux) }}\n"
+    "matrix: ${{ fromJSON(needs.matrix.outputs.repository) }}"
+)
 REPOSITORY = {
     "id": "apt",
     "platform": "linux",
@@ -151,6 +154,11 @@ class InstallMethodsCheckTest(unittest.TestCase):
         self.assertTrue(
             any("install-tests.yml has no linux job" in e for e in errors(methods(), workflow=""))
         )
+
+    def test_a_repository_method_without_a_job_is_named_per_part(self):
+        found = errors(methods(), workflow=WORKFLOW.splitlines()[0])
+        for part in ("candidate", "published"):
+            self.assertTrue(any(f"no repository job for the {part} of: apt on Ubuntu 24.04" in e for e in found))
 
 
 if __name__ == "__main__":

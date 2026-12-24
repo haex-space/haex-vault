@@ -52,7 +52,7 @@ mod takeover;
 pub mod view;
 
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use self::cdp::Connection;
@@ -61,6 +61,7 @@ use self::locate::Os;
 use self::process::BrowserProcess;
 use self::profile::Workdir;
 use self::profile_store::ProfileStore;
+use crate::locks::lock_or_recover;
 use crate::vault_gate::{ChildGuard, VaultGate};
 
 mod lifecycle;
@@ -224,29 +225,17 @@ impl AgentBrowser {
     /// Sets who takes a new target of the browser before it goes on; called once when the browser
     /// tools are built.
     pub fn set_claim(&self, claim: cdp::target::Claim) {
-        *self
-            .shared
-            .claim
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner) = Some(claim);
+        *lock_or_recover(&self.shared.claim) = Some(claim);
     }
 
     /// Sets where the tracker filters of the pages no session holds come from; called once when
     /// the browser tools are built (FR-045, amended 2026-12-03).
     pub fn set_filter_watch(&self, watch: filter_watch::FilterWatch) {
-        *self
-            .shared
-            .filter_watch
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner) = Some(Arc::new(watch));
+        *lock_or_recover(&self.shared.filter_watch) = Some(Arc::new(watch));
     }
 
     fn filter_watch(&self) -> Option<Arc<filter_watch::FilterWatch>> {
-        self.shared
-            .filter_watch
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+        lock_or_recover(&self.shared.filter_watch).clone()
     }
 
     fn claim(&self) -> cdp::target::Claim {
@@ -255,17 +244,9 @@ impl AgentBrowser {
             let Some(shared) = shared.upgrade() else {
                 return false;
             };
-            let claim = shared
-                .claim
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .clone();
+            let claim = lock_or_recover(&shared.claim).clone();
             let taken = claim.is_some_and(|claim| claim(connection, attached));
-            let watch = shared
-                .filter_watch
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .clone();
+            let watch = lock_or_recover(&shared.filter_watch).clone();
             match watch {
                 // A page a session took gets the filter session beside the tab's own; a page
                 // nobody took gets it before it goes on.
@@ -281,19 +262,11 @@ impl AgentBrowser {
 
     /// Why the last saved profile could not be read, if it could not.
     pub fn profile_problem(&self) -> Option<String> {
-        self.shared
-            .profile_problem
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+        lock_or_recover(&self.shared.profile_problem).clone()
     }
 
     fn set_profile_problem(&self, problem: Option<String>) {
-        *self
-            .shared
-            .profile_problem
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner) = problem;
+        *lock_or_recover(&self.shared.profile_problem) = problem;
     }
 }
 

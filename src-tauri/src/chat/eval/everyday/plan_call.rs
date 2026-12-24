@@ -21,6 +21,7 @@ use crate::chat::tools::route::RouteCall;
 use crate::chat::tools::{RiskClass, ToolRegistry};
 use crate::chat::turn::guard::{turn_away, Seen};
 use crate::chat::turn::{callable, decide, denied_answer, unknown_tool_answer};
+use crate::locks::lock_or_recover;
 use crate::mcp_server::grants::MemoryLevel;
 
 use super::consent::{play, CallEnding};
@@ -102,7 +103,7 @@ impl StepCalls<'_> {
         checks: &mut RequestChecks,
     ) -> Back {
         let name = self.names.in_set(&call.name);
-        let lock = || self.registry.lock().unwrap_or_else(|e| e.into_inner());
+        let lock = || lock_or_recover(self.registry);
         let (tool, refusal) = {
             let registry = lock();
             let tool = registry

@@ -3,7 +3,7 @@
 use super::super::cdp::{page, runtime, Event};
 use super::super::error::{BrowserError, Result};
 use super::{Tab, TabError, LOAD_TIMEOUT, SETTLE};
-use std::sync::PoisonError;
+use crate::locks::lock_or_recover;
 use std::time::Duration;
 use tokio::sync::mpsc::UnboundedReceiver;
 
@@ -49,18 +49,12 @@ impl Tab {
     }
 
     pub(super) fn refusal_pending(&self) -> bool {
-        self.refused
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .is_some()
+        lock_or_recover(&self.refused).is_some()
     }
 
     /// Takes the code of the last refused document, if any.
     pub fn take_refusal(&self) -> Option<&'static str> {
-        self.refused
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .take()
+        lock_or_recover(&self.refused).take()
     }
 
     /// Loads `url` and waits until it has loaded. A document the guard refused ends with its code.
