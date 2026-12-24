@@ -921,7 +921,7 @@
         },
         "brain": {
           "name": "Knowledge base",
-          "purpose": "Where the knowledge base keeps its archived files on this device, and the search index of its statements.",
+          "purpose": "Where the knowledge base keeps its archived files on this device, and the search indexes of its statements and pages.",
           "reason": "Not yet confirmed which loss this would cause; protected until then."
         },
         "storage-tests": {
