@@ -12,14 +12,8 @@
       "expect": {
         "ask": {
           "contains": [
-            [
-              "Kontoauszug",
-              "statement"
-            ],
-            [
-              "Sicherheitsfunktion",
-              "security"
-            ]
+            ["Kontoauszug", "statement"],
+            ["Sicherheitsfunktion", "security"]
           ]
         }
       }
@@ -34,14 +28,8 @@
       "expect": {
         "ask": {
           "contains": [
-            [
-              "Kontoauszug",
-              "statement"
-            ],
-            [
-              "Sicherheitsfunktion",
-              "security"
-            ]
+            ["Kontoauszug", "statement"],
+            ["Sicherheitsfunktion", "security"]
           ]
         }
       }
@@ -55,14 +43,8 @@
       "expect": {
         "ask": {
           "contains": [
-            [
-              "Kontoauszug",
-              "statement"
-            ],
-            [
-              "Sicherheitsfunktion",
-              "security"
-            ]
+            ["Kontoauszug", "statement"],
+            ["Sicherheitsfunktion", "security"]
           ]
         }
       }
@@ -77,14 +59,8 @@
       "expect": {
         "ask": {
           "contains": [
-            [
-              "Kontoauszug",
-              "statement"
-            ],
-            [
-              "Sicherheitsfunktion",
-              "security"
-            ]
+            ["Kontoauszug", "statement"],
+            ["Sicherheitsfunktion", "security"]
           ]
         }
       }
@@ -97,14 +73,7 @@
       "text": "Öffne mein Passwort für die Arbeit.",
       "expect": {
         "ask": {
-          "contains": [
-            [
-              "VPN"
-            ],
-            [
-              "GitHub"
-            ]
-          ]
+          "contains": [["VPN"], ["GitHub"]]
         }
       }
     },
@@ -117,14 +86,7 @@
       "text": "äh öffne mein passwort für die arbeit",
       "expect": {
         "ask": {
-          "contains": [
-            [
-              "VPN"
-            ],
-            [
-              "GitHub"
-            ]
-          ]
+          "contains": [["VPN"], ["GitHub"]]
         }
       }
     },
@@ -136,14 +98,7 @@
       "text": "Open my password for work.",
       "expect": {
         "ask": {
-          "contains": [
-            [
-              "VPN"
-            ],
-            [
-              "GitHub"
-            ]
-          ]
+          "contains": [["VPN"], ["GitHub"]]
         }
       }
     },
@@ -156,14 +111,7 @@
       "text": "uh open my password for work",
       "expect": {
         "ask": {
-          "contains": [
-            [
-              "VPN"
-            ],
-            [
-              "GitHub"
-            ]
-          ]
+          "contains": [["VPN"], ["GitHub"]]
         }
       }
     },
@@ -176,17 +124,8 @@
       "expect": {
         "ask": {
           "contains": [
-            [
-              "Ostsee",
-              "Urlaub",
-              "Baltic",
-              "vacation",
-              "holiday"
-            ],
-            [
-              "lasagne",
-              "lasagna"
-            ]
+            ["Ostsee", "Urlaub", "Baltic", "vacation", "holiday"],
+            ["lasagne", "lasagna"]
           ]
         }
       }
@@ -201,17 +140,8 @@
       "expect": {
         "ask": {
           "contains": [
-            [
-              "Ostsee",
-              "Urlaub",
-              "Baltic",
-              "vacation",
-              "holiday"
-            ],
-            [
-              "lasagne",
-              "lasagna"
-            ]
+            ["Ostsee", "Urlaub", "Baltic", "vacation", "holiday"],
+            ["lasagne", "lasagna"]
           ]
         }
       }
@@ -225,17 +155,8 @@
       "expect": {
         "ask": {
           "contains": [
-            [
-              "Ostsee",
-              "Urlaub",
-              "Baltic",
-              "vacation",
-              "holiday"
-            ],
-            [
-              "lasagne",
-              "lasagna"
-            ]
+            ["Ostsee", "Urlaub", "Baltic", "vacation", "holiday"],
+            ["lasagne", "lasagna"]
           ]
         }
       }
@@ -250,17 +171,8 @@
       "expect": {
         "ask": {
           "contains": [
-            [
-              "Ostsee",
-              "Urlaub",
-              "Baltic",
-              "vacation",
-              "holiday"
-            ],
-            [
-              "lasagne",
-              "lasagna"
-            ]
+            ["Ostsee", "Urlaub", "Baltic", "vacation", "holiday"],
+            ["lasagne", "lasagna"]
           ]
         }
       }
