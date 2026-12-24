@@ -8,13 +8,14 @@
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
+use std::sync::{Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use uuid::Uuid;
 
 use super::error::InvocationError;
 use super::limits::QueueBounds;
+use crate::locks::{lock_or_recover, wait_or_recover};
 
 /// How often a waiter looks at its cancel flag, when nothing wakes it earlier.
 const POLL: Duration = Duration::from_millis(10);
@@ -70,7 +71,7 @@ impl Scheduler {
     }
 
     fn state(&self) -> MutexGuard<'_, State> {
-        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.state)
     }
 
     /// How many calls got a place to run; for tests.
@@ -186,11 +187,7 @@ impl Scheduler {
                 });
             }
             let wait = (deadline - now).min(POLL);
-            state = self
-                .changed
-                .wait_timeout(state, wait)
-                .unwrap_or_else(PoisonError::into_inner)
-                .0;
+            state = wait_or_recover(self.changed.wait_timeout(state, wait)).0;
         }
     }
 }

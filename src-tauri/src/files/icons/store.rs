@@ -11,6 +11,7 @@ use haex_crdt::{CrdtTransaction, Result};
 
 use super::pack::{open_pack, pack_hash, Pack};
 use super::{BuiltinSet, IconSetRef, IconSetState, SELECTION_KEY};
+use crate::locks::lock_or_recover;
 use crate::storage::preferences::{self, PrefScope};
 use crate::storage::query::Query;
 
@@ -63,7 +64,7 @@ pub fn open_cached(claimed: &str, bytes: &[u8]) -> Option<Arc<Pack>> {
     if actual != claimed {
         return None;
     }
-    let mut opened = OPENED.lock().unwrap_or_else(|e| e.into_inner());
+    let mut opened = lock_or_recover(&OPENED);
     if let Some(known) = opened.get(&actual) {
         return known.clone();
     }

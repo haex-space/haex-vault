@@ -14,7 +14,7 @@ pub mod sync_copy;
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::mpsc::{self, Sender};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -24,6 +24,7 @@ use ts_rs::TS;
 
 use crate::files::storage_source::StorageFiles;
 use crate::files::{FilesError, FilesErrorCode};
+use crate::locks::lock_or_recover;
 use crate::vault_gate::VaultGate;
 use local::{Job, Outcome, Removal, Totals};
 use pause::Pause;
@@ -155,7 +156,7 @@ pub struct TransferManager {
 
 impl TransferManager {
     fn known(&self) -> MutexGuard<'_, HashMap<String, Known>> {
-        self.known.lock().unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.known)
     }
 
     /// Starts a prepared job on this device; returns its id.

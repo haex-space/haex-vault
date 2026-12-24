@@ -5,7 +5,7 @@
 //! Modelled on `extensions::peers::test_support`.
 
 use std::sync::atomic::{AtomicI64, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use tokio_util::sync::CancellationToken;
@@ -18,6 +18,7 @@ use crate::contacts::card::format::SignedCard;
 use crate::contacts::card::{own_card, received};
 use crate::contacts::model::{ContactInput, Head};
 use crate::contacts::service::{Caller, ContactsService};
+use crate::locks::lock_or_recover;
 use crate::sync::servers::{self, ServerConfig};
 use crate::sync::test_support::Member;
 use crate::vault_gate::VaultDb;
@@ -203,10 +204,7 @@ impl ChatDevice {
             .expect("relays");
         let listening = !relays.is_empty();
         let token = CancellationToken::new();
-        let old = std::mem::replace(
-            &mut *self.token.lock().unwrap_or_else(PoisonError::into_inner),
-            token.clone(),
-        );
+        let old = std::mem::replace(&mut *lock_or_recover(&self.token), token.clone());
         old.cancel();
         let (delivery, incoming, forward) = Delivery::connect(
             self.db.clone(),
@@ -220,7 +218,7 @@ impl ChatDevice {
         if let Some(files) = self.session.files.get() {
             tokio::spawn(Arc::clone(files).run(token.clone()));
         }
-        *self.arrivals.lock().unwrap_or_else(PoisonError::into_inner) = Some(delivery.arrivals());
+        *lock_or_recover(&self.arrivals) = Some(delivery.arrivals());
         tokio::spawn(delivery.run(Arc::clone(&self.session), incoming, forward));
         if listening {
             self.wait_for_record().await;
@@ -316,10 +314,7 @@ impl ChatDevice {
             Arc::new(move || Ok(db.clone())),
         )
         .expect("store");
-        *self
-            .files_dir
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner) = Some(folder);
+        *lock_or_recover(&self.files_dir) = Some(folder);
         let files = Arc::new(super::files::transfers::ChatFiles {
             db: self.db.clone(),
             store,
@@ -338,12 +333,7 @@ impl ChatDevice {
     /// The `arrived` events since the last call, of the delivery [`Self::start`] runs.
     pub(crate) fn arrived(&self) -> Vec<receive::Stored> {
         let mut found = Vec::new();
-        if let Some(arrivals) = self
-            .arrivals
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .as_mut()
-        {
+        if let Some(arrivals) = lock_or_recover(&self.arrivals).as_mut() {
             while let Ok(one) = arrivals.try_recv() {
                 found.push(one);
             }
@@ -369,10 +359,7 @@ impl ChatDevice {
 
     /// Ends this device's delivery (the vault closes); [`Self::start`] opens it again.
     pub(crate) fn stop(&self) {
-        self.token
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .cancel();
+        lock_or_recover(&self.token).cancel();
     }
 
     /// The direct conversation with `other`.

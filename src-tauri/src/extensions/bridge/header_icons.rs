@@ -3,7 +3,7 @@
 //! frame so that a file is read and sent once, however often the header changes.
 
 use std::collections::{BTreeMap, HashSet};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use base64::Engine;
 
@@ -13,6 +13,7 @@ use super::header_validate::ICON_EXTENSIONS;
 use crate::extensions::error::{BridgeError, ExtensionErrorCode};
 use crate::extensions::icon_file::{read, IconError, IconRules};
 use crate::extensions::notifications::MAX_ICON_BYTES;
+use crate::locks::lock_or_recover;
 
 /// What the header of a frame remembers; the lock around it is the per-frame order of `set` calls.
 #[derive(Debug, Default)]
@@ -36,7 +37,7 @@ pub struct HeaderChannel {
 impl HeaderChannel {
     /// Takes the frame's header lock: calls of one frame are handled one after the other.
     pub fn lock(&self) -> MutexGuard<'_, HeaderState> {
-        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.state)
     }
 
     /// Waits for this call's turn: the guard is handed out in the order `turn` was first awaited,

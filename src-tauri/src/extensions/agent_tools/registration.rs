@@ -13,6 +13,7 @@ use super::frame_request::WindowLinks;
 use super::tool::{ExtensionTool, Links, SOURCE};
 use crate::chat::session::ChatState;
 use crate::chat::tools::{Tool, ToolRegistry};
+use crate::locks::lock_or_recover;
 use crate::state::AppState;
 use crate::storage::wm_session_commands::current_device_uuid;
 
@@ -81,7 +82,7 @@ pub fn start_for_active_instance(app: &AppHandle, state: &AppState, chat: &ChatS
                             return;
                         }
                         let tools = {
-                            let mut registry = registry.lock().unwrap_or_else(|e| e.into_inner());
+                            let mut registry = lock_or_recover(&registry);
                             register_extension_tools(&mut registry, defs, &links)
                         };
                         published.replace(tools);

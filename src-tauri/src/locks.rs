@@ -2,7 +2,8 @@
 //!
 //! A lock is poisoned when a thread panicked while holding it. Most locks guard state a later
 //! call can use as it is: [`lock_or_recover`] (and [`read_or_recover`], [`write_or_recover`])
-//! takes the lock anyway and writes one warning per call site and process to the diagnostic log.
+//! takes the lock anyway and writes one warning per call site and process to the diagnostic log;
+//! [`wait_or_recover`] does the same for the guard a `Condvar` wait hands back.
 //! A lock whose half-changed state could corrupt the vault uses [`lock_or_fail`] (and
 //! [`read_or_fail`], [`write_or_fail`]): the call ends with [`LockPoisoned`], which becomes
 //! [`crate::HaexError::LockPoisoned`], and the window shows "Interner Fehler – bitte die App neu
@@ -14,7 +15,7 @@
 use std::collections::HashSet;
 use std::panic::Location;
 use std::sync::{
-    Mutex, MutexGuard, OnceLock, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard,
+    LockResult, Mutex, MutexGuard, OnceLock, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard,
 };
 
 /// The event of a failed [`lock_or_fail`]; the window shows the restart toast.
@@ -57,6 +58,14 @@ pub fn read_or_recover<T: ?Sized>(lock: &RwLock<T>) -> RwLockReadGuard<'_, T> {
 pub fn write_or_recover<T: ?Sized>(lock: &RwLock<T>) -> RwLockWriteGuard<'_, T> {
     let site = Location::caller();
     lock.write().unwrap_or_else(|poison| recover(poison, site))
+}
+
+/// The guard a `Condvar` wait hands back (`wait(..)`, `wait_timeout(..)`, ...); one taken back
+/// from a poisoned mutex is used anyway and logged once for this call site.
+#[track_caller]
+pub fn wait_or_recover<G>(woken: LockResult<G>) -> G {
+    let site = Location::caller();
+    woken.unwrap_or_else(|poison| recover(poison, site))
 }
 
 /// Takes `mutex`, or [`LockPoisoned`] when it is poisoned (a lock of ADR 0033's list).

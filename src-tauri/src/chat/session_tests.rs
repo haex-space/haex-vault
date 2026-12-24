@@ -1,3 +1,4 @@
+use std::cell::Cell;
 use std::sync::Arc;
 
 use async_trait::async_trait;
@@ -64,6 +65,30 @@ fn vault_generation_invalidates_old_status_updates() {
             ..
         } if vault_generation == new_generation && load_id == current_load
     ));
+}
+
+#[test]
+fn close_invalidates_a_model_load_before_its_session_publication() {
+    let chat = ChatState::new();
+    let (generation, load_id) = chat.begin_model_load();
+    let published = Cell::new(false);
+
+    chat.reset_for_close();
+
+    let result = chat.publish_model_ready_with(
+        generation,
+        load_id,
+        false,
+        "late-model".into(),
+        "Late model".into(),
+        || published.set(true),
+    );
+    assert!(result.is_none());
+    assert!(
+        !published.get(),
+        "a closed Vault cannot install a model session"
+    );
+    assert!(chat.session.lock().unwrap().is_none());
 }
 
 #[test]

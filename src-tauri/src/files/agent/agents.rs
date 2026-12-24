@@ -3,7 +3,7 @@
 //! answers and opaque names it was given; a caller that is neither gets nothing.
 
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use serde_json::Value;
@@ -13,6 +13,7 @@ use super::env::AgentEnv;
 use super::exec::{FilesAgent, FILE_ACTION_IDS};
 use crate::caller::Caller;
 use crate::chat::tools::native_action::{NativeCall, NativeError, NativeExecutor, NativeReply};
+use crate::locks::lock_or_recover;
 
 /// Makes the executor of one external agent from its id.
 type MakeExternal<E> = Box<dyn Fn(&str) -> FilesAgent<E> + Send + Sync>;
@@ -43,9 +44,7 @@ impl<E: AgentEnv> FilesAgents<E> {
             // ponytail: one executor per external agent for the life of the vault session; a
             // revoked agent's stays until the vault closes (it holds no grant, only its memory).
             Caller::ExternalAgent { id } => Some(Arc::clone(
-                self.external
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner)
+                lock_or_recover(&self.external)
                     .entry(id.clone())
                     .or_insert_with(|| Arc::new((self.make)(id))),
             )),

@@ -3,7 +3,7 @@
 //! marker reports and each frame's target to the tab's session.
 
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 
 use futures::future::BoxFuture;
 use serde_json::Value;
@@ -15,6 +15,7 @@ use super::marker::{self, MarkerTexts, Signal};
 use super::sites::Verdict;
 use super::submit;
 use super::tab::{Guard, IsPaused, OnBlocked, OnSignal, OnTarget, Paused};
+use crate::locks::lock_or_recover;
 
 /// What [`watch`] reports.
 #[derive(Clone)]
@@ -225,7 +226,7 @@ impl Blocking {
             blocked(&info.url);
         }
         if let (Some(main), true, true) = (main, info.kind == "Document", self.fails_tool) {
-            *main.lock().unwrap_or_else(PoisonError::into_inner) = Some("blocked_by_filter");
+            *lock_or_recover(main) = Some("blocked_by_filter");
         }
         true
     }
@@ -288,7 +289,7 @@ async fn decide(
         None
     };
     if let Some(refused) = refused {
-        *refused.lock().unwrap_or_else(PoisonError::into_inner) = Some(code);
+        *lock_or_recover(refused) = Some(code);
     }
     let _ = fetch::block(connection, session, request).await;
 }

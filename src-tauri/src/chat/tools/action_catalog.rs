@@ -4,12 +4,13 @@
 //! tells the MCP server when the list changed, so it can tell connected agents (FR-017). The tools
 //! of extensions are published the same way (spec 021 US4), from the chat's own registration.
 
-use std::sync::{Arc, PoisonError, RwLock};
+use std::sync::{Arc, RwLock};
 
 use tokio::sync::watch;
 
 use super::action_tool::AgentActionDef;
 use super::Tool;
+use crate::locks::{read_or_recover, write_or_recover};
 
 /// A published list that tells its readers when it changed. Cheap to clone.
 pub struct Catalog<T> {
@@ -45,14 +46,14 @@ impl<T> Default for Catalog<T> {
 impl<T> Catalog<T> {
     /// Replaces the list and moves the version on.
     pub fn replace(&self, defs: Vec<T>) {
-        *self.defs.write().unwrap_or_else(PoisonError::into_inner) = Arc::new(defs);
+        *write_or_recover(&self.defs) = Arc::new(defs);
         self.version
             .send_modify(|version| *version = version.wrapping_add(1));
     }
 
     /// The list as it is now.
     pub fn snapshot(&self) -> Arc<Vec<T>> {
-        Arc::clone(&self.defs.read().unwrap_or_else(PoisonError::into_inner))
+        Arc::clone(&read_or_recover(&self.defs))
     }
 
     /// Changes with every [`Self::replace`].

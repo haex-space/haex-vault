@@ -18,6 +18,7 @@ use crate::chat::session::ChatState;
 use crate::chat::tools::agent_task::{within, AgentTask};
 use crate::chat::tools::offer::{found_tools, page_tools_after, widen_offer, with_search};
 use crate::chat::tools::{ApprovalDecision, ToolResult as ToolExecResult};
+use crate::locks::lock_or_recover;
 use crate::storage::chat_messages::{ChatMessage, FinishReason, MessageRole};
 
 use super::images;
@@ -280,14 +281,9 @@ impl TurnRunner<'_> {
                                 (call, ToolExecResult::error(denied_answer()), source)
                             }
                             Err(_) => {
-                                let mut pending = chat_state
-                                    .pending_tool_approvals
-                                    .lock()
-                                    .unwrap_or_else(|e| e.into_inner());
-                                chat_state
-                                    .cancelled_tool_approvals
-                                    .lock()
-                                    .unwrap_or_else(|e| e.into_inner())
+                                let mut pending =
+                                    lock_or_recover(&chat_state.pending_tool_approvals);
+                                lock_or_recover(&chat_state.cancelled_tool_approvals)
                                     .insert(request_id);
                                 pending.remove(&request_id);
                                 (
@@ -428,11 +424,7 @@ impl TurnRunner<'_> {
         }
         self.kept_tools
             .extend(executed.iter().map(|(call, _, _)| call.name.clone()));
-        let registry = self
-            .chat_state
-            .tool_registry
-            .lock()
-            .unwrap_or_else(|e| e.into_inner());
+        let registry = lock_or_recover(&self.chat_state.tool_registry);
         // A page that is open can be worked on: the tools for that need no search.
         let called: Vec<(&str, bool)> = executed
             .iter()
