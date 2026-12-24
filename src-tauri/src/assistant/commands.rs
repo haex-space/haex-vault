@@ -11,7 +11,7 @@
 //! conversation at once and the assistant switches itself off after a pause.
 
 use std::sync::atomic::AtomicU64;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use tauri::{AppHandle, Emitter, Listener, Manager, State};
@@ -38,6 +38,8 @@ mod speech_io;
 
 use audio::{open_audio, Audio};
 use runtime::{closing, error_payload, make_fallback_notice, run};
+
+use crate::locks::lock_or_recover;
 
 /// Event with the state of the assistant (`AssistantStateWire`).
 pub const EVENT_STATE: &str = "assistant-state";
@@ -92,16 +94,14 @@ enum Msg {
 
 impl AssistantDriver {
     pub fn state(&self) -> StateWire {
-        self.state
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.state)
             .clone()
             .unwrap_or_else(StateWire::off)
     }
 
     /// The inbox of the running task, started on first use.
     fn inbox(&self, app: &AppHandle, gate: &VaultGate) -> Result<mpsc::UnboundedSender<Msg>> {
-        let mut slot = self.inbox.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut slot = lock_or_recover(&self.inbox);
         if let Some(inbox) = slot.as_ref().filter(|inbox| !inbox.is_closed()) {
             return Ok(inbox.clone());
         }

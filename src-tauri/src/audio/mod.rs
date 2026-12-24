@@ -57,6 +57,7 @@ use std::sync::{Arc, Mutex as StdMutex};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, Sample, SizedSample};
 
+use crate::locks::{lock_or_recover, value_or_recover};
 use crate::stt::{CanonicalPcm, SAMPLE_RATE_HZ};
 use resample::{downmix_to_mono, resample_linear};
 use stream::{AudioStream, SharedBlock};
@@ -267,12 +268,12 @@ impl Capture {
     pub fn tail(&self, secs: f32) -> (Vec<f32>, f64) {
         match &self.kind {
             CaptureKind::Device(device) => {
-                let buf = device.raw_buffer.lock().unwrap_or_else(|e| e.into_inner());
+                let buf = lock_or_recover(&device.raw_buffer);
                 interleaved_tail(&buf, device.input_rate, device.channels, secs)
             }
             CaptureKind::Stream(stream) => {
                 stream.collect();
-                let recorded = stream.recorded.lock().unwrap_or_else(|e| e.into_inner());
+                let recorded = lock_or_recover(&stream.recorded);
                 let want = (secs * SAMPLE_RATE_HZ as f32) as usize;
                 let tail = recorded[recorded.len().saturating_sub(want)..].to_vec();
                 (tail, recorded.len() as f64 / f64::from(SAMPLE_RATE_HZ))
@@ -289,10 +290,7 @@ impl Capture {
             CaptureKind::Stream(stream) => {
                 stream.collect();
                 CanonicalPcm {
-                    samples: stream
-                        .recorded
-                        .into_inner()
-                        .unwrap_or_else(|e| e.into_inner()),
+                    samples: value_or_recover(stream.recorded.into_inner()),
                 }
             }
         }
@@ -307,9 +305,7 @@ impl Capture {
         match self.kind {
             CaptureKind::Device(device) => {
                 drop(device.stream);
-                let interleaved = std::mem::take(
-                    &mut *device.raw_buffer.lock().unwrap_or_else(|e| e.into_inner()),
-                );
+                let interleaved = std::mem::take(&mut *lock_or_recover(&device.raw_buffer));
                 (
                     downmix_to_mono(&interleaved, device.channels),
                     device.input_rate,
@@ -318,10 +314,7 @@ impl Capture {
             CaptureKind::Stream(stream) => {
                 stream.collect();
                 (
-                    stream
-                        .recorded
-                        .into_inner()
-                        .unwrap_or_else(|e| e.into_inner()),
+                    value_or_recover(stream.recorded.into_inner()),
                     SAMPLE_RATE_HZ,
                 )
             }
@@ -338,13 +331,11 @@ impl Capture {
 impl DeviceCapture {
     fn stop(self) -> CanonicalPcm {
         drop(self.stream);
-        let interleaved = std::mem::take(&mut *self.raw_buffer.lock().unwrap_or_else(|e| {
-            // A panic inside the audio callback would poison this — not
-            // expected (the callback only does arithmetic and a Vec push),
-            // but recovering the last-good buffer is strictly better than
-            // propagating a poisoned-lock panic through `stop_voice_recording`.
-            e.into_inner()
-        }));
+        // A panic inside the audio callback would poison this — not
+        // expected (the callback only does arithmetic and a Vec push),
+        // but recovering the last-good buffer is strictly better than
+        // propagating a poisoned-lock panic through `stop_voice_recording`.
+        let interleaved = std::mem::take(&mut *lock_or_recover(&self.raw_buffer));
         let mono = downmix_to_mono(&interleaved, self.channels);
         CanonicalPcm {
             samples: resample_linear(&mono, self.input_rate, SAMPLE_RATE_HZ),
@@ -356,7 +347,7 @@ impl StreamCapture {
     /// Moves the blocks that arrived into the recording, up to the cap.
     fn collect(&self) {
         let max = MAX_RECORDING_SECS as usize * SAMPLE_RATE_HZ as usize;
-        let mut recorded = self.recorded.lock().unwrap_or_else(|e| e.into_inner());
+        let mut recorded = lock_or_recover(&self.recorded);
         while let Ok(block) = self.blocks.try_recv() {
             if recorded.len() >= max {
                 continue;

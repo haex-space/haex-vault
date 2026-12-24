@@ -14,6 +14,7 @@ use tokio::time::Instant;
 
 use super::address::{self, Resolver};
 use super::{EndpointScope, StorageError};
+use crate::locks::lock_or_recover;
 
 /// A client that reaches the host of `url` only at its checked addresses; a refused address is
 /// [`StorageError::Network`].
@@ -71,10 +72,7 @@ type ClientKey = (
 
 fn clients() -> std::sync::MutexGuard<'static, HashMap<ClientKey, reqwest::Client>> {
     static CLIENTS: OnceLock<Mutex<HashMap<ClientKey, reqwest::Client>>> = OnceLock::new();
-    CLIENTS
-        .get_or_init(Mutex::default)
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
+    lock_or_recover(CLIENTS.get_or_init(Mutex::default))
 }
 
 /// Reads `response` up to `max` bytes before `deadline`; more is [`StorageError::TooLarge`].

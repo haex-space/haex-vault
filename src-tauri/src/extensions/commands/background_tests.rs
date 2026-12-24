@@ -1,7 +1,7 @@
 //! The vault-wide list of what extensions have running, and ending it (spec 110 FR-031, research
 //! R15): `extension_background_activity_list` and `extension_background_activity_end`.
 
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use serde_json::Value;
@@ -12,6 +12,7 @@ use crate::error::HaexError;
 use crate::extensions::background::ActivityKind;
 use crate::extensions::bridge::dispatch::Emit;
 use crate::extensions::host::ExtensionHost;
+use crate::locks::lock_or_recover;
 use crate::model_jobs::bridge::COMPLETED_EVENT;
 use crate::model_jobs::JobOwner;
 
@@ -165,10 +166,7 @@ struct Heard(Mutex<Vec<Value>>);
 
 impl Emit for Heard {
     fn emit(&self, _event: &str, payload: Value) {
-        self.0
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .push(payload);
+        lock_or_recover(&self.0).push(payload);
     }
 }
 
@@ -200,7 +198,7 @@ fn ending_a_model_job_tells_the_open_frame_it_was_cancelled() {
         None,
     )
     .expect("end");
-    let heard = heard.0.lock().unwrap_or_else(PoisonError::into_inner);
+    let heard = lock_or_recover(&heard.0);
     assert_eq!(heard.len(), 1);
     assert_eq!(heard[0]["frame"], frame);
     assert_eq!(heard[0]["type"], COMPLETED_EVENT);

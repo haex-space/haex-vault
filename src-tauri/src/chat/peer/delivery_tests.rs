@@ -168,6 +168,7 @@ mod receiving {
     use crate::chat::peer::send::own_card_text;
     use crate::chat::peer::test_support::{two_vaults, ChatDevice};
     use crate::chat::peer::wrap;
+    use crate::locks::lock_or_recover;
     use crate::sync::gift_wrap::{self, WrapShape};
 
     const DAY_MS: i64 = 24 * 60 * 60 * 1000;
@@ -430,12 +431,7 @@ mod receiving {
             .receive_batch(wraps.into_iter().map(|wrap| (wrap, None)).collect())
             .await
             .expect("batch");
-        let receipts = std::mem::take(
-            &mut *delivery
-                .receipts
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner),
-        );
+        let receipts = std::mem::take(&mut *lock_or_recover(&delivery.receipts));
         receipts.into_values().flatten().collect()
     }
 
@@ -464,11 +460,7 @@ mod receiving {
         assert_eq!(ben.messages_with(&anna).len(), 1, "nothing new stored");
 
         let delivery = ben.delivery().await;
-        delivery
-            .receipts
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .insert(anna.me.vault_hex.clone(), again);
+        lock_or_recover(&delivery.receipts).insert(anna.me.vault_hex.clone(), again);
         delivery.flush_receipts().await.expect("queued");
         let receipt = sealed_for(&ben, &anna);
         assert_eq!(receipt.len(), 1);

@@ -12,9 +12,10 @@ use std::collections::HashMap;
 use std::io;
 use std::net::{IpAddr, SocketAddr};
 use std::ops::Deref;
-use std::sync::{Mutex, PoisonError};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
+use crate::locks::lock_or_recover;
 use crate::net_class::AddressClass;
 
 /// What the live listeners of one port are: how many, and how many of them are not bound to a
@@ -30,7 +31,7 @@ struct PortEntry {
 static PORTS: Mutex<Option<HashMap<u16, PortEntry>>> = Mutex::new(None);
 
 fn ports() -> std::sync::MutexGuard<'static, Option<HashMap<u16, PortEntry>>> {
-    PORTS.lock().unwrap_or_else(PoisonError::into_inner)
+    lock_or_recover(&PORTS)
 }
 
 /// Whether the host itself listens where an address of `class` with `port` would reach it
@@ -61,7 +62,7 @@ static INTERFACES: Mutex<Option<(Instant, Vec<IpAddr>)>> = Mutex::new(None);
 /// Whether `ip` is an address of one of this device's own interfaces.
 pub fn is_own_interface_address(ip: IpAddr) -> bool {
     let ip = ip.to_canonical();
-    let mut guard = INTERFACES.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut guard = lock_or_recover(&INTERFACES);
     let stale = guard
         .as_ref()
         .is_none_or(|(read, _)| read.elapsed() >= INTERFACES_FRESH);

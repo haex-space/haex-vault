@@ -1,7 +1,7 @@
 //! What an extension has running without anyone looking: its list, and the event that follows
 //! every change of it (spec 110 FR-030, FR-031, research R15).
 
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use serde_json::{json, Value};
@@ -11,6 +11,7 @@ use super::background::{Activity, ActivityKind, BACKGROUND_ACTIVITY};
 use super::bridge::dispatch::Emit;
 use super::host::ExtensionHost;
 use super::registry::start::Started;
+use crate::locks::lock_or_recover;
 use crate::model_jobs::JobOwner;
 use crate::passwords::clock::unix_millis;
 
@@ -19,18 +20,13 @@ struct Recorder(Mutex<Vec<(String, Value)>>);
 
 impl Emit for Recorder {
     fn emit(&self, event: &str, payload: Value) {
-        self.0
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .push((event.to_owned(), payload));
+        lock_or_recover(&self.0).push((event.to_owned(), payload));
     }
 }
 
 impl Recorder {
     fn heard(&self) -> Vec<Value> {
-        self.0
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.0)
             .iter()
             .filter(|(event, _)| event == BACKGROUND_ACTIVITY)
             .map(|(_, payload)| payload.clone())

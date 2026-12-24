@@ -12,6 +12,7 @@ use tauri::{AppHandle, Emitter, Manager, Runtime};
 
 use super::android::AndroidPhoneBook;
 use super::{run, state, Mode, Paused, RunSummary};
+use crate::locks::lock_or_recover;
 use crate::passwords::clock;
 use crate::state::AppState;
 use crate::vault_gate::VaultDb;
@@ -81,7 +82,7 @@ pub struct PhoneRuns {
 impl PhoneRuns {
     /// Waits for a running run and holds the next one.
     pub fn hold(&self) -> MutexGuard<'_, ()> {
-        self.lock.lock().unwrap_or_else(|error| error.into_inner())
+        lock_or_recover(&self.lock)
     }
 }
 

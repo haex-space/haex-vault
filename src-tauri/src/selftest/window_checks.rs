@@ -7,7 +7,7 @@
 //! step from that answer, so the runner still records one row per check.
 
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -16,6 +16,7 @@ use ts_rs::TS;
 
 use super::suite::{Check, Outcome, Progress, Suite};
 use crate::error::{HaexError, Result};
+use crate::locks::lock_or_recover;
 
 /// The files the window plays and draws: name, bytes, media type (`src-tauri/tests/fixtures/files`).
 /// The CI's platform probe serves the same files.
@@ -90,7 +91,7 @@ impl WindowInbox {
     fn waiting(
         &self,
     ) -> std::sync::MutexGuard<'_, HashMap<String, oneshot::Sender<Vec<WindowStep>>>> {
-        self.waiting.lock().unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.waiting)
     }
 
     /// Starts waiting for the answer of `run_id`.
