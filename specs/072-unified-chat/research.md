@@ -66,7 +66,7 @@ the rows of the carried files and then downloads them as any file. This replaces
 the same way, with no attachments in the file. A file name is bounded by nothing but the operating system. The receiver
 honours the marker only for the sole attachment of a message, of that mime type, ≤ 8 MiB (a text at 1,000,000
 characters, every one JSON-escaped to six bytes, fits), and reads the file as damaged when it is over the bounds of a
-message or carries a message file itself. No older format is read (there are no users yet). The receiver downloads the
+message or carries a message file itself. The message file takes nothing of the limit of the message's files. No older format is read (there are no users yet). The receiver downloads the
 message file automatically even above a smaller download limit, so the text and the file list arrive; the setting
 "never" holds it back too.
 

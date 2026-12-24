@@ -116,7 +116,7 @@ impl ChatFiles {
         // The message file is the first attachment, and what it carries follows it (the receiver
         // writes the same rows when it has read the file).
         let (sent_attachments, carried) = match self
-            .message_file(&server, me, thread_id, text, &attachments, total)
+            .message_file(&server, me, thread_id, text, &attachments)
             .await
         {
             Ok(None) => (attachments, None),
@@ -219,8 +219,8 @@ impl ChatFiles {
     }
 
     /// The message file of `text` with the uploaded `attachments`, uploaded, when their message
-    /// does not fit one wrap (research R2 as amended 2026-12-23); `None` when it fits. `total` is
-    /// what the attachments take of the limit of one message.
+    /// does not fit one wrap (research R2 as amended 2026-12-23); `None` when it fits. It is the
+    /// message itself, so it takes nothing of the limit of its files.
     async fn message_file(
         &self,
         server: &Server,
@@ -228,7 +228,6 @@ impl ChatFiles {
         thread_id: Uuid,
         text: &str,
         attachments: &[Attachment],
-        total: u64,
     ) -> Result<Option<Uploaded>> {
         let (probe_me, probe_text, probe) = (me.clone(), text.to_owned(), attachments.to_vec());
         let now = now_ms();
@@ -251,7 +250,6 @@ impl ChatFiles {
         let bytes = envelope::message_file(text, attachments)?;
         let file = Picked::in_memory(MESSAGE_FILE_NAME, MESSAGE_MIME, bytes, true);
         let prepared = self.prepare(file).await?;
-        remaining_message_limit(total + prepared.facts.plaintext_len)?;
         self.upload(server, prepared).await.map(Some)
     }
 

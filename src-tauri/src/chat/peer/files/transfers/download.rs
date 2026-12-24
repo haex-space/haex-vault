@@ -7,7 +7,9 @@ use crate::chat::peer::delivery::now_ms;
 use crate::chat::peer::{envelope, receive, settings};
 use crate::error::{HaexError, Result};
 use crate::storage::query::Query;
+use crate::sync::keys::hex;
 use haex_crdt::rusqlite::params;
+use sha2::{Digest, Sha256};
 use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
@@ -54,13 +56,18 @@ impl ChatFiles {
         }
         self.record(id, "downloading", 0, size, None).await?;
         let own = self.server().await.ok().flatten();
-        let received = self
-            .receive(id, &url, &blob, &key, &sha256, size, own.as_ref())
-            .await;
+        // A message file this device holds already is read from that copy: unpacking it may have
+        // been cut off, and the server may have dropped the blob since.
+        let received = if inline && self.holds(id, &sha256).await {
+            Ok(())
+        } else {
+            self.receive(id, &url, &blob, &key, &sha256, size, own.as_ref())
+                .await
+        };
         // The attachments a message file carries become rows before it shows as stored, so a window
         // that reloads then finds them.
         let received = match received {
-            Ok(()) if inline => self.unpack(id, &message_id).await,
+            Ok(()) if inline => self.unpack(id, &message_id, &sha256).await,
             other => other,
         };
         match received {
@@ -84,10 +91,20 @@ impl ChatFiles {
         }
     }
 
+    /// Whether the own copy of attachment `id` is the file with `sha256`.
+    async fn holds(&self, id: &str, sha256: &str) -> bool {
+        matches!(self.store.get(id).await, Ok(Some(bytes)) if hex(&Sha256::digest(&bytes)) == sha256)
+    }
+
     /// Writes the rows of the attachments the stored message file `id` of `message_id` carries
     /// (research R2 as amended 2026-12-23) and wakes the downloads for them. A file that is no
     /// message file is damaged, and its copy goes.
-    async fn unpack(&self, id: &str, message_id: &str) -> std::result::Result<(), Receive> {
+    async fn unpack(
+        &self,
+        id: &str,
+        message_id: &str,
+        sha256: &str,
+    ) -> std::result::Result<(), Receive> {
         let carried = match self.store.get(id).await.map_err(Receive::Store)? {
             Some(bytes) => envelope::read_message_file(&bytes).map_err(Receive::Damaged),
             None => Err(Receive::Damaged(invalid("chat.file.damaged"))),
@@ -106,11 +123,15 @@ impl ChatFiles {
         }
         let message_id = Uuid::parse_str(message_id)
             .map_err(|_| Receive::Damaged(invalid("chat.file.damaged")))?;
+        let (attachment_id, sha256) = (id.to_owned(), sha256.to_owned());
         self.db
             .write(move |tx| {
+                // The row that named this file, with its message: either may be gone by now.
                 let present: Option<i64> = tx.query_row(
-                    "SELECT 1 FROM chat_peer_messages WHERE id = ?1",
-                    params![message_id.to_string()],
+                    "SELECT 1 FROM chat_attachments a \
+                     JOIN chat_peer_messages m ON m.id = a.message_id \
+                     WHERE a.id = ?1 AND a.sha256 = ?2",
+                    params![attachment_id, sha256],
                     |row| row.get(0),
                 )?;
                 if present.is_some() {
@@ -223,7 +244,8 @@ impl ChatFiles {
                     &format!(
                         "SELECT a.id, COALESCE(a.size, 0), a.inline FROM chat_attachments a \
                          LEFT JOIN chat_attachment_files_no_sync f ON f.attachment_id = a.id \
-                         WHERE a.kind = 'file' AND ({states})"
+                         WHERE a.kind = 'file' AND ({states}) AND EXISTS \
+                           (SELECT 1 FROM chat_peer_messages m WHERE m.id = a.message_id)"
                     ),
                     params![],
                     |row| {

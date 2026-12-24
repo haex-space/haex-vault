@@ -1,5 +1,5 @@
-//! Downloading a message file (spec 072 research R2 as amended 2026-12-23): the automatic limit and
-//! a message deleted while its file was on the way.
+//! Downloading a message file (spec 072 research R2 as amended 2026-12-23): the automatic limit,
+//! an unpacking that was cut off and a message deleted while its file was on the way.
 
 use super::*;
 use crate::chat::peer::files::test_server::BlossomTestServer;
@@ -97,4 +97,43 @@ async fn a_message_deleted_during_the_download_gets_no_carried_files_back() {
     );
     files.download(&message_file).await.expect("download");
     assert_eq!(state(&anna, &carried), None);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_held_message_file_is_unpacked_without_asking_the_server() {
+    let blossom = BlossomTestServer::start().await;
+    let (anna, ben) = two_vaults(&[]).await;
+    let (files, _, message_file, carried) = sent_message_file(&anna, &ben, &blossom).await;
+    execute(
+        &anna,
+        "DELETE FROM chat_attachments WHERE id = ?1",
+        carried.clone(),
+    );
+    let asked = blossom.log().len();
+
+    files.download(&message_file).await.expect("download");
+
+    assert!(state(&anna, &carried).is_some(), "the carried file is back");
+    assert_eq!(blossom.log().len(), asked, "the own copy was enough");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn files_of_a_message_that_is_gone_are_not_downloaded() {
+    let blossom = BlossomTestServer::start().await;
+    let (anna, ben) = two_vaults(&[]).await;
+    let (files, message, _, carried) = sent_message_file(&anna, &ben, &blossom).await;
+    execute(
+        &anna,
+        "DELETE FROM chat_attachment_files_no_sync WHERE attachment_id = ?1",
+        carried.clone(),
+    );
+    execute(
+        &anna,
+        "DELETE FROM chat_peer_messages WHERE id = ?1",
+        message.to_string(),
+    );
+
+    files.download_due(false).await.expect("due");
+
+    assert_eq!(state(&anna, &carried), Some(None), "not looked at");
 }
