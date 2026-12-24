@@ -16,6 +16,8 @@ use tokio::time::Instant;
 use uuid::Uuid;
 use zeroize::Zeroizing;
 
+use crate::locks::lock_or_recover;
+
 use super::local_fs::{
     append, error_of, etag_of, http_date_of, make_parent, part_of, read_entries, resolve,
     resolve_below, settle, settle_if_absent, write_whole,
@@ -69,10 +71,7 @@ impl LocalStore {
         upload_id: &str,
         deadline: Instant,
     ) -> Result<(), StorageError> {
-        let (part, _) = self
-            .uploads
-            .lock()
-            .expect("uploads")
+        let (part, _) = lock_or_recover(&self.uploads)
             .remove(upload_id)
             .ok_or(StorageError::NotFound)?;
         let (root, key) = (root(access), key.to_owned());
@@ -366,10 +365,7 @@ impl ObjectStore for LocalStore {
         })
         .await?;
         let id = Uuid::new_v4().to_string();
-        self.uploads
-            .lock()
-            .expect("uploads")
-            .insert(id.clone(), (part, HashSet::new()));
+        lock_or_recover(&self.uploads).insert(id.clone(), (part, HashSet::new()));
         Ok(id)
     }
 
@@ -384,7 +380,7 @@ impl ObjectStore for LocalStore {
         deadline: Instant,
     ) -> Result<String, StorageError> {
         let part = {
-            let mut uploads = self.uploads.lock().expect("uploads");
+            let mut uploads = lock_or_recover(&self.uploads);
             let (part, parts) = uploads.get_mut(upload_id).ok_or(StorageError::NotFound)?;
             if !parts.insert(number) {
                 return Ok(number.to_string());
@@ -393,7 +389,7 @@ impl ObjectStore for LocalStore {
         };
         if let Err(error) = blocking(deadline, move || append(&part, &body)).await {
             if !matches!(error, StorageError::TimedOut) {
-                if let Some((_, parts)) = self.uploads.lock().expect("uploads").get_mut(upload_id) {
+                if let Some((_, parts)) = lock_or_recover(&self.uploads).get_mut(upload_id) {
                     parts.remove(&number);
                 }
             }
@@ -410,10 +406,7 @@ impl ObjectStore for LocalStore {
         _marks: &[String],
         deadline: Instant,
     ) -> Result<(), StorageError> {
-        let (part, _) = self
-            .uploads
-            .lock()
-            .expect("uploads")
+        let (part, _) = lock_or_recover(&self.uploads)
             .remove(upload_id)
             .ok_or(StorageError::NotFound)?;
         let (root, key) = (root(access), key.to_owned());
@@ -466,10 +459,7 @@ impl ObjectStore for LocalStore {
         upload_id: &str,
         deadline: Instant,
     ) -> Result<(), StorageError> {
-        let part = self
-            .uploads
-            .lock()
-            .expect("uploads")
+        let part = lock_or_recover(&self.uploads)
             .remove(upload_id)
             .map(|(part, _)| part);
         match part {

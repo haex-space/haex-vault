@@ -4,10 +4,14 @@ use super::super::driver::{Input, Note, Ports, StateWire};
 use super::super::listen::{self, Start};
 use super::super::tones::{self, ToneId};
 use super::super::turn::{self, Started, VoiceTurn};
-use super::{error_payload, unix_ms, Msg, RealPorts, RunningTurn, EVENT_ERROR, EVENT_STATE};
+use super::{
+    error_payload, unix_ms, Msg, NoteWrite, RealPorts, RunningTurn, EVENT_ERROR, EVENT_STATE,
+};
+use crate::chat::approvals;
 use crate::chat::session::ChatState;
+use crate::chat::tools::ApprovalDecision;
 use crate::error::HaexError;
-use crate::storage::voice_transcript::{EntryKind, NewEntry};
+use crate::storage::voice_transcript::{EntryKind, NewEntry, Outcome};
 use crate::tts::{self};
 use crate::voice::VoiceState;
 use std::sync::atomic::Ordering;
@@ -160,6 +164,30 @@ impl Ports for RealPorts {
         }
     }
 
+    fn decide(&mut self, id: &str, allow: bool) {
+        let decision = if allow {
+            ApprovalDecision::Allow
+        } else {
+            ApprovalDecision::Deny
+        };
+        let decided = Uuid::parse_str(id)
+            .map_err(|error| HaexError::InvalidInput {
+                reason: format!("approval id {id}: {error}"),
+            })
+            .and_then(|id| approvals::decide(&self.app, id, decision));
+        if let Err(error) = decided {
+            // A window was faster, or the turn is over.
+            log::warn!("assistant: a spoken decision came too late: {error}");
+        }
+    }
+
+    fn settle_question(&mut self, id: String, outcome: Outcome) {
+        let _ = self.notes.send(NoteWrite::Settle {
+            ref_id: id,
+            outcome,
+        });
+    }
+
     fn abort_turn(&mut self) {
         let Some(turn) = self.turn.take() else {
             return;
@@ -199,6 +227,12 @@ impl Ports for RealPorts {
         }
     }
 
+    fn stop_ticket(&mut self, ticket: u64) {
+        if let Some(audio) = &self.audio {
+            audio.speaker.stop_ticket(ticket);
+        }
+    }
+
     fn publish(&mut self, state: &StateWire) {
         *self.shared.lock().unwrap_or_else(PoisonError::into_inner) = Some(state.clone());
         let _ = self.app.emit(EVENT_STATE, state);
@@ -228,7 +262,7 @@ impl Ports for RealPorts {
                 }
             }
         }
-        let _ = self.notes.send(NewEntry {
+        let _ = self.notes.send(NoteWrite::Append(NewEntry {
             thread_id,
             spoken_at: unix_ms(note.at),
             speaker: note.speaker,
@@ -237,7 +271,7 @@ impl Ports for RealPorts {
             spoken_until: note.spoken_until,
             outcome: note.outcome,
             ref_id: note.ref_id,
-        });
+        }));
     }
 
     fn close_audio(&mut self) {

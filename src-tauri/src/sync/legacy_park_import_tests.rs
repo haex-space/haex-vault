@@ -232,7 +232,9 @@ fn a_change_that_is_signed_already_keeps_its_signature() {
     let at = hlc(a, 7_000_000_000_000_000_100);
     let mut changes = group(a, &at, "p1");
     changes[0].sig = Some(serde_json::json!("0a0b"));
-    let signer = DeviceSigner::of(&db).expect("signer");
+    let signer = DeviceSigner::of(&db)
+        .expect("registry lock")
+        .expect("signer");
 
     let imported = imported_group(
         &signer,

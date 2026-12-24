@@ -39,7 +39,7 @@ fn rule_id(params: &Value) -> Result<String, BridgeError> {
 mod desktop {
     use std::collections::HashMap;
     use std::path::{Path, PathBuf};
-    use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
+    use std::sync::{Arc, Mutex, MutexGuard, Weak};
     use std::time::SystemTime;
 
     use serde_json::json;
@@ -51,6 +51,7 @@ mod desktop {
     use crate::extensions::bridge::events::emit_to_frames;
     use crate::extensions::host::ExtensionHost;
     use crate::files::local::watch::{watch_folder, FolderWatch};
+    use crate::locks::lock_or_recover;
     use crate::passwords::clock::unix_millis;
 
     /// A running watch, its folder and, when only a dialog choice allowed it, the frame of that
@@ -73,7 +74,7 @@ mod desktop {
 
     impl Watches {
         fn map(&self) -> MutexGuard<'_, HashMap<(Uuid, String), Watch>> {
-            self.running.lock().unwrap_or_else(PoisonError::into_inner)
+            lock_or_recover(&self.running)
         }
 
         /// Ends every watch `ended` picks; each extension that lost one hears of it once.

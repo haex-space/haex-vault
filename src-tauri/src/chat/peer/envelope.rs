@@ -7,9 +7,11 @@
 //! receiver, like one of an unknown `v`.
 
 use nostr::event::Kind;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
+use uuid::Uuid;
 
 use crate::error::{HaexError, Result};
+use crate::files::share::store::{check_vault, MAX_NAME_CHARS as MAX_SHARE_NAME_CHARS};
 use crate::sync::keys::random_bytes;
 
 /// The rumor kind of chat events.
@@ -18,16 +20,19 @@ pub const CHAT_KIND: Kind = Kind::Custom(24120);
 pub const RECEIPT_KIND: Kind = Kind::Custom(24121);
 /// The one envelope version this build reads and writes.
 pub const VERSION: u8 = 1;
-/// The longest text of a message or note, in characters (research R2, amended 2026-11-20). What
-/// does not fit one wrap travels as an `inline` file (see [`FileAttachment::inline`]).
+/// The longest text of a message or note, in characters (research R2, amended 2026-11-20). A
+/// message that does not fit one wrap travels as a message file (see [`FileAttachment::inline`]).
 pub const MAX_TEXT_CHARS: usize = 1_000_000;
-/// The preview of a text that travels as a file: its first characters, in the message's `text`.
+/// The preview of a text whose message travels as a file: its first characters, in the message's
+/// `text`.
 pub const PREVIEW_CHARS: usize = 1_000;
-/// The largest file a receiver honours as the full text of a message (4 characters of 4 bytes
-/// each at [`MAX_TEXT_CHARS`] fit).
-pub const MAX_INLINE_FILE_BYTES: u64 = 4 * 1024 * 1024;
-/// The mime type of the file that carries a long text.
-pub const INLINE_MIME: &str = "text/plain";
+/// The largest message file a receiver honours (research R2 as amended 2026-12-23): a text at
+/// [`MAX_TEXT_CHARS`] whose every character JSON escapes to 6 bytes, with its attachments, fits.
+pub const MAX_MESSAGE_FILE_BYTES: u64 = 8 * 1024 * 1024;
+/// The name of the file that carries a whole message.
+pub const MESSAGE_FILE_NAME: &str = "message.json";
+/// The mime type of the file that carries a whole message.
+pub const MESSAGE_MIME: &str = "application/vnd.haex.chat-message+json";
 /// The most attachments of one message (contracts/nostr-chat.md).
 pub const MAX_ATTACHMENTS: usize = 10;
 
@@ -52,6 +57,54 @@ pub struct MessageBody {
     pub text: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub attachments: Vec<Attachment>,
+    /// Files the sender shares instead of uploading (spec 125). A build that does not know the field
+    /// shows `text`; one that does shows the cards instead of it.
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "valid_shares"
+    )]
+    pub file_shares: Vec<FileShareRef>,
+}
+
+/// A share card: names a file share of the vault that signed the message and grants nothing
+/// (spec 125 contracts/chat-share-card.md). Name, type and size are the sender's word.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FileShareRef {
+    /// The file share's id at the sender's vault, a UUID.
+    pub share: String,
+    /// The endpoint id of the device that serves it, hex.
+    pub device: String,
+    pub name: String,
+    pub mime: String,
+    pub size: u64,
+}
+
+impl FileShareRef {
+    /// Whether a recipient takes the reference; it skips any other.
+    pub fn is_valid(&self) -> bool {
+        let short = |text: &str| text.chars().count() <= MAX_SHARE_NAME_CHARS;
+        Uuid::parse_str(&self.share).is_ok_and(|id| id.to_string() == self.share)
+            && check_vault(&self.device).is_ok()
+            && !self.name.trim().is_empty()
+            && short(&self.name)
+            && short(&self.mime)
+    }
+}
+
+/// The references that parse and are valid: a bad one costs neither the message nor the others.
+fn valid_shares<'de, D: Deserializer<'de>>(
+    from: D,
+) -> std::result::Result<Vec<FileShareRef>, D::Error> {
+    let raw = serde_json::Value::deserialize(from)?;
+    let serde_json::Value::Array(entries) = raw else {
+        return Ok(Vec::new());
+    };
+    Ok(entries
+        .into_iter()
+        .filter_map(|entry| serde_json::from_value::<FileShareRef>(entry).ok())
+        .filter(FileShareRef::is_valid)
+        .collect())
 }
 
 /// One attachment of a message, by its `kind`.
@@ -71,9 +124,10 @@ pub struct FileAttachment {
     /// Plaintext SHA-256, hex.
     pub sha256: String,
     pub blossom: BlobRef,
-    /// The file is the full text of the message and `text` only its preview (research R2). A
-    /// receiver honours it only for [`INLINE_MIME`] up to [`MAX_INLINE_FILE_BYTES`]; absent means
-    /// an ordinary file.
+    /// The file is the whole message, its text and its attachments as a [`MessageBody`], and `text`
+    /// only the preview (research R2 as amended 2026-12-23). A receiver honours it only for the
+    /// sole attachment of a message, of [`MESSAGE_MIME`], up to [`MAX_MESSAGE_FILE_BYTES`]; absent
+    /// means an ordinary file.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub inline: bool,
 }
@@ -235,12 +289,58 @@ pub fn message(
         body: Body::Message(MessageBody {
             text: text.to_owned(),
             attachments,
+            file_shares: Vec::new(),
         }),
         at,
         from: from.to_owned(),
         card: card.to_owned(),
         to,
     })
+}
+
+/// The bytes of the message file that carries `text` and `attachments` whole when their message
+/// does not fit one wrap (research R2 as amended 2026-12-23); "chat.error.tooLong" over
+/// [`MAX_MESSAGE_FILE_BYTES`].
+pub fn message_file(text: &str, attachments: &[Attachment]) -> Result<Vec<u8>> {
+    let body = MessageBody {
+        text: checked_body(text, attachments.len())?.to_owned(),
+        attachments: attachments.to_vec(),
+        file_shares: Vec::new(),
+    };
+    let bytes = serde_json::to_vec(&body).map_err(|e| HaexError::InvalidInput {
+        reason: format!("the message file does not encode: {e}"),
+    })?;
+    if bytes.len() as u64 > MAX_MESSAGE_FILE_BYTES {
+        return Err(too_long());
+    }
+    Ok(bytes)
+}
+
+/// The message a received message file carries; "chat.file.damaged" when it does not decode, is
+/// over the bounds of a message or carries a message file itself.
+pub fn read_message_file(bytes: &[u8]) -> Result<MessageBody> {
+    let damaged = || HaexError::InvalidInput {
+        reason: "chat.file.damaged".into(),
+    };
+    if bytes.len() as u64 > MAX_MESSAGE_FILE_BYTES {
+        return Err(damaged());
+    }
+    let body: MessageBody = serde_json::from_slice(bytes).map_err(|_| damaged())?;
+    let text = checked_body(&body.text, body.attachments.len()).map_err(|_| damaged())?;
+    if text != body.text {
+        return Err(damaged());
+    }
+    let nested = body
+        .attachments
+        .iter()
+        .any(|Attachment::File(file)| file.inline);
+    if nested
+        || body.attachments.len() > MAX_ATTACHMENTS
+        || body.text.chars().count() > MAX_TEXT_CHARS
+    {
+        return Err(damaged());
+    }
+    Ok(body)
 }
 
 /// The JSON of an event or receipt. Its size is checked as the plaintext of the ratchet message

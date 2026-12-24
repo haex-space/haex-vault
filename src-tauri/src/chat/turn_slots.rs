@@ -12,13 +12,14 @@
 //! One conversation has at most one turn at a time; two conversations can both run.
 
 use std::collections::{HashMap, HashSet};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex};
 
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use crate::adapters::AbortHandle;
 use crate::chat::turn::inbox::{Entry, Inbox, Push};
+use crate::locks::lock_or_recover;
 
 /// What one running turn owns.
 struct TurnSlot {
@@ -99,10 +100,6 @@ impl Default for TurnSlots {
     }
 }
 
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
 impl TurnSlots {
     /// Registers a turn. Refused while the conversation has a turn or the id is taken; nothing of
     /// the turn already running is touched then.
@@ -115,7 +112,7 @@ impl TurnSlots {
         if !self.accepting.load(std::sync::atomic::Ordering::Acquire) {
             return Err(Refused::Closing);
         }
-        let mut state = lock(&self.state);
+        let mut state = lock_or_recover(&self.state);
         if !self.accepting.load(std::sync::atomic::Ordering::Acquire) {
             return Err(Refused::Closing);
         }
@@ -153,7 +150,7 @@ impl TurnSlots {
 
     /// Whether `thread_id` has a turn running.
     pub fn thread_busy(&self, thread_id: Uuid) -> bool {
-        let state = lock(&self.state);
+        let state = lock_or_recover(&self.state);
         state.model_picks.contains(&thread_id)
             || state
                 .slots
@@ -167,7 +164,7 @@ impl TurnSlots {
         self: &Arc<Self>,
         thread_id: Uuid,
     ) -> Result<ModelPickGuard, Refused> {
-        let mut state = lock(&self.state);
+        let mut state = lock_or_recover(&self.state);
         if state.model_picks.contains(&thread_id)
             || state
                 .slots
@@ -185,7 +182,7 @@ impl TurnSlots {
 
     /// The turn running in `thread_id`, if any.
     pub fn turn_of_thread(&self, thread_id: Uuid) -> Option<Uuid> {
-        lock(&self.state)
+        lock_or_recover(&self.state)
             .slots
             .iter()
             .find(|(_, slot)| slot.thread_id == Some(thread_id))
@@ -194,7 +191,7 @@ impl TurnSlots {
 
     /// Every running turn.
     pub fn running(&self) -> Vec<RunningTurn> {
-        lock(&self.state)
+        lock_or_recover(&self.state)
             .slots
             .iter()
             .map(|(id, slot)| RunningTurn {
@@ -208,12 +205,12 @@ impl TurnSlots {
 
     /// Whether any turn runs.
     pub fn any_running(&self) -> bool {
-        !lock(&self.state).slots.is_empty()
+        !lock_or_recover(&self.state).slots.is_empty()
     }
 
     /// Names the conversation of a turn that started a new one: it is known once the send is stored.
     pub fn set_thread(&self, turn_id: Uuid, thread_id: Uuid) -> Result<(), Refused> {
-        let mut state = lock(&self.state);
+        let mut state = lock_or_recover(&self.state);
         if !state.slots.contains_key(&turn_id) {
             return Err(Refused::AlreadyRunning);
         }
@@ -237,14 +234,14 @@ impl TurnSlots {
 
     /// Names the model a turn runs on.
     pub fn set_model(&self, turn_id: Uuid, model_id: &str) {
-        if let Some(slot) = lock(&self.state).slots.get_mut(&turn_id) {
+        if let Some(slot) = lock_or_recover(&self.state).slots.get_mut(&turn_id) {
             slot.model_id = Some(model_id.to_owned());
         }
     }
 
     /// Names whether the model of a turn has a step to inject a message into.
     pub fn set_injectable(&self, turn_id: Uuid, injectable: bool) {
-        if let Some(slot) = lock(&self.state).slots.get_mut(&turn_id) {
+        if let Some(slot) = lock_or_recover(&self.state).slots.get_mut(&turn_id) {
             slot.injectable = injectable;
         }
     }
@@ -253,7 +250,7 @@ impl TurnSlots {
     /// lock that also guards taking and closing, so an entry is either in the inbox the turn takes
     /// from, or refused.
     pub fn inject(&self, thread_id: Uuid, entry: Entry) -> Injection {
-        let mut state = lock(&self.state);
+        let mut state = lock_or_recover(&self.state);
         let Some(slot) = state
             .slots
             .values_mut()
@@ -273,7 +270,7 @@ impl TurnSlots {
     /// Takes every entry of the turn's inbox, in order. Empty when the turn has none or no slot (a
     /// turn run without a registered slot takes nothing).
     pub fn take_inbox(&self, turn_id: Uuid) -> Vec<Entry> {
-        lock(&self.state)
+        lock_or_recover(&self.state)
             .slots
             .get_mut(&turn_id)
             .map(|slot| slot.inbox.take_all())
@@ -283,7 +280,7 @@ impl TurnSlots {
     /// Closes the turn's inbox: from now on it answers _no running turn_, and what it still held is
     /// dropped unstored (FR-097, FR-103).
     pub fn close_inbox(&self, turn_id: Uuid) {
-        if let Some(slot) = lock(&self.state).slots.get_mut(&turn_id) {
+        if let Some(slot) = lock_or_recover(&self.state).slots.get_mut(&turn_id) {
             slot.inbox.close();
         }
     }
@@ -291,7 +288,7 @@ impl TurnSlots {
     /// Removes the entry with `key` from whichever inbox still holds it; `false` when the turn took it
     /// already (the X of a chip marked "Wird eingefügt", FR-095).
     pub fn withdraw(&self, key: Uuid) -> bool {
-        lock(&self.state)
+        lock_or_recover(&self.state)
             .slots
             .values_mut()
             .any(|slot| slot.inbox.withdraw(key))
@@ -300,14 +297,14 @@ impl TurnSlots {
     /// Keeps the abort handle of the stream the turn just started, replacing the one of the step
     /// before.
     pub fn set_generation(&self, turn_id: Uuid, handle: AbortHandle) {
-        if let Some(slot) = lock(&self.state).slots.get_mut(&turn_id) {
+        if let Some(slot) = lock_or_recover(&self.state).slots.get_mut(&turn_id) {
             slot.generation = Some(handle);
         }
     }
 
     /// Records that `prompt_id` (an approval or a question) is open for `turn_id`.
     pub fn own_prompt(&self, turn_id: Uuid, prompt_id: Uuid) {
-        if let Some(slot) = lock(&self.state).slots.get_mut(&turn_id) {
+        if let Some(slot) = lock_or_recover(&self.state).slots.get_mut(&turn_id) {
             slot.open_prompts.insert(prompt_id);
         }
     }
@@ -315,7 +312,7 @@ impl TurnSlots {
     /// Records that `prompt_id` is open for the turn running in `thread_id`. A delegate asks for its
     /// approvals from inside its stream, where only the conversation is known.
     pub fn own_prompt_of_thread(&self, thread_id: Uuid, prompt_id: Uuid) {
-        let mut state = lock(&self.state);
+        let mut state = lock_or_recover(&self.state);
         if let Some(slot) = state
             .slots
             .values_mut()
@@ -327,7 +324,7 @@ impl TurnSlots {
 
     /// Records that `prompt_id` is answered or given up.
     pub fn disown_prompt(&self, turn_id: Uuid, prompt_id: Uuid) {
-        if let Some(slot) = lock(&self.state).slots.get_mut(&turn_id) {
+        if let Some(slot) = lock_or_recover(&self.state).slots.get_mut(&turn_id) {
             slot.open_prompts.remove(&prompt_id);
         }
     }
@@ -335,7 +332,7 @@ impl TurnSlots {
     /// Takes what is needed to end one turn. The slot stays until its guard drops, so a turn that
     /// was told to stop still counts as running until it has unwound.
     pub fn take_for_abort(&self, turn_id: Uuid) -> Option<Taken> {
-        let mut state = lock(&self.state);
+        let mut state = lock_or_recover(&self.state);
         let slots = &mut state.slots;
         let slot = slots.get_mut(&turn_id)?;
         Some(take_slot(turn_id, slot))
@@ -344,7 +341,7 @@ impl TurnSlots {
     /// Takes the turn of `thread_id` under the same lock that finds it. This keeps a stop from
     /// missing a new turn if the old one ends and another starts between lookup and cancellation.
     pub fn take_for_thread_abort(&self, thread_id: Uuid) -> Option<Taken> {
-        let mut state = lock(&self.state);
+        let mut state = lock_or_recover(&self.state);
         let (turn_id, slot) = state
             .slots
             .iter_mut()
@@ -354,7 +351,7 @@ impl TurnSlots {
 
     /// [`Self::take_for_abort`] for every running turn.
     pub fn take_all_for_abort(&self) -> Vec<Taken> {
-        let ids: Vec<Uuid> = lock(&self.state).slots.keys().copied().collect();
+        let ids: Vec<Uuid> = lock_or_recover(&self.state).slots.keys().copied().collect();
         ids.into_iter()
             .filter_map(|id| self.take_for_abort(id))
             .collect()
@@ -364,7 +361,7 @@ impl TurnSlots {
     pub fn stop_accepting_and_take_all(&self) -> Vec<Taken> {
         self.accepting
             .store(false, std::sync::atomic::Ordering::Release);
-        let mut state = lock(&self.state);
+        let mut state = lock_or_recover(&self.state);
         state
             .slots
             .iter_mut()
@@ -374,7 +371,7 @@ impl TurnSlots {
 
     /// Forgets every slot (the vault closes); a guard that drops later finds nothing to remove.
     pub fn clear(&self) -> Vec<AbortHandle> {
-        let mut state = lock(&self.state);
+        let mut state = lock_or_recover(&self.state);
         state.model_picks.clear();
         let slots = &mut state.slots;
         slots
@@ -384,7 +381,7 @@ impl TurnSlots {
     }
 
     fn remove(&self, turn_id: Uuid) {
-        let removed = lock(&self.state).slots.remove(&turn_id);
+        let removed = lock_or_recover(&self.state).slots.remove(&turn_id);
         // Dropped after the guard is gone, so no drop of a handle runs while the lock is held.
         drop(removed);
     }
@@ -407,7 +404,9 @@ pub struct ModelPickGuard {
 
 impl Drop for ModelPickGuard {
     fn drop(&mut self) {
-        lock(&self.slots.state).model_picks.remove(&self.thread_id);
+        lock_or_recover(&self.slots.state)
+            .model_picks
+            .remove(&self.thread_id);
     }
 }
 

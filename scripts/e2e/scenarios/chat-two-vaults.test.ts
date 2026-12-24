@@ -13,7 +13,7 @@ import { ownCardText } from '../lib/share.ts'
 // context menu (task T103). The conversation is driven through the commands the window
 // uses; a native file dialog cannot be driven, so the file path is the one a long text takes.
 
-/** More than one message carries (FR-012), so it goes as `message.txt` over the Blossom-Server. */
+/** More than one message carries (FR-012), so it goes as a message file over the Blossom-Server. */
 const LONG_TEXT = Array.from(
   { length: 3_000 },
   (_, i) => `Zeile ${String(i + 1).padStart(4, '0')}: ${'x'.repeat(44)}`,

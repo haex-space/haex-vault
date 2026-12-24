@@ -12,7 +12,8 @@ each result with the extension's id and name. That is information, not trust (sp
   beyond its own table). The install confirms it like any tool (ADR 0004, direction A). The name has no dot: the
   manifest format allows `[a-z][a-z0-9_]{0,31}` for a tool. The app runs only a tool that declares the effect `read`.
 - A migration that creates the table `selftest_results_no_sync` in its own prefix (extensions may own `_no_sync` tables,
-  ADR 0008 and `extensions/sql/migrate_rules.rs`).
+  ADR 0008 and `extensions/sql/migrate_rules.rs`). No other table may reference it: the app leaves the rows of a referenced
+  table where they are.
 - A list of its suites in the manifest block `selftest.suites`: `{ "selftest": { "suites": [{ "id": "files", "name": "File streams" }] } }`,
   so the page can list them before a run. An id is lower case letters, digits and `-` (at most 64 characters), a name at
   most 256 characters, ids are unique; a list that breaks a rule counts as none.
@@ -30,6 +31,9 @@ each result with the extension's id and name. That is information, not trust (sp
 | `duration_ms`             | INTEGER          | 0 to 3 600 000                                                 |
 | `detail`                  | TEXT             | At most 8 KiB, shown as text only                              |
 | `value`, `unit`, `target` | REAL, TEXT, REAL | Only for `measurement`; finite numbers                         |
+
+The app calls the tool once per suite and empties the table of the run after each call (step 4), so `seq` must stay
+unique across those calls without reading it back from the table: a row that repeats a `seq` of the run is dropped.
 
 ## What the app does
 

@@ -65,7 +65,6 @@ async function confirmAsync() {
     // confirmed delete of the window calls the command.
     await deleteAsync(props.ids)
     await store.quietReloadAsync()
-    toast.success(t('contacts.delete.done', props.ids.length))
     open.value = false
     emit('done')
   } catch (cause) {

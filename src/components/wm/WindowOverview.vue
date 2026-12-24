@@ -53,34 +53,37 @@ function select(windowId: string) {
           :key="row.win.id"
           class="flex items-center gap-1 rounded-lg hover:bg-hover"
         >
-          <button
-            type="button"
-            class="flex min-w-0 flex-1 items-center gap-2 rounded p-2 text-left text-sm max-md:min-h-14 max-md:gap-3 max-md:px-3"
+          <SidebarRow
+            class="min-h-0 flex-1 rounded p-2 text-sm enabled:hover:bg-transparent max-md:min-h-14 max-md:gap-3 max-md:px-3"
             @click="select(row.win.id)"
           >
-            <WmTabIcon
-              :icon="row.info.icon"
-              :icon-url="row.info.iconUrl"
-              class="h-4 w-4 shrink-0 max-md:h-6 max-md:w-6"
-            />
-            <span class="min-w-0 flex-1 truncate">{{
+            <template #icon>
+              <WmTabIcon
+                :icon="row.info.icon"
+                :icon-url="row.info.iconUrl"
+                class="h-4 w-4 shrink-0 max-md:h-6 max-md:w-6"
+              />
+            </template>
+            {{
               row.info.titleOverride ??
               (row.info.titleKey
                 ? t(row.info.titleKey, row.info.titleParams)
                 : '')
-            }}</span>
-            <span
-              v-if="row.info.tabCount > 1"
-              class="shrink-0 text-xs text-muted-foreground"
-            >
-              {{ row.info.tabCount }}
-            </span>
-            <span
-              v-if="row.info.hasAttention"
-              class="h-1.5 w-1.5 shrink-0 rounded-full bg-warning max-md:h-2.5 max-md:w-2.5"
-              :aria-label="t('wm.attention')"
-            />
-          </button>
+            }}
+            <template #trailing>
+              <span
+                v-if="row.info.tabCount > 1"
+                class="shrink-0 text-xs text-muted-foreground"
+              >
+                {{ row.info.tabCount }}
+              </span>
+              <span
+                v-if="row.info.hasAttention"
+                class="h-1.5 w-1.5 shrink-0 rounded-full bg-warning max-md:h-2.5 max-md:w-2.5"
+                :aria-label="t('wm.attention')"
+              />
+            </template>
+          </SidebarRow>
           <UiButtonClose
             :label="t('wm.window.close')"
             size="icon-sm"

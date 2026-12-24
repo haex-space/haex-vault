@@ -22,6 +22,7 @@ pub(super) enum WriterCommand {
     Write {
         session: String,
         line: String,
+        reply: Option<SyncSender<std::io::Result<()>>>,
     },
     Flush(Option<SyncSender<std::io::Result<()>>>),
     /// Empties the log: every record queued before this one is written first, then all go.
@@ -91,22 +92,32 @@ pub(super) fn writer_loop(receiver: Receiver<WriterCommand>, shared: Arc<Shared>
                 }
                 let _ = reply.send(result);
             }
-            WriterCommand::Write { session, line } => {
-                if let Some((file, active)) = attached.as_mut() {
-                    if *active == session {
-                        if file.write_line(&line).is_ok() {
-                            if shared.unwritable.swap(false, Ordering::AcqRel) {
-                                if let Some(hook) = shared.on_writable.get() {
-                                    hook();
-                                }
-                            }
-                            if let Some(hook) = shared.on_appended.get() {
-                                hook();
-                            }
-                        } else {
-                            failed();
+            WriterCommand::Write {
+                session,
+                line,
+                reply,
+            } => {
+                let (result, attempted_write) = match attached.as_mut() {
+                    Some((file, active)) if *active == session => (file.write_line(&line), true),
+                    _ => (
+                        Err(std::io::Error::other("diagnostic log session changed")),
+                        false,
+                    ),
+                };
+                if result.is_ok() {
+                    if shared.unwritable.swap(false, Ordering::AcqRel) {
+                        if let Some(hook) = shared.on_writable.get() {
+                            hook();
                         }
                     }
+                    if let Some(hook) = shared.on_appended.get() {
+                        hook();
+                    }
+                } else if attempted_write {
+                    failed();
+                }
+                if let Some(reply) = reply {
+                    let _ = reply.send(result);
                 }
             }
             WriterCommand::Flush(reply) => {

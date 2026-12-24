@@ -176,6 +176,48 @@ fn a_text_at_the_bound_or_a_huge_card_does_not_fit_one_plaintext() {
     assert!(!fits_one_plaintext(&message), "the event is too large");
 }
 
+/// The plaintext of a message with `MAX_ATTACHMENTS` files, a preview of `PREVIEW_CHARS` and a card of
+/// `card::MAX_TEXT` characters, each file named by `name`.
+fn plaintext_of_full_message(name: &str, preview_char: char) -> usize {
+    let file = |n: usize| {
+        envelope::Attachment::File(envelope::FileAttachment {
+            name: format!("{n} {name}"),
+            mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document".into(),
+            size: 4_000_000_000,
+            sha256: "a".repeat(64),
+            blossom: envelope::BlobRef {
+                url: format!("https://blossom.example.org/{}", "b".repeat(64)),
+                sha256: "b".repeat(64),
+                key: "c".repeat(64),
+            },
+            inline: false,
+        })
+    };
+    let attachments = (0..envelope::MAX_ATTACHMENTS).map(file).collect();
+    let preview = preview_char.to_string().repeat(envelope::PREVIEW_CHARS);
+    let card = format!(
+        "{}{}",
+        crate::contacts::card::format::PREFIX,
+        "d".repeat(crate::contacts::card::format::MAX_TEXT - 10)
+    );
+    let to = To::Direct("e".repeat(64));
+    let message = envelope::message(&preview, attachments, &"f".repeat(64), &card, to, 1)
+        .expect("a valid message");
+    let plaintext = Plaintext {
+        kind: CHAT_KIND.as_u16(),
+        content: envelope::encode(&message).expect("encode"),
+    };
+    serde_json::to_string(&plaintext).expect("json").len()
+}
+
+#[test]
+fn ten_files_with_a_preview_and_a_full_card_fit_one_plaintext() {
+    // Measured 2026-12-22: 9,692 bytes. Very long names (120 characters each) with an emoji preview
+    // reach 13,752 and do not fit; such a message is refused as too large.
+    let used = plaintext_of_full_message("Quartalsbericht 2026, Entwurf.docx", 'ä');
+    assert!(used <= MAX_PLAINTEXT_BYTES, "{used}");
+}
+
 /// Spec 095 T023: chat events travel only as ratchet messages. Only `delivery_send.rs` wraps, and
 /// it wraps no chat event or receipt directly. If this fails, a production file found a way around
 /// the sessions: route it through `delivery_send.rs` instead.

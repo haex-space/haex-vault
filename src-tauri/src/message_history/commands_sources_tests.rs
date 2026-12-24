@@ -450,3 +450,6 @@ async fn a_ticket_is_drafted_from_the_entry_and_its_neighbours_without_personal_
         "{missing:?}"
     );
 }
+
+#[path = "commands_measure_tests.rs"]
+mod measure;

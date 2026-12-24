@@ -6,7 +6,7 @@ use super::*;
 /// catalog lists must be here, so a new version cannot ship before its block was checked (FR-006, SC-005).
 pub(in super::super) fn checked_versions(vendor: DelegateVendor) -> &'static [&'static str] {
     match vendor {
-        DelegateVendor::Claude => &["2.1.311"],
+        DelegateVendor::Claude => &["2.1.355", "2.1.311"],
         DelegateVendor::Codex => &["0.169.0"],
         DelegateVendor::Abacus => &["2.10.23"],
     }

@@ -34,6 +34,7 @@ spikes give evidence (P2).
 | F3  | T047, T051, T052     | A store that cannot be written, and the US4 checkpoint                                        |
 | G   | T061-T069            | The randomised runs, the ADR, the glossary, the unlisted-sender bound, close-out              |
 | S   | T053-T060            | The spike notes (US5); each spike on its own throwaway branch, one pull request for the notes |
+| H   | T073-T081            | Amendment 2026-12-22: an answer at the machine counts, outdated instructions are refused      |
 
 A gates everything; B needs A; C needs B; D needs C (it uses the intake and the outbox); E and F need D. G needs all of A to F.
 The spikes (S) need nothing of the code and can start now, in parallel with A; only T059 touches code (the size constants).
@@ -389,6 +390,41 @@ secret log (constitution I, research R12).
       Do this before T068.
 - [x] T068 Close out: tick the tasks, set the status of `spec.md`, and list in the pull request what is left for the design's
       steps 2 to 6 (the production seal and the ratchet's extraction, the Nostr adapter, the adapters of the real CLIs, pairing).
+
+## Phase 9: Amendment 2026-12-22 - answer at the machine, outdated instructions (US2)
+
+Spec FR-012a, FR-012b, US2 scenarios 10 to 12; contracts/protocol.md "Outdated instructions" and rules 12 to 14;
+contracts/seams.md host lines `answered` and `input`. Needs everything of A to G merged (it is).
+
+- [ ] T073 [P] [US2] Write the failing tests in `AH/host/agent_tests.rs`: `{"t":"answered","request":"r1"}` and
+      `{"t":"input","text":"..."}` parse to their lines; a line missing `request` or `text` is a `raw` step. Extend
+      `AH/testing/fake_agent.rs` with `answered_at_machine(request)`, `typed_at_machine(text)` and a control that answers
+      `AlreadyAnswered` on request.
+- [ ] T074 [P] [US2] Write the failing `AH/host/machine_answer_tests.rs` (needs the fake agent part of T073): an open request answered at the machine emits
+      `answered` with `by: "machine"`, the session goes back to `running`, and a later controller `answer` is
+      `alreadyAnswered` (scenario 10); a controller `answer` still queued behind a slow call is cancelled by the machine's
+      answer, is logged `cancelled`, never reaches the agent, and a second `answered` by the machine follows (scenario 11);
+      an `answered` line while a controller `answer` is being delivered, and an `answer` the agent refuses with `AlreadyAnswered`, leave the request answered by the machine, not closed; that `answer` is `cancelled` and the session goes on, not `agentControlFailed`; an `answered` line for a closed, unknown or delivered request is a `raw` step.
+- [ ] T075 [P] [US2] Write the failing `AH/host/outdated_tests.rs` (needs the fake agent part of T073): an `instruction` whose `basis` lies before an `input`
+      or `answered` event of another controller or of the machine is `outdated` with `data.since`, spends its nonce and
+      never reaches the agent; agent output and the sender's own input above `basis` do not refuse it (scenario 12); a
+      `basis` above the latest event is `rangeBeyondLatest`, a missing one `malformed`; `interrupt` and `stop` are never
+      outdated; an accepted `instruction` and `interrupt`, and an `input` line, each append one `input` event (an interrupt's before its `closed` events, and an instruction's still counting after it was cancelled), the text
+      shortened with `truncated` and an `outputId` above the cap.
+- [ ] T076 [US2] Implement the lines in `AH/host/agent.rs` (`Line::Answered`, `Line::Input`) and `AgentError::AlreadyAnswered`
+      (T073 passes).
+- [ ] T077 [US2] Implement the `input` event: `MessageType::Input` in `AH/protocol/envelope.rs`, its body built and capped like a
+      step's, appended by `AH/host/handlers_write.rs` for an accepted `instruction` and `interrupt` and by the session
+      driver for an `input` line.
+- [ ] T078 [US2] Implement the answer at the machine in `AH/host/requests.rs` and `AH/host/control_queue.rs`: take the line,
+      cancel the overtaken queued `answer` in the same transaction, map `AlreadyAnswered` to `cancelled` (T074 passes).
+- [ ] T079 [US2] Implement `basis` and `outdated` in `AH/host/commands.rs` and `AH/host/handlers_write.rs`, `Reason::Outdated`
+      in `AH/protocol/envelope.rs` and add `outdated` to the list under "Reasons" in contracts/protocol.md (T075 passes); add the new rows to `AH/host/commands_matrix_tests.rs` so SC-003 covers
+      `outdated`.
+- [ ] T080 [US2] In `AH/controller/view.rs` and its tests: the `basis` of an instruction written now is the last applied
+      event, and the last `answered` of a request is the one that counts.
+- [ ] T081 Close-out: run the whole agent host suite (SC-007 under one minute) and clippy; mark FR-012a and FR-012b built in
+      the spec's status line; check every touched file stays under 500 lines.
 
 ## Dependencies and order
 

@@ -11,20 +11,28 @@ Desktop: `haex --mcp-agent` with no further argument, standard input closed, at 
 contains `missing the agent's slug` (printed by `src-tauri/src/mcp_server/helper.rs`). Any other output or a timeout
 fails and prints exit code and output.
 
-Android: `am start -W -n space.haex.vault/.MainActivity`; passed when `pidof space.haex.vault` answers after 15 s and
-logcat has no `FATAL EXCEPTION` for the package.
+Android: `am start -W -n space.haex.vault/.MainActivity`; passed when the app's process did not die within 15 s
+(a process Android started again after a native crash does not count) and logcat has no `FATAL EXCEPTION` for the
+package. The translated arm64 APK may end in the one crash of research R5.
 
 ## `linux-install-probe.sh` (from #1462, extended)
 
 ```
 linux-install-probe.sh <file.deb|file.rpm|file.AppImage>
-linux-install-probe.sh --method <id> --channel stable|candidate [--update-from <version>] <install-methods.json>
+linux-install-probe.sh --method <id> --channel stable|candidate --version <expected> --commands <folder>
+                       [--update-from <version>]
 ```
 
 Runs as root inside the method's container image. Download mode: as in #1462 (package manager install, `ldd` must find
 every library, start check). Method mode: runs `commands.install` (with the `candidate` replacements for
-`--channel candidate`), checks the installed version, the libraries and the start; with `--update-from` it first
-installs that version pinned from stable, then runs `commands.update` and checks the version again.
+`--channel candidate`), checks the installed version, the libraries and the start. With `--update-from` the machine
+first gets that version from stable (the page's commands, then the version by its number when stable already offers a
+newer one), is switched to the channel, runs `commands.update` and is checked again.
+
+`<folder>` is written by `scripts/ci/install_commands.py <method> <folder>`, because the containers have no JSON
+reader. The commands run unchanged; the package manager's questions are answered through standard input (zypper insists
+on a terminal and gets one). For Pacman the probe also checks that the imported key is the one whose fingerprint the
+page shows (FR-008).
 
 ## `windows-install-probe.ps1`
 
@@ -39,14 +47,26 @@ installed program through the uninstall entry in the registry, runs the start ch
 ## `macos-install-probe.sh`
 
 ```
-macos-install-probe.sh --dmg <file.dmg>
-macos-install-probe.sh --cask <path to cask file> [--update-from <version>]
+macos-install-probe.sh --dmg <file.dmg> [--rosetta]
+macos-install-probe.sh --homebrew <folder> --version <expected> [--cask <candidate cask>] [--rosetta]
 ```
 
-`--dmg`: `hdiutil attach`, copy `HaexVault.app` to a fresh Applications folder, detach. `--cask`: a local tap
-(`brew tap-new`), the cask copied in, `brew install --cask`. Both: report `com.apple.quarantine`, remove it (what "Open
-Anyway" does, research R6), start check on `HaexVault.app/Contents/MacOS/haex`; Intel files under Rosetta (`arch -x86_64`),
-printed. `--update-from`: install that version's cask first, then `brew upgrade --cask haex-vault`.
+`--dmg`: `hdiutil attach`, copy `HaexVault.app` to a fresh Applications folder, detach. `--homebrew`: the page's
+commands (`<folder>` as above) with the tap `haex-space/vault`; `--cask` first replaces the tap's cask by the
+candidate's, so the same commands install a release that is not published yet. Then the newest earlier version
+in the tap's history is installed (`previous_cask.py`: the tested cask with that version and its checksums, because
+Homebrew refuses the syntax of old casks) and the page's update command has to bring the version. Without such a
+version the probe fails; that includes 3.2.2, the first release with today's file names. Both modes: report
+`com.apple.quarantine`, remove it (what "Open Anyway" does, research R6), start check on
+`HaexVault.app/Contents/MacOS/haex`.
+
+Homebrew 6 and later refuse a cask of a foreign tap that is not trusted (https://docs.brew.sh/Tap-Trust), so
+the install command names the cask in full: `brew install --cask haex-space/vault/haex-vault` adds the tap and
+trusts this one cask. The Intel check uses `brew fetch`, which does not, and runs `brew trust --cask` first.
+
+`--rosetta` runs an Intel file through Rosetta 2 and prints it. Homebrew on Apple Silicon installs no Intel cask, so
+with `--homebrew` the probe lets Homebrew fetch the cask's Intel file and check its SHA-256 (`brew fetch --cask
+--arch=intel`) and then tests that file like `--dmg`.
 
 ## `android-install-probe.sh`
 

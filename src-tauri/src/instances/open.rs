@@ -19,6 +19,7 @@ use crate::chat::events::emit_model_load_status;
 use crate::chat::session::ChatState;
 use crate::error::{HaexError, Result};
 use crate::identity::installation_id_path;
+use crate::locks::lock_or_recover;
 use crate::state::{ActiveInstanceHandle, AppState};
 use crate::voice::VoiceState;
 
@@ -136,6 +137,10 @@ pub async fn open_instance_core<R: Runtime>(
         // Spec 112: a deletion of device-local data that the last run left half done is finished
         // or undone before the vault is published, so no writer sees the folder in between.
         crate::local_data::recover::recover_on_open(&open_app, &open_db, &open_name);
+        let paths = super::paths::vault_paths(&open_app)?;
+        if let Err(error) = crate::brain::ports::clear_staging_for_open(&paths, &open_name) {
+            log::warn!("could not clear interrupted brain blob writes: {error}");
+        }
         Ok::<_, HaexError>(())
     })
     .await
@@ -148,7 +153,7 @@ pub async fn open_instance_core<R: Runtime>(
             database: candidate,
         },
         || {
-            *chat.session.lock().unwrap_or_else(|e| e.into_inner()) = None;
+            *lock_or_recover(&chat.session) = None;
             Ok(())
         },
     )?;

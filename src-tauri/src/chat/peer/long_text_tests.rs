@@ -1,10 +1,15 @@
-//! Long texts (spec 072 FR-012, research R2 as amended 2026-11-20, T123, T124): a text that fits one
-//! wrap goes as a message of its own, a longer one as a file with a preview that arrives in full, a
-//! note takes any text up to the bound, and only the bound refuses.
+//! Long texts and long messages (spec 072 FR-012, research R2 as amended 2026-12-23, T123, T124): a
+//! message that fits one wrap goes as itself, a longer one whole as a message file with a preview,
+//! and it arrives in full with its files; a note takes any text up to the bound, and only the bound
+//! refuses.
 
 use super::*;
-use crate::chat::peer::envelope::{BlobRef, FileAttachment, INLINE_MIME, MAX_TEXT_CHARS};
+use crate::chat::peer::envelope::{
+    BlobRef, FileAttachment, MAX_ATTACHMENTS, MAX_MESSAGE_FILE_BYTES, MAX_TEXT_CHARS,
+    MESSAGE_FILE_NAME, MESSAGE_MIME,
+};
 use crate::chat::peer::files::test_server::BlossomTestServer;
+use crate::chat::peer::files::transfers::Picked;
 use crate::chat::peer::test_support::{mock_relay, two_vaults, ChatDevice};
 use crate::chat::peer::{ids, outbox, receive, settings, store};
 use crate::storage::query::Query;
@@ -55,7 +60,7 @@ async fn a_text_over_the_old_limit_that_fits_one_wrap_is_a_message_of_its_own() 
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_long_text_goes_as_a_file_with_a_preview_and_arrives_in_full() {
+async fn a_long_text_goes_as_a_message_file_with_a_preview_and_arrives_in_full() {
     let (_relay, url) = mock_relay().await;
     let blossom = BlossomTestServer::start().await;
     let (anna, ben) = two_vaults(&[url]).await;
@@ -73,9 +78,10 @@ async fn a_long_text_goes_as_a_file_with_a_preview_and_arrives_in_full() {
     assert_eq!(at_anna[0].text.as_deref(), Some(preview.as_str()));
     let file = &at_anna[0].attachments[0];
     assert!(file.inline);
-    assert_eq!(file.name.as_deref(), Some("message.txt"));
-    assert_eq!(file.mime.as_deref(), Some(INLINE_MIME));
-    assert_eq!(file.size, text.len() as i64);
+    assert_eq!(file.name.as_deref(), Some(MESSAGE_FILE_NAME));
+    assert_eq!(file.mime.as_deref(), Some(MESSAGE_MIME));
+    let carried = envelope::message_file(&text, &[]).expect("file");
+    assert_eq!(file.size, carried.len() as i64);
     assert_eq!(
         file.state.as_deref(),
         Some("stored"),
@@ -108,38 +114,140 @@ async fn a_long_text_goes_as_a_file_with_a_preview_and_arrives_in_full() {
     );
 }
 
+/// `count` small files whose names have `name_chars` characters each, mostly `letter`.
+fn named_files(count: usize, name_chars: usize, letter: &str) -> Vec<Picked> {
+    (0..count)
+        .map(|index| {
+            let name = format!(
+                "{index:02}-{}.pdf",
+                letter.repeat(name_chars.saturating_sub(7))
+            );
+            Picked::in_memory(&name, "application/pdf", vec![index as u8; 3], false)
+        })
+        .collect()
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_long_text_stays_an_inline_file_when_ordinary_files_are_attached() {
+async fn a_long_text_with_ten_files_goes_as_one_message_file_and_arrives_with_its_files() {
+    let (_relay, url) = mock_relay().await;
     let blossom = BlossomTestServer::start().await;
-    let (anna, ben) = two_vaults(&[]).await;
+    let (anna, ben) = two_vaults(&[url]).await;
     anna.enable_files(&blossom.url, None);
+    ben.enable_files(&blossom.url, None);
+    anna.start().await;
+    ben.start().await;
     let thread = open_direct(&anna, &ben);
     let text = words(20_000);
-    let (preview, inline_text) = prepare_with_files(&anna.db, &anna.session, thread, &text)
-        .await
-        .expect("prepare long text");
-    let mut files = vec![super::super::files::transfers::Picked::in_memory(
-        "photo.png",
-        "image/png",
-        vec![1, 2, 3],
-        false,
-    )];
-    files.push(inline_text.expect("long text becomes a file"));
+    let files = named_files(MAX_ATTACHMENTS, 20, "b");
 
     anna.session
         .files
         .get()
         .expect("files")
-        .send(&anna.me, thread, "e1", &preview, files)
+        .send(&anna.me, thread, "e1", &text, files)
         .await
-        .expect("send files and long text");
+        .expect("ten files and a long text are not too many");
 
+    let preview = envelope::preview(&text);
     let sent = anna.messages_with(&ben);
     assert_eq!(sent[0].text.as_deref(), Some(preview.as_str()));
-    assert_eq!(sent[0].attachments.len(), 2);
-    assert!(!sent[0].attachments[0].inline);
-    assert!(sent[0].attachments[1].inline);
-    assert_eq!(sent[0].attachments[1].name.as_deref(), Some("message.txt"));
+    assert_eq!(sent[0].attachments.len(), MAX_ATTACHMENTS + 1);
+    assert!(sent[0].attachments[0].inline);
+    assert!(sent[0].attachments[1..].iter().all(|a| !a.inline));
+    assert!(sent[0]
+        .attachments
+        .iter()
+        .all(|a| a.state.as_deref() == Some("stored")));
+
+    let at_ben = ben
+        .wait_for(&anna, "the files at Ben", |messages| {
+            messages.first().is_some_and(|m| {
+                m.attachments.len() == MAX_ATTACHMENTS + 1
+                    && m.attachments
+                        .iter()
+                        .all(|a| a.state.as_deref() == Some("stored"))
+            })
+        })
+        .await;
+    let ids = |attachments: &[crate::chat::peer::messages::PeerAttachment]| {
+        attachments
+            .iter()
+            .map(|a| (a.id.clone(), a.name.clone()))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(ids(&at_ben[0].attachments), ids(&sent[0].attachments));
+    let ben_files = ben.session.files.get().expect("files").clone();
+    assert_eq!(
+        ben_files
+            .text(&at_ben[0].attachments[0].id)
+            .await
+            .expect("text"),
+        text
+    );
+    let carried = ben_files
+        .store
+        .get(&at_ben[0].attachments[4].id)
+        .await
+        .expect("read")
+        .expect("a carried file");
+    assert_eq!(carried, vec![3_u8; 3]);
+}
+
+/// The case research R2 as amended 2026-12-22 left refused: ten files whose long names do not fit
+/// one wrap with a short text (here 200 characters of two bytes each; the server's address is short).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn ten_files_with_long_names_go_as_a_message_file_and_short_names_go_as_themselves() {
+    let blossom = BlossomTestServer::start().await;
+    let (anna, ben) = two_vaults(&[]).await;
+    let files = anna.enable_files(&blossom.url, None);
+    let thread = open_direct(&anna, &ben);
+    let text = "😀".repeat(envelope::PREVIEW_CHARS);
+
+    files
+        .send(
+            &anna.me,
+            thread,
+            "e1",
+            &text,
+            named_files(MAX_ATTACHMENTS, 200, "ä"),
+        )
+        .await
+        .expect("long names");
+    files
+        .send(
+            &anna.me,
+            thread,
+            "e2",
+            "kurz",
+            named_files(MAX_ATTACHMENTS, 20, "b"),
+        )
+        .await
+        .expect("short names");
+
+    let sent = anna.messages_with(&ben);
+    let long = sent
+        .iter()
+        .find(|m| m.attachments.len() == MAX_ATTACHMENTS + 1)
+        .expect("the long names went as a message file");
+    assert!(long.attachments[0].inline);
+    assert_eq!(
+        long.text.as_deref(),
+        Some(text.as_str()),
+        "the text is whole"
+    );
+    assert_eq!(
+        long.attachments[1]
+            .name
+            .as_deref()
+            .map(|n| n.chars().count()),
+        Some(200)
+    );
+    let short = sent
+        .iter()
+        .find(|m| m.text.as_deref() == Some("kurz"))
+        .expect("short");
+    assert_eq!(short.attachments.len(), MAX_ATTACHMENTS);
+    assert!(short.attachments.iter().all(|a| !a.inline));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -242,7 +350,7 @@ async fn a_note_takes_any_text_up_to_the_bound_without_a_file() {
 
 fn marked(size: u64, mime: &str, inline: bool) -> envelope::Attachment {
     envelope::Attachment::File(FileAttachment {
-        name: "message.txt".into(),
+        name: MESSAGE_FILE_NAME.into(),
         mime: mime.into(),
         size,
         sha256: "aa".into(),
@@ -255,25 +363,12 @@ fn marked(size: u64, mime: &str, inline: bool) -> envelope::Attachment {
     })
 }
 
-#[tokio::test]
-async fn the_receiver_honours_the_marker_only_for_a_text_file_of_a_size_it_reads() {
-    let anna = ChatDevice::genesis(&[]);
-    let message = Uuid::new_v4();
-    let attachments = [
-        marked(5, INLINE_MIME, true),
-        marked(5, INLINE_MIME, false),
-        marked(5, "application/pdf", true),
-        marked(envelope::MAX_INLINE_FILE_BYTES + 1, INLINE_MIME, true),
-        marked(envelope::MAX_INLINE_FILE_BYTES, INLINE_MIME, true),
-    ];
-    anna.db
-        .write_blocking(move |tx| Ok(receive::insert_attachments(tx, message, &attachments)?))
-        .expect("insert");
-
-    let flags: Vec<bool> = (0..5)
+fn inline_flags(device: &ChatDevice, message: Uuid, count: usize) -> Vec<bool> {
+    (0..count)
         .map(|index| {
             let id = ids::attachment_id(message, index).to_string();
-            anna.db
+            device
+                .db
                 .read_blocking(move |r| {
                     r.query_row(
                         "SELECT inline FROM chat_attachments WHERE id = ?1",
@@ -285,22 +380,55 @@ async fn the_receiver_honours_the_marker_only_for_a_text_file_of_a_size_it_reads
                 .expect("row")
                 != 0
         })
-        .collect();
-    assert_eq!(flags, [true, false, false, false, true]);
+        .collect()
+}
+
+#[tokio::test]
+async fn the_receiver_honours_the_marker_only_for_a_sole_message_file_of_a_size_it_reads() {
+    let anna = ChatDevice::genesis(&[]);
+    let cases = [
+        (marked(5, MESSAGE_MIME, true), true),
+        (marked(5, MESSAGE_MIME, false), false),
+        (marked(5, "text/plain", true), false),
+        (
+            marked(MAX_MESSAGE_FILE_BYTES + 1, MESSAGE_MIME, true),
+            false,
+        ),
+        (marked(MAX_MESSAGE_FILE_BYTES, MESSAGE_MIME, true), true),
+    ];
+    for (attachment, honoured) in cases {
+        let message = Uuid::new_v4();
+        anna.db
+            .write_blocking(move |tx| Ok(receive::insert_attachments(tx, message, &[attachment])?))
+            .expect("insert");
+        assert_eq!(inline_flags(&anna, message, 1), [honoured]);
+    }
+
+    let message = Uuid::new_v4();
+    let two = [marked(5, MESSAGE_MIME, true), marked(5, MESSAGE_MIME, true)];
+    anna.db
+        .write_blocking(move |tx| Ok(receive::insert_attachments(tx, message, &two)?))
+        .expect("insert");
+    assert_eq!(
+        inline_flags(&anna, message, 2),
+        [false, false],
+        "a message file is the only attachment of its message"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn the_text_of_a_file_is_read_only_for_an_inline_file_with_a_copy_that_is_text() {
+async fn the_text_of_a_file_is_read_only_from_a_message_file() {
     let blossom = BlossomTestServer::start().await;
     let anna = ChatDevice::genesis(&[]);
     let files = anna.enable_files(&blossom.url, None);
     let message = Uuid::new_v4();
     anna.db
         .write_blocking(move |tx| {
-            Ok(receive::insert_attachments(
+            receive::insert_attachments(tx, message, &[marked(5, MESSAGE_MIME, true)])?;
+            Ok(receive::insert_carried(
                 tx,
                 message,
-                &[marked(5, INLINE_MIME, true), marked(5, INLINE_MIME, false)],
+                &[marked(5, MESSAGE_MIME, false)],
             )?)
         })
         .expect("insert");
@@ -317,7 +445,7 @@ async fn the_text_of_a_file_is_read_only_for_an_inline_file_with_a_copy_that_is_
         .put(&inline, &[0xff, 0xfe, 0xfd])
         .await
         .expect("put");
-    let damaged = files.text(&inline).await.expect_err("not UTF-8");
+    let damaged = files.text(&inline).await.expect_err("not a message file");
     assert!(
         damaged.to_string().contains("chat.file.damaged"),
         "{damaged}"
@@ -337,5 +465,12 @@ async fn the_text_of_a_file_is_read_only_for_an_inline_file_with_a_copy_that_is_
     assert!(unknown.to_string().contains("chat text"), "{unknown}");
 
     files.store.put(&inline, b"Hallo Welt").await.expect("put");
+    let damaged = files.text(&inline).await.expect_err("plain text");
+    assert!(
+        damaged.to_string().contains("chat.file.damaged"),
+        "{damaged}"
+    );
+    let carried = envelope::message_file("Hallo Welt", &[]).expect("file");
+    files.store.put(&inline, &carried).await.expect("put");
     assert_eq!(files.text(&inline).await.expect("text"), "Hallo Welt");
 }

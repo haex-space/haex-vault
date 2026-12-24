@@ -13,8 +13,8 @@ _spec.loader.exec_module(gate)
 
 CI, OLD_CI = 2, 1  # check suites of the newest and of a cancelled earlier CI run
 WORKFLOW_RUNS = [
-    {"workflow_id": 7, "run_number": 11, "check_suite_id": OLD_CI},
-    {"workflow_id": 7, "run_number": 12, "check_suite_id": CI},
+    {"workflow_id": 7, "run_number": 11, "check_suite_id": OLD_CI, "status": "in_progress"},
+    {"workflow_id": 7, "run_number": 12, "check_suite_id": CI, "status": "completed"},
 ]
 
 
@@ -60,6 +60,24 @@ class MergeGateTest(unittest.TestCase):
         self.assertEqual(problems(full_run(older, run("Classify changes"))), [])
         newer_failure = run("Classify changes", "failure", started="2026-12-19T11:00:00Z")
         self.assertEqual(problems(full_run(run("Classify changes"), newer_failure)), ["Classify changes: failure"])
+
+    def test_a_run_that_is_only_waiting_for_another_workflow_waits(self):
+        probe = run("Platform probe (android)", None)
+        checks = [run(name) for name in gate.FULL_SUITE if name != probe["name"]] + [probe]
+        self.assertEqual(gate.verdict(checks, WORKFLOW_RUNS), "wait")
+        self.assertEqual(gate.verdict(full_run(), WORKFLOW_RUNS), "merge")
+        self.assertEqual(gate.verdict(full_run(probe, run("Android", "failure")), WORKFLOW_RUNS), "refuse")
+
+    def test_green_checks_do_not_merge_while_a_companion_workflow_is_running(self):
+        probes = {"workflow_id": 8, "run_number": 3, "check_suite_id": 3, "status": "in_progress"}
+        checks = full_run()
+        self.assertEqual(gate.verdict(checks, [*WORKFLOW_RUNS, probes]), "wait")
+
+    def test_a_workflow_that_has_not_started_its_probes_yet_waits(self):
+        checks = [run(name) for name in gate.FULL_SUITE if not name.startswith("Platform probe")]
+        probes = {"workflow_id": 8, "run_number": 3, "check_suite_id": 3, "status": "in_progress"}
+        self.assertEqual(gate.verdict(checks, [*WORKFLOW_RUNS, probes]), "wait")
+        self.assertEqual(gate.verdict(checks, WORKFLOW_RUNS), "refuse")
 
     def test_the_checks_of_a_replaced_workflow_run_do_not_count(self):
         cancelled = run("Android clippy (${{ matrix.features }})", "cancelled", suite=OLD_CI)

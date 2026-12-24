@@ -112,27 +112,28 @@ function choose(id: string) {
           <h3 class="text-xs font-medium text-muted-foreground">
             {{ t('files.openWith.recommended') }}
           </h3>
-          <button
+          <SidebarRow
             v-for="app in recommended"
             :key="app.id"
-            type="button"
-            class="hover:bg-hover flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm"
+            class="gap-3 rounded-md py-2 text-sm enabled:hover:bg-hover"
             data-testid="files-open-with-app"
             @click="choose(app.id)"
           >
-            <img
-              v-if="icons[app.id]"
-              :src="icons[app.id]!"
-              alt=""
-              class="size-6 shrink-0 object-contain"
-            />
-            <Icon
-              v-else
-              name="lucide:app-window"
-              class="text-muted-foreground size-6 shrink-0"
-            />
-            <span class="min-w-0 truncate">{{ app.name }}</span>
-          </button>
+            <template #icon>
+              <img
+                v-if="icons[app.id]"
+                :src="icons[app.id]!"
+                alt=""
+                class="size-6 shrink-0 object-contain"
+              />
+              <Icon
+                v-else
+                name="lucide:app-window"
+                class="text-muted-foreground size-6 shrink-0"
+              />
+            </template>
+            {{ app.name }}
+          </SidebarRow>
         </section>
         <section v-if="others.length" class="space-y-1">
           <h3 class="text-xs font-medium text-muted-foreground">
@@ -142,27 +143,28 @@ function choose(id: string) {
                 : t('files.openWith.all')
             }}
           </h3>
-          <button
+          <SidebarRow
             v-for="app in others"
             :key="app.id"
-            type="button"
-            class="hover:bg-hover flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm"
+            class="gap-3 rounded-md py-2 text-sm enabled:hover:bg-hover"
             data-testid="files-open-with-app"
             @click="choose(app.id)"
           >
-            <img
-              v-if="icons[app.id]"
-              :src="icons[app.id]!"
-              alt=""
-              class="size-6 shrink-0 object-contain"
-            />
-            <Icon
-              v-else
-              name="lucide:app-window"
-              class="text-muted-foreground size-6 shrink-0"
-            />
-            <span class="min-w-0 truncate">{{ app.name }}</span>
-          </button>
+            <template #icon>
+              <img
+                v-if="icons[app.id]"
+                :src="icons[app.id]!"
+                alt=""
+                class="size-6 shrink-0 object-contain"
+              />
+              <Icon
+                v-else
+                name="lucide:app-window"
+                class="text-muted-foreground size-6 shrink-0"
+              />
+            </template>
+            {{ app.name }}
+          </SidebarRow>
         </section>
       </div>
       <ShadcnAlertDialogFooter>

@@ -11,6 +11,7 @@ use super::model::{
 };
 use crate::contacts::card::received;
 use crate::contacts::kinds;
+use crate::contacts::share::name::name_for;
 use crate::contacts::{ids, store};
 use crate::error::{HaexError, Result};
 use crate::storage::query::Query;
@@ -119,7 +120,44 @@ pub(super) fn plan(
         payloads.push(payload);
     };
 
-    for (kind, column, text, current) in head_fields(&decoded, target.as_ref().map(|c| &c.head)) {
+    let mut incoming_head_fields = head_fields(&decoded, target.as_ref().map(|c| &c.head));
+    if let (Some(contact), Some(card)) = (&target, &card) {
+        // A sender with no name parts shares the deterministic vault fallback in `name_parts`.
+        // Do not mistake that projection for a user's name and store it over this contact's own
+        // display name. New contacts still receive the generated parts in `merge`.
+        let head = &contact.head;
+        let has_name_parts = [
+            &head.name_prefix,
+            &head.given_name,
+            &head.middle_name,
+            &head.family_name,
+            &head.name_suffix,
+        ]
+        .into_iter()
+        .any(|part| filled(part).is_some());
+        let has_user_display_name = filled(&head.display_name)
+            .is_some_and(|display_name| display_name != received::npub(&card.card.vault));
+        if !has_name_parts && has_user_display_name {
+            let generated = name_for(
+                &crate::contacts::model::Head::default(),
+                Some(card.card.vault),
+            )
+            .1;
+            incoming_head_fields.retain(|(kind, _, text, _)| {
+                let generated_part = match kind {
+                    ContactShareItemKind::NamePart { field } if field == "given" => {
+                        generated.given.as_deref() == Some(text.as_str())
+                    }
+                    ContactShareItemKind::NamePart { field } if field == "family" => {
+                        generated.family.as_deref() == Some(text.as_str())
+                    }
+                    _ => false,
+                };
+                !generated_part
+            });
+        }
+    }
+    for (kind, column, text, current) in incoming_head_fields {
         let (state, choices, default) = match &current {
             None => (ContactShareState::New, Vec::new(), None),
             Some(held) if held.as_str() == text => (ContactShareState::Same, Vec::new(), None),
@@ -278,9 +316,11 @@ pub(super) fn plan(
     if items.is_empty() && name.is_empty() {
         return Err(invalid("there is nothing in the share"));
     }
+    let address_name = vault.is_some_and(|vault| name == received::npub(&vault));
     let new_display_name = (target.is_none()
         && !has_parts
         && filled(&decoded.envelope.head.display_name).is_none()
+        && !address_name
         && !name.trim().is_empty())
     .then(|| name.trim().to_owned());
 
@@ -307,7 +347,7 @@ pub(super) fn plan(
         .as_ref()
         .is_some_and(|card| !card.card.devices.is_empty() || !card.card.nostr_relays.is_empty());
     let preview = ContactSharePreview {
-        name_is_npub: npub.as_deref() == Some(name.as_str()),
+        name_is_npub: address_name,
         name,
         npub,
         vault_pubkey: vault.map(|vault| keys::hex(&vault)),

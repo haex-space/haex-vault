@@ -38,7 +38,7 @@ defineProps<{
       </span>
       <span class="mt-0.5 flex items-start justify-between gap-2">
         <span
-          class="line-clamp-2 min-w-0 flex-1 break-words text-xs font-normal leading-4 text-muted-foreground"
+          class="line-clamp-2 min-w-0 flex-1 break-words whitespace-normal text-xs font-normal leading-4 text-muted-foreground"
         >
           {{ preview }}
         </span>

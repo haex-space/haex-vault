@@ -20,6 +20,7 @@ use crate::chat::tools::offer::with_search;
 use crate::chat::tools::prompt::{system_prompt_with, SearchPrompt};
 use crate::error::{HaexError, Result};
 use crate::local_time::Clock;
+use crate::locks::lock_or_recover;
 use crate::state::AppState;
 use crate::storage::providers::ProviderKind;
 use crate::storage::{
@@ -51,6 +52,17 @@ pub use turn_args::{Emit, SendMessageResult, StartTurn};
 /// Persists the user message, starts the first step and spawns the rest of the turn; returns the
 /// ids the caller follows the turn by. The assistant message is inserted on completion.
 pub async fn start_turn(app: &AppHandle, turn: StartTurn) -> Result<SendMessageResult> {
+    start_turn_with_cancel(app, turn, CancellationToken::new()).await
+}
+
+/// Starts a turn with a token owned by its caller. The voice assistant uses this so stopping a
+/// round also cancels admission while Chat is still waiting for a provider update lock and has not
+/// returned the chat turn id yet.
+pub(crate) async fn start_turn_with_cancel(
+    app: &AppHandle,
+    turn: StartTurn,
+    cancel_token: CancellationToken,
+) -> Result<SendMessageResult> {
     if turn.idempotency_key.trim().is_empty() {
         return Err(HaexError::InvalidIdempotencyKey);
     }
@@ -62,7 +74,6 @@ pub async fn start_turn(app: &AppHandle, turn: StartTurn) -> Result<SendMessageR
     // will write, which the key already fixes (`derive_message_ids`); a retried send of a running
     // turn finds that id taken and is refused without touching the live turn's token (spec 068 R1).
     let db = state.database()?;
-    let cancel_token = CancellationToken::new();
     let turn_id = derive_message_ids(&turn.idempotency_key).1;
     // Reserve cancellation before the first await, including DB staging.
     let permit = chat.begin_turn(turn_id, turn.thread_id, cancel_token.clone());
@@ -100,8 +111,14 @@ pub async fn start_turn(app: &AppHandle, turn: StartTurn) -> Result<SendMessageR
     let permit = permit?;
     // The model of this conversation, not whatever another conversation made the open one meanwhile
     // (spec 068 T012).
-    let session =
-        crate::chat::turn_model::session_for_turn(app, &state, &chat, turn.thread_id).await?;
+    let session = crate::chat::turn_model::session_for_turn(
+        app,
+        &state,
+        &chat,
+        turn.thread_id,
+        &cancel_token,
+    )
+    .await?;
     chat.turns.set_model(turn_id, &session.model_id);
     // A delegate runs its own agent loop: a message sent into its turn waits for the next one
     // (spec 072 FR-102).
@@ -297,11 +314,8 @@ pub async fn start_turn(app: &AppHandle, turn: StartTurn) -> Result<SendMessageR
     // offer of haex-vault's has it now) gets it with the next step, and the prompt that goes with it.
     let search_prompt = {
         let mut later = tools.clone();
-        let added = !tools.is_empty()
-            && with_search(
-                &chat.tool_registry.lock().unwrap_or_else(|e| e.into_inner()),
-                &mut later,
-            );
+        let added =
+            !tools.is_empty() && with_search(&lock_or_recover(&chat.tool_registry), &mut later);
         added.then(|| SearchPrompt {
             first: system_prompt.clone(),
             with_search: prompt_for(&later),
@@ -328,11 +342,7 @@ pub async fn start_turn(app: &AppHandle, turn: StartTurn) -> Result<SendMessageR
     // where that is not enough (spec 086).
     if let Some(limit) = session.adapter.context_limit() {
         let request_model_id = request.model_id.clone();
-        let reads = chat
-            .tool_registry
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .read_only_names();
+        let reads = lock_or_recover(&chat.tool_registry).read_only_names();
         let source = crate::chat::compact::Source {
             adapter: session.adapter.as_ref(),
             request_model_id: &request_model_id,

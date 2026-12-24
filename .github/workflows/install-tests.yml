@@ -1,0 +1,469 @@
+name: Install tests
+
+# Spec 124: installs HaexVault the way the install page tells users to and starts it, for every
+# method and system in packaging/install-methods.json. `scripts/ci/install_test_matrix.py` turns
+# that file into one matrix per platform; a method or system added there is tested here without a
+# change to this file, and `scripts/ci/check-install-methods.py` fails when a platform has no job.
+#
+# Parts (research R7):
+#   downloads  every release file on a clean system of its platform, before anything is published:
+#              Linux in distribution containers, Windows and macOS on their runners, the APKs on
+#              the Android emulator. Called by `desktop-release.yml` (linux, windows, macos) and
+#              `android-release.yml` (android) after their builds, in the same run, so the files
+#              are this run's artifacts (`haex-desktop-<platform>`, `haex-android-release`).
+#   candidate  a GitHub prerelease: the package repositories' candidate channel and the cask rendered for
+#              it, with the page's commands and as an update of the published version.
+#   published  the same methods with the page's commands unchanged, once the stable repositories and the
+#              tap name the version.
+#
+# `candidate` and `published` need no build of this run, so they can also be started by hand
+# (`gh workflow run install-tests.yml -f part=published -f version=<x.y.z>`).
+#
+# Every probe prints the system, the file, its install log and what it observed; contract:
+# specs/124-install-method-tests/contracts/install-probes.md.
+
+on:
+  workflow_call:
+    inputs:
+      part:
+        description: 'downloads, candidate or published'
+        required: true
+        type: string
+      version:
+        description: 'The app version the files are named after'
+        required: true
+        type: string
+      platforms:
+        description: 'Comma-separated jobs to run: platforms whose files the caller built, repository, homebrew'
+        required: false
+        type: string
+        default: 'linux,windows,macos,android,repository,homebrew'
+      android_artifact:
+        description: 'Artifact containing Android installers built by the caller'
+        required: false
+        type: string
+        default: haex-android-release
+      android_update:
+        description: 'Install the latest release first and require a forward update'
+        required: false
+        type: boolean
+        default: true
+
+  workflow_dispatch:
+    inputs:
+      part:
+        description: 'What to test'
+        required: true
+        type: choice
+        options: [published, candidate]
+      version:
+        description: 'The version the channel must serve, without v'
+        required: true
+        type: string
+      platforms:
+        description: 'repository, homebrew or both, comma-separated'
+        required: false
+        type: string
+        default: 'repository,homebrew'
+
+permissions:
+  contents: read
+
+jobs:
+  matrix:
+    name: Read the install methods
+    runs-on: ubuntu-24.04
+    outputs:
+      linux: ${{ steps.matrix.outputs.linux }}
+      windows: ${{ steps.matrix.outputs.windows }}
+      macos: ${{ steps.matrix.outputs.macos }}
+      android: ${{ steps.matrix.outputs.android }}
+      repository: ${{ steps.matrix.outputs.repository }}
+      homebrew: ${{ steps.matrix.outputs.homebrew }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            packaging
+            scripts/ci
+
+      - name: Build the matrices
+        id: matrix
+        env:
+          PART: ${{ inputs.part }}
+          VERSION: ${{ inputs.version }}
+          PLATFORMS: ${{ inputs.platforms }}
+        run: |
+          set -euo pipefail
+          python3 scripts/ci/install_test_matrix.py "$PART" "$VERSION" "$PLATFORMS" | tee -a "$GITHUB_OUTPUT"
+
+  # deb, rpm and AppImage in a fresh container of each distribution, installed with its own package
+  # manager (scripts/ci/linux-install-probe.sh).
+  linux:
+    name: ${{ matrix.method }} on ${{ matrix.system }}
+    needs: matrix
+    if: needs.matrix.outputs.linux != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.matrix.outputs.linux) }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/ci
+
+      - name: Download the Linux installers
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: haex-desktop-linux-x86_64
+          path: installers
+
+      - name: Install and start the program
+        env:
+          IMAGE: ${{ matrix.image }}
+          FILE: ${{ matrix.file }}
+        run: |
+          set -euo pipefail
+          case "$IMAGE" in
+            ubuntu:24.04|debian:13|fedora:43|opensuse/tumbleweed) ;;
+            *) echo "::error::unapproved Linux test image: $IMAGE"; exit 1 ;;
+          esac
+          if [ ! -f "installers/$FILE" ]; then
+            echo "::error::$FILE is not among the installers:"
+            ls -l installers
+            exit 1
+          fi
+          docker run --rm \
+            -v "$PWD/scripts/ci:/probe:ro" \
+            -v "$PWD/installers:/pkg:ro" \
+            "$IMAGE" bash /probe/linux-install-probe.sh "/pkg/$FILE"
+
+  # The setup program and the MSI on a Windows runner: silent install, start, uninstall
+  # (scripts/ci/windows-install-probe.ps1). The runner has developer tools a user's PC lacks; the
+  # "no VC++ runtime DLL" check of desktop-release.yml covers the fault they would hide (R5).
+  windows:
+    name: ${{ matrix.method }} on ${{ matrix.system }}
+    needs: matrix
+    if: needs.matrix.outputs.windows != '[]'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.matrix.outputs.windows) }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/ci
+
+      - name: Download the Windows installers
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: haex-desktop-windows-x86_64
+          path: installers
+
+      - name: Install, start and uninstall the program
+        shell: pwsh
+        env:
+          FILE: ${{ matrix.file }}
+        run: |
+          $file = Join-Path $PWD "installers/$env:FILE"
+          if (-not (Test-Path $file)) {
+            Write-Output "::error::$env:FILE is not among the installers:"
+            Get-ChildItem installers | Format-Table Name, Length
+            exit 1
+          }
+          ./scripts/ci/windows-install-probe.ps1 -File $file
+
+  # Both disk images on an Apple Silicon runner, the x86_64 one through Rosetta 2
+  # (scripts/ci/macos-install-probe.sh).
+  macos:
+    name: ${{ matrix.method }} on ${{ matrix.system }}
+    needs: matrix
+    if: needs.matrix.outputs.macos != '[]'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.matrix.outputs.macos) }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/ci
+
+      - name: Download the macOS installers
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: haex-desktop-macos-*
+          merge-multiple: true
+          path: installers
+
+      - name: Install and start the program
+        env:
+          FILE: ${{ matrix.file }}
+          EMULATION: ${{ matrix.emulation }}
+        run: |
+          set -euo pipefail
+          if [ ! -f "installers/$FILE" ]; then
+            echo "::error::$FILE is not among the installers:"
+            ls -l installers
+            exit 1
+          fi
+          # macOS's bash 3.2 refuses an empty array under `set -u`, hence no flag array.
+          if [ "$EMULATION" = rosetta ]; then
+            scripts/ci/macos-install-probe.sh --dmg "installers/$FILE" --rosetta
+          else
+            scripts/ci/macos-install-probe.sh --dmg "installers/$FILE"
+          fi
+
+  # Both signed APKs on the x86_64 emulator of the Android e2e job (same AVD and snapshot cache);
+  # the arm64 APK runs translated (research R5). Each installs over the latest release's APK of
+  # its ABI, as an update (scripts/ci/android-install-probe.sh).
+  android:
+    name: ${{ matrix.method }} on ${{ matrix.system }}
+    needs: matrix
+    if: needs.matrix.outputs.android != '[]'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.matrix.outputs.android) }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/ci
+
+      - name: Download the APKs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.android_artifact }}
+          path: apks
+
+      # Release updates use the APK users have now. Pull requests exercise a fresh install.
+      - name: Download the latest release's APK
+        id: previous
+        if: inputs.android_update
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          FILE: ${{ matrix.file }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          abi_suffix="${FILE#haexvault-"$VERSION"-}"
+          mkdir -p previous
+          if ! releases=$(gh release list --limit 100 --json tagName); then
+            echo "::error::could not determine the latest published release"
+            exit 1
+          fi
+          # A manually dispatched signature check can rebuild the already-published version.
+          # Installing that same version over itself is not a forward update, so use the next
+          # older published release as the baseline in that case.
+          current_tag="v$VERSION"
+          tag=$(
+            {
+              jq -r '.[].tagName' <<< "$releases"
+              printf '%s\n' "$current_tag"
+            } | grep -E '^v[0-9]+(\.[0-9]+)*(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$' | sort -V | awk -v current="$current_tag" '
+              $0 == current { print previous; found = 1; exit }
+              { previous = $0 }
+              END { if (!found) exit 1 }
+            '
+          )
+          if [ -z "$tag" ]; then
+            echo "::notice::no earlier release exists; the update test is skipped"
+            echo "file=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! gh release download "$tag" --pattern "*-$abi_suffix" --dir previous; then
+            echo "::error::release $tag has no downloadable APK matching *-$abi_suffix"
+            exit 1
+          fi
+          ls -l previous
+          apks=(previous/*.apk)
+          if [ "${#apks[@]}" -ne 1 ] || [ ! -f "${apks[0]}" ]; then
+            echo "::error::expected exactly one earlier APK matching *-$abi_suffix in release $tag"
+            exit 1
+          fi
+          echo "file=${apks[0]}" >> "$GITHUB_OUTPUT"
+
+      # Android refuses an unsigned APK, and a pull request has no release key: a key made here and
+      # thrown away with the runner signs it (aligned as in android-release.yml, "Sign the APKs").
+      - name: Sign the pull request's APK with a throwaway key
+        if: ${{ !inputs.android_update }}
+        env:
+          FILE: ${{ matrix.file }}
+        run: |
+          set -euo pipefail
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
+          echo "build tools: $tools"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/throwaway.keystore" -alias test \
+            -storepass throwaway -keypass throwaway -keyalg RSA -keysize 2048 -validity 2 \
+            -dname "CN=HaexVault install test"
+          "$tools/zipalign" -f -P 16 4 "apks/$FILE" "$RUNNER_TEMP/aligned.apk"
+          "$tools/apksigner" sign --ks "$RUNNER_TEMP/throwaway.keystore" --ks-key-alias test \
+            --ks-pass pass:throwaway --key-pass pass:throwaway --v4-signing-enabled false \
+            --out "apks/$FILE" "$RUNNER_TEMP/aligned.apk"
+          "$tools/apksigner" verify --print-certs "apks/$FILE"
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # The key of ci.yml's "Android end-to-end": the snapshot made there is reused here.
+      - name: Restore the emulator snapshot
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-35-google_apis-x86_64-4cores-4gb-v1
+
+      - name: Install and start the app
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          force-avd-creation: false
+          cores: 4
+          ram-size: 4096M
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: scripts/ci/android-install-probe.sh apks/${{ matrix.file }} ${{ steps.previous.outputs.file && format('--update-from {0}', steps.previous.outputs.file) || '' }} ${{ matrix.emulation == 'android-arm64-translation' && '--translated' || '' }}
+
+      - name: Upload the logcat
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-install-logcat-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/android-install-logcat.txt
+          if-no-files-found: ignore
+
+  # The package repositories with the page's commands, in a fresh container of each distribution: a new
+  # install, then an update from the version stable had before (scripts/ci/linux-install-probe.sh).
+  repository:
+    name: ${{ matrix.method }} on ${{ matrix.system }}
+    needs: matrix
+    if: needs.matrix.outputs.repository != '[]'
+    runs-on: ubuntu-24.04
+    # Up to 60 min for the repository to serve the version (SC-004), the rest for two installs.
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.matrix.outputs.repository) }}
+    env:
+      METHOD: ${{ matrix.method }}
+      IMAGE: ${{ matrix.image }}
+      VERSION: ${{ inputs.version }}
+      CHANNEL: ${{ inputs.part == 'candidate' && 'candidate' || 'stable' }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            packaging
+            scripts/ci
+
+      - name: Wait until the repository serves the version
+        env:
+          MINUTES: ${{ inputs.part == 'candidate' && '20' || '60' }}
+        run: python3 scripts/ci/install_channel.py wait "$METHOD" "$CHANNEL" "$VERSION" "$MINUTES"
+
+      - name: Install and start the program
+        run: |
+          set -euo pipefail
+          case "$IMAGE" in
+            ubuntu:24.04|debian:13|fedora:43|opensuse/tumbleweed|archlinux:latest) ;;
+            *) echo "::error::unapproved Linux test image: $IMAGE"; exit 1 ;;
+          esac
+          python3 scripts/ci/install_commands.py "$METHOD" commands
+          docker run --rm -v "$PWD/scripts/ci:/probe:ro" -v "$PWD/commands:/commands:ro" "$IMAGE" \
+            bash /probe/linux-install-probe.sh --method "$METHOD" --channel "$CHANNEL" \
+            --version "$VERSION" --commands /commands
+
+      - name: Update from the version before
+        run: |
+          set -euo pipefail
+          previous=$(python3 scripts/ci/install_channel.py previous "$METHOD" "$VERSION")
+          if [ -z "$previous" ]; then
+            echo "::warning::$METHOD stable offers nothing below $VERSION; the update is not tested"
+            exit 0
+          fi
+          docker run --rm -v "$PWD/scripts/ci:/probe:ro" -v "$PWD/commands:/commands:ro" "$IMAGE" \
+            bash /probe/linux-install-probe.sh --method "$METHOD" --channel "$CHANNEL" \
+            --version "$VERSION" --commands /commands --update-from "$previous"
+
+  # The Homebrew cask with the page's commands, new and as an update; its Intel file under Rosetta 2
+  # (scripts/ci/macos-install-probe.sh). A candidate's cask is rendered by the tap's own script.
+  homebrew:
+    name: ${{ matrix.method }} on ${{ matrix.system }}
+    needs: matrix
+    if: needs.matrix.outputs.homebrew != '[]'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.matrix.outputs.homebrew) }}
+    env:
+      VERSION: ${{ inputs.version }}
+      EMULATION: ${{ matrix.emulation }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            packaging
+            scripts/ci
+
+      - name: Wait until the tap names the version
+        if: inputs.part == 'published'
+        run: python3 scripts/ci/install_channel.py wait homebrew stable "$VERSION" 60
+
+      - name: Check out the tap
+        if: inputs.part == 'candidate'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: haex-space/homebrew-vault
+          path: tap
+          persist-credentials: false
+
+      - name: Download the candidate's checksums
+        if: inputs.part == 'candidate'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release download "v$VERSION" --pattern SHA256SUMS.txt --dir sums
+
+      # The renderer is the tap's code, so it runs without the token.
+      - name: Render the candidate's cask
+        if: inputs.part == 'candidate'
+        run: |
+          set -euo pipefail
+          sha() { awk -v name="haexvault-$VERSION-macos-$1.dmg" '{ sub(/^[*.\/]+/, "", $2) } $2 == name { print $1 }' sums/SHA256SUMS.txt; }
+          tap/scripts/render-cask.sh "$VERSION" "$(sha aarch64)" "$(sha x86_64)" "$PWD/candidate.rb"
+
+      - name: Install, start and update the app
+        run: |
+          set -euo pipefail
+          python3 scripts/ci/install_commands.py homebrew commands
+          # macOS's bash 3.2 refuses an empty array under `set -u`, hence `set --`.
+          set -- --homebrew commands --version "$VERSION"
+          if [ -f candidate.rb ]; then set -- "$@" --cask "$PWD/candidate.rb"; fi
+          if [ "$EMULATION" = rosetta ]; then set -- "$@" --rosetta; fi
+          scripts/ci/macos-install-probe.sh "$@"

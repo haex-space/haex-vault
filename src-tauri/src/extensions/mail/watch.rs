@@ -13,7 +13,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, SystemTime};
 
 use serde_json::json;
@@ -27,6 +27,7 @@ use crate::extensions::bridge::dispatch::Emit;
 use crate::extensions::bridge::events::emit_to_frames;
 use crate::extensions::host::ExtensionHost;
 use crate::extensions::permissions::{Action, Decision};
+use crate::locks::lock_or_recover;
 use crate::passwords::clock::unix_millis;
 use crate::vault_gate::VaultDb;
 #[cfg(test)]
@@ -81,7 +82,7 @@ pub struct MailWatches {
 impl MailWatches {
     /// Locks the registry while recovering from a poisoned mutex.
     fn lock(&self) -> MutexGuard<'_, HashMap<Key, Watch>> {
-        self.running.lock().unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.running)
     }
 
     /// Ends the watch of `account`/`mailbox` of `extension_id`; `false` if there was none.

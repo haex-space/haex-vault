@@ -11,7 +11,7 @@
 //! reloaded (spec 048 FR-036, [`PermissionState::frame_ended`]).
 
 use std::collections::{BTreeSet, HashMap, HashSet};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -19,6 +19,7 @@ use uuid::Uuid;
 
 use super::{Permission, PermissionKind, PermissionStatus, VAULT_WIDE};
 use crate::extensions::protocol::token;
+use crate::locks::lock_or_recover;
 use crate::model_jobs::destinations::{ExtensionModelDestination, ExtensionModelTransfer};
 use crate::model_jobs::grants::ExtensionModelChoice;
 
@@ -157,10 +158,6 @@ pub struct PermissionState {
 /// so their calls hear no decision and stay waiting until the question is asked again.
 pub const MAX_TOLD: usize = 32;
 
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
 impl PermissionState {
     /// Registers that `frame` waits for `question`, told as `told`. Returns the request id and
     /// whether the question is new (only then haex-vault's window is told).
@@ -177,7 +174,7 @@ impl PermissionState {
         told: &str,
         context: Option<&str>,
     ) -> (String, bool) {
-        let mut pending = lock(&self.pending);
+        let mut pending = lock_or_recover(&self.pending);
         if let Some((id, open)) = pending
             .iter_mut()
             .find(|(_, p)| p.question == question && p.context.as_deref() == context)
@@ -203,15 +200,17 @@ impl PermissionState {
 
     /// Takes an open question out to answer it.
     pub fn take(&self, request_id: &str) -> Option<Asked> {
-        lock(&self.pending).remove(request_id).map(|p| Asked {
-            question: p.question,
-            told: p.told,
-        })
+        lock_or_recover(&self.pending)
+            .remove(request_id)
+            .map(|p| Asked {
+                question: p.question,
+                told: p.told,
+            })
     }
 
     /// A frame closed: questions nobody waits for any more disappear. Returns their ids.
     pub fn frame_closed(&self, frame: &str) -> Vec<String> {
-        let mut pending = lock(&self.pending);
+        let mut pending = lock_or_recover(&self.pending);
         for open in pending.values_mut() {
             open.frames.remove(frame);
         }
@@ -228,7 +227,7 @@ impl PermissionState {
 
     /// Holds a decision until the vault closes (the close ends the process, spec 013).
     pub fn hold(&self, question: &Question, status: PermissionStatus) {
-        let mut temporary = lock(&self.temporary);
+        let mut temporary = lock_or_recover(&self.temporary);
         let list = temporary.entry(question.extension_id).or_default();
         list.retain(|d| {
             !(d.kind == question.kind && d.action == question.action && d.target == question.target)
@@ -243,7 +242,7 @@ impl PermissionState {
 
     /// The decisions held for an extension, of one kind, as permissions.
     pub fn temporary(&self, extension_id: Uuid, kind: PermissionKind) -> Vec<Permission> {
-        lock(&self.temporary)
+        lock_or_recover(&self.temporary)
             .get(&extension_id)
             .map(|list| {
                 list.iter()
@@ -256,7 +255,7 @@ impl PermissionState {
 
     /// Every decision held for an extension (settings view).
     pub fn held(&self, extension_id: Uuid) -> Vec<HeldDecision> {
-        lock(&self.temporary)
+        lock_or_recover(&self.temporary)
             .get(&extension_id)
             .cloned()
             .unwrap_or_default()
@@ -265,21 +264,21 @@ impl PermissionState {
     /// Drops every decision held for an extension: it was unloaded or removed, and its id comes
     /// back when the same key and name are loaded or installed again.
     pub fn forget_extension(&self, extension_id: Uuid) {
-        lock(&self.temporary).remove(&extension_id);
+        lock_or_recover(&self.temporary).remove(&extension_id);
     }
 
     /// A frame of `extension_id` was unloaded or loaded a new page: its held answers about
     /// encrypted folders end with it (spec 048 FR-036); the vault's lock ends the process and with
     /// it every held answer.
     pub fn frame_ended(&self, extension_id: Uuid) {
-        if let Some(list) = lock(&self.temporary).get_mut(&extension_id) {
+        if let Some(list) = lock_or_recover(&self.temporary).get_mut(&extension_id) {
             list.retain(|d| d.kind != PermissionKind::EncryptedFolder);
         }
     }
 
     /// Removes one held decision (settings: "Entfernen").
     pub fn forget(&self, extension_id: Uuid, kind: PermissionKind, action: &str, target: &str) {
-        if let Some(list) = lock(&self.temporary).get_mut(&extension_id) {
+        if let Some(list) = lock_or_recover(&self.temporary).get_mut(&extension_id) {
             list.retain(|d| !(d.kind == kind && d.action == action && d.target == target));
         }
     }

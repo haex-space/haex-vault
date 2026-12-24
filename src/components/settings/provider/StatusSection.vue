@@ -114,80 +114,69 @@ function confirmRemove() {
       <template #description>
         <SettingsProviderStateLine :vendor="vendor" :state="state" />
       </template>
-      <UiButton
+      <UiButtonIcon
         v-if="status && installing(status)"
-        type="button"
-        variant="outline"
+        :label="t('settings.cliTools.cancel')"
         :data-testid="`cli-tool-cancel-${vendor}`"
         @click="emit('cancel')"
       >
-        {{ t('settings.cliTools.cancel') }}
-      </UiButton>
+        <Icon name="lucide:x" class="size-4" />
+      </UiButtonIcon>
       <template v-else>
-        <UiButton
+        <UiButtonIcon
           v-if="status && installable(status)"
-          type="button"
-          variant="outline"
+          :label="t('settings.cliTools.install')"
           :data-testid="`cli-tool-install-${vendor}`"
           @click="emit('install')"
         >
-          {{ t('settings.cliTools.install') }}
-        </UiButton>
-        <UiButton
+          <Icon name="lucide:download" class="size-4" />
+        </UiButtonIcon>
+        <UiButtonIcon
           v-if="status && updatable(status)"
-          type="button"
-          variant="outline"
+          :label="t('settings.cliTools.update')"
           :data-testid="`cli-tool-update-${vendor}`"
           @click="emit('install')"
         >
-          {{ t('settings.cliTools.update') }}
-        </UiButton>
-        <UiButton
+          <Icon name="lucide:circle-arrow-up" class="size-4" />
+        </UiButtonIcon>
+        <UiButtonIcon
           v-else-if="status && revertible(status)"
-          type="button"
-          variant="outline"
+          :label="
+            t('settings.cliTools.revert', { version: status.previousVersion })
+          "
           :data-testid="`cli-tool-revert-${vendor}`"
           @click="emit('revert')"
         >
-          {{
-            t('settings.cliTools.revert', { version: status.previousVersion })
-          }}
-        </UiButton>
+          <Icon name="lucide:undo-2" class="size-4" />
+        </UiButtonIcon>
       </template>
       <template v-if="canSignIn">
-        <UiButton
+        <UiButtonIcon
           v-if="connecting"
-          type="button"
-          variant="outline"
+          :label="t('settings.cliDelegate.showSignIn')"
           @click="emit('showSignIn')"
         >
-          {{ t('settings.cliDelegate.showSignIn') }}
-        </UiButton>
-        <UiButton
-          v-else
-          type="button"
-          variant="outline"
+          <Icon name="lucide:app-window" class="size-4" />
+        </UiButtonIcon>
+        <UiButtonIcon
+          v-else-if="!connected"
+          :label="t('settings.cliDelegate.connect')"
           :disabled="connectBlocked"
           :data-testid="`cli-delegate-connect-${vendor}`"
           @click="emit('connect')"
         >
-          {{
-            connected
-              ? t('settings.cliDelegate.reconnect')
-              : t('settings.cliDelegate.connect')
-          }}
-        </UiButton>
+          <Icon name="lucide:log-in" class="size-4" />
+        </UiButtonIcon>
       </template>
-      <UiButton
+      <UiButtonIcon
         v-if="connected"
-        type="button"
-        variant="outline"
+        :label="t('settings.cliDelegate.signOut')"
         :disabled="connecting || removing"
         :data-testid="`cli-delegate-sign-out-${vendor}`"
         @click="signOutOpen = true"
       >
-        {{ t('settings.cliDelegate.signOut') }}
-      </UiButton>
+        <Icon name="lucide:log-out" class="size-4" />
+      </UiButtonIcon>
       <UiButtonDelete
         v-if="removable"
         :label="t('settings.cliTools.remove')"

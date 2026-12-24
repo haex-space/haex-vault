@@ -4,6 +4,7 @@
 //! is feature-gated behind `llm-llamacpp`.
 
 pub mod action_commands;
+pub mod approvals;
 pub mod attachments;
 pub mod choices;
 pub mod commands;

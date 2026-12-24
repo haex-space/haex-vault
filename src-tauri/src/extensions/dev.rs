@@ -21,7 +21,7 @@
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, PoisonError};
+use std::sync::Arc;
 
 use haex_crdt::rusqlite::params;
 use haex_crdt::{AuthContext, Authorization, GuardedWriteOptions, SqlGuard};
@@ -38,6 +38,7 @@ use crate::extensions::registry::install::{
 use crate::extensions::registry::purge::{prefixed, quoted};
 use crate::extensions::sql::authorizer::MIGRATION_JOURNAL;
 use crate::extensions::sql::migrate::applying;
+use crate::locks::lock_or_recover;
 use crate::storage::preferences::{self, PrefScope};
 use crate::storage::query::Query;
 use crate::vault_gate::VaultDb;
@@ -400,7 +401,7 @@ pub fn confirm(
 /// migration of a frame still open cannot create a table in between, which would stay behind
 /// without a registration and block loading the prefix again (`dev_tables_exist`).
 pub fn unload(db: &VaultDb, id: Uuid) -> Result<()> {
-    let _applying = applying().lock().unwrap_or_else(PoisonError::into_inner);
+    let _applying = lock_or_recover(applying());
     // haex-vault's own statements on names read from sqlite_master, as when clearing up a removal.
     let guard = SqlGuard {
         authorizer: Arc::new(|_: &AuthContext<'_>| Authorization::Allow),

@@ -53,6 +53,7 @@ const retryingMessageId = ref<string | null>(null)
 const expandedReasoning = ref<Set<string>>(new Set())
 
 const pendingPromptsByThread = new Map<string, PendingPrompt[]>()
+const promptQueues = [pendingPrompts, pendingPromptsByThread] as const
 
 const input = ref('')
 /** True while the voice control is recording: it then provides the send button. */
@@ -164,8 +165,7 @@ const chatTranscript = useChatTranscript(
   busy,
   turnSetupPending,
   lastError,
-  pendingPrompts,
-  pendingPromptsByThread,
+  ...promptQueues,
   () => refreshThreadsForTranscript(),
   scrollToBottom,
   errString,
@@ -184,8 +184,7 @@ const threadSidebar = useThreadSidebar(
   streamingBuffer,
   reasoningByMessage,
   expandedReasoning,
-  pendingPrompts,
-  pendingPromptsByThread,
+  ...promptQueues,
   resetTextarea,
   scrollToBottom,
   streams,
@@ -314,8 +313,7 @@ const {
   retryingMessageId,
   expandedReasoning,
   attachments,
-  pendingPrompts,
-  pendingPromptsByThread,
+  ...promptQueues,
   streams,
   queue,
 )
@@ -435,7 +433,7 @@ onMounted(async () => {
           chat.onCompaction(handleCompaction),
           chat.onDelegateOwnWeb(handleDelegateOwnWeb),
           chat.onDelegateToolsUnavailable(handleDelegateToolsUnavailable),
-          ...promptSubscriptions(chat, wmTab, chatTranscript),
+          ...promptSubscriptions(chat, wmTab, chatTranscript, ...promptQueues),
         ],
         unlisteners,
         () => unmounted,

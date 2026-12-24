@@ -98,28 +98,31 @@ fn entries_are_numbered_per_thread_and_read_in_order() {
 fn an_open_question_gets_its_outcome() {
     let (_dir, db) = open_test_vault();
     let t = Uuid::new_v4();
-    let question = db
-        .write(|tx| {
-            append(
-                tx,
-                NewEntry {
-                    outcome: Some(Outcome::Open),
-                    ref_id: Some("request-1".to_owned()),
-                    ..entry(
-                        t,
-                        Speaker::Haex,
-                        EntryKind::ApprovalQuestion,
-                        "Soll ich die Mail senden?",
-                    )
-                },
-                5,
-            )
-        })
-        .expect("append");
+    db.write(|tx| {
+        append(
+            tx,
+            NewEntry {
+                outcome: Some(Outcome::Open),
+                ref_id: Some("request-1".to_owned()),
+                ..entry(
+                    t,
+                    Speaker::Haex,
+                    EntryKind::ApprovalQuestion,
+                    "Soll ich die Mail senden?",
+                )
+            },
+            5,
+        )
+    })
+    .expect("append");
     let changed = db
-        .write(|tx| set_outcome(tx, question.id, &Outcome::Approved))
+        .write(|tx| set_outcome(tx, "request-1", &Outcome::Approved))
         .expect("set outcome");
     assert_eq!(changed, 1);
+    let again = db
+        .write(|tx| set_outcome(tx, "request-1", &Outcome::Declined))
+        .expect("set outcome");
+    assert_eq!(again, 0, "a decision stays");
     let stored = query::read(&db, |r| list_for_thread(r, t)).expect("list");
     assert_eq!(stored[0].outcome, Some(Outcome::Approved));
     assert_eq!(stored[0].ref_id.as_deref(), Some("request-1"));

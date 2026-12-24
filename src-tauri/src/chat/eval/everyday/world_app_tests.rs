@@ -57,6 +57,33 @@ fn the_fixture_has_no_memory_pages() {
 }
 
 #[test]
+fn brain_tools_reject_an_expert_absent_from_the_fixture() {
+    let world = embedded_world();
+    for (tool, input) in [
+        (
+            "brain_ask",
+            json!({ "question": "weather", "expert": "missing" }),
+        ),
+        (
+            "brain_search",
+            json!({ "terms": "weather", "expert": "missing" }),
+        ),
+    ] {
+        assert!(world.answer(tool, &input).is_error, "{tool}");
+    }
+    assert!(
+        !world
+            .answer("brain_ask", &json!({ "question": "weather" }))
+            .is_error
+    );
+    assert!(
+        !world
+            .answer("brain_search", &json!({ "terms": "weather" }))
+            .is_error
+    );
+}
+
+#[test]
 fn the_conversations_are_the_user_s_own_with_haex() {
     let world = embedded_world();
     let answer = world.answer("chat_conversations_list", &json!({}));

@@ -3,12 +3,12 @@ use std::sync::{mpsc, Arc};
 use std::time::Duration;
 
 use super::blocks::BlockReceiver;
-use super::mixer::mixer;
+use super::mixer::{mixer, MixerRender};
 
 const RATE: u32 = 48_000;
 const BLOCK: usize = 480;
 
-fn render(render: &mut super::mixer::MixerRender, frames: usize) -> Vec<f32> {
+fn render(render: &mut MixerRender, frames: usize) -> Vec<f32> {
     let mut out = vec![0.0; frames];
     render.render(&mut out);
     out
@@ -100,6 +100,24 @@ fn speech_queued_after_a_stop_plays() {
     let next = render(&mut out, BLOCK);
 
     assert!(next.iter().all(|&s| (s - 0.3).abs() < 1e-6));
+}
+
+#[test]
+fn stopping_one_sentence_keeps_the_ones_around_it() {
+    let (input, mut out) = mixer(RATE);
+    let epoch = input.speech_epoch();
+    for (ticket, level) in [(1, 0.5), (2, 0.4), (3, 0.3)] {
+        assert!(input.queue_speech_at_epoch(&[level; 2 * BLOCK], epoch, ticket, || false));
+    }
+    let level = |out: &mut MixerRender| render(out, BLOCK)[0];
+    assert!((level(&mut out) - 0.5).abs() < 1e-6);
+
+    input.stop_speech_ticket(2);
+
+    let after: Vec<f32> = (0..4).map(|_| level(&mut out)).collect();
+    for (heard, expected) in after.iter().zip([0.5, 0.3, 0.3, 0.0]) {
+        assert!((heard - expected).abs() < 1e-6, "{after:?}");
+    }
 }
 
 #[test]

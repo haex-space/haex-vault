@@ -5,3 +5,4 @@ pub mod commands;
 pub mod migration;
 pub mod ports;
 pub mod settings;
+pub mod tools;

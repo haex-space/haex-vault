@@ -12,6 +12,7 @@ use ts_rs::TS;
 use uuid::Uuid;
 
 use super::extension_backend::VaultExtensionBackend;
+use super::extension_buffers;
 use super::extension_discovery::TestExtension;
 use super::extension_suite::ExtensionRef;
 use super::guard::RunGuard;
@@ -159,8 +160,8 @@ pub struct Chosen {
     pub extensions: Vec<ExtensionPlan>,
 }
 
-/// How long one suite of an extension may take: the frame opens, the suite runs, its results are
-/// written.
+/// How long one suite of an extension may take once its frame is open: the suite runs and its results
+/// are written. Opening the frame has limits of its own (`frame_request.rs`).
 pub const EXTENSION_SUITE_DEADLINE: Duration = Duration::from_secs(120);
 
 /// What the runner needs for the extensions that were chosen: the call goes through `links` and
@@ -218,7 +219,8 @@ pub async fn begin_run(
     Ok(())
 }
 
-/// Deletes one run with its results, for good: the rows go, then the vault file is compacted so no
+/// Deletes one run with its results, for good: the rows go, with what the run left in the tables of
+/// extensions, then the vault file is compacted so no
 /// trace stays in its free pages (SC-014). Refused while a run is active. The diagnostic log is not
 /// touched (FR-024).
 pub fn delete_run(
@@ -241,7 +243,11 @@ pub fn delete_run(
         return Err(invalid("the run id is not a plain name".to_owned()));
     }
     let target = authorize(KIND)?;
-    let report = clear_rows(env, &target, &|conn| store::delete_run_rows(conn, run_id))?;
+    // The buffers first: if they cannot be deleted, the run stays listed and can be deleted again.
+    let report = clear_rows(env, &target, &|conn| {
+        extension_buffers::delete_buffered(conn, Some(run_id))?;
+        store::delete_run_rows(conn, run_id)
+    })?;
     if let Some(folder) = reports {
         for extension in ["json", "txt"] {
             let path = folder.join(format!("{run_id}.{extension}"));

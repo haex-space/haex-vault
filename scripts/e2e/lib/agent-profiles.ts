@@ -24,9 +24,11 @@ export async function createProfile(
   )
   const id = (created.result as { id: string }).id
   if (rights) {
+    const expectedRights = await profileRights(instance, id)
     ok(
       await runAction(instance, 'settings.agents.profiles.rights.set', {
         id,
+        expectedRights,
         rights,
       }),
       'settings.agents.profiles.rights.set',
@@ -115,10 +117,18 @@ export type StandardRights = Record<string, unknown> & {
 export async function standardRights(
   instance: FlowInstance,
 ): Promise<StandardRights> {
+  return profileRights(instance, STANDARD_PROFILE_ID)
+}
+
+/** Reads the current full snapshot used to protect a subsequent rights replacement. */
+async function profileRights(
+  instance: FlowInstance,
+  id: string,
+): Promise<StandardRights> {
   const detail = unwrap<{ rights: StandardRights }>(
     'agent_profile_get',
     await instance.invoke('agent_profile_get', {
-      args: { id: STANDARD_PROFILE_ID },
+      args: { id },
     }),
   )
   return detail.rights
@@ -133,7 +143,11 @@ export async function editStandardRights(
   unwrap(
     'agent_profile_rights_set',
     await instance.invoke('agent_profile_rights_set', {
-      args: { id: STANDARD_PROFILE_ID, rights: { ...rights, ...patch } },
+      args: {
+        id: STANDARD_PROFILE_ID,
+        expectedRights: rights,
+        rights: { ...rights, ...patch },
+      },
     }),
   )
 }

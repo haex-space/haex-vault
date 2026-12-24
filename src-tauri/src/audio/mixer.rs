@@ -10,6 +10,8 @@ use std::sync::mpsc::TryRecvError;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
+use crossbeam_queue::ArrayQueue;
+
 use super::blocks::{block_queue, Block, BlockReceiver, BlockSender};
 
 /// Samples per queued block.
@@ -20,6 +22,8 @@ const QUEUE_BLOCKS: usize = 64;
 const WAIT: Duration = Duration::from_millis(5);
 /// A rendered sample louder than this counts as haex being audible (about −60 dBFS).
 const AUDIBLE: f32 = 1e-3;
+/// A question may be cancelled while earlier answer blocks remain queued.
+const STOPPED_TICKETS: usize = 64;
 
 /// The moment [`Shared::audible_at`] counts from.
 fn epoch() -> Instant {
@@ -30,6 +34,8 @@ fn epoch() -> Instant {
 struct Shared {
     /// Speech blocks below this index are dropped (set by [`MixerInput::stop_speech`]).
     flush_below: AtomicU64,
+    /// Tickets to drop without touching earlier speech. Drained by the render callback.
+    stopped_tickets: Arc<ArrayQueue<u64>>,
     /// The index the next speech block gets.
     next_speech: AtomicU64,
     /// Tone volume as `f32` bits, 0.0–1.0.
@@ -55,12 +61,14 @@ pub struct MixerRender {
     current_tone: Option<(Block, usize)>,
     reference: Option<BlockSender>,
     shared: Arc<Shared>,
+    stopped_tickets: Vec<u64>,
 }
 
 /// A mixer for `sample_rate`: the input side and the render side.
 pub fn mixer(sample_rate: u32) -> (MixerInput, MixerRender) {
     let shared = Arc::new(Shared {
         flush_below: AtomicU64::new(0),
+        stopped_tickets: Arc::new(ArrayQueue::new(STOPPED_TICKETS)),
         next_speech: AtomicU64::new(0),
         tone_gain: AtomicU32::new(1.0f32.to_bits()),
         audible_at: AtomicU64::new(0),
@@ -81,6 +89,7 @@ pub fn mixer(sample_rate: u32) -> (MixerInput, MixerRender) {
             current_tone: None,
             reference: None,
             shared,
+            stopped_tickets: Vec::with_capacity(STOPPED_TICKETS),
         },
     )
 }
@@ -100,6 +109,7 @@ impl MixerInput {
         queue(
             &speech,
             samples,
+            0,
             || cancelled() || self.shared.flush_below.load(Ordering::Acquire) != stopped_at,
             || self.shared.next_speech.fetch_add(1, Ordering::AcqRel),
         )
@@ -115,12 +125,14 @@ impl MixerInput {
         &self,
         samples: &[f32],
         epoch: u64,
+        ticket: u64,
         cancelled: impl Fn() -> bool,
     ) -> bool {
         let speech = self.speech.lock().unwrap_or_else(|e| e.into_inner());
         queue(
             &speech,
             samples,
+            ticket,
             || cancelled() || self.shared.flush_below.load(Ordering::Acquire) != epoch,
             || self.shared.next_speech.fetch_add(1, Ordering::AcqRel),
         )
@@ -130,7 +142,7 @@ impl MixerInput {
     /// stops. Returns `false` when the mixer is gone.
     pub fn play_tone(&self, samples: &[f32]) -> bool {
         let tones = self.tones.lock().unwrap_or_else(|e| e.into_inner());
-        queue(&tones, samples, || false, || 0)
+        queue(&tones, samples, 0, || false, || 0)
     }
 
     /// Silences speech within one rendered block: everything queued so far is dropped. A tone
@@ -138,6 +150,13 @@ impl MixerInput {
     pub fn stop_speech(&self) {
         let queued = self.shared.next_speech.load(Ordering::Acquire);
         self.shared.flush_below.store(queued, Ordering::Release);
+    }
+
+    /// Drops only speech blocks belonging to `ticket`, preserving earlier queued output.
+    pub fn stop_speech_ticket(&self, ticket: u64) {
+        if ticket != 0 {
+            let _ = self.shared.stopped_tickets.push(ticket);
+        }
     }
 
     /// Whether haex itself is audible, for the wake word (spec 066 FR-010): a handle any thread
@@ -173,6 +192,7 @@ impl Audible {
 fn queue(
     sender: &BlockSender,
     samples: &[f32],
+    ticket: u64,
     stopped: impl Fn() -> bool,
     next_index: impl Fn() -> u64,
 ) -> bool {
@@ -189,6 +209,7 @@ fn queue(
         };
         block.samples.extend_from_slice(chunk);
         block.index = next_index();
+        block.ticket = ticket;
         if !sender.send(block) {
             return false;
         }
@@ -226,8 +247,16 @@ impl MixerRender {
 
     /// Drops the speech blocks a stop request covers, including the one that is playing.
     fn drop_stopped_speech(&mut self) {
+        while let Some(ticket) = self.shared.stopped_tickets.pop() {
+            if self.stopped_tickets.len() < STOPPED_TICKETS
+                && !self.stopped_tickets.contains(&ticket)
+            {
+                self.stopped_tickets.push(ticket);
+            }
+        }
         let flush_below = self.shared.flush_below.load(Ordering::Acquire);
-        if matches!(&self.current_speech, Some((block, _)) if block.index < flush_below) {
+        if matches!(&self.current_speech, Some((block, _)) if block.index < flush_below || self.stopped_tickets.contains(&block.ticket))
+        {
             if let Some((block, _)) = self.current_speech.take() {
                 self.speech.recycle(block);
             }
@@ -237,9 +266,10 @@ impl MixerRender {
         }
         // Blocks arrive in order, so the first one the stop does not cover ends the search.
         while let Ok(block) = self.speech.try_recv() {
-            if block.index < flush_below {
+            if block.index < flush_below || self.stopped_tickets.contains(&block.ticket) {
                 self.speech.recycle(block);
             } else {
+                self.stopped_tickets.retain(|ticket| *ticket > block.ticket);
                 self.current_speech = Some((block, 0));
                 break;
             }

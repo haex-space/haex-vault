@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-08
 
-**Status**: Draft
+**Status**: Done 2026-12-22 (built in PRs A–F and the polish; the manual quickstart M1–M9, T045, is the operator's)
 
 **Input**: User description (operator, 2026-12-08): the person must be able to read again, later, every error message that
 came up, for example in a toast. Toasts are short-lived and gone quickly. A person must be able to follow such a message

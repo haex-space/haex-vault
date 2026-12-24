@@ -1,3 +1,4 @@
+use std::cell::Cell;
 use std::sync::Arc;
 
 use async_trait::async_trait;
@@ -67,6 +68,30 @@ fn vault_generation_invalidates_old_status_updates() {
 }
 
 #[test]
+fn close_invalidates_a_model_load_before_its_session_publication() {
+    let chat = ChatState::new();
+    let (generation, load_id) = chat.begin_model_load();
+    let published = Cell::new(false);
+
+    chat.reset_for_close();
+
+    let result = chat.publish_model_ready_with(
+        generation,
+        load_id,
+        false,
+        "late-model".into(),
+        "Late model".into(),
+        || published.set(true),
+    );
+    assert!(result.is_none());
+    assert!(
+        !published.get(),
+        "a closed Vault cannot install a model session"
+    );
+    assert!(chat.session.lock().unwrap().is_none());
+}
+
+#[test]
 fn stale_load_id_cannot_replace_newer_load_in_same_vault() {
     let chat = ChatState::new();
     let (generation, old_load) = chat.begin_model_load();
@@ -74,6 +99,27 @@ fn stale_load_id_cannot_replace_newer_load_in_same_vault() {
 
     assert!(!chat.set_model_ready(generation, old_load, "old-model".into(), "Old model".into(),));
     assert!(chat.set_model_ready(generation, new_load, "new-model".into(), "New model".into(),));
+}
+
+#[test]
+fn a_newer_load_stops_a_publication_unless_it_is_an_activation() {
+    let chat = ChatState::new();
+    let (generation, old_load) = chat.begin_model_load();
+    chat.begin_model_load();
+    let publish = |generation, activation| {
+        let name = || "Old model".to_string();
+        chat.publish_model_ready_with(generation, old_load, activation, name(), name(), || ())
+    };
+
+    assert_eq!(publish(generation, false), None);
+    assert_eq!(publish(generation, true), Some(((), false)));
+    assert!(
+        matches!(chat.model_load_status(), ModelLoadStatus::Idle { .. }),
+        "the status stays the newer load's"
+    );
+
+    chat.bump_vault_generation();
+    assert_eq!(publish(generation, true), None, "a closed vault ends it");
 }
 
 struct IdleAdapter;

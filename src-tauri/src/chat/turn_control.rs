@@ -14,6 +14,7 @@ use uuid::Uuid;
 use super::session::ChatState;
 use super::turn_slots::{Taken, TurnSlotGuard};
 use crate::error::{HaexError, Result};
+use crate::locks::lock_or_recover;
 
 /// What a running turn holds: a shared place on the operation lock and its slot. Both end when it
 /// drops, whichever way the turn ended.
@@ -129,14 +130,8 @@ impl ChatState {
         for taken in taken_turns {
             self.end_turn(taken);
         }
-        let mut pending = self
-            .pending_tool_approvals
-            .lock()
-            .unwrap_or_else(|e| e.into_inner());
-        let mut cancelled = self
-            .cancelled_tool_approvals
-            .lock()
-            .unwrap_or_else(|e| e.into_inner());
+        let mut pending = lock_or_recover(&self.pending_tool_approvals);
+        let mut cancelled = lock_or_recover(&self.cancelled_tool_approvals);
         // Dropping every pending sender resolves its receiver with an `Err`, which the turn loop
         // treats as cancelled rather than denied (distinct from a `respond_tool_permission` deny).
         cancelled.extend(pending.keys().copied());
@@ -149,11 +144,13 @@ impl ChatState {
         if let Some(generation) = taken.generation {
             generation.abort();
         }
+        // Remove the prompts before signalling cancellation, so a racing answer cannot resolve a
+        // step that has already been cancelled and announce a decision that did not take effect.
+        self.drop_prompts(&taken.open_prompts);
         // The turn's own cooperative signal: `chat/turn/step.rs` races every step against it, so this
         // is what actually stops the stream promptly (T032); CLI and MCP tools race their own work
         // against it too and tear it down on the spot.
         taken.cancel.cancel();
-        self.drop_prompts(&taken.open_prompts);
     }
 
     /// Drops the approvals and questions in `ids` that are still open, and remembers them as
@@ -163,14 +160,8 @@ impl ChatState {
             return;
         }
         {
-            let mut pending = self
-                .pending_tool_approvals
-                .lock()
-                .unwrap_or_else(|e| e.into_inner());
-            let mut cancelled = self
-                .cancelled_tool_approvals
-                .lock()
-                .unwrap_or_else(|e| e.into_inner());
+            let mut pending = lock_or_recover(&self.pending_tool_approvals);
+            let mut cancelled = lock_or_recover(&self.cancelled_tool_approvals);
             for id in ids {
                 if pending.remove(id).is_some() {
                     cancelled.insert(*id);

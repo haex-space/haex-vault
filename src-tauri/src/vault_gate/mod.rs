@@ -26,6 +26,7 @@ use tokio_util::task::task_tracker::TaskTrackerToken;
 use tokio_util::task::TaskTracker;
 
 use crate::error::{HaexError, Result};
+use crate::locks::lock_or_recover;
 
 pub(crate) use children::kill_process_tree;
 pub use children::{ChildGuard, ChildRegistry};
@@ -139,12 +140,7 @@ impl Admission<'_> {
         F::Output: Send + 'static,
     {
         let handle = self.gate.inner.tasks.spawn_on(fut, &self.gate.runtime());
-        let mut aborts = self
-            .gate
-            .inner
-            .aborts
-            .lock()
-            .unwrap_or_else(|e| e.into_inner());
+        let mut aborts = lock_or_recover(&self.gate.inner.aborts);
         aborts.retain(|abort| !abort.is_finished());
         aborts.push(handle.abort_handle());
         handle
@@ -190,7 +186,7 @@ impl VaultGate {
 
     fn phase_lock(&self) -> MutexGuard<'_, VaultPhase> {
         // The guarded value is a plain `Copy` enum, so a poisoned lock holds no broken state.
-        self.inner.phase.lock().unwrap_or_else(|e| e.into_inner())
+        lock_or_recover(&self.inner.phase)
     }
 
     /// The current phase.

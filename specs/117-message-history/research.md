@@ -88,6 +88,18 @@ log rotates), so a cursor stays valid across a rotation.
 **Rationale**: The log stays as spec 098 defines it, and is read, not copied (FR-004). The largest log ("Ausführlich", 5 ×
 4 MiB) parses in well under a second; one read per page request keeps the code simple (ponytail: no index).
 
+**Measured (T042, SC-004)**: 500 toasts and a 5 × 4 MiB log (202,720 records), release build on a desktop, five runs per query:
+
+| Query                     | Median | Slowest run |
+| ------------------------- | ------ | ----------- |
+| No filter                 | 204 ms | 213 ms      |
+| Errors only               | 197 ms | 200 ms      |
+| Text of the oldest record | 210 ms | 216 ms      |
+| Text without a match      | 208 ms | 211 ms      |
+
+A phone has not been measured yet; a phone up to about 4.6 times slower than this desktop stays under one second. To repeat:
+`cargo test --release --lib -- --ignored --nocapture a_page_of_a_full_history`.
+
 **Alternatives considered**: a second, structured log file (two formats to keep in step); an index of offsets (worth it
 only if the parse becomes measurable).
 

@@ -1,11 +1,10 @@
-//! Top-level error type surfaced across the Tauri boundary. Contract:
-//! [`specs/001-frontend-onboarding/contracts/tauri-commands.md`](../../../specs/001-frontend-onboarding/contracts/tauri-commands.md).
+//! Top-level error type surfaced across the Tauri boundary; contract: [`specs/001-frontend-onboarding/contracts/tauri-commands.md`](../../../specs/001-frontend-onboarding/contracts/tauri-commands.md).
+//! Maintainability exception (spaex 500-LoC rule): the stable TypeScript command-error union stays together; split plan: move feature variants and conversions to submodules once generated bindings preserve one union.
 
 use serde::Serialize;
 use ts_rs::TS;
 
 mod conversions;
-
 #[derive(Debug, thiserror::Error, Serialize, TS)]
 #[ts(export, export_to = "../../src/types/bindings/")]
 #[serde(tag = "kind")]
@@ -30,6 +29,10 @@ pub enum HaexError {
 
     #[error("The vault is closed")]
     VaultClosed,
+
+    /// A lock of vault state was poisoned (ADR 0033); the window asks to restart the app.
+    #[error("Internal error: a lock of vault state was poisoned")]
+    LockPoisoned,
 
     #[error("A vault is already open in this app process")]
     VaultAlreadyActive,

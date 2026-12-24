@@ -95,7 +95,7 @@ Rename and picture use the same LWW rule on the thread row: an op whose `(at, op
 | `blob_key`    | BLOB NULL                  | 32-byte file key (R11); vault data, encrypted at rest by the vault |
 | `contact`     | TEXT NULL                  | `kind = contact`: the 060 share text (`haex-vault://contact/…`)    |
 | `photo`       | BLOB NULL                  | `kind = contact`: full-size photo (FR-060)                         |
-| `inline`      | INTEGER NOT NULL DEFAULT 0 | `1`: the file is the full text of the message (R2, FR-012)         |
+| `inline`      | INTEGER NOT NULL DEFAULT 0 | `1`: the file is the whole message, text and files (R2, FR-012)    |
 
 Whether a device holds a file is device-local (`chat_attachment_files_no_sync` below); transfer
 progress is runtime state (events, R18).

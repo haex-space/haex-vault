@@ -15,6 +15,7 @@ use crate::chat::tools::profile_gate::{self, Missing};
 use crate::chat::tools::reversible;
 use crate::chat::tools::route::RouteCall;
 use crate::chat::tools::{ApprovalDecision, Tool};
+use crate::locks::lock_or_recover;
 
 use super::arg_forms::as_meant;
 use super::guard::{closest_tools, next_step, seen_text, turn_away, Failure};
@@ -105,11 +106,7 @@ impl TurnRunner<'_> {
         let route = RouteCall::of(self.session, &model_id);
         for mut call in tool_calls {
             let (tool, turned_away) = {
-                let registry = self
-                    .chat_state
-                    .tool_registry
-                    .lock()
-                    .unwrap_or_else(|e| e.into_inner());
+                let registry = lock_or_recover(&self.chat_state.tool_registry);
                 let tool = registry.get(&call.name);
                 // Spec 087 US4: a value in the wrong form counts as meant, for the guard, the
                 // dialog, the tool and the stored call alike.
@@ -220,11 +217,7 @@ impl TurnRunner<'_> {
                     });
                     let request_id = Uuid::new_v4();
                     let (tx, rx) = tokio::sync::oneshot::channel();
-                    self.chat_state
-                        .pending_tool_approvals
-                        .lock()
-                        .unwrap_or_else(|e| e.into_inner())
-                        .insert(request_id, tx);
+                    lock_or_recover(&self.chat_state.pending_tool_approvals).insert(request_id, tx);
                     // Owned by this turn, so stopping another conversation's turn leaves it open.
                     self.chat_state
                         .turns
@@ -292,11 +285,7 @@ impl TurnRunner<'_> {
             return;
         }
         let rights = profile_gate::rights_of_session(self.db, self.session).await;
-        let registry = self
-            .chat_state
-            .tool_registry
-            .lock()
-            .unwrap_or_else(|e| e.into_inner());
+        let registry = lock_or_recover(&self.chat_state.tool_registry);
         profile_gate::retain_permitted(&rights, &registry, &mut self.request.tools);
         let shown = super::images::shows_images(&self.request);
         super::images::retain_usable(&mut self.request.tools, shown);

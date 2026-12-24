@@ -56,25 +56,26 @@ own contact "Ich", so that others see it when the vault address is shared.
 
 1. **Given** a vault is new and has one device, **When** its workspace shows for the first time, **Then** the
    drawer first asks "Wer bist du?", then the device name.
-2. **Given** a first and a last name are entered (one of them is enough), **When** the user continues, **Then**
-   they are the name parts of the own contact and are asked nowhere else. The display name of "Ich" stays unset
-   (spec 060 FR-003), so the form writes name parts only.
+2. **Given** the generated given and family names are prefilled (or the user has entered their own name),
+   **When** the user continues, **Then** the current values become the name parts of the own contact and are
+   asked nowhere else. The display name of "Ich" stays unset (spec 060 FR-003), so the form writes name parts only.
 3. **Given** the user chooses "Später", **When** the vault is opened again or on another device, **Then** the
    the question is not asked again; the name stays editable in the address book.
-4. **Given** a device joins a vault that has other devices, or the own contact has a name already, **When** it
-   opens the vault, **Then** only the device name is asked.
+4. **Given** a device joins a vault that has other devices, or the contact-name question was answered or skipped
+   already, **When** it opens the vault, **Then** only the device name is asked.
 
 ## Requirements _(mandatory)_
 
 - **FR-001**: A device without a name MUST be asked for one on every open of the workspace until it has one. A
   device named when it was linked MUST NOT be asked.
 - **FR-002**: The own contact's name MUST be asked only on the very first open of a vault: the device has no name,
-  it is the only device of the vault, the own contact has no name and the question was not asked before. The
-  answer, or "Später", is stored as the vault-wide preference `onboarding.contact_card`, which syncs to every
-  device.
+  it is the only device of the vault, and the question was not answered or skipped before. A generated name is
+  only a default and MUST NOT suppress the question. The answer, or "Später", is stored as the vault-wide
+  preference `onboarding.contact_card`, which syncs to every device.
 - **FR-003**: The bootstrap MUST leave the alias of a new installation empty; only a link names it up front
   (`HaexBootstrap::with_alias`).
 - **FR-004**: The drawer MUST NOT be dismissible; the device step has no skip, the contact step has "Später".
+  Skipping the contact step MUST leave its generated given and family name defaults in place.
 - **FR-005**: The wizard of spec 002 (route `/onboarding/[instance]`, the `onboarded` middleware and the alias,
   model, speech-recognition and voice steps) MUST be removed.
 - **FR-006**: Errors MUST show as toasts, a missing device name directly under its field (constitution rule on UI

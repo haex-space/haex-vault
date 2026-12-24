@@ -26,6 +26,7 @@ use crate::files::access::Want;
 use crate::files::browser_commands::{place_of, window_storage, Place as WindowPlace};
 use crate::files::state::FilesState;
 use crate::files::{FilesError, SourceRef};
+use crate::locks::lock_or_recover;
 use crate::passwords::clock;
 use crate::state::AppState;
 use crate::sync::events::SYNC_DEVICES_CHANGED;
@@ -57,14 +58,11 @@ pub struct FileSyncState {
 impl FileSyncState {
     /// The running session.
     pub fn session(&self) -> Option<Arc<Session>> {
-        self.session
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .clone()
+        lock_or_recover(&self.session).clone()
     }
 
     fn set(&self, session: Option<Arc<Session>>) {
-        *self.session.lock().unwrap_or_else(|e| e.into_inner()) = session;
+        *lock_or_recover(&self.session) = session;
     }
 
     /// Tells the loop something; a missing session hears nothing.
@@ -80,12 +78,12 @@ impl FileSyncState {
             return;
         };
         {
-            let mut shared = session.shared.lock().unwrap_or_else(|e| e.into_inner());
+            let mut shared = lock_or_recover(&session.shared);
             shared.cancel_processed.remove(&id);
             shared.cancel_requested.insert(id.clone());
         }
         if session.commands.send(Command::Cancel(id.clone())).is_err() {
-            let mut shared = session.shared.lock().unwrap_or_else(|e| e.into_inner());
+            let mut shared = lock_or_recover(&session.shared);
             shared.cancel_requested.remove(&id);
             shared.cancel_processed.remove(&id);
             return;
@@ -99,7 +97,7 @@ impl FileSyncState {
                 _ => return,
             }
             let done = {
-                let shared = session.shared.lock().unwrap_or_else(|e| e.into_inner());
+                let shared = lock_or_recover(&session.shared);
                 shared.cancel_processed.contains(&id) && !shared.running.contains(&id)
             };
             if done {
@@ -119,7 +117,7 @@ impl FileSyncState {
             .send(Command::ReleaseCancel(id.clone()))
             .is_err()
         {
-            let mut shared = session.shared.lock().unwrap_or_else(|e| e.into_inner());
+            let mut shared = lock_or_recover(&session.shared);
             shared.cancel_requested.remove(&id);
             shared.cancel_processed.remove(&id);
         }

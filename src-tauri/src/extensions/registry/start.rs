@@ -2,8 +2,6 @@
 //! §Zustände): it must be installed and enabled, its effective bundle complete and verifying, and
 //! its migrations applied; the outcome becomes its state on this device.
 
-use std::sync::PoisonError;
-
 use uuid::Uuid;
 
 use super::effective::{effective_bundle, retired_above, EffectiveBundle};
@@ -17,6 +15,7 @@ use crate::extensions::protocol::{csp, prefix};
 use crate::extensions::sql::migrate::{
     apply_pending_locked, applying, check_applied_kept, MigrationError,
 };
+use crate::locks::lock_or_recover;
 use crate::storage::query::Query;
 use crate::vault_gate::VaultDb;
 
@@ -176,7 +175,7 @@ pub(crate) fn migrate(
     prepared: &Prepared,
     now_ms: i64,
 ) -> std::result::Result<Vec<String>, MigrationError> {
-    let locked = applying().lock().unwrap_or_else(PoisonError::into_inner);
+    let locked = lock_or_recover(applying());
     let (offered, downgrade) = (prepared.migrations.clone(), prepared.downgrade);
     db.read_blocking(move |q| Ok(check_applied_kept(q, extension_id, &offered, downgrade)))
         .unwrap_or(Err(MigrationError::Unavailable))?;

@@ -358,24 +358,20 @@ const canGoUp = computed(
       <!-- The rows of the folder left stay hidden until the listing of the new one is there. -->
       <ul v-if="!loading" class="max-h-48 overflow-y-auto">
         <li v-for="row in rows" :key="row.key">
-          <button
-            type="button"
-            class="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-sm hover:bg-hover"
+          <SidebarRow
+            class="min-h-0 rounded px-2 py-1 text-sm enabled:hover:bg-hover"
+            :icon="
+              row.isFile
+                ? 'lucide:file'
+                : row.encrypted
+                  ? 'lucide:folder-lock'
+                  : 'lucide:folder'
+            "
             :data-testid="`files-picker-${name}-${row.isFile ? 'file' : 'folder'}-${lastName(row.name)}`"
             @click="row.isFile ? pickFile(row) : enter(row)"
           >
-            <Icon
-              :name="
-                row.isFile
-                  ? 'lucide:file'
-                  : row.encrypted
-                    ? 'lucide:folder-lock'
-                    : 'lucide:folder'
-              "
-              class="size-4 shrink-0"
-            />
-            <span class="truncate">{{ row.label }}</span>
-          </button>
+            {{ row.label }}
+          </SidebarRow>
         </li>
       </ul>
       <UiButton

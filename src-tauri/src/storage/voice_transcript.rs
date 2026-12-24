@@ -172,15 +172,16 @@ pub fn append(
     Ok(stored)
 }
 
-/// Records how an approval or a choice ended. Returns the number of changed rows (0 or 1).
+/// Records how the approval or choice `ref_id` ended, in every entry that asked for it (it is asked
+/// again after a pause). Returns the number of changed rows.
 pub fn set_outcome(
     tx: &mut CrdtTransaction<'_>,
-    id: Uuid,
+    ref_id: &str,
     outcome: &Outcome,
 ) -> haex_crdt::Result<usize> {
     tx.execute(
-        "UPDATE voice_transcript_entries SET outcome = ?1 WHERE id = ?2",
-        params![outcome.as_str(), id.to_string()],
+        "UPDATE voice_transcript_entries SET outcome = ?1 WHERE ref_id = ?2 AND outcome = ?3",
+        params![outcome.as_str(), ref_id, Outcome::Open.as_str()],
     )
 }
 

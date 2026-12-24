@@ -233,6 +233,9 @@ fn line_of(result: &ReportResult) -> String {
         "{} ({}) {} ms",
         result.name, result.check_id, result.duration_ms
     );
+    if result.source != "app" {
+        let _ = write!(line, " from {}", result.source);
+    }
     if let (Some(value), Some(unit)) = (result.value, &result.unit) {
         let _ = write!(line, ": {value} {unit}");
         if let Some(target) = result.target {
@@ -248,7 +251,7 @@ fn line_of(result: &ReportResult) -> String {
 }
 
 /// The text rendering: the environment, then the failed checks with what was tried and seen, then
-/// the rest, then the log lines.
+/// the rest, then what the limits dropped from extensions, then the log lines.
 pub fn to_text(report: &Report) -> String {
     let env = &report.environment;
     let s = &report.summary;
@@ -305,6 +308,16 @@ pub fn to_text(report: &Report) -> String {
             let _ = write!(text, " - {detail}");
         }
         text.push('\n');
+    }
+    if !report.dropped_rows.is_empty() {
+        text.push_str("\nDropped rows\n");
+        for dropped in &report.dropped_rows {
+            let _ = writeln!(
+                text,
+                "  {} from {}: {}",
+                dropped.count, dropped.source, dropped.reason
+            );
+        }
     }
     text.push_str("\nLog\n");
     for line in &report.log_lines {

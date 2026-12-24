@@ -10,7 +10,7 @@
 //! Changes older than `purge_hlc` that arrive later are dropped by the sync receiver
 //! (`sync::inbound`).
 
-use std::sync::{Arc, PoisonError};
+use std::sync::Arc;
 
 use haex_crdt::rusqlite::params;
 use haex_crdt::{compare_hlc_strings, AuthContext, Authorization, GuardedWriteOptions, SqlGuard};
@@ -20,6 +20,7 @@ use crate::error::Result;
 use crate::extensions::ids::{ExtensionTable, TablePrefix};
 use crate::extensions::sql::authorizer::MIGRATION_JOURNAL;
 use crate::extensions::sql::migrate::applying;
+use crate::locks::lock_or_recover;
 use crate::storage::query::Query;
 use crate::vault_gate::VaultDb;
 
@@ -71,7 +72,7 @@ pub(crate) fn quoted(name: &str) -> String {
 /// migration lock and reads the tables inside the write, so a migration of a starting frame cannot
 /// add a table that would outlive the cleared journal. Blocking.
 pub fn run(db: &VaultDb, removal: &Removal, device: Uuid) -> Result<()> {
-    let _applying = applying().lock().unwrap_or_else(PoisonError::into_inner);
+    let _applying = lock_or_recover(applying());
     // haex-vault's own statements on names read from sqlite_master; schema mode switches foreign keys
     // off, so the tables of one extension can go in any order.
     let guard = SqlGuard {

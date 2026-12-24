@@ -4,7 +4,7 @@
 //! action that sent it. An action waits for the new tabs it opened before it reports.
 
 use std::sync::atomic::Ordering;
-use std::sync::{Arc, PoisonError};
+use std::sync::Arc;
 
 use tokio_util::sync::CancellationToken;
 
@@ -16,6 +16,7 @@ use crate::agent_browser::sites::{check_document, is_blocked, Site, Verdict};
 use crate::agent_browser::submit;
 use crate::agent_browser::tab::{Guard, Paused};
 use crate::chat::tools::permission::PermissionMode;
+use crate::locks::lock_or_recover;
 use crate::mcp_server::grants::{RequestRule, SiteLevel};
 use crate::prompt_park::PromptEnd;
 
@@ -291,10 +292,7 @@ impl Session {
         remember: Option<Remember>,
         profile_id: Option<&str>,
     ) {
-        self.once
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert(site.clone());
+        lock_or_recover(&self.once).insert(site.clone());
         let level = match remember {
             Some(Remember::SiteRead) => Some(SiteLevel::Read),
             // `http` can only be read (research R9).

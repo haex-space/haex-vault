@@ -11,7 +11,7 @@
 
 pub(crate) mod access;
 pub(crate) mod bridge;
-mod candidates;
+pub(crate) mod candidates;
 #[cfg(feature = "llm-llamacpp")]
 pub(crate) mod chat_slot;
 pub(crate) mod delegate;

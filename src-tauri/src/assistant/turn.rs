@@ -28,11 +28,12 @@ use crate::chat::events::{
     EVENT_TOOL_PERMISSION_REQUEST,
 };
 use crate::chat::reply_language::ReplyLanguage;
-use crate::chat::send::{start_turn, SendMessageResult, StartTurn};
+use crate::chat::send::{start_turn_with_cancel, SendMessageResult, StartTurn};
 use crate::chat::session::ChatState;
 use crate::error::{HaexError, Result};
 use crate::storage::chat_threads::ThreadOrigin;
 
+use super::approval::{self, ToolFacts};
 use super::conversation::{Event, OpenQuestion, QuestionKind};
 use super::phrases;
 use super::speakable::{Clock, Speech};
@@ -53,7 +54,6 @@ pub enum Output {
 }
 
 /// Turns the chat events of one round into sentences and conversation events.
-#[derive(Debug)]
 pub struct Bridge {
     language: String,
     speech: Speech,
@@ -62,7 +62,11 @@ pub struct Bridge {
     ended: bool,
     /// Questions asked and not seen answered yet.
     asked: Vec<String>,
+    tools: ToolLookup,
 }
+
+/// Looks a tool up by name for the question that asks for its approval.
+pub type ToolLookup = Box<dyn Fn(&str) -> ToolFacts + Send>;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -78,13 +82,6 @@ struct Availability {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct Approval {
-    request_id: Uuid,
-    tool_name: String,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
 struct Choice {
     request_id: Uuid,
     question: Option<String>,
@@ -94,7 +91,7 @@ struct Choice {
 
 impl Bridge {
     /// `delegate_notice_due`: the conversation has not said the delegate notice yet.
-    pub fn new(language: &str, clock: Clock, delegate_notice_due: bool) -> Self {
+    pub fn new(language: &str, clock: Clock, delegate_notice_due: bool, tools: ToolLookup) -> Self {
         Self {
             language: language.to_owned(),
             speech: Speech::new(language, clock),
@@ -102,6 +99,7 @@ impl Bridge {
             delegate_notice_due,
             ended: false,
             asked: Vec::new(),
+            tools,
         }
     }
 
@@ -116,8 +114,7 @@ impl Bridge {
             return Vec::new();
         }
         let mut out = Vec::new();
-        // The turn goes on, or ends, only once its questions were answered: in the window until
-        // PR E answers them by voice, or by the end of the turn.
+        // The turn goes on, or ends, only once its questions were answered or dropped.
         let goes_on = matches!(
             name,
             EVENT_CHAT_TOKEN
@@ -157,12 +154,17 @@ impl Bridge {
                 }
             }
             EVENT_TOOL_PERMISSION_REQUEST => {
-                if let Some(approval) = parse::<Approval>(payload) {
-                    self.asked.push(approval.request_id.to_string());
+                if let Some(request) = parse::<approval::Request>(payload) {
+                    let facts = (self.tools)(&request.tool_name);
+                    self.asked.push(request.request_id.to_string());
                     out.push(Output::Event(Event::Question(OpenQuestion {
-                        id: approval.request_id.to_string(),
-                        kind: QuestionKind::Approval,
-                        text: approval.tool_name,
+                        id: request.request_id.to_string(),
+                        kind: if request.needs_window {
+                            QuestionKind::Screen
+                        } else {
+                            QuestionKind::Approval
+                        },
+                        text: approval::question(&self.language, &request, &facts),
                     })));
                 }
             }
@@ -254,15 +256,30 @@ pub async fn start(app: &AppHandle, turn: VoiceTurn, sink: Sink) -> Result<Start
         return Ok(Started::Cancelled);
     }
 
+    let tools = Arc::clone(&app.state::<ChatState>().tool_registry);
+    let tool_facts = move |name: &str| {
+        let tool = tools
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(name);
+        tool.map_or_else(ToolFacts::default, |tool| ToolFacts {
+            titles: tool
+                .action_definition()
+                .map(|action| action.titles.clone())
+                .unwrap_or_default(),
+            schema: tool.input_schema(),
+        })
+    };
     let bridge = Arc::new(Mutex::new(Bridge::new(
         &turn.language,
         turn.clock,
         turn.delegate_notice_due,
+        Box::new(tool_facts),
     )));
     let window = app.clone();
     let to_sink = Arc::clone(&sink);
     let emit = Arc::new(move |name: &'static str, payload: Value| {
-        let _ = window.emit(name, payload.clone());
+        // The conversation first: a window cannot answer a question it does not know yet.
         let outputs = bridge
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -270,8 +287,10 @@ pub async fn start(app: &AppHandle, turn: VoiceTurn, sink: Sink) -> Result<Start
         for output in outputs {
             to_sink(output);
         }
+        let _ = window.emit(name, payload);
     });
-    let result = start_turn(
+    let cancel = turn.cancel.clone();
+    let result = start_turn_with_cancel(
         app,
         StartTurn {
             thread_id: turn.thread_id,
@@ -286,10 +305,25 @@ pub async fn start(app: &AppHandle, turn: VoiceTurn, sink: Sink) -> Result<Start
             attachments: Vec::new(),
             emit,
         },
+        cancel.clone(),
     )
-    .await?;
-    sink(Output::Event(Event::ThreadStarted(result.thread_id)));
-    Ok(Started::Running(result))
+    .await;
+    match result {
+        // Chat may accept the turn just before Stop cancels the shared token. Return its identity
+        // anyway: the caller records the thread and aborts this exact turn by id.
+        Ok(result) => {
+            sink(Output::Event(Event::ThreadStarted(result.thread_id)));
+            Ok(Started::Running(result))
+        }
+        Err(error) if cancel.is_cancelled() => {
+            // Admission ended before Chat accepted a turn. Close the voice round so it does not
+            // remain stuck waiting for an identity that will never arrive.
+            log::warn!("assistant: admission ended during Stop: {error}");
+            sink(Output::Event(Event::TurnEnded));
+            Ok(Started::Cancelled)
+        }
+        Err(error) => Err(error),
+    }
 }
 
 /// Waits while a chat turn runs in a window: says once that haex is busy, gives up after

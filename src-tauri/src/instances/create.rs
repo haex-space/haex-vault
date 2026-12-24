@@ -16,6 +16,7 @@ use crate::chat::events::emit_model_load_status;
 use crate::chat::session::ChatState;
 use crate::error::{HaexError, Result};
 use crate::identity::installation_id_path;
+use crate::locks::lock_or_recover;
 use crate::state::{ActiveInstanceHandle, AppState};
 use crate::voice::VoiceState;
 
@@ -135,7 +136,7 @@ pub async fn create_instance(
     }
     super::session_services::start(&app, &state, &chat).await;
 
-    *chat.session.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    *lock_or_recover(&chat.session) = None;
     voice.invalidate_stt_cache().await;
     emit_instance_list_changed(&app, "created", Some(args.name.clone()));
     chat.bump_vault_generation();
@@ -183,6 +184,29 @@ fn open_new_database(
     crate::sync::legacy_park_import::run_after_open(&db);
     // Spec 024: vault identity, device keys, first device list and content key.
     crate::sync::genesis::run_after_open(&db, installation_id_file, true);
+    db.write(|tx| {
+        let vault = crate::sync::keys::vault_pubkey(tx)?
+            .ok_or_else(|| haex_crdt::Error::consumer("new vault has no public identity"))?;
+        let (_, parts) = crate::contacts::share::name::name_for(
+            &crate::contacts::model::Head::default(),
+            Some(vault),
+        );
+        crate::contacts::store::set_head(
+            tx,
+            crate::contacts::ids::SELF_CONTACT_ID,
+            "given_name",
+            parts.given.as_deref(),
+        )
+        .map_err(haex_crdt::Error::from)?;
+        crate::contacts::store::set_head(
+            tx,
+            crate::contacts::ids::SELF_CONTACT_ID,
+            "family_name",
+            parts.family.as_deref(),
+        )
+        .map_err(haex_crdt::Error::from)?;
+        Ok(())
+    })?;
     // Spec 069: the preset marketplace as an ordinary row (research R10).
     crate::marketplace::seed::ensure_preset(&db);
     Ok(Arc::new(db))

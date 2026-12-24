@@ -6,7 +6,7 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 
 use tokio::task::JoinHandle;
@@ -16,6 +16,7 @@ use super::filter_settings::{
     ActiveList, TrackerListView, TrackerOverview, TrackerSettings, DEFAULT_LISTS,
 };
 use super::filters::{LiveFilter, TrackerFilter};
+use crate::locks::lock_or_recover;
 
 /// A list is downloaded again after this long.
 pub const REFRESH_AFTER: Duration = Duration::from_secs(7 * 24 * 60 * 60);
@@ -63,10 +64,7 @@ impl FilterLists {
     }
 
     pub fn settings(&self) -> TrackerSettings {
-        self.settings
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+        lock_or_recover(&self.settings).clone()
     }
 
     /// The user's choice (the settings page, `settings.agentBrowser.trackers.set`): checked and
@@ -99,10 +97,7 @@ impl FilterLists {
         // The copy and the error of a list that is gone stay nowhere.
         for id in removed {
             let _ = tokio::fs::remove_file(self.path_of(&id)).await;
-            self.errors
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .remove(&id);
+            lock_or_recover(&self.errors).remove(&id);
         }
         Ok(settings)
     }
@@ -110,7 +105,7 @@ impl FilterLists {
     /// The lists, their files and their errors, for the settings page.
     pub fn overview(&self) -> TrackerOverview {
         let settings = self.settings();
-        let errors = self.errors.lock().unwrap_or_else(PoisonError::into_inner);
+        let errors = lock_or_recover(&self.errors);
         let view = |id: &str, name: &str, url: &str, custom: bool, enabled: bool| {
             let fetched = std::fs::metadata(self.path_of(id))
                 .and_then(|meta| meta.modified())
@@ -159,18 +154,14 @@ impl FilterLists {
 
     /// Takes the user's choice; the engine is built anew when it is next asked for.
     pub fn set_settings(&self, settings: TrackerSettings) {
-        *self.settings.lock().unwrap_or_else(PoisonError::into_inner) = settings;
+        *lock_or_recover(&self.settings) = settings;
         self.version
             .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     }
 
     /// Why the last download of list `id` failed; `None` when it worked or has not run.
     pub fn error_of(&self, id: &str) -> Option<String> {
-        self.errors
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .get(id)
-            .cloned()
+        lock_or_recover(&self.errors).get(id).cloned()
     }
 
     /// What a tab watches per request: the live handle also while blocking is off, so an open page
@@ -292,7 +283,7 @@ impl FilterLists {
                         Ok(text) => this.store(&list.id, &text).await,
                         Err(error) => Err(error),
                     };
-                    let mut errors = this.errors.lock().unwrap_or_else(PoisonError::into_inner);
+                    let mut errors = lock_or_recover(&this.errors);
                     match result {
                         Ok(()) => {
                             errors.remove(&list.id);

@@ -126,8 +126,8 @@ returns bounded pages to repair control gaps. A `history` result is a fresh cont
 event sequence numbers; the host never republishes an expired event envelope as current.
 Each controller is sent the same session events with the same numbers (the outbox holds one sealed copy per accepted
 controller). A controller that resends a command and is answered `replay` recovers the original's outcome with `resultHistory`: the
-host keeps the nonce of every command that passed the validity check, accepted or refused, so a command refused for now
-(`limitReached`) cannot run when the relay delivers it again (contracts/protocol.md, "Nonces").
+host keeps the nonce of every command it answered, accepted or refused, also by the validity check, so a command refused for now
+(`limitReached`, `clockSkew`) cannot run when the relay delivers it again (contracts/protocol.md, "Nonces").
 
 **Rationale**: This reads FR-005 for the direction in which a gap is normal. A start command has no session yet, so it and
 `list` travel on a **control stream** (session id `null`, own sequence numbers), and the host's answers to them are `result`
@@ -307,7 +307,8 @@ NIP-40, and pass ephemeral events, so a later live-text step is possible. But on
 `OUTPUT_INLINE_BYTES` 3 KiB (T059); the size tests pass with them. The `Relay` trait of R3 fits: the later adapter sends to
 every relay of the list and reports `Offline` only when none accepted; it paces its own publishing (well under 20 events a
 second per relay) so a burst of steps does not get the host banned; and it subscribes with authentication where a relay
-asks for it. Outside this spec: the chat's own wraps of up to 60 KiB are refused by relay 3 above about 14 KiB of plaintext.
+asks for it. Outside this spec: the chat's own wraps of up to 60 KiB were refused by relay 3 above about 10 KiB of ratchet
+plaintext; the chat's limits became 32 KiB and 10 KiB on 2026-12-22 (spec 095 research R5).
 
 ### S2. Claude Code hooks — done 2026-12-10
 

@@ -219,15 +219,14 @@ function onOpenSettings() {
           <ShadcnDrawerTitle>{{
             t('chat.composer.modelPicker.title')
           }}</ShadcnDrawerTitle>
-          <button
-            type="button"
+          <UiButtonClose
+            :label="t('chat.composer.modelPicker.close')"
+            size="icon-sm"
+            icon-class="size-5"
+            class="text-muted-foreground"
             data-testid="chat-model-picker-close"
-            class="rounded p-1.5 text-muted-foreground hover:bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-            :aria-label="t('chat.composer.modelPicker.close')"
             @click="open = false"
-          >
-            <Icon name="lucide:x" class="size-5" aria-hidden="true" />
-          </button>
+          />
         </div>
       </template>
       <template #content>

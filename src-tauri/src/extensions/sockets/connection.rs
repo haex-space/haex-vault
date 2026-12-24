@@ -39,6 +39,7 @@ use crate::extensions::mail::connect::{tls, MailStream};
 use crate::extensions::permissions::{Action, Permission, WebRequest};
 use crate::extensions::web::{same_origin, CREDENTIAL_HEADERS, MAX_REDIRECTS};
 use crate::extensions::web_address::{AddressResolver, Gate, Vetted};
+use crate::locks::lock_or_recover;
 use crate::net_class::AddressClass;
 
 pub(super) const MESSAGE: &str = "web:socket-message";
@@ -373,11 +374,7 @@ async fn read(run: Arc<Run>, mut stream: SplitStream<Ws>) {
         let next = tokio::select! {
             biased;
             () = run.shared.closing.cancelled() => {
-                let deadline = run
-                    .shared
-                    .close_deadline
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                let deadline = lock_or_recover(&run.shared.close_deadline)
                     .unwrap_or_else(|| tokio::time::Instant::now() + CLOSE_WAIT);
                 let _ = tokio::time::timeout_at(deadline, run.shared.writer_done.cancelled()).await;
                 let (code, reason) = match drain(&mut stream, deadline).await {

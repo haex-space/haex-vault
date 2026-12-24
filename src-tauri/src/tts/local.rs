@@ -293,4 +293,9 @@ impl Speaker {
         self.generation.fetch_add(1, Ordering::AcqRel);
         self.out.mixer().stop_speech();
     }
+
+    /// Drops one queued sentence without stopping earlier sentences in the mixer.
+    pub fn stop_ticket(&self, ticket: u64) {
+        self.out.mixer().stop_speech_ticket(ticket);
+    }
 }
