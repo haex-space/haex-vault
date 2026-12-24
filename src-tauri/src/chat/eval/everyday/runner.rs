@@ -37,6 +37,7 @@ use crate::chat::turn::guard::seen_text;
 use crate::chat::turn::MAX_TOOL_ROUNDS;
 use crate::extensions::agent_tools::defs::ExtensionToolDef;
 use crate::local_time::Clock;
+use crate::locks::lock_or_recover;
 use crate::mcp_server::grants::MemoryLevel;
 use crate::vault_gate::ChildRegistry;
 
@@ -93,7 +94,7 @@ pub(crate) fn app_registry(
         profile == Profile::Desktop,
     )));
     {
-        let mut registry = handle.lock().unwrap_or_else(|e| e.into_inner());
+        let mut registry = lock_or_recover(&handle);
         register_extensions(&mut registry, extensions);
         let bridge = ActionBridge::default();
         register_action_tools(&mut registry, actions, &handle, |def| {
@@ -308,10 +309,9 @@ pub async fn run_everyday(
     let subject = Subject::Model(model.to_owned()).key();
 
     // As in the chat: the names of the tools a search adds (the eval reads and writes the memory).
-    let tool_names = tool_names_line(
-        &registry.lock().unwrap_or_else(|e| e.into_inner()),
-        |tool| visible_at(MemoryLevel::ReadWrite, tool.name()),
-    );
+    let tool_names = tool_names_line(&lock_or_recover(&registry), |tool| {
+        visible_at(MemoryLevel::ReadWrite, tool.name())
+    });
 
     for item in &set.requests {
         // The run's memory and the request's own pages (spec 097 research R11).
@@ -319,7 +319,7 @@ pub async fn run_everyday(
         let memory = world.memory_block(adapter.context_limit(), &subject);
         let (mut offer, route) = match &route_call {
             None => {
-                let registry = registry.lock().unwrap_or_else(|e| e.into_inner());
+                let registry = lock_or_recover(&registry);
                 (
                     first_offer(ToolAvailability::Offered, &registry, &item.text),
                     None,
@@ -330,7 +330,7 @@ pub async fn run_everyday(
                     first_step_offer(ToolAvailability::Offered, &registry, Some(call), &item.text)
                         .await;
                 let expected = {
-                    let registry = registry.lock().unwrap_or_else(|e| e.into_inner());
+                    let registry = lock_or_recover(&registry);
                     expected_domain(item, &registry, &names)
                 };
                 let record = RouteRecord {
@@ -347,7 +347,7 @@ pub async fn run_everyday(
         };
         // As in the chat: a request that gets the memory's block gets the tools it names.
         if memory.is_some() {
-            let registry = registry.lock().unwrap_or_else(|e| e.into_inner());
+            let registry = lock_or_recover(&registry);
             offer_with_block(&registry, &mut offer, MemoryLevel::ReadWrite);
         }
         let first_offer = names.offer_in_set(&offer);
@@ -401,16 +401,13 @@ pub async fn run_everyday(
             }
             // As `plan_calls` does: values in the wrong form count as meant (spec 087 US4).
             for call in &mut step.calls {
-                let registry = registry.lock().unwrap_or_else(|e| e.into_inner());
+                let registry = lock_or_recover(&registry);
                 if let Some(tool) = registry.get(&call.name) {
                     call.input = as_meant(std::mem::take(&mut call.input), &tool.input_schema());
                 }
             }
             let mut next = offer.clone();
-            with_search(
-                &registry.lock().unwrap_or_else(|e| e.into_inner()),
-                &mut next,
-            );
+            with_search(&lock_or_recover(&registry), &mut next);
             kept.extend(step.calls.iter().map(|call| call.name.clone()));
             let mut results = Vec::new();
             let mut question = None;

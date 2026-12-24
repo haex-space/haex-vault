@@ -317,7 +317,7 @@ impl Member {
     /// no longer knows that it created them, and no genesis has run on the copy.
     pub fn copy_after_a_restart(&self) -> (Member, uuid::Uuid) {
         let (device, installation) = self.opened_copy();
-        if let Some(signer) = DeviceSigner::of(device.db()) {
+        if let Ok(Some(signer)) = DeviceSigner::of(device.db()) {
             signer.take_created_key(installation);
         }
         (self.member_of_copy(device, installation), installation)

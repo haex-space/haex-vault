@@ -30,7 +30,9 @@ fn newcomer_with_the_app_provider() -> Newcomer {
 #[allow(clippy::disallowed_methods)]
 fn as_written_by_another_device(device: &Device, id: &str, author: uuid::Uuid) {
     let node = format!("{:x}", u128::from_le_bytes(*author.as_bytes()));
-    let signer = DeviceSigner::of(device.db()).expect("the provider of the open vault");
+    let signer = DeviceSigner::of(device.db())
+        .expect("registry lock")
+        .expect("the provider of the open vault");
     let row_key = format!(r#"{{"id":"{id}"}}"#);
     device
         .db()
@@ -89,7 +91,9 @@ async fn columns_another_device_wrote_reach_a_new_device_and_none_is_refused() {
         });
         list
     });
-    let signer = DeviceSigner::of(main.device.db()).expect("the host provider");
+    let signer = DeviceSigner::of(main.device.db())
+        .expect("registry lock")
+        .expect("the host provider");
     query::read(main.device.db(), |r| signer.reload(r)).expect("reload the host's device list");
     write_thread(&main.device, "t1");
     as_written_by_another_device(&main.device, "t1", author_uuid);

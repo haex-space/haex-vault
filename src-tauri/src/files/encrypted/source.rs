@@ -6,7 +6,7 @@
 //! and keeps the last two windows (SC-004).
 
 use std::collections::VecDeque;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -21,6 +21,7 @@ use super::{damaged, OpenFolder};
 use crate::files::storage_source::{storage_error, StorageFiles};
 use crate::files::streaming::StreamingSource;
 use crate::files::FilesError;
+use crate::locks::lock_or_recover;
 use crate::remote_storage::{Access, ObjectStore, StorageError};
 
 /// The most plaintext one request fetches.
@@ -216,7 +217,7 @@ impl EncryptedFileSource {
 }
 
 fn kept(windows: &Mutex<VecDeque<Window>>) -> MutexGuard<'_, VecDeque<Window>> {
-    windows.lock().unwrap_or_else(PoisonError::into_inner)
+    lock_or_recover(windows)
 }
 
 /// `[at, end)` out of the kept window that holds `at`, cut at its end; that window becomes the

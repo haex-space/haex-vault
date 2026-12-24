@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::future::Future;
 use std::io;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
-use std::sync::{Mutex, OnceLock, PoisonError};
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use reqwest::Client;
@@ -23,6 +23,7 @@ use super::permissions::store::candidates;
 use super::permissions::{Action, Decision, Permission, PermissionKind, WebRequest};
 use super::web::{check, decide};
 use crate::host_listeners::reaches_own_listener;
+use crate::locks::lock_or_recover;
 use crate::net_class::AddressClass;
 use crate::vault_gate::VaultDb;
 
@@ -265,7 +266,7 @@ fn cached_client(host: &str, addresses: &[IpAddr]) -> Client {
     let mut key_addresses = addresses.to_vec();
     key_addresses.sort();
     let key = (host.to_ascii_lowercase(), key_addresses);
-    let mut map = cache().lock().unwrap_or_else(PoisonError::into_inner);
+    let mut map = lock_or_recover(cache());
     let now = Instant::now();
     map.retain(|_, (_, used)| now.duration_since(*used) < CLIENT_IDLE);
     if let Some((client, used)) = map.get_mut(&key) {

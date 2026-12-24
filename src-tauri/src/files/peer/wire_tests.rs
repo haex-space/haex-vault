@@ -74,3 +74,21 @@ async fn a_stream_that_ends_inside_a_head_is_an_error() {
         Err(WireError::Closed)
     ));
 }
+
+#[test]
+fn a_new_request_leaves_the_tags_of_the_old_ones() {
+    let tag = |op: &Op| postcard::to_stdvec(op).expect("encode")[0];
+    let path = "/a".to_owned();
+    let watch = Op::Watch {
+        share: None,
+        path: path.clone(),
+    };
+    let read = Op::ReadVersion {
+        share: None,
+        path,
+        start: 0,
+        len: 1,
+        expected: None,
+    };
+    assert_eq!((tag(&watch), tag(&read)), (11, 12));
+}

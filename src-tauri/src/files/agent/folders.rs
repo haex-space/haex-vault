@@ -7,7 +7,7 @@
 //! it out, and a path that names it by its real name is not found.
 
 use std::collections::HashMap;
-use std::sync::{MutexGuard, PoisonError};
+use std::sync::MutexGuard;
 
 use data_encoding::BASE32_NOPAD;
 use serde_json::{json, Value};
@@ -29,6 +29,7 @@ use crate::files::permissions::{folder_target, AgentFileReach, AgentFileStatus};
 use crate::files::search::SearchHit;
 use crate::files::storage_source::StorageFiles;
 use crate::files::{EncryptedRole, EncryptedState, Entry, FilesError, FilesErrorCode};
+use crate::locks::lock_or_recover;
 use crate::sync::keys::random_bytes;
 
 /// What the question says when no task names the model: one haex-vault does not know, so a cloud model
@@ -88,7 +89,7 @@ fn joined(parent: &str, name: &str) -> String {
 impl<E: AgentEnv> FilesAgent<E> {
     /// The memory of the running task; another task's is dropped first.
     fn memory(&self) -> MutexGuard<'_, TaskMemory> {
-        let mut memory = self.memory.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut memory = lock_or_recover(&self.memory);
         let task = agent_task::current().map(|task| task.id);
         if memory.task != task {
             *memory = TaskMemory {

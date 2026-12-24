@@ -10,9 +10,10 @@
 //!   more than one part in memory.
 //! - A network error is tried again after 1, 2 and 4 seconds, then the transfer fails and can be
 //!   started again (FR-025).
+//! - A copy from another device into a folder of this one waits for it instead (spec 125 FR-012).
 //! - A folder onto a folder merges; only files ask about a taken name.
 
-use std::io::{Read, Write};
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -21,7 +22,7 @@ use tokio::io::AsyncReadExt;
 use tokio::runtime::Handle;
 use tokio::time::Instant;
 
-use super::local::{free_name, Hooks, Outcome, Totals, CHUNK};
+use super::local::{free_name, Hooks, Outcome, Totals};
 use super::{ConflictChoice, TransferOp, TransferProgress};
 use crate::files::local::ops::io_error;
 use crate::files::storage_source::{folder_prefix, storage_error, StorageFiles};
@@ -41,6 +42,8 @@ pub const RETRIES: [Duration; 3] = [
 /// How long one call may take; a part of 8 MiB on a slow line needs a while.
 pub(super) const CALL: Duration = Duration::from_secs(5 * 60);
 
+pub use resume::WAITS;
+
 pub use super::remote_plan::{prepare_remote, Plan, RemoteJob, Side};
 use super::remote_plan::{remove_empty, EncSource, EncTarget, Item};
 
@@ -51,6 +54,8 @@ fn soon() -> Instant {
 /// Why a transfer stopped early.
 enum Stop {
     Cancelled,
+    /// The name at the target was taken meanwhile, and the answer was to leave the file out.
+    Skipped,
     Failed(FilesError),
 }
 
@@ -105,7 +110,7 @@ pub fn run_remote(
         result = run.finish_move();
     }
     match result {
-        Ok(()) => Outcome::Done,
+        Ok(()) | Err(Stop::Skipped) => Outcome::Done,
         Err(Stop::Cancelled) => Outcome::Cancelled,
         Err(Stop::Failed(error)) => Outcome::Failed(error),
     }
@@ -113,7 +118,11 @@ pub fn run_remote(
 
 /// The place of an item at the target.
 enum Place {
-    Device(PathBuf),
+    Device {
+        path: PathBuf,
+        /// Whether an entry of that name goes; otherwise the name was free.
+        replace: bool,
+    },
     Key(String),
     /// The names below the target folder in an encrypted folder.
     Encrypted(Vec<String>),
@@ -174,7 +183,10 @@ impl Run<'_, '_> {
             Side::Device => {
                 let mut path = PathBuf::from(&self.job.target);
                 path.extend(rel);
-                Place::Device(path)
+                Place::Device {
+                    path,
+                    replace: false,
+                }
             }
             Side::Storage(_) => {
                 let mut key = folder_prefix(&self.job.target)?;
@@ -189,7 +201,7 @@ impl Run<'_, '_> {
 
     fn taken(&self, place: &Place) -> Result<bool, Stop> {
         match place {
-            Place::Device(path) => Ok(std::fs::symlink_metadata(path).is_ok()),
+            Place::Device { path, .. } => Ok(std::fs::symlink_metadata(path).is_ok()),
             Place::Encrypted(rel) => self.encrypted_taken(rel),
             Place::Key(key) => {
                 let files = self.target_storage().expect("a key is on a storage");
@@ -241,12 +253,19 @@ impl Run<'_, '_> {
         let name = rel.last().cloned().unwrap_or_default();
         let choice = self.choose(&name)?;
         Ok(match choice {
-            ConflictChoice::Replace => Some(place),
+            ConflictChoice::Replace => Some(match place {
+                Place::Device { path, .. } => Place::Device {
+                    path,
+                    replace: true,
+                },
+                place => place,
+            }),
             ConflictChoice::Skip => None,
             ConflictChoice::KeepBoth => Some(match place {
-                Place::Device(path) => {
-                    Place::Device(free_name(path.parent().unwrap_or(&path), &name))
-                }
+                Place::Device { path, .. } => Place::Device {
+                    path: free_name(path.parent().unwrap_or(&path), &name),
+                    replace: false,
+                },
                 Place::Key(key) => Place::Key(self.free_key(&key)?),
                 Place::Encrypted(rel) => Place::Encrypted(self.encrypted_free(rel)?),
             }),
@@ -287,12 +306,21 @@ impl Run<'_, '_> {
             };
             let before = self.done.bytes;
             match self.send(item, &place) {
-                Err(Stop::Failed(error)) if error.code == FilesErrorCode::Conflict => {
+                // On this device only the source can have changed, which no choice of a name solves.
+                Err(Stop::Failed(error))
+                    if error.code == FilesErrorCode::Conflict
+                        && !matches!(place, Place::Device { .. }) =>
+                {
                     self.done.bytes = before;
                     if !self.after_conflict(item, place)? {
                         self.skipped(item);
                         return Ok(());
                     }
+                }
+                Err(Stop::Skipped) => {
+                    self.done.bytes = before;
+                    self.skipped(item);
+                    return Ok(());
                 }
                 sent => sent?,
             }
@@ -333,7 +361,7 @@ impl Run<'_, '_> {
             Place::Encrypted(rel) => {
                 self.encrypted_folder(&rel)?;
             }
-            Place::Device(path) => {
+            Place::Device { path, .. } => {
                 std::fs::create_dir_all(&path).map_err(|error| io_error(error, &path))?;
             }
             Place::Key(key) => {
@@ -363,9 +391,9 @@ impl Run<'_, '_> {
                     .map_err(|error| io_error(error, Path::new(&item.from)))?;
                 self.upload(key, &mut |buf| file.read(buf))
             }
-            (Side::Storage(from), Place::Device(path)) => {
+            (Side::Storage(from), Place::Device { path, replace }) => {
                 let from = Arc::clone(from);
-                self.download(path, |run, part| {
+                self.download(path, *replace, |run, part| {
                     run.fetch(&from, &item.from, item.size, part)
                 })
             }
@@ -406,63 +434,6 @@ impl Run<'_, '_> {
         }
     }
 
-    /// Fills a part file beside `path` with `fetch` and renames it at the end.
-    fn download(
-        &mut self,
-        path: &Path,
-        fetch: impl FnOnce(&mut Self, &Path) -> Result<(), Stop>,
-    ) -> Result<(), Stop> {
-        let folder = path
-            .parent()
-            .ok_or_else(|| FilesError::invalid_path("no target folder"))?;
-        std::fs::create_dir_all(folder).map_err(|error| io_error(error, folder))?;
-        let name = path
-            .file_name()
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        let part = folder.join(format!(".{name}.haex-part-{}", uuid::Uuid::new_v4()));
-        let result = fetch(self, &part).and_then(|()| {
-            (self.hooks.rename)(&part, path).map_err(|error| Stop::from(io_error(error, path)))
-        });
-        if result.is_err() {
-            let _ = std::fs::remove_file(&part);
-        }
-        result
-    }
-
-    fn fetch(
-        &mut self,
-        files: &StorageFiles,
-        key: &str,
-        size: u64,
-        part: &Path,
-    ) -> Result<(), Stop> {
-        let mut reader = self.retried(|| {
-            self.handle.block_on(
-                files
-                    .store()
-                    .get_range(files.access(), key, 0, size, soon()),
-            )
-        })?;
-        let mut out = std::fs::File::create(part).map_err(|error| io_error(error, part))?;
-        let mut buf = vec![0u8; CHUNK];
-        loop {
-            self.check()?;
-            let read = self
-                .handle
-                .block_on(reader.read(&mut buf))
-                .map_err(|_| Stop::Failed(storage_error(StorageError::Network)))?;
-            if read == 0 {
-                break;
-            }
-            out.write_all(&buf[..read])
-                .map_err(|error| io_error(error, part))?;
-            self.done.bytes += read as u64;
-            self.report();
-        }
-        out.sync_all().map_err(|error| io_error(error, part).into())
-    }
-
     /// After a move: the source goes (a device file for good, an object of a storage, a file of
     /// an encrypted folder with its versions).
     fn remove_source(&mut self, item: &Item) -> Result<(), Stop> {
@@ -485,10 +456,14 @@ impl Run<'_, '_> {
     }
 }
 
+#[path = "remote_download.rs"]
+mod download;
 #[path = "remote_encrypted.rs"]
 mod encrypted;
 #[path = "remote_encrypted_move.rs"]
 mod encrypted_move;
+#[path = "remote_resume.rs"]
+mod resume;
 #[path = "remote_upload.rs"]
 mod upload;
 

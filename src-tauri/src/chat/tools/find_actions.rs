@@ -11,6 +11,7 @@ use tokio_util::sync::CancellationToken;
 use super::action_tool::{ActionEffect, AgentActionDef, ACTION_SOURCE};
 use super::offer::{search_entries, tool_spec, SearchEntry, MAX_SEARCH_RESULTS};
 use super::{RiskClass, Tool, ToolRegistry, ToolResult};
+use crate::locks::lock_or_recover;
 
 pub const FIND_ACTIONS_TOOL_NAME: &str = super::offer::FIND_ACTIONS_TOOL_NAME;
 
@@ -50,7 +51,7 @@ impl FindActionsTool {
         let Some(registry) = self.extensions.as_ref().and_then(Weak::upgrade) else {
             return entries;
         };
-        let registry = registry.lock().unwrap_or_else(|e| e.into_inner());
+        let registry = lock_or_recover(&registry);
         entries.extend(registry.iter().filter_map(|tool| {
             let entry = tool.match_entry()?;
             let mut texts = entry.texts;

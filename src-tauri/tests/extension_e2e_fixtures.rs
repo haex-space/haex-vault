@@ -1,4 +1,4 @@
-//! The extension bundles of the e2e scenes of specs 017, 018, 055, 057, 063 and 112 (`scripts/e2e/scenarios/extension-*.test.ts`,
+//! The extension bundles of the e2e scenes of specs 017, 018, 055, 057, 063, 110 and 112 (`scripts/e2e/scenarios/extension-*.test.ts`,
 //! `local-data-extension.test.ts`),
 //! built with the one implementation of the bundle format (`haex-bundle`) and a test key derived
 //! from a public seed: it signs these fixtures only and must never be trusted elsewhere.
@@ -208,6 +208,33 @@ fn local_data() -> Vec<u8> {
     build_archive(files, manifest, &key).expect("local-data bundle")
 }
 
+/// The test extension of spec 110 (T057): `manifest.json` in `backend-test/` carries the `backend`
+/// block, `backend-test/backend/backend.wasm` is the component `backend-src/build.sh` builds. Its
+/// page is the probe's, so a scene can send bridge requests from its frame.
+fn backend_test() -> Vec<u8> {
+    let key = test_key();
+    let source = dir().join("backend-test");
+    let read = |name: &str| std::fs::read(source.join(name)).expect("backend-test source");
+    let manifest =
+        parse_restricted(&String::from_utf8(read("manifest.json")).expect("manifest text"))
+            .expect("manifest");
+    let files = vec![
+        Entry {
+            path: "index.html".into(),
+            data: std::fs::read(dir().join("probe.html")).expect("probe page"),
+        },
+        Entry {
+            path: "probe.js".into(),
+            data: std::fs::read(dir().join("probe.js")).expect("probe module"),
+        },
+        Entry {
+            path: "backend/backend.wasm".into(),
+            data: read("backend/backend.wasm"),
+        },
+    ];
+    build_archive(files, manifest, &key).expect("backend-test bundle")
+}
+
 #[test]
 fn the_committed_e2e_bundles_are_what_this_builds() {
     let bundles = [
@@ -218,6 +245,7 @@ fn the_committed_e2e_bundles_are_what_this_builds() {
         ("peers.xt", peers()),
         ("mail-opener.xt", mail_opener()),
         ("local-data.xt", local_data()),
+        ("backend-test.xt", backend_test()),
     ];
     for (file, built) in bundles {
         let path = dir().join(file);

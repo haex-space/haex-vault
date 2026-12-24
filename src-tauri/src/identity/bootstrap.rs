@@ -135,7 +135,9 @@ impl DatabaseBootstrap for HaexBootstrap {
         if created {
             self.signer.set_created_key(installation_uuid);
         }
-        self.signer.register(vault_device_uuid);
+        self.signer
+            .register(vault_device_uuid)
+            .map_err(|error| CrdtError::consumer(error.to_string()))?;
 
         // 5. An extension table whose key breaks haex-crdt's rule leaves the sync: the crate
         //    checks the rule right after this hook and would refuse to open (spec 118, FR-005b, -c).

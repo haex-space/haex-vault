@@ -18,7 +18,12 @@ und des Endpoints auf beiden Seiten, höchstens 5 s (research R4). Danach auf de
 
 ```text
 Bedienender  → Welcome { v, mode: OwnDevice | AccessOff | Contact, trash: bool }
+Bedienender  → Features(u32)
 ```
+
+`Features` ist ein eigener Kopf nach `Welcome` (Spec 125, research R6), ein Bit je Anfrage, die später
+dazukam: Bit 0 `ReadVersion`. Endet der Stream ohne ihn, bedient ein älteres HaexVault, und keine dieser
+Anfragen wird gestellt; ein älterer Anfragender liest ihn nicht.
 
 Einordnung beim bedienenden Gerät; jede andere → Verbindung schließen ohne Grund:
 
@@ -40,6 +45,7 @@ Stufe und Pfad (FR-005, FR-006, FR-007).
 | `ListDir`      | `{ share?, path, max }`                                     | `Entries(Vec<WireEntry>)`                                                                    | Lesen     |
 | `Stat`         | `{ share?, path }`                                          | `Entry(WireEntry)`                                                                           | Lesen     |
 | `Read`         | `{ share?, path, start, len }`                              | `Reading { size, len }` + Rohstrom `len` Bytes                                               | Lesen     |
+| `ReadVersion`  | `{ share?, path, start, len, expected? }`                   | `ReadingVersion { size, len, etag? }` + Rohstrom `len` Bytes                                 | Lesen     |
 | `BeginUpload`  | `{ share?, path, expected: Absent \| Version{size, etag} }` | `Upload { upload_id }`                                                                       | Schreiben |
 | `UploadPart`   | `{ upload_id, number, len }` + Rohstrom                     | `Mark(String)`                                                                               | Schreiben |
 | `FinishUpload` | `{ upload_id }`                                             | `Done` oder `Conflict`                                                                       | Schreiben |
@@ -57,13 +63,17 @@ Regeln:
 
 - `Move`, `Delete`, `CreateFolder` und `BeginUpload` auf die Wurzel selbst (eine Freigabe, bei
   `OwnDevice` `/`) → `Refused` (FR-037). Bei einer Freigabe einer Datei sind nur `ListDir`, `Stat`,
-  `Read` und Hochladen auf `/<name>` mit `expected = Version` erlaubt.
+  `Read`, `ReadVersion` und Hochladen auf `/<name>` mit `expected = Version` erlaubt.
 - Verschieben und Löschen treffen einen Link selbst, nie sein Ziel.
 - `Move` nur innerhalb derselben Wurzel; dazwischen kopiert der Anfragende und löscht (Spec Edge
   Cases).
 - `Read` streamt ohne Zeitlimit; ein Entzug, Sperren oder Abbruch beendet den Stream mit
   `STREAM_CANCELLED` (QUIC-Reset-Code 1). Ein Entzug oder Herabstufen bricht auch ein laufendes
   Hochladen ab und verwirft die Zwischendatei.
+- `ReadVersion` liest wie `Read`, gebunden an einen Stand der Datei (Spec 125, research R7): `etag` ist
+  das Kennzeichen der geöffneten Datei und fehlt, wenn die Quelle kein verlässliches hat. Mit `expected`
+  kommen Bytes nur, wenn die geöffnete Datei noch dieser Stand ist; sonst `Conflict`, und `Unsupported`,
+  wo die Quelle das nicht prüfen kann.
 - `Delete` auf dem Gerät geht in den Papierkorb, wo `trash = true` (research R8).
 - `Watch` nur für Ordner auf dem Gerät des Bedienenden; in Speichern antwortet es mit `Unsupported`. Das
   bedienende Gerät prüft mit jedem Stapel und alle 10 s erneut; ein Entzug, der Schalter oder das

@@ -11,6 +11,7 @@ use std::sync::Mutex;
 use zip::ZipArchive;
 
 use super::import::ImportError;
+use crate::locks::lock_or_recover;
 
 /// The largest archive that is read.
 pub const MAX_ARCHIVE_BYTES: usize = 64 * 1024 * 1024;
@@ -184,7 +185,7 @@ impl Files for Archive {
     }
 
     fn read(&self, name: &str, limit: u64) -> Result<Vec<u8>, ImportError> {
-        let mut archive = self.archive.lock().unwrap_or_else(|e| e.into_inner());
+        let mut archive = lock_or_recover(&self.archive);
         let entry = archive
             .by_name(name)
             .map_err(|error| ImportError::Unreadable(format!("{name}: {error}")))?;

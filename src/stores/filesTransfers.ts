@@ -8,6 +8,7 @@ import type { TransferOp } from '@bindings/TransferOp'
 import type { TransferProgress } from '@bindings/TransferProgress'
 import type { TransferTarget } from '@bindings/TransferTarget'
 import type { FilesClipboard } from '~/lib/files/clipboard'
+import { deviceNameOf, isRemoteStorage } from '~/lib/files/registry'
 import { asFilesError } from '~/composables/useFiles'
 
 /** A transfer as the transfer bar shows it (FR-019). */
@@ -24,7 +25,16 @@ export type TransferView = {
   /** How many files leave an encrypted folder for an ordinary one; the transfer waits for the
    * answer before it starts (spec 048 FR-019). */
   leaving: number | null
-  state: 'running' | 'paused' | 'failed'
+  /** `waiting`: the device it copies from is out of reach; it goes on by itself (spec 125 FR-012). */
+  state: 'running' | 'waiting' | 'paused' | 'failed'
+  /** The storage id of the other device or share it reads from; `null` for any other source. */
+  remote: string | null
+  /** Whether that device is out of reach, also while the transfer is paused. */
+  away: boolean
+  /** Whose device it waits for, once known. */
+  waitsFor: string | null
+  /** The source did not allow to go on after a break, so the file started again from zero. */
+  restarted: boolean
   error: FilesError | null
 }
 
@@ -67,7 +77,22 @@ export const useFilesTransfersStore = defineStore('filesTransfers', () => {
       case 'paused':
         // A failure that came first stays: the transfer is not running any more.
         if (transfer.state !== 'failed')
-          transfer.state = event.paused ? 'paused' : 'running'
+          transfer.state = event.paused
+            ? 'paused'
+            : transfer.away
+              ? 'waiting'
+              : 'running'
+        break
+      case 'waiting':
+        transfer.away = event.waiting
+        if (event.waiting) void nameDeviceAsync(key)
+        if (event.waiting && transfer.state === 'running')
+          transfer.state = 'waiting'
+        else if (!event.waiting && transfer.state === 'waiting')
+          transfer.state = 'running'
+        break
+      case 'restarted':
+        transfer.restarted = true
         break
       case 'done':
         drop(key)
@@ -85,12 +110,22 @@ export const useFilesTransfersStore = defineStore('filesTransfers', () => {
     }
   }
 
+  /** Names the device a transfer waits for; without an answer the bar speaks of "the other device". */
+  async function nameDeviceAsync(key: number): Promise<void> {
+    const remote = view(key)?.remote
+    if (!remote) return
+    const sources = await files.sourcesAsync().catch(() => null)
+    const transfer = view(key)
+    if (sources && transfer) transfer.waitsFor = deviceNameOf(sources, remote)
+  }
+
   /** Shows a transfer from its start on; `begin` invokes the command with the view's events. */
   async function track(
     op: TransferOp,
     tabId: string,
     begin: (onEvent: (event: TransferEvent) => void) => Promise<string>,
     onDone?: () => void,
+    from?: SourceRef,
   ): Promise<void> {
     const key = nextKey++
     transfers.value.push({
@@ -102,6 +137,13 @@ export const useFilesTransfersStore = defineStore('filesTransfers', () => {
       conflict: null,
       leaving: null,
       state: 'running',
+      remote:
+        from?.kind === 'storage' && isRemoteStorage(from.storageId)
+          ? from.storageId
+          : null,
+      away: false,
+      waitsFor: null,
+      restarted: false,
       error: null,
     })
     const started = begin((event) => onEvent(key, event, onDone))
@@ -136,6 +178,8 @@ export const useFilesTransfersStore = defineStore('filesTransfers', () => {
       tabId,
       (onEvent) => files.transferStartAsync(op, from, paths, to, onEvent),
       onDone,
+      // Only a copy into a folder of this device waits.
+      to?.source.kind === 'device' ? from : undefined,
     )
   }
 
@@ -184,6 +228,8 @@ export const useFilesTransfersStore = defineStore('filesTransfers', () => {
     transfer.state = 'running'
     transfer.error = null
     transfer.progress = null
+    transfer.away = false
+    transfer.restarted = false
     try {
       await files.transferRetryAsync(id)
     } catch (error) {

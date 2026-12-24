@@ -87,6 +87,26 @@ pub(super) fn write_error(error: std::io::Error, path: &Path) -> FilesError {
     io_error(error, path)
 }
 
+/// Moves the finished `part` to `target` in the same folder. An entry that took the name meanwhile
+/// stays, and the answer is `AlreadyExists`.
+pub(super) fn place_new(
+    part: &Path,
+    target: &Path,
+    rename: &dyn Fn(&Path, &Path) -> std::io::Result<()>,
+) -> std::io::Result<()> {
+    match std::fs::hard_link(part, target) {
+        Ok(()) => {
+            let _ = std::fs::remove_file(part);
+            Ok(())
+        }
+        Err(error) if error.kind() == ErrorKind::AlreadyExists => Err(error),
+        // ponytail: without hard links (FAT, the shared storage of Android) an entry made between
+        // these two calls is replaced; the upgrade is a rename that refuses, one per system.
+        Err(_) if std::fs::symlink_metadata(target).is_ok() => Err(ErrorKind::AlreadyExists.into()),
+        Err(_) => rename(part, target),
+    }
+}
+
 /// The first name `<stem> (n)<ext>` that is free in `folder`, counting from 2.
 pub fn free_name(folder: &Path, name: &str) -> PathBuf {
     let (stem, ext) = match name.rfind('.') {

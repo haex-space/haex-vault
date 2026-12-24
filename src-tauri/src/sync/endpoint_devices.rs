@@ -6,6 +6,7 @@
 use std::sync::Arc;
 
 use super::{Inner, Problem, RejectCode};
+use crate::locks::lock_or_recover;
 use crate::sync::handshake;
 use crate::sync::peer_schema;
 use crate::sync::problems;
@@ -94,11 +95,7 @@ async fn device_at(inner: &Arc<Inner>, endpoint: [u8; 32]) -> Option<[u8; 32]> {
 pub(super) async fn flag(inner: &Arc<Inner>, device: [u8; 32], problem: Problem) {
     if problem == Problem::Duplicate {
         inner.duplicates.note(device);
-        let live = inner
-            .peers
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .remove(&device);
+        let live = lock_or_recover(&inner.peers).remove(&device);
         if let Some(live) = live {
             live.close(ErrorCode::Rejected.as_u32().into(), b"duplicate");
         }
@@ -129,11 +126,7 @@ pub(super) async fn clear_problem(inner: &Arc<Inner>, device: [u8; 32]) {
 }
 
 pub(super) fn notify_devices_changed(inner: &Inner) {
-    let hook = inner
-        .devices_changed
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .clone();
+    let hook = lock_or_recover(&inner.devices_changed).clone();
     if let Some(hook) = hook {
         hook();
     }

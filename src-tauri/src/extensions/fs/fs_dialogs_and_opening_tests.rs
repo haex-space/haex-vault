@@ -7,7 +7,7 @@ fn saving_writes_the_chosen_file_and_lets_the_frame_write_it_again() {
     let s = setup();
     let ctx = s.frame("good-notes-like.xt");
     let target = s.outside.join("export.txt");
-    *lock(&s.dialogs.choice) = Some(target.clone());
+    *lock_or_recover(&s.dialogs.choice) = Some(target.clone());
     let saved = call(
         &ctx,
         "extension_filesystem_save_file",
@@ -19,7 +19,7 @@ fn saving_writes_the_chosen_file_and_lets_the_frame_write_it_again() {
     let again = json!({ "path": target.to_string_lossy(), "data": "eA==" });
     call(&ctx, "extension_filesystem_write_file", &again).unwrap();
 
-    *lock(&s.dialogs.choice) = None;
+    *lock_or_recover(&s.dialogs.choice) = None;
     assert_eq!(
         call(
             &ctx,
@@ -43,7 +43,7 @@ fn opening_a_file_uses_only_its_name_in_haexs_scratch_folder() {
     )
     .unwrap();
     assert_eq!(opened["success"], true);
-    let path = lock(&s.dialogs.opened)[0].clone();
+    let path = lock_or_recover(&s.dialogs.opened)[0].clone();
     assert_eq!(path.file_name().unwrap(), "escape.txt");
     assert_eq!(path.parent().unwrap().parent().unwrap(), s.scratch);
 }
@@ -65,14 +65,14 @@ fn a_pass_file_goes_to_wallet_and_not_to_the_system_viewer() {
         true
     );
     assert_eq!(
-        *lock(&s.dialogs.passes),
+        *lock_or_recover(&s.dialogs.passes),
         vec![
             ("Ticket.PKPASS".to_owned(), vec![1, 2]),
             ("ticket".to_owned(), vec![1, 2]),
         ]
     );
     assert!(
-        lock(&s.dialogs.opened).is_empty(),
+        lock_or_recover(&s.dialogs.opened).is_empty(),
         "no system viewer for a pass"
     );
 }
@@ -80,7 +80,7 @@ fn a_pass_file_goes_to_wallet_and_not_to_the_system_viewer() {
 #[test]
 fn a_pass_file_wallet_refuses_is_reported_as_not_opened() {
     let s = setup();
-    *lock(&s.dialogs.pass_refused) = true;
+    *lock_or_recover(&s.dialogs.pass_refused) = true;
     let ctx = s.frame("good-notes-like.xt");
     let opened = call(
         &ctx,
@@ -89,7 +89,7 @@ fn a_pass_file_wallet_refuses_is_reported_as_not_opened() {
     )
     .unwrap();
     assert_eq!(opened["success"], false);
-    assert!(lock(&s.dialogs.opened).is_empty());
+    assert!(lock_or_recover(&s.dialogs.opened).is_empty());
 }
 
 #[test]
@@ -103,8 +103,8 @@ fn a_file_that_is_no_pass_goes_to_the_viewer_and_not_to_wallet() {
     )
     .unwrap();
     assert_eq!(opened["success"], true);
-    assert_eq!(lock(&s.dialogs.opened).len(), 1);
-    assert!(lock(&s.dialogs.passes).is_empty());
+    assert_eq!(lock_or_recover(&s.dialogs.opened).len(), 1);
+    assert!(lock_or_recover(&s.dialogs.passes).is_empty());
 }
 
 #[test]
@@ -117,5 +117,5 @@ fn a_pass_without_a_file_name_is_refused_and_not_offered() {
         &json!({ "data": [1], "fileName": "..", "mimeType": "application/vnd.apple.pkpass" }),
     );
     assert_eq!(code(refused), 3001);
-    assert!(lock(&s.dialogs.passes).is_empty());
+    assert!(lock_or_recover(&s.dialogs.passes).is_empty());
 }

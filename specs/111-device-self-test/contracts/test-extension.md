@@ -5,12 +5,16 @@ each result with the extension's id and name. That is information, not trust (sp
 
 ## What the extension declares
 
-- In its manifest, a tool `selftest.run` with the input `{ runId: string, suite: string, deadlineMs: number }` and the
+- In its manifest, a tool `selftest_run` with the input `{ runId: string, suite: string, deadlineMs: number }` and the
   result `{ done: boolean, count: number }`. The tool's declared effect is the one of a read of the device (no vault writes
-  beyond its own table). The install confirms it like any tool (ADR 0004, direction A).
+  beyond its own table). The install confirms it like any tool (ADR 0004, direction A). The name has no dot: the
+  manifest format allows `[a-z][a-z0-9_]{0,31}` for a tool. The app runs only a tool that declares the effect `read`.
 - A migration that creates the table `selftest_results_no_sync` in its own prefix (extensions may own `_no_sync` tables,
-  ADR 0008 and `extensions/sql/migrate_rules.rs`).
-- A list of its suites in the manifest metadata (`selftest.suites`: id and name) so the page can list them before a run.
+  ADR 0008 and `extensions/sql/migrate_rules.rs`). No other table may reference it: the app leaves the rows of a referenced
+  table where they are.
+- A list of its suites in the manifest block `selftest.suites`: `{ "selftest": { "suites": [{ "id": "files", "name": "File streams" }] } }`,
+  so the page can list them before a run. An id is lower case letters, digits and `-` (at most 64 characters), a name at
+  most 256 characters, ids are unique; a list that breaks a rule counts as none.
 
 ## The table
 

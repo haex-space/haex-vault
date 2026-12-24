@@ -46,7 +46,23 @@ pub struct Manifest {
     /// (`localData.clearable`, spec 112 R6), lower case, as the extension names them without the
     /// prefix. Empty when the manifest declares none or the field has another shape.
     pub local_data_clearable: Vec<String>,
+    /// The suites the extension delivers to the device self-test (`selftest.suites`, spec 111
+    /// `contracts/test-extension.md`), in manifest order. Empty when the manifest declares none or
+    /// the block has another shape.
+    pub selftest_suites: Vec<SelftestSuite>,
 }
+
+/// A suite an extension delivers to the self-test.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SelftestSuite {
+    /// Lower case letters, digits and `-`, at most [`MAX_SUITE_ID`] characters.
+    pub id: String,
+    /// The readable name, at most [`MAX_SUITE_NAME`] characters.
+    pub name: String,
+}
+
+const MAX_SUITE_ID: usize = 64;
+const MAX_SUITE_NAME: usize = 256;
 
 /// The `backend` block of the manifest (spec 110, `contracts/manifest-backend.md`). `haex-bundle`
 /// checked its shape; whether the component is valid and fits the world is checked when it is
@@ -182,6 +198,45 @@ fn local_data_clearable(manifest: &BTreeMap<String, JsonValue>) -> Vec<String> {
         .map(|entry| entry.as_str().map(str::to_ascii_lowercase))
         .collect::<Option<Vec<_>>>()
         .unwrap_or_default()
+}
+
+/// `selftest.suites`: a list of `{ id, name }`. Anything else, or a list with one doubtful entry (a
+/// wrong shape, an id outside its rule, a name that is empty or too long, an id used twice), delivers
+/// nothing: the id names the results and the call, so a doubtful list is not run.
+fn selftest_suites(manifest: &BTreeMap<String, JsonValue>) -> Vec<SelftestSuite> {
+    let Some(serde_json::Value::Array(entries)) = manifest
+        .get("selftest")
+        .map(serde_json::Value::from)
+        .and_then(|block| block.get("suites").cloned())
+    else {
+        return Vec::new();
+    };
+    let suite = |entry: &serde_json::Value| {
+        let id = entry.get("id")?.as_str()?;
+        let name = entry.get("name")?.as_str()?;
+        let id_ok = !id.is_empty()
+            && id.len() <= MAX_SUITE_ID
+            && id
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-');
+        let name_ok = !name.is_empty() && name.chars().count() <= MAX_SUITE_NAME;
+        (id_ok && name_ok).then(|| SelftestSuite {
+            id: id.to_owned(),
+            name: name.to_owned(),
+        })
+    };
+    let suites: Option<Vec<SelftestSuite>> = entries.iter().map(suite).collect();
+    match suites {
+        Some(suites)
+            if suites
+                .iter()
+                .enumerate()
+                .all(|(i, s)| suites[..i].iter().all(|earlier| earlier.id != s.id)) =>
+        {
+            suites
+        }
+        _ => Vec::new(),
+    }
 }
 
 /// The `backend` block: an object with a string `component` and `world` counts, anything else is
@@ -351,6 +406,7 @@ impl Manifest {
             openers: openers(manifest),
             backend: backend(manifest),
             local_data_clearable: local_data_clearable(manifest),
+            selftest_suites: selftest_suites(manifest),
         })
     }
 

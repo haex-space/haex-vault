@@ -10,6 +10,7 @@ use std::sync::Mutex;
 use super::backend::{DriveBackend, DriveError, DriveSecret, UnlockMode};
 use super::macos_plist::{self, ApfsList, DiskList, VolumeInfo};
 use super::{space, Drive, DriveRelease, DriveState};
+use crate::locks::lock_or_recover;
 
 /// One call of `diskutil`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -140,14 +141,14 @@ impl<D: Diskutil> MacBackend<D> {
     }
 
     fn forget(&self) {
-        *self.cache.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        *lock_or_recover(&self.cache) = None;
     }
 }
 
 impl<D: Diskutil> DriveBackend for MacBackend<D> {
     fn list(&self) -> Result<Vec<Drive>, DriveError> {
         let fingerprint = self.diskutil.fingerprint();
-        let mut cache = self.cache.lock().unwrap_or_else(|e| e.into_inner());
+        let mut cache = lock_or_recover(&self.cache);
         let mut drives = match cache.as_ref() {
             Some((seen, drives)) if *seen == fingerprint => drives.clone(),
             _ => {

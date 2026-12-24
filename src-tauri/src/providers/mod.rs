@@ -380,9 +380,17 @@ fn format_haex_error(err: &HaexError) -> String {
 /// warning the operator when a provider still has referencing threads
 /// or models — the schema does not enforce foreign keys.
 #[tauri::command]
-pub async fn delete_provider(state: State<'_, AppState>, id: Uuid) -> Result<()> {
+pub async fn delete_provider(
+    state: State<'_, AppState>,
+    chat: State<'_, crate::chat::session::ChatState>,
+    id: Uuid,
+) -> Result<()> {
     let db = active_database(&state)?;
-    delete_provider_in(&db, id).await
+    let update_lock = chat.provider_connection_update_lock(id);
+    let _update = update_lock.lock().await;
+    state.gate().run(delete_provider_in(&db, id)).await??;
+    chat.clear_provider_session(id);
+    Ok(())
 }
 
 /// [`delete_provider`] on a vault at hand. A vendor whose credential is an entry of the password
