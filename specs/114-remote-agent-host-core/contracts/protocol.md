@@ -122,7 +122,7 @@ session is found open and before the queue bound: an `input` or `answered` event
 sender refuses it `outdated`, with `data.since` the sequence number of the first such event. A `basis` above the
 session's latest event is `rangeBeyondLatest`; a missing `basis` is `malformed`. Events of the agent's output (`step`,
 `request`, `state`, `closed`, `linked`) do not count. `interrupt` and `stop` carry no basis and are never outdated. An
-`outdated` instruction spends its nonce like any refusal after the validity check; the controller sends the wish again
+`outdated` instruction spends its nonce like every refusal (see "Nonces"); the controller sends the wish again
 as a new command with a fresh basis.
 
 ### Nonces
