@@ -23,12 +23,12 @@ use crate::files::FilesErrorCode;
 use crate::remote_storage::{ObjectStore, StorageError};
 use crate::sync::test_support::Member;
 
-pub(super) fn soon() -> Instant {
+pub(crate) fn soon() -> Instant {
     Instant::now() + Duration::from_secs(20)
 }
 
 /// The contact that carries `of`'s card on `on`.
-pub(super) async fn contact_of(of: &Device, on: &Device) -> String {
+pub(crate) async fn contact_of(of: &Device, on: &Device) -> String {
     let vault = of.member.vault;
     on.db
         .read(move |q| Ok(cards::stored(q, &vault)?))
@@ -45,7 +45,7 @@ pub(crate) async fn links_of(ben: &Device, anna: &Device) -> Connections {
 }
 
 /// Anna shares `Fotos` with Ben at `level`; Ben asks Anna's devices and gets its storage id.
-pub(super) async fn shared(level: FileShareLevel) -> (Device, Device, Connections, String) {
+pub(crate) async fn shared(level: FileShareLevel) -> (Device, Device, Connections, String) {
     let anna = Device::of(Member::genesis()).await;
     let ben = Device::of(Member::genesis()).await;
     store_card(&anna, &ben).await;
@@ -75,7 +75,7 @@ pub(super) async fn shared(level: FileShareLevel) -> (Device, Device, Connection
     (anna, ben, links, storage_id)
 }
 
-pub(super) async fn files_of(
+pub(crate) async fn files_of(
     ben: &Device,
     links: Connections,
     storage_id: &str,
