@@ -76,7 +76,7 @@ wrapper over `host.call`. The wrapper and the template crate come with the vault
    `out_of_cpu` after its fuel is spent, or with `timeout` on a device slow enough to reach the limit first.
 5. Start the variant that reads a table of another extension: the permission dialog opens in the extension's name; deny
    it and the call ends with `permission_denied`; allow it and the repeat succeeds.
-6. Update or remove the extension while a long call runs: the call ends with `cancelled`.
+6. Update or remove the extension while a long call runs: the vault asks first; follow §4b.
 7. A variant that calls `extension_web_fetch` for an address the extension may reach: it returns the response. For an
    address it may not reach: the same permission dialog as from the frame, in the extension's name.
 8. A variant that opens a file picker and waits: answer after more than the wall-clock limit and it still returns.

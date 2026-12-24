@@ -20,8 +20,8 @@ const WALL_CLOCK_MS = 10_000
 // Spec 110, T057 (quickstart §4 steps 1 to 5): the backend of an extension is a WebAssembly
 // component that the extension's page calls with `extension_backend_call`. A fresh instance serves
 // every call, so two calls show no memory of each other (SC-005). A call that never returns ends
-// with the class `timeout` within a second of the wall clock while the vault stays responsive
-// (SC-002). A read of another extension's table asks the user in the extension's name, the call
+// within a second of the wall clock while the vault stays responsive: with the class `timeout`
+// when it waits on the host, with `out_of_cpu` or `timeout` when it only computes (SC-002). A read of another extension's table asks the user in the extension's name, the call
 // ends with the question, and the repeat after the answer works; denying ends it with the denial.
 // The extension has no `backend` permission of its own: everything it may do, the page may do.
 //
@@ -92,9 +92,11 @@ scenario('extension-backend', { timeoutMs: 300_000 }, async (ctx) => {
        window.loopStarted = Date.now()`,
       [operation],
     )
-    assert.ok(
-      await page.invoke('extension_list', {}),
-      'the vault answers while the backend runs',
+    unwrap('extension_list', await page.invoke('extension_list'))
+    assert.equal(
+      await inFrame<number>(page, backend, 'return window.loopEnded'),
+      0,
+      `the vault answered while the call "${operation}" was still running`,
     )
     const ended = await ctx.waitFor(
       `the call "${operation}" to end`,
