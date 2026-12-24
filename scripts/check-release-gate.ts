@@ -68,6 +68,9 @@ test('promote refuses a tag older than the latest release', () => {
   const check = text.indexOf('if [ "$newest" != "$TAG" ]')
   assert.ok(check >= 0, 'no check for a newer release')
   assert.ok(check < text.indexOf('gh release edit'))
+  // One group for all tags, or two of them pass the check at the same time.
+  assert.match(text, /^ {6}group: promote-release$/m)
+  assert.match(text, /^ {6}cancel-in-progress: false$/m)
 })
 
 test('the update test starts from a release users have, never a prerelease', () => {

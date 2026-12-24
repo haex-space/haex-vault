@@ -170,7 +170,7 @@ jobs:
           set -euo pipefail
           published=$(gh api --paginate "repos/$GH_REPO/releases" | jq -r --arg tag "$TAG" '.[] | select(.tag_name == $tag and (.draft | not)) | .html_url')
           if [ -n "$published" ]; then
-            echo "::error::$TAG is already published ($published). Use \"Re-run failed jobs\", or release a new version."
+            echo "::error::$TAG is already published ($published). If this job succeeded before, use \"Re-run failed jobs\"; if it is the one that failed, release a new version."
             exit 1
           fi
 
@@ -262,6 +262,10 @@ jobs:
     name: Make it the latest release
     needs: candidate-tests
     runs-on: ubuntu-24.04
+    # One tag at a time: two at once could both pass the version check, and the older one win.
+    concurrency:
+      group: promote-release
+      cancel-in-progress: false
     permissions:
       contents: write
     steps:
