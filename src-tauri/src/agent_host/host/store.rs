@@ -194,6 +194,8 @@ impl Store {
         &self,
         work: impl FnOnce(&Tx<'_>) -> Result<R, StoreError>,
     ) -> Result<R, StoreError> {
+        // Not `crate::locks`: agent_host/host imports nothing of the app (ADR 0033).
+        #[allow(clippy::disallowed_methods)]
         let mut conn = self
             .conn
             .lock()
@@ -209,6 +211,8 @@ impl Store {
     /// Closes the connection when the host shuts down: every later transaction fails with
     /// [`StoreError::Closed`], so nothing of this process writes after it.
     pub fn close(&self) {
+        // Not `crate::locks`: agent_host/host imports nothing of the app (ADR 0033).
+        #[allow(clippy::disallowed_methods)]
         self.conn
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
