@@ -30,7 +30,7 @@ use tokio_util::sync::CancellationToken;
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
-const VERSION: &str = "1.0.0";
+const VERSION: &str = "2.1.311";
 const REQUEST_TEXT: &str = "Secret-request-text-9137";
 
 /// The tool: `--version` names the installed version; a run acts as a Claude stream and leaves
@@ -38,7 +38,7 @@ const REQUEST_TEXT: &str = "Secret-request-text-9137";
 /// the places a real tool writes to).
 const TOOL: &str = r#"#!/bin/sh
 case " $* " in
-  *" --version "*) echo "claude 1.0.0 (stub)"; exit 0 ;;
+  *" --version "*) echo "claude 2.1.311 (stub)"; exit 0 ;;
 esac
 cat >/dev/null
 env > "$HOME/seen-env.txt"
