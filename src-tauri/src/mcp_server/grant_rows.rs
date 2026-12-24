@@ -4,7 +4,7 @@
 //! build cannot read counts as no right, so a newer build's rows never widen an older one's rights
 //! (FR-008).
 //!
-//! - `operate`: one row per scope of "haex-vault bedienen", keyed by the scope.
+//! - `operate`: one row per profile-managed scope, keyed by the scope.
 //! - `browser` (spec 065): a switch row with an empty key, a row `user-browser` and one row per
 //!   website; a website whose credential fill is remembered carries the tags `["fill"]`; a rule
 //!   for the requests a page sends to a website is a row `request:<website>` at `allow` or `deny`
@@ -31,7 +31,7 @@ use uuid::Uuid;
 use super::grants::{
     AccessLevel, BrowserRights, ContactsRights, DelegateRights, FilesRights, FolderRight,
     MemoryLevel, OperateLevel, PasswordLevel, PasswordRights, RequestRule, Rights, SiteGrant,
-    SiteLevel, OPERATE_SCOPES,
+    SiteLevel, PROFILE_OPERATE_SCOPES,
 };
 use crate::adapters::cli_delegate::autonomy::{AutonomyMode, DenyCategory};
 use crate::agent_browser::sites::Site;
@@ -154,7 +154,7 @@ pub fn rights_of(rows: impl IntoIterator<Item = GrantRow>) -> Rights {
         match row.group.as_str() {
             // Only the scopes this build knows count: a key it does not know (a newer build's, or one
             // that is no right at all) never widens anything (FR-012).
-            GROUP_OPERATE if OPERATE_SCOPES.contains(&row.key.as_str()) => {
+            GROUP_OPERATE if PROFILE_OPERATE_SCOPES.contains(&row.key.as_str()) => {
                 if let Some(level) = OperateLevel::parse(&row.level) {
                     rights.operate.insert(row.key, level);
                 }

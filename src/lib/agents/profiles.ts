@@ -6,6 +6,7 @@ export const PROFILE_ERROR_CODES = [
   'name_empty',
   'standard_fixed',
   'profile_missing',
+  'profile_rights_changed',
   'subject_unknown',
 ] as const
 

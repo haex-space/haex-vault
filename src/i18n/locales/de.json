@@ -3232,7 +3232,12 @@
         "read": "Gedächtnis lesen",
         "write": "Gedächtnis schreiben"
       },
-      "browser": "Webseiten im Agenten-Browser lesen und bedienen"
+      "browser": "Webseiten im Agenten-Browser lesen und bedienen",
+      "knowledge": {
+        "read": "Wissensbasis lesen",
+        "propose": "Wissen vorschlagen",
+        "user": "Entscheidungen zur Wissensbasis (fragt jedes Mal)"
+      }
     },
     "passwords": {
       "items": {
@@ -3316,6 +3321,17 @@
     },
     "assistant": {
       "toggle": "Sprachassistent ein- oder ausschalten"
+    },
+    "brain": {
+      "ask": "Die Wissensbasis fragen",
+      "search": "Die Wissensbasis durchsuchen",
+      "whereFrom": "Woher eine Aussage stammt",
+      "verify": "Ein Zitat an seiner Quelle prüfen",
+      "propose": "Wissen für die Wissensbasis vorschlagen",
+      "proposals": "Vorschläge an die Wissensbasis auflisten",
+      "addPage": "Eine Seite in der Wissensbasis anlegen",
+      "rateSource": "Eine Quelle bewerten",
+      "keepFullCopy": "Eine vollständige Kopie einer Quelle behalten"
     }
   },
   "passwords": {
@@ -5539,6 +5555,18 @@
         "models": {
           "title": "Modelle",
           "description": "Installierte Modelle ansehen, laden und löschen"
+        },
+        "knowledgeRead": {
+          "title": "Wissensbasis lesen und prüfen",
+          "description": "Wissensbasis fragen, durchsuchen, Quellen anzeigen und Zitate prüfen"
+        },
+        "knowledgePropose": {
+          "title": "Wissen vorschlagen",
+          "description": "Aussagen mit Quellen vorschlagen und Vorschläge ansehen"
+        },
+        "knowledgeUser": {
+          "title": "Wissensbasis verwalten",
+          "description": "Seiten anlegen, Quellen bewerten und Vollkopien behalten; jeder Aufruf wird einzeln bestätigt"
         }
       }
     },
@@ -6071,6 +6099,7 @@
       "name_empty": "Das Agentenprofil braucht einen Namen.",
       "standard_fixed": "„Standard“ lässt sich weder umbenennen noch löschen.",
       "profile_missing": "Dieses Agentenprofil gibt es nicht mehr.",
+      "profile_rights_changed": "Die Profilrechte wurden zwischenzeitlich geändert. Bitte prüfe die aktuellen Rechte.",
       "subject_unknown": "Diesen Agenten kenne ich nicht."
     },
     "provider": {
