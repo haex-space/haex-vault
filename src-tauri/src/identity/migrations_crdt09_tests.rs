@@ -1,5 +1,9 @@
 //! Checks the haex-crdt 0.9 compatible indexes on `chat_messages` and natural-key tables.
 
+// These tests read `pragma_index_list` and the rebuilt tables directly, which the CRDT write path
+// does not expose.
+#![allow(clippy::disallowed_methods)]
+
 use super::migrations_tests::open;
 use crate::identity::haex_migration_source;
 use haex_crdt::rusqlite::params;
