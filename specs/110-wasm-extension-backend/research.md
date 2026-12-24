@@ -188,8 +188,8 @@ A manifest's resource request is validated and ignored for the limit (FR-015): t
   computation burns the fuel in about 7 s on a desktop and ends with `out_of_cpu` before the 10 s wall clock; a slower
   device ends it with `timeout`. A loop of cheap host calls (the context) ends with `out_of_cpu` too: 10 000 fuel a call
   allows a million of them. Only a loop whose calls take time (a storage read, a database round trip) is always stopped by
-  the wall clock with `timeout`. So SC-002's "a backend that never returns ends with `timeout`" holds for a backend that
-  waits on the host, and for pure computation the class is whichever bound comes first. The scene asserts exactly that.
+  the wall clock with `timeout`. SC-002 and its first scenario now say so: a backend that waits on the host ends with `timeout`, and for
+  pure computation the class is whichever bound comes first. The scene asserts exactly that.
 
 **Scheduler.** A `Mutex<State>` and a `Condvar`. `State` holds the running count, per-extension running and waiting
 counts, and a queue of waiters grouped by extension. A call that finds a free slot runs at once. Otherwise it joins its

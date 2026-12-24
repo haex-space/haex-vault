@@ -71,8 +71,9 @@ wrapper over `host.call`. The wrapper and the template crate come with the vault
 1. Install the test bundle that carries the echo-and-transform component.
 2. Open the extension; its page calls `backend.call("transform", {...})` and shows the result.
 3. Call it twice; the second answer shows no memory of the first (SC-005).
-4. Start the `loop` variant: the call ends with `timeout` within a second of the limit while the vault stays responsive
-   (SC-002).
+4. Start the `wait` variant (it reads the extension's storage in a loop): the call ends with `timeout` within a second of
+   the limit while the vault stays responsive (SC-002). Start the `loop` variant (pure computation): it ends with
+   `out_of_cpu` after its fuel is spent, or with `timeout` on a device slow enough to reach the limit first.
 5. Start the variant that reads a table of another extension: the permission dialog opens in the extension's name; deny
    it and the call ends with `permission_denied`; allow it and the repeat succeeds.
 6. Update or remove the extension while a long call runs: the call ends with `cancelled`.
