@@ -73,6 +73,11 @@ spike (SC-008). SDK: vitest and the crate's own tests. Every cargo and pnpm comm
 the first call after a process start pays compilation (measured in T055, recorded in research R4). A backend that never
 returns ends within 1 s of the wall-clock limit (SC-002).
 
+Android example on a Pixel 11 (debug build, T056): first `echo` took 1035 ms including compilation; later calls took
+24–38 ms including the page's bridge round trip. These observations do not measure post-compile runtime overhead against
+the goal above. The runtime's APK-size estimate remains about 3.95 MB from the spike; it was not remeasured in a release
+APK (research R11).
+
 **Constraints**: no limit may depend on the guest's cooperation; the bridge handlers are blocking (they run in
 `spawn_blocking`), so the runtime is wasmtime's synchronous API, not the async one. Payload and result at most 4 MiB.
 A blocking thread cannot be killed, so a bounded wait means the invocation leaves it and the worker ends by its own

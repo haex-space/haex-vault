@@ -285,6 +285,8 @@ macro_rules! command_list_with {
         chat_blossom_key_create,
         chat_blossom_key_remove,
         chat_peer_send,
+        chat_peer_share_files,
+        chat_share_resolve,
         chat_peer_resend,
         chat_peer_messages_list,
         chat_search,

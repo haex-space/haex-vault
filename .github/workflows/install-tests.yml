@@ -11,6 +11,13 @@ name: Install tests
 #              the Android emulator. Called by `desktop-release.yml` (linux, windows, macos) and
 #              `android-release.yml` (android) after their builds, in the same run, so the files
 #              are this run's artifacts (`haex-desktop-<platform>`, `haex-android-release`).
+#   candidate  a GitHub prerelease: the package repositories' candidate channel and the cask rendered for
+#              it, with the page's commands and as an update of the published version.
+#   published  the same methods with the page's commands unchanged, once the stable repositories and the
+#              tap name the version.
+#
+# `candidate` and `published` need no build of this run, so they can also be started by hand
+# (`gh workflow run install-tests.yml -f part=published -f version=<x.y.z>`).
 #
 # Every probe prints the system, the file, its install log and what it observed; contract:
 # specs/124-install-method-tests/contracts/install-probes.md.
@@ -19,7 +26,7 @@ on:
   workflow_call:
     inputs:
       part:
-        description: 'downloads'
+        description: 'downloads, candidate or published'
         required: true
         type: string
       version:
@@ -27,10 +34,10 @@ on:
         required: true
         type: string
       platforms:
-        description: 'Comma-separated platforms to test (the caller built their files)'
+        description: 'Comma-separated jobs to run: platforms whose files the caller built, repository, homebrew'
         required: false
         type: string
-        default: 'linux,windows,macos,android'
+        default: 'linux,windows,macos,android,repository,homebrew'
       android_artifact:
         description: 'Artifact containing Android installers built by the caller'
         required: false
@@ -41,6 +48,23 @@ on:
         required: false
         type: boolean
         default: true
+
+  workflow_dispatch:
+    inputs:
+      part:
+        description: 'What to test'
+        required: true
+        type: choice
+        options: [published, candidate]
+      version:
+        description: 'The version the channel must serve, without v'
+        required: true
+        type: string
+      platforms:
+        description: 'repository, homebrew or both, comma-separated'
+        required: false
+        type: string
+        default: 'repository,homebrew'
 
 permissions:
   contents: read
@@ -54,6 +78,8 @@ jobs:
       windows: ${{ steps.matrix.outputs.windows }}
       macos: ${{ steps.matrix.outputs.macos }}
       android: ${{ steps.matrix.outputs.android }}
+      repository: ${{ steps.matrix.outputs.repository }}
+      homebrew: ${{ steps.matrix.outputs.homebrew }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -326,3 +352,118 @@ jobs:
           name: android-install-logcat-${{ strategy.job-index }}
           path: ${{ runner.temp }}/android-install-logcat.txt
           if-no-files-found: ignore
+
+  # The package repositories with the page's commands, in a fresh container of each distribution: a new
+  # install, then an update from the version stable had before (scripts/ci/linux-install-probe.sh).
+  repository:
+    name: ${{ matrix.method }} on ${{ matrix.system }}
+    needs: matrix
+    if: needs.matrix.outputs.repository != '[]'
+    runs-on: ubuntu-24.04
+    # Up to 60 min for the repository to serve the version (SC-004), the rest for two installs.
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.matrix.outputs.repository) }}
+    env:
+      METHOD: ${{ matrix.method }}
+      IMAGE: ${{ matrix.image }}
+      VERSION: ${{ inputs.version }}
+      CHANNEL: ${{ inputs.part == 'candidate' && 'candidate' || 'stable' }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            packaging
+            scripts/ci
+
+      - name: Wait until the repository serves the version
+        env:
+          MINUTES: ${{ inputs.part == 'candidate' && '20' || '60' }}
+        run: python3 scripts/ci/install_channel.py wait "$METHOD" "$CHANNEL" "$VERSION" "$MINUTES"
+
+      - name: Install and start the program
+        run: |
+          set -euo pipefail
+          case "$IMAGE" in
+            ubuntu:24.04|debian:13|fedora:43|opensuse/tumbleweed|archlinux:latest) ;;
+            *) echo "::error::unapproved Linux test image: $IMAGE"; exit 1 ;;
+          esac
+          python3 scripts/ci/install_commands.py "$METHOD" commands
+          docker run --rm -v "$PWD/scripts/ci:/probe:ro" -v "$PWD/commands:/commands:ro" "$IMAGE" \
+            bash /probe/linux-install-probe.sh --method "$METHOD" --channel "$CHANNEL" \
+            --version "$VERSION" --commands /commands
+
+      - name: Update from the version before
+        run: |
+          set -euo pipefail
+          previous=$(python3 scripts/ci/install_channel.py previous "$METHOD" "$VERSION")
+          if [ -z "$previous" ]; then
+            echo "::warning::$METHOD stable offers nothing below $VERSION; the update is not tested"
+            exit 0
+          fi
+          docker run --rm -v "$PWD/scripts/ci:/probe:ro" -v "$PWD/commands:/commands:ro" "$IMAGE" \
+            bash /probe/linux-install-probe.sh --method "$METHOD" --channel "$CHANNEL" \
+            --version "$VERSION" --commands /commands --update-from "$previous"
+
+  # The Homebrew cask with the page's commands, new and as an update; its Intel file under Rosetta 2
+  # (scripts/ci/macos-install-probe.sh). A candidate's cask is rendered by the tap's own script.
+  homebrew:
+    name: ${{ matrix.method }} on ${{ matrix.system }}
+    needs: matrix
+    if: needs.matrix.outputs.homebrew != '[]'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.matrix.outputs.homebrew) }}
+    env:
+      VERSION: ${{ inputs.version }}
+      EMULATION: ${{ matrix.emulation }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            packaging
+            scripts/ci
+
+      - name: Wait until the tap names the version
+        if: inputs.part == 'published'
+        run: python3 scripts/ci/install_channel.py wait homebrew stable "$VERSION" 60
+
+      - name: Check out the tap
+        if: inputs.part == 'candidate'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: haex-space/homebrew-vault
+          path: tap
+          persist-credentials: false
+
+      - name: Download the candidate's checksums
+        if: inputs.part == 'candidate'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release download "v$VERSION" --pattern SHA256SUMS.txt --dir sums
+
+      # The renderer is the tap's code, so it runs without the token.
+      - name: Render the candidate's cask
+        if: inputs.part == 'candidate'
+        run: |
+          set -euo pipefail
+          sha() { awk -v name="haexvault-$VERSION-macos-$1.dmg" '{ sub(/^[*.\/]+/, "", $2) } $2 == name { print $1 }' sums/SHA256SUMS.txt; }
+          tap/scripts/render-cask.sh "$VERSION" "$(sha aarch64)" "$(sha x86_64)" "$PWD/candidate.rb"
+
+      - name: Install, start and update the app
+        run: |
+          set -euo pipefail
+          python3 scripts/ci/install_commands.py homebrew commands
+          # macOS's bash 3.2 refuses an empty array under `set -u`, hence `set --`.
+          set -- --homebrew commands --version "$VERSION"
+          if [ -f candidate.rb ]; then set -- "$@" --cask "$PWD/candidate.rb"; fi
+          if [ "$EMULATION" = rosetta ]; then set -- "$@" --rosetta; fi
+          scripts/ci/macos-install-probe.sh "$@"

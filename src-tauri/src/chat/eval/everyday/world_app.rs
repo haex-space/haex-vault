@@ -1,8 +1,8 @@
 //! The answers of haex-vault's own reading tools beyond mail, contacts, passwords and the file search
 //! (spec 087 research R12, FR-016): the conversations, a file's details, the open window, the
-//! installed models and this device, and empty sync rules, shares and agent tabs. An unknown id or
-//! path is an error, as the real tool answers it, so that a model told "nothing here" can look
-//! elsewhere.
+//! installed models and this device, and empty sync rules, shares, agent tabs and knowledge base.
+//! An unknown id or path is an error, as the real tool answers it, so that a model told "nothing
+//! here" can look elsewhere.
 
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -107,6 +107,23 @@ impl FixtureWorld {
                 None => error("no app with this name; wm_apps_list lists the apps"),
             },
             "browser_tabs_list" => ok(json!({ "tabs": [] })),
+            // The knowledge base of haex-brain holds nothing yet: a question meets a gap.
+            "brain_ask" => match str_arg(input, "expert") {
+                Some(expert) => error(format!("expert not found: {expert}")),
+                None => ok(json!({
+                    "claims": [],
+                    "gaps": [format!(
+                        "the wiki holds no claim for: {}",
+                        str_arg(input, "question").unwrap_or_default().trim()
+                    )],
+                })),
+            },
+            "brain_search" => match str_arg(input, "expert") {
+                Some(expert) => error(format!("expert not found: {expert}")),
+                None => ok(json!({ "claims": [], "gaps": [] })),
+            },
+            "brain_where_from" => error("claim not found"),
+            "brain_proposals" => ok(json!({ "proposals": [] })),
             "browser_page_read"
             | "browser_page_screenshot"
             | "browser_scroll"

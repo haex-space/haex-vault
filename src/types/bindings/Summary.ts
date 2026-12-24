@@ -7,4 +7,9 @@ export type Summary = { passed: number, failed: number, skipped: number, notAppl
 /**
  * Why the run ended early, when it did.
  */
-note?: string, };
+note?: string,
+/**
+ * Rows of an extension that the limits dropped, with the reason; stored with the run, shown by
+ * the report as its own list. `None` when nothing was dropped.
+ */
+dropped?: Array<import("./DroppedRows.js").DroppedRows>, };

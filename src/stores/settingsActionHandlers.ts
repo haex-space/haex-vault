@@ -209,7 +209,11 @@ export function registerSettingsActionHandlers(wm: WmStore): void {
   )
   on('settings.agents.profiles.rights.set', async ({ input }) =>
     invoke('agent_profile_rights_set', {
-      args: { id: String(input.id), rights: input.rights },
+      args: {
+        id: String(input.id),
+        expectedRights: input.expectedRights,
+        rights: input.rights,
+      },
     }),
   )
   on('settings.agents.profiles.assign', async ({ input }) =>

@@ -34,7 +34,7 @@ downloaded from a Blossom-Server.
 ## R3. Sharing and sending are one transaction
 
 **Decision**: a command `chat_peer_share_files` resolves the paths first, then grants and queues the message in one
-write. Granting is a new additive function in `files/share/manage.rs`, taken out of `save_from`, which calls it as well.
+write. Granting is a new additive function in `files/share/grant.rs` beside `save_from`.
 
 **Why**: `save_from` replaces all access rights of a share. A window that reads them, adds one and saves could drop a
 right given on another device in between, and could lower a level (FR-003). One transaction also gives FR-004: no
@@ -55,9 +55,9 @@ then, and `files/picked.rs` rules out deriving a path from it.
 ## R5. Using a card asks the contact's devices and tells three answers apart
 
 **Decision**: `chat_share_resolve` takes the card's id, finds the sender's contact, runs the query of
-`files/peer/contacts.rs` and answers `ready` (storage id and path), `unreachable`, `notShared` or `noContact`. The query
-notes per device whether it answered, refused or was not reached, instead of dropping the reason. The card names its
-serving device, so an answer of another device of the same contact does not count as "not shared".
+`files/peer/contacts.rs` for the one device the card names, and answers `ready` (storage id and path), `unreachable`, `notShared` or `noContact`. The query
+notes whether the device answered, refused or was not reached, instead of dropping the reason. The contact's other
+devices are not asked, so none of them delays the answer or counts as "not shared".
 
 **Why**: the query already writes the received share, which transfers and viewer need. A device that serves this vault
 nothing closes in the handshake, and `dial_error` maps that to `MissingRight`, not to `Network`. So "no longer shared"
@@ -66,8 +66,11 @@ and "not reachable" can be told apart, without the serving device saying more th
 **Limit**: the refusal carries no reason (spec 056 FR-009), and a connection that breaks during the handshake looks the
 same. The command therefore dials a refusing device a second time before it answers `notShared`.
 
-**Path**: the card points to one file share whose root is that file. Resolve that root directly; listing the parent's
-entries can exceed the existing per-request limit even though the share itself is valid.
+**Path**: the file's name on the disk may differ from the share's name, so the command lists the share's root. For a
+share of a single file the serving device answers that from the file itself. Reading the folder around it, as before,
+failed for a folder with more entries than a listing takes.
+
+**A file that is gone** at the sender counts as `notShared`: the device answers, but there is nothing to open.
 
 ## R6. A copy waits inside the reader
 

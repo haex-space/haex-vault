@@ -10,7 +10,7 @@ Checks `packaging/install-methods.json`:
   android-release.yml), and every file the release builds has a method;
 - every `candidate.from` occurs in the method's install commands;
 - the commands name only amd64 / x86_64 (FR-010);
-- `.github/workflows/install-tests.yml` has a job for every platform the methods are tested on.
+- `.github/workflows/install-tests.yml` has a job for every part, platform and kind of the methods.
 
 Every failure names the method and, where there is one, the system.
 """
@@ -49,6 +49,7 @@ LINUX_SYSTEM_IMAGES = {
     "Debian 13": "debian:13",
     "Fedora 43": "fedora:43",
     "openSUSE Tumbleweed": "opensuse/tumbleweed",
+    "Arch": "archlinux:latest",
 }
 
 FOREIGN_ARCHITECTURES = re.compile(r"\b(arm64|aarch64|i386|i686|armhf)\b")
@@ -200,10 +201,10 @@ def check(
         errors.append(f"{pattern}: declared by an install method, but no system tests it")
 
     for part in install_test_matrix.PARTS:
-        for platform, tests in install_test_matrix.entries(methods, part, "0.0.0").items():
-            if tests and f"fromJSON(needs.matrix.outputs.{platform})" not in tests_workflow:
+        for job, tests in install_test_matrix.entries(methods, part, "0.0.0").items():
+            if tests and f"fromJSON(needs.matrix.outputs.{job})" not in tests_workflow:
                 names = sorted({f"{t['method']} on {t['system']}" for t in tests})
-                errors.append(f"install-tests.yml has no {platform} job for: {', '.join(names)}")
+                errors.append(f"install-tests.yml has no {job} job for the {part} of: {', '.join(names)}")
     return errors
 
 

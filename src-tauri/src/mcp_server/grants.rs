@@ -50,6 +50,22 @@ pub const OPERATE_SCOPES: [&str; 8] = [
     "settings.models",
 ];
 
+/// Every profile-managed operate scope. Knowledge scopes are opt-in, so new profiles
+/// receive only [`OPERATE_SCOPES`] by default.
+pub const PROFILE_OPERATE_SCOPES: [&str; 11] = [
+    "wm.layout",
+    "wm.navigation",
+    "wm.read",
+    "chat.read",
+    "chat.write",
+    "settings.read",
+    "settings.device",
+    "settings.models",
+    "knowledge.read",
+    "knowledge.propose",
+    "knowledge.user",
+];
+
 /// How far an agent may act in one scope.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -202,7 +218,7 @@ pub fn validate(rights: &Rights) -> Result<(), InvalidRights> {
     if let Some(scope) = rights
         .operate
         .keys()
-        .find(|scope| !OPERATE_SCOPES.contains(&scope.as_str()))
+        .find(|scope| !PROFILE_OPERATE_SCOPES.contains(&scope.as_str()))
     {
         return Err(InvalidRights::Scope(scope.clone()));
     }

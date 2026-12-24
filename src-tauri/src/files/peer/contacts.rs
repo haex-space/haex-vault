@@ -10,12 +10,13 @@ use ts_rs::TS;
 
 use super::connect::Connections;
 use super::wire::{Caller, Op, Reply, WireShare};
-use crate::contacts::card::format::SignedCard;
+use crate::contacts::card::format::{CardDevice, SignedCard};
 use crate::contacts::card::received as cards;
 use crate::files::share::received::{self, Answerer, ReceivedShare};
 use crate::files::share::{FileShareItemKind, FileShareLevel, SHARE_PREFIX};
 use crate::files::{FilesError, FilesErrorCode};
 use crate::passwords::clock;
+use crate::remote_storage::StorageError;
 use crate::sync::keys::hex;
 use crate::sync::presence::endpoint_addr_of;
 use crate::vault_gate::VaultDb;
@@ -129,7 +130,46 @@ pub async fn query(
     links: &Connections,
     contact_id: String,
 ) -> Result<FilesContactShares, FilesError> {
-    let id = contact_id.clone();
+    let (card, _, contact_name) = ask(db, links, &contact_id, None).await?;
+    let owner = hex(&card.card.vault);
+    let rows = db
+        .read(move |q| Ok(received::of_vault(q, &owner)?))
+        .await
+        .map_err(failed)?;
+    Ok(view(contact_id, &card, contact_name, rows, Some(links)))
+}
+
+/// How a contact's device took the question for its shares.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Asked {
+    Answered,
+    /// It ended the connection without a reason, as it does when it serves this vault nothing
+    /// (FR-009). A connection that breaks during the handshake looks the same.
+    Refused,
+    Unreached,
+}
+
+/// [`query`] for one device of the contact, by its endpoint id; `Unreached` also when no stored
+/// card names it.
+pub async fn query_device(
+    db: &VaultDb,
+    links: &Connections,
+    contact_id: &str,
+    endpoint: &str,
+) -> Result<Asked, FilesError> {
+    let (_, asked, _) = ask(db, links, contact_id, Some(endpoint)).await?;
+    Ok(asked.first().copied().unwrap_or(Asked::Unreached))
+}
+
+/// Asks the devices on `contact_id`'s cards, or only the one at the endpoint `only`, and writes what
+/// they answer.
+async fn ask(
+    db: &VaultDb,
+    links: &Connections,
+    contact_id: &str,
+    only: Option<&str>,
+) -> Result<(SignedCard, Vec<Asked>, String), FilesError> {
+    let id = contact_id.to_owned();
     let (card, addresses, contact_name) = db
         .read(move |q| {
             let Some(card) = cards::stored_of_contact(q, &id)? else {
@@ -151,40 +191,62 @@ pub async fn query(
         .map_err(failed)?
         .ok_or_else(|| FilesError::new(FilesErrorCode::NotFound, "no stored card"))?;
     let vault = card.card.vault;
-    let asks = addresses.devices.iter().map(|device| async move {
-        let addr = endpoint_addr_of(&device.endpoint_id, device.iroh_relay.as_deref(), &[]).ok()?;
-        let asked = async {
-            let link = links.link_to_contact(vault, addr).await.ok()?;
-            let (reply, _) = link.ask(Caller::User, Op::Shares).await.ok()?;
-            match reply {
-                Reply::Shares(shares) => Some((device.device_pubkey, device.endpoint_id, shares)),
-                _ => None,
-            }
-        };
-        tokio::time::timeout(ANSWER_LIMIT, asked)
-            .await
-            .ok()
-            .flatten()
+    let devices = addresses
+        .devices
+        .iter()
+        .filter(|device| only.is_none_or(|only| hex(&device.endpoint_id) == only));
+    let asks = devices.map(|device| async move {
+        let asked = tokio::time::timeout(ANSWER_LIMIT, ask_one(links, vault, device)).await;
+        (device, asked.unwrap_or(Err(Asked::Unreached)))
     });
-    let answers: Vec<([u8; 32], [u8; 32], Vec<WireShare>)> =
-        join_all(asks).await.into_iter().flatten().collect();
+    let mut outcomes = Vec::new();
+    let mut answers = Vec::new();
+    for (device, asked) in join_all(asks).await {
+        match asked {
+            Ok(shares) => {
+                outcomes.push(Asked::Answered);
+                answers.push((hex(&device.device_pubkey), hex(&device.endpoint_id), shares));
+            }
+            Err(outcome) => outcomes.push(outcome),
+        }
+    }
     let owner = hex(&vault);
     db.write(move |tx| {
         let now = clock::now();
         for (device, endpoint, shares) in &answers {
-            let (device, endpoint) = (hex(device), hex(endpoint));
             let from = Answerer {
                 vault: &owner,
-                device: &device,
-                endpoint: &endpoint,
+                device,
+                endpoint,
             };
             received::apply_answer(tx, from, shares, &now)?;
         }
-        Ok(received::of_vault(tx, &owner)?)
+        Ok(())
     })
     .await
-    .map_err(failed)
-    .map(|rows| view(contact_id, &card, contact_name, rows, Some(links)))
+    .map_err(failed)?;
+    Ok((card, outcomes, contact_name))
+}
+
+/// The shares `device` of `vault` gives this vault, or how it did not answer.
+async fn ask_one(
+    links: &Connections,
+    vault: [u8; 32],
+    device: &CardDevice,
+) -> Result<Vec<WireShare>, Asked> {
+    let addr = endpoint_addr_of(&device.endpoint_id, device.iroh_relay.as_deref(), &[])
+        .map_err(|_| Asked::Unreached)?;
+    let link = links
+        .link_to_contact(vault, addr)
+        .await
+        .map_err(|error| match error {
+            StorageError::MissingRight => Asked::Refused,
+            _ => Asked::Unreached,
+        })?;
+    match link.ask(Caller::User, Op::Shares).await {
+        Ok((Reply::Shares(shares), _)) => Ok(shares),
+        _ => Err(Asked::Unreached),
+    }
 }
 
 /// The id at its owner of the received share `storage_id`, which its requests name.
