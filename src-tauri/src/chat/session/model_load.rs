@@ -1,6 +1,7 @@
 //! The lifecycle of a model load: its status and runtime record, and the transitions that keep them tied to the active vault generation.
 
 use super::ChatState;
+use crate::locks::lock_or_recover;
 use serde::Serialize;
 
 /// Structured lifecycle state shared by the Workspace and Chat views.
@@ -71,7 +72,7 @@ impl ChatState {
 
     /// Invalidates loads belonging to the previous Vault and resets status.
     pub fn bump_vault_generation(&self) -> u64 {
-        let mut runtime = self.model_load.lock().unwrap_or_else(|e| e.into_inner());
+        let mut runtime = lock_or_recover(&self.model_load);
         runtime.vault_generation = runtime.vault_generation.saturating_add(1);
         runtime.next_load_id = runtime.next_load_id.saturating_add(1);
         runtime.status = ModelLoadStatus::Idle {
@@ -109,6 +110,37 @@ impl ChatState {
             provider_name,
         };
         true
+    }
+
+    /// Publishes a loaded session and its ready status while holding the same lifecycle lock used
+    /// by vault close. A close either clears this publication afterwards or invalidates it first.
+    /// With `outlives_newer_load` (an activation) a newer load does not stop the publication, only a
+    /// closed vault does; the status then stays the newer load's. The flag in the answer says
+    /// whether the status is now `Ready` for this load.
+    pub fn publish_model_ready_with<T>(
+        &self,
+        vault_generation: u64,
+        load_id: u64,
+        outlives_newer_load: bool,
+        model_id: String,
+        model_name: String,
+        publish: impl FnOnce() -> T,
+    ) -> Option<(T, bool)> {
+        let mut runtime = lock_or_recover(&self.model_load);
+        let current = runtime.next_load_id == load_id;
+        if runtime.vault_generation != vault_generation || !(current || outlives_newer_load) {
+            return None;
+        }
+        let result = publish();
+        if current {
+            runtime.status = ModelLoadStatus::Ready {
+                vault_generation,
+                load_id,
+                model_id,
+                model_name,
+            };
+        }
+        Some((result, current))
     }
 
     pub fn set_model_ready(

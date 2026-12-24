@@ -200,6 +200,7 @@ pub async fn join(main: &Instance, nostr_relay: &str) -> Instance {
             .expect("main's device lists");
     sync::column_signer::DeviceSigner::of(&db)
         .expect("the vault's signature provider")
+        .expect("registered by bootstrap")
         .trust_lists(&main.vault, &lists)
         .expect("main's lists are valid");
 

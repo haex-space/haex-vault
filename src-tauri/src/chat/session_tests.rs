@@ -76,6 +76,27 @@ fn stale_load_id_cannot_replace_newer_load_in_same_vault() {
     assert!(chat.set_model_ready(generation, new_load, "new-model".into(), "New model".into(),));
 }
 
+#[test]
+fn a_newer_load_stops_a_publication_unless_it_is_an_activation() {
+    let chat = ChatState::new();
+    let (generation, old_load) = chat.begin_model_load();
+    chat.begin_model_load();
+    let publish = |generation, activation| {
+        let name = || "Old model".to_string();
+        chat.publish_model_ready_with(generation, old_load, activation, name(), name(), || ())
+    };
+
+    assert_eq!(publish(generation, false), None);
+    assert_eq!(publish(generation, true), Some(((), false)));
+    assert!(
+        matches!(chat.model_load_status(), ModelLoadStatus::Idle { .. }),
+        "the status stays the newer load's"
+    );
+
+    chat.bump_vault_generation();
+    assert_eq!(publish(generation, true), None, "a closed vault ends it");
+}
+
 struct IdleAdapter;
 
 #[async_trait]

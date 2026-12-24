@@ -18,6 +18,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use haex_crdt::{hlc_is_from_node, Database};
 use tokio_util::task::task_tracker::TaskTrackerToken;
 
+use crate::locks::lock_or_recover;
 use crate::storage::query::{self, Query};
 use crate::sync::progress::{self, Vector};
 
@@ -86,7 +87,7 @@ impl Replica {
     /// restoring an older copy.
     fn with_own(&self, mut vector: Vector, bounded: bool) -> haex_crdt::Result<Vector> {
         let own = self.db.device_id();
-        let mut own_latest = self.own_latest.lock().unwrap_or_else(|e| e.into_inner());
+        let mut own_latest = lock_or_recover(&self.own_latest);
         let latest = query::read(&self.db, |r| newest_own_cell(r, own, own_latest.as_deref()))?;
         if let Some(latest) = latest {
             if progress::is_beyond(&latest, own_latest.as_ref()) {
@@ -139,7 +140,7 @@ impl Replica {
     /// Held while applying received changes with their progress, and while
     /// reading progress and scanning for a pull.
     pub(crate) fn exchange(&self) -> MutexGuard<'_, ()> {
-        self.exchange.lock().unwrap_or_else(|e| e.into_inner())
+        lock_or_recover(&self.exchange)
     }
 }
 

@@ -2864,6 +2864,7 @@
     "vaultAlreadyOpenElsewhere": "This vault is open in another HaexVault instance.",
     "vaultAlreadyActive": "A vault is already open in this window.",
     "vaultClosed": "The vault was closed.",
+    "lockPoisoned": "Internal error – please restart the app.",
     "publishedTestVault": "This published test vault cannot sync, link devices, or share.",
     "transactionTooLarge": "The change is too large to save. Large files do not belong in the vault database.",
     "unreadable": "The chosen file cannot be read.",

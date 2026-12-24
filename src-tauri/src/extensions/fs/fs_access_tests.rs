@@ -106,7 +106,7 @@ fn a_dialog_choice_holds_for_its_frame_only_and_ends_with_it() {
         emitter: Arc::clone(&s.recorded) as Arc<dyn Emit>,
     };
     let secret = s.outside.join("secret.txt");
-    *lock(&s.dialogs.choice) = Some(secret.clone());
+    *lock_or_recover(&s.dialogs.choice) = Some(secret.clone());
     let chosen = call(&ctx, "extension_filesystem_select_file", &json!({})).unwrap();
     assert_eq!(chosen, json!([secret.to_string_lossy()]));
     assert_eq!(read(&ctx, &secret).unwrap(), json!("b3V0c2lkZQ=="));
@@ -123,7 +123,7 @@ fn a_dialog_choice_holds_for_its_frame_only_and_ends_with_it() {
         .frame_closed(&ctx.session.frame, ctx.session.extension_id, false);
     assert_eq!(code(read(&ctx, &secret)), 1004, "the frame is gone");
 
-    *lock(&s.dialogs.choice) = Some(s.protected.join("vault.db"));
+    *lock_or_recover(&s.dialogs.choice) = Some(s.protected.join("vault.db"));
     assert_eq!(
         code(call(&other, "extension_filesystem_select_file", &json!({}))),
         1002

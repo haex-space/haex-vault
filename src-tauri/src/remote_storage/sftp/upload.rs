@@ -14,6 +14,8 @@ use tokio::io::{AsyncSeekExt, AsyncWriteExt};
 use tokio::time::Instant;
 use uuid::Uuid;
 
+use crate::locks::lock_or_recover;
+
 use super::super::StorageError;
 use super::connect::{sftp_error, Session};
 use super::rename::rename_over;
@@ -52,7 +54,7 @@ impl Uploads {
             .await
             .map_err(sftp_error)?;
         let id = Uuid::new_v4().to_string();
-        let mut open = self.open.lock().expect("uploads");
+        let mut open = lock_or_recover(&self.open);
         open.retain(|_, upload| upload.touched.elapsed() < IDLE);
         open.insert(
             id.clone(),
@@ -78,7 +80,7 @@ impl Uploads {
         deadline: Instant,
     ) -> Result<(), StorageError> {
         let (session, file, offset) = {
-            let mut open = self.open.lock().expect("uploads");
+            let mut open = lock_or_recover(&self.open);
             let upload = open.get_mut(id).ok_or(StorageError::NotFound)?;
             upload.touched = Instant::now();
             let offset = match upload.parts.get(&number) {
@@ -105,7 +107,7 @@ impl Uploads {
         .await;
         match written {
             Ok(Ok(())) => {
-                if let Some(upload) = self.open.lock().expect("uploads").get_mut(id) {
+                if let Some(upload) = lock_or_recover(&self.open).get_mut(id) {
                     upload.parts.insert(number, (offset, len));
                 }
                 Ok(())
@@ -117,10 +119,7 @@ impl Uploads {
 
     /// Closes the temporary file and renames it onto the target; a failure removes it.
     pub async fn finish(&self, id: &str, deadline: Instant) -> Result<(), StorageError> {
-        let upload = self
-            .open
-            .lock()
-            .expect("uploads")
+        let upload = lock_or_recover(&self.open)
             .remove(id)
             .ok_or(StorageError::NotFound)?;
         let finished = tokio::time::timeout_at(deadline, async {
@@ -143,7 +142,7 @@ impl Uploads {
 
     /// Ends an upload without a file; an unknown one is done already.
     pub async fn abort(&self, id: &str) -> Result<(), StorageError> {
-        let Some(upload) = self.open.lock().expect("uploads").remove(id) else {
+        let Some(upload) = lock_or_recover(&self.open).remove(id) else {
             return Ok(());
         };
         drop(upload.file);
@@ -166,10 +165,7 @@ async fn full_or_broken(session: &Session, id: &str, uploads: &Uploads, len: u64
     if !session.extensions.statvfs {
         return StorageError::Network;
     }
-    let part = uploads
-        .open
-        .lock()
-        .expect("uploads")
+    let part = lock_or_recover(&uploads.open)
         .get(id)
         .map(|upload| upload.part.clone());
     let Some(part) = part else {

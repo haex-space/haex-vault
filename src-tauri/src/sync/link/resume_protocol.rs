@@ -8,13 +8,14 @@
 //! check ends with the connection closed and no message sent, so a stranger learns nothing about
 //! which links exist.
 
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use iroh::endpoint::Connection;
 use iroh::protocol::{AcceptError, ProtocolHandler};
 
 use crate::extensions::peers::throttle::Throttle;
+use crate::locks::lock_or_recover;
 use crate::sync::connections::selected_route;
 use crate::sync::endpoint::NodeTasks;
 use crate::sync::link::error::LinkError;
@@ -50,15 +51,11 @@ pub struct ResumeEvents(Mutex<Option<Sink>>);
 
 impl ResumeEvents {
     pub fn set(&self, sink: Sink) {
-        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(sink);
+        *lock_or_recover(&self.0) = Some(sink);
     }
 
     fn emit(&self, event: ResumeEvent) {
-        let sink = self
-            .0
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone();
+        let sink = lock_or_recover(&self.0).clone();
         if let Some(sink) = sink {
             sink(event);
         }
