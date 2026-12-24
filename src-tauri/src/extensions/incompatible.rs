@@ -16,8 +16,8 @@
 //! hold scope.
 //!
 //! haex-crdt also refuses a synced table with a `UNIQUE` index over `NOT NULL` columns only, unless
-//! the index is a merge index, named `<name>_merge`. An index an extension created under its own
-//! name is renamed on the way, here for an installed table and in `sql::migrate` for a new one.
+//! the index is a merge index, named `..._merge`. An index an extension created under its own
+//! name is renamed to `<name>_vault_merge` on the way, here for an installed table and in `sql::migrate` for a new one.
 //! A `UNIQUE` rule that has no name of its own (inline in the table), or that is partial or covers
 //! an expression, cannot be renamed into one: its table leaves the sync like one with a bad key.
 
@@ -33,8 +33,10 @@ use crate::sync::hold_policy::extension_table;
 /// The error kind an extension's state shows while it owns a table out of the sync.
 pub const INCOMPATIBLE_TABLE: &str = "incompatible_table";
 
-/// The end of a merge index's name: haex-crdt merges two rows that collide on it into one.
-pub(crate) const MERGE_INDEX_SUFFIX: &str = "_merge";
+/// What a renamed unique index gets appended. It ends in `_merge`, so haex-crdt merges two rows
+/// that collide on it into one. The `_vault` part is reserved for this rename, so a name with it
+/// says which index it was renamed from and never names an index an extension made itself.
+pub(crate) const MERGE_INDEX_SUFFIX: &str = "_vault_merge";
 
 /// Takes every synced extension table that breaks haex-crdt's rules out of the sync and returns
 /// their names; a unique index that only lacks the name of a merge index is renamed instead.
@@ -114,7 +116,7 @@ fn breaks_sync_rules(tx: &Transaction<'_>, table: &str) -> CrdtResult<bool> {
 }
 
 /// Recreates the unique index `index` of `table`, whose columns are all plain and `NOT NULL`, as
-/// `<index>_merge`. `false`, with nothing changed, for an inline `UNIQUE`, whose index SQLite
+/// `<index>_vault_merge`. `false`, with nothing changed, for an inline `UNIQUE`, whose index SQLite
 /// neither renames nor drops, and when the new name is taken.
 fn rename_to_merge_index(tx: &Transaction<'_>, table: &str, index: &str) -> CrdtResult<bool> {
     let merge_index = format!("{index}{MERGE_INDEX_SUFFIX}");

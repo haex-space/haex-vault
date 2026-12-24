@@ -299,7 +299,7 @@ fn check_statement(
                     "CREATE TABLE may not be TEMP, AS SELECT, LIKE or CLONE",
                 ));
             }
-            if synced {
+            if synced && !is_no_sync(&table_name(&create.name)?) {
                 check_synced_primary_key(create)?;
             }
             check_references(statement, own)?;
@@ -310,6 +310,17 @@ fn check_statement(
             match &create.name {
                 Some(name) => own_index(name, own)?,
                 None => return Err(violation("an index needs a name")),
+            }
+            let reserved = create
+                .name
+                .as_ref()
+                .map(single_name)
+                .transpose()?
+                .is_some_and(|name| name.ends_with(MERGE_INDEX_SUFFIX));
+            if synced && reserved {
+                return Err(violation(format!(
+                    "index names may not end in {MERGE_INDEX_SUFFIX}"
+                )));
             }
             if synced && create.unique && !is_no_sync(&table_name(&create.table_name)?) {
                 let mut merge = create.clone();

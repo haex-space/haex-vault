@@ -273,13 +273,17 @@ generation is present.
   so that a new version can move the rows into a table keyed by one column and start again. The old table can be read
   and dropped but not written, since the crate treats every table not named `_no_sync` as synced when it rewrites a
   write; a new version changes values in the `SELECT` that moves them.
-- **FR-005c**: haex-crdt 0.9 syncs a `UNIQUE` index over `NOT NULL` columns only as a merge index, named `<name>_merge`:
-  two rows that collide on it become one, column by column, the later write wins. An extension's `CREATE UNIQUE INDEX`
-  on a synced table that the crate refuses for its name alone MUST be created under `<name>_merge`, and an installed one
-  MUST be renamed before the crate checks its rules, with every row unchanged. A `DROP INDEX <name>` of a later
-  migration MUST drop the renamed index. A unique rule that cannot be renamed (inline in the table, partial, over an
-  expression) MUST be refused in a migration as in FR-005a, and an installed table that has one MUST be handled as in
-  FR-005b. Tables on this device only keep their indexes as written.
+- **FR-005c**: haex-crdt 0.9 syncs a `UNIQUE` index over `NOT NULL` columns only as a merge index, whose name ends in
+  `_merge`: two rows that collide on it become one, column by column, the later write wins. An extension's
+  `CREATE UNIQUE INDEX` on a synced table that the crate refuses for its name alone MUST be created under
+  `<name>_vault_merge`, and an installed one MUST be renamed before the crate checks its rules, with every row
+  unchanged. The suffix `_vault_merge` is reserved for this: a migration MUST NOT create an index under such a name, so
+  a `DROP INDEX <name>` of a later migration drops the renamed index and never one the extension named itself. A unique
+  rule that cannot be renamed (inline in the table, partial, over an expression) MUST be refused in a migration as in
+  FR-005a, and an installed table that has one MUST be handled as in FR-005b. Tables on this device only keep their
+  keys and indexes as written.
+- **FR-005d**: haex-crdt keeps the values a unique collision displaces in its synced table `haex_conflicts`. Deleting
+  an extension's data MUST delete the entries of its tables up to the removal.
 
 **Holds (User Story 2)**
 

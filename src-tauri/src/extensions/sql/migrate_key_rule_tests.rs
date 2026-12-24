@@ -128,7 +128,7 @@ fn a_unique_index_over_required_columns_becomes_a_merge_index_that_a_later_migra
         &format!("{EVENTS}CREATE UNIQUE INDEX `t:events_uid_unique` ON `t:events` (`uid`);"),
     );
     migrate(&s).expect("the migration applies");
-    assert!(index_exists_named(&s, "t:events_uid_unique_merge"));
+    assert!(index_exists_named(&s, "t:events_uid_unique_vault_merge"));
     assert!(!index_exists_named(&s, "t:events_uid_unique"));
 
     add(
@@ -136,19 +136,46 @@ fn a_unique_index_over_required_columns_becomes_a_merge_index_that_a_later_migra
         1,
         "0001_drop",
         "DROP INDEX `t:events_uid_unique`;--> statement-breakpoint\n\
-         CREATE UNIQUE INDEX `t:events_uid_unique_merge` ON `t:events` (`uid`);",
+         CREATE UNIQUE INDEX `t:events_uid_merge` ON `t:events` (`uid`);",
     );
     migrate(&s).expect("the old name still names the index");
-    assert!(index_exists_named(&s, "t:events_uid_unique_merge"));
+    assert!(!index_exists_named(&s, "t:events_uid_unique_vault_merge"));
+    assert!(index_exists_named(&s, "t:events_uid_merge"));
 
+    add(&s, 2, "0002_drop", "DROP INDEX IF EXISTS `t:events_uid`;");
+    migrate(&s).expect("the migration applies");
+    assert!(
+        index_exists_named(&s, "t:events_uid_merge"),
+        "an index the extension named itself is not the renamed one"
+    );
+}
+
+#[test]
+fn an_extension_may_not_take_the_name_of_a_renamed_index() {
+    let s = setup();
     add(
         &s,
-        2,
-        "0002_drop",
-        "DROP INDEX IF EXISTS `t:events_uid_unique`;",
+        0,
+        "0000_events",
+        &format!("{EVENTS}CREATE INDEX `t:events_uid_vault_merge` ON `t:events` (`alias`);"),
+    );
+    let Err(MigrationError::Refused { error, .. }) = migrate(&s) else {
+        panic!("the reserved name must be refused");
+    };
+    assert!(error.message.contains("_vault_merge"), "{}", error.message);
+}
+
+#[test]
+fn a_device_local_table_of_a_synced_migration_may_have_any_key() {
+    let s = setup();
+    add(
+        &s,
+        0,
+        "0000_cache",
+        "CREATE TABLE t:cache_no_sync (a TEXT, b TEXT, PRIMARY KEY (a, b))",
     );
     migrate(&s).expect("the migration applies");
-    assert!(!index_exists_named(&s, "t:events_uid_unique_merge"));
+    assert!(table_exists(&s, "t:cache_no_sync"));
 }
 
 #[test]

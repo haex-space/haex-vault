@@ -216,7 +216,10 @@ fn the_unique_indexes_of_an_installed_table_become_merge_indexes_and_it_keeps_sy
     };
 
     let db = open_vault(dir.path());
-    let expected = [t("t:events_kind_uid_merge"), t("t:events_uid_unique_merge")];
+    let expected = [
+        t("t:events_kind_uid_vault_merge"),
+        t("t:events_uid_unique_vault_merge"),
+    ];
     assert_eq!(index_sql(&db), expected);
     let synced = query::read(&db, |r| synced_tables(r)).expect("synced tables");
     assert!(synced.contains(&t("t:events")), "still in the sync");
@@ -228,7 +231,7 @@ fn the_unique_indexes_of_an_installed_table_become_merge_indexes_and_it_keeps_sy
             Ok(conn.query_row(
                 "SELECT count(*) FROM pragma_index_xinfo(?1) \
                  WHERE name = 'uid' AND coll = 'NOCASE' AND \"desc\" = 1",
-                [t("t:events_uid_unique_merge")],
+                [t("t:events_uid_unique_vault_merge")],
                 |row| row.get(0),
             )?)
         })
