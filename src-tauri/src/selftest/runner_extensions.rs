@@ -36,7 +36,7 @@ pub(super) async fn walk_extensions(
     for extension in plan.extensions {
         // The limits on rows and text hold for all suites of an extension in the run together.
         let mut budget = HarvestBudget::default();
-        for suite in &extension.suites {
+        for (place, suite) in extension.suites.iter().enumerate() {
             if !walk.stopped && running.stop_requested() {
                 walk.stopped = true;
                 walk.note = Some(PERSON_NOTE);
@@ -47,10 +47,12 @@ pub(super) async fn walk_extensions(
             let first_seq = walk.seq + 1;
             let called = !walk.stopped;
             let mut delivered = if called {
+                // A row may name this suite or one called before it: a buffer that could not be
+                // read stays for the next suite. A row of a suite not called yet is dropped.
                 run_suite(
                     &*extension.backend,
                     &extension.extension,
-                    &extension.suites,
+                    &extension.suites[..=place],
                     suite,
                     &plan.run_id,
                     extension.deadline,

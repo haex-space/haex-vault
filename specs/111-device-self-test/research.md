@@ -93,7 +93,7 @@ CI jobs and the Windows and macOS probes working while the suite grows; one impl
 ## R7. The test extension and how the app asks it
 
 **Decision**: The app calls the test extension as **a tool of the extension** (direction A of ADR 0004, spec 018): the
-extension declares the tool `selftest.run` in its manifest, the install confirms it, and the app, not an agent, invokes it
+extension declares the tool `selftest_run` in its manifest, the install confirms it, and the app, not an agent, invokes it
 with `{runId, suite, deadlineMs}`. The host opens the extension's window minimized when none is open (ADR 0004), which is
 how a real frame is obtained without new window code. The tool returns `{done, count}`; the results are the rows the
 extension wrote. The project's extension lives in `extensions/selftest/` and is built into a signed `.xt` with a key from
@@ -299,7 +299,7 @@ checks write through the vault and not through `apply_remote_changes`.
 ### A3. Calling the test extension as a tool (R7, T006)
 
 The permission prompt of the agent sits in the chat's tool pipeline (`chat/tools/permission.rs`, `always_ask`), not in
-`ExtensionTool::call` (`extensions/agent_tools/tool.rs`). So the app calls `selftest.run` through an `ExtensionTool`
+`ExtensionTool::call` (`extensions/agent_tools/tool.rs`). So the app calls `selftest_run` through an `ExtensionTool`
 that it builds itself from the extension's definition (`agent_tools::defs`), with a `Links` implementation that opens the
 frame of the test extension (`Links::open`), and so no prompt appears. The limits stay those of an agent call: the result is
 capped at 64 KiB (`MAX_RESULT_BYTES`), and the timeout is set with `ExtensionTool::with_timeout` to the deadline of the
