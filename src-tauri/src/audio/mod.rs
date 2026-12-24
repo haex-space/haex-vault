@@ -379,9 +379,7 @@ where
                 if capped.load(Ordering::Relaxed) {
                     return;
                 }
-                let Ok(mut buf) = raw_buffer.lock() else {
-                    return;
-                };
+                let mut buf = lock_or_recover(&raw_buffer);
                 buf.extend(data.iter().map(|&s| f32::from_sample(s)));
                 if buf.len() >= max_input_samples {
                     buf.truncate(max_input_samples);
