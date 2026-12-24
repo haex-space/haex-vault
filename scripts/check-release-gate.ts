@@ -63,6 +63,20 @@ test('only promote makes a release the latest one', () => {
   }
 })
 
+test('promote refuses a tag older than the latest release', () => {
+  const text = job('promote')
+  const check = text.indexOf('if [ "$newest" != "$TAG" ]')
+  assert.ok(check >= 0, 'no check for a newer release')
+  assert.ok(check < text.indexOf('gh release edit'))
+})
+
+test('the update test starts from a release users have, never a prerelease', () => {
+  const tests = readFileSync('.github/workflows/install-tests.yml', 'utf8')
+  const lists = tests.match(/gh release list [^\n]*/g)
+  assert.ok(lists, 'install-tests.yml lists no releases')
+  for (const list of lists) assert.match(list, /--exclude-pre-releases/, list)
+})
+
 test('publish refuses a tag that is already published before it touches the files', () => {
   const text = job('publish')
   const check = text.indexOf('(.draft | not)')
