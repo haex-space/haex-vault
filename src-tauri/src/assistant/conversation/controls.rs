@@ -70,8 +70,9 @@ impl AssistantState {
         };
     }
 
-    /// After mute or pause ends: listen again (FR-040). An open question is not repeated on its
-    /// own; the next wake word asks it.
+    /// After mute or pause ends: listen again (FR-040). A question haex already asked is not
+    /// repeated on its own; the next wake word asks it. One nobody has heard yet is asked now, so
+    /// that a "ja" said to someone else never answers it.
     pub(super) fn resume_listening(&mut self, out: &mut Vec<Effect>) {
         if !self.listens() {
             return;
@@ -79,6 +80,14 @@ impl AssistantState {
         let Some(c) = &self.conversation else {
             return;
         };
+        let unheard = c
+            .open_questions
+            .front()
+            .is_some_and(|q| c.asked.as_ref() != Some(&q.id));
+        if c.phase == Phase::AwaitingAnswer && unheard {
+            self.ask_first_question(out);
+            return;
+        }
         if matches!(
             c.phase,
             Phase::FollowUp | Phase::AwaitingAnswer | Phase::Thinking | Phase::Working

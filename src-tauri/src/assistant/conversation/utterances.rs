@@ -52,6 +52,7 @@ impl AssistantState {
         let Some(q) = c.open_questions.front() else {
             return;
         };
+        c.asked = Some(q.id.clone());
         out.extend([
             Effect::Tone(ToneId::Question),
             Effect::AskQuestion(q.id.clone()),

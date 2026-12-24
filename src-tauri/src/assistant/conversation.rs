@@ -231,6 +231,8 @@ pub struct Conversation {
     pub running_turn: bool,
     /// Questions of this conversation in the order they were asked.
     pub open_questions: VecDeque<OpenQuestion>,
+    /// The question haex spoke last. One that came while haex was muted or paused is not it yet.
+    asked: Option<String>,
     /// The first open question got an unclear answer since haex asked it.
     unclear_once: bool,
     pub spoke_delegate_notice: bool,
@@ -251,6 +253,7 @@ impl Conversation {
             phase,
             running_turn: false,
             open_questions: VecDeque::new(),
+            asked: None,
             unclear_once: false,
             spoke_delegate_notice: false,
             spoke_tts_fallback_notice: false,
