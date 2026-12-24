@@ -5,7 +5,7 @@ use crate::identity::haex_migration_source;
 use haex_crdt::rusqlite::params;
 
 #[tokio::test]
-async fn migration_0082_makes_the_chat_idempotency_index_non_partial() {
+async fn migration_0083_makes_the_chat_idempotency_index_non_partial() {
     tokio::task::spawn_blocking(|| {
         let dir = tempfile::tempdir().expect("tempdir");
         let db = open(
@@ -33,7 +33,7 @@ async fn migration_0082_makes_the_chat_idempotency_index_non_partial() {
 }
 
 #[tokio::test]
-async fn migration_0083_replaces_inline_natural_keys_with_merge_indexes() {
+async fn migration_0084_replaces_inline_natural_keys_with_merge_indexes() {
     tokio::task::spawn_blocking(|| {
         let dir = tempfile::tempdir().expect("tempdir");
         let db = open(

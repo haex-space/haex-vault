@@ -3,7 +3,7 @@
 //! haex-crdt 0.6 refuses to open a store whose synced tables still have the old natural keys, so
 //! a vault from before 0077 cannot be built by opening a truncated migration set. The test builds
 //! a current vault, takes the seven tables back to their columns before 0077 through the raw
-//! connection, forgets that 0077 and its 0083 follow-up ran, and opens the vault again.
+//! connection, forgets that 0077 and its 0084 follow-up ran, and opens the vault again.
 
 // The test rebuilds tables and edits the migration journal, which the CRDT write path does not
 // expose.
@@ -50,7 +50,7 @@ fn forget_single_column_key_migrations(db: &Database) {
         conn.execute(
             "DELETE FROM haex_app_migrations_no_sync \
              WHERE migration_name IN (?1, ?2)",
-            params!["0077_single_column_keys", "0083_natural_key_merge_indexes"],
+            params!["0077_single_column_keys", "0084_natural_key_merge_indexes"],
         )?;
         Ok(())
     })

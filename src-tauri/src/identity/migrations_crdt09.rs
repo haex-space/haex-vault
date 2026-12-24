@@ -6,7 +6,7 @@ use haex_crdt::MigrationName;
 
 /// haex-crdt 0.9 can resolve unique indexes only when they cover every row. SQLite treats NULL
 /// values as distinct, so dropping the predicate preserves the idempotency key's existing rule.
-pub const CHAT_IDEMPOTENCY_0082: &str = "DROP INDEX idx_chat_messages_idempotency_key;\n\
+pub const CHAT_IDEMPOTENCY_0083: &str = "DROP INDEX idx_chat_messages_idempotency_key;\n\
     --> statement-breakpoint\n\
     CREATE UNIQUE INDEX idx_chat_messages_idempotency_key ON chat_messages (idempotency_key);";
 
@@ -14,7 +14,7 @@ pub const CHAT_IDEMPOTENCY_0082: &str = "DROP INDEX idx_chat_messages_idempotenc
 /// constraints, because it cannot resolve the generated SQLite autoindexes. Rebuild all seven
 /// tables converted by 0077; each row id remains derived from the same natural key and retains its
 /// HLCs.
-pub const NATURAL_KEY_MERGE_INDEXES_0083: &str = r#"CREATE TABLE preferences_new (
+pub const NATURAL_KEY_MERGE_INDEXES_0084: &str = r#"CREATE TABLE preferences_new (
   id TEXT PRIMARY KEY NOT NULL,
   vault_device_uuid TEXT NOT NULL REFERENCES known_devices(vault_device_uuid) ON DELETE CASCADE,
   key TEXT NOT NULL,
@@ -161,7 +161,7 @@ CREATE UNIQUE INDEX extension_kv_merge ON extension_kv (vault_device_uuid, exten
 /// haex-crdt 0.9 cannot resolve that index, so rebuild it under an explicit merge-index name.
 /// Migrations run with foreign keys disabled; references to `known_devices` keep their target name
 /// and are checked when the migration transaction commits.
-pub const KNOWN_DEVICES_MERGE_INDEX_0084: &str = r#"CREATE TABLE known_devices_new (
+pub const KNOWN_DEVICES_MERGE_INDEX_0085: &str = r#"CREATE TABLE known_devices_new (
   installation_uuid TEXT PRIMARY KEY NOT NULL,
   vault_device_uuid TEXT NOT NULL,
   alias TEXT,
@@ -181,15 +181,15 @@ CREATE UNIQUE INDEX known_devices_merge ON known_devices (vault_device_uuid);"#;
 /// Registers all haex-crdt 0.9 compatibility migrations.
 pub(super) fn register(migrations: &mut BTreeMap<MigrationName, String>) {
     migrations.insert(
-        MigrationName::from("0082_chat_idempotency_index"),
-        CHAT_IDEMPOTENCY_0082.to_owned(),
+        MigrationName::from("0083_chat_idempotency_index"),
+        CHAT_IDEMPOTENCY_0083.to_owned(),
     );
     migrations.insert(
-        MigrationName::from("0083_natural_key_merge_indexes"),
-        NATURAL_KEY_MERGE_INDEXES_0083.to_owned(),
+        MigrationName::from("0084_natural_key_merge_indexes"),
+        NATURAL_KEY_MERGE_INDEXES_0084.to_owned(),
     );
     migrations.insert(
-        MigrationName::from("0084_known_devices_merge_index"),
-        KNOWN_DEVICES_MERGE_INDEX_0084.to_owned(),
+        MigrationName::from("0085_known_devices_merge_index"),
+        KNOWN_DEVICES_MERGE_INDEX_0085.to_owned(),
     );
 }
