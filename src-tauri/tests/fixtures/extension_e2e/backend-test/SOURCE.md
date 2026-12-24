@@ -16,7 +16,8 @@ standard library imports `wasi:` interfaces that install refuses). `backend-src/
 `src-tauri/src/extensions/backend/world.wit` and `backend-src/src/host.rs` a copy of the `host.call` wrapper
 `examples/backend-echo/src/host.rs` of `haex-space/vault-sdk` at `666d1cac5820891c4ddcea6df5cf62bc9dc62cc1`.
 
-To rebuild, run `backend-src/build.sh` in the dev shell of a vault-sdk checkout (it has the target and `lld`), with
-`wasm-tools` added: `nix develop <vault-sdk> --command nix shell nixpkgs#wasm-tools --command backend-src/build.sh`.
-Then
-`HAEX_WRITE_E2E_FIXTURES=1 cargo test --test extension_e2e_fixtures` to rewrite `../backend-test.xt`.
+To rebuild, run `backend-src/build.sh` from this folder (`backend-test/`) in the dev shell of a vault-sdk
+checkout (it has the target and `lld`), with `wasm-tools` added:
+`nix develop <vault-sdk> --command nix shell nixpkgs#wasm-tools --command backend-src/build.sh`.
+Then `HAEX_WRITE_E2E_FIXTURES=1 cargo test --manifest-path <repo>/src-tauri/Cargo.toml --test extension_e2e_fixtures`
+rewrites `../backend-test.xt`.
