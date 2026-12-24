@@ -27,7 +27,11 @@ pub fn stop(text: &str) -> Option<InterruptCommand> {
 /// Whether an utterance holds nothing to answer: no words, or only hesitation sounds (row
 /// `hear.filler`). It gets a request to repeat and no model call (FR-019).
 pub fn is_empty(language: &str, text: &str) -> bool {
-    let mut said = lexicon::words(text);
+    only_filler(language, lexicon::words(text))
+}
+
+/// Whether `said` holds nothing but hesitation sounds.
+pub(super) fn only_filler(language: &str, mut said: Vec<String>) -> bool {
     remove_all(&mut said, lexicon().phrases("hear.filler", language));
     said.is_empty()
 }

@@ -11,6 +11,7 @@ use crate::chat::tools::ChoiceOption;
 
 use super::approval::{self, Reply};
 use super::lexicon::{self, lexicon};
+use super::phrases;
 
 /// How many options haex reads out; more are narrowed down first.
 const MAX_SPOKEN: usize = 3;
@@ -303,7 +304,7 @@ fn names(language: &str, text: &str) -> bool {
     !text.contains('?')
         && !lexicon::hears("hear.not", language, text)
         && approval::classify(language, text) != Reply::Yes
-        && !content(&parts(language, &words(text), 0)).is_empty()
+        && !phrases::only_filler(language, content(&parts(language, &words(text), 0)))
 }
 
 /// The rows of the word list that name a position; `None` is the last one.

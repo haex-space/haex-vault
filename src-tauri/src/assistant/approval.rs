@@ -45,14 +45,19 @@ pub fn classify(language: &str, text: &str) -> Reply {
     }
 }
 
-/// Whether `said` is nothing but `phrases`, one after the other.
+/// Whether `said` is nothing but `phrases`, one after the other. Phrases may overlap ("i'll take"
+/// and "i'll"), so every position is looked at once instead of trying every combination.
 pub(super) fn consists_of(said: &[String], phrases: &[Vec<String>]) -> bool {
-    said.is_empty()
-        || phrases.iter().any(|phrase| {
-            !phrase.is_empty()
-                && said.starts_with(phrase)
-                && consists_of(&said[phrase.len()..], phrases)
-        })
+    let mut reached = vec![false; said.len() + 1];
+    reached[0] = true;
+    for at in 0..said.len() {
+        if reached[at] {
+            for phrase in phrases.iter().filter(|p| said[at..].starts_with(p)) {
+                reached[at + phrase.len()] = true;
+            }
+        }
+    }
+    reached[said.len()]
 }
 
 /// What the registry knows about a tool: the titles of an action and the schema that marks its

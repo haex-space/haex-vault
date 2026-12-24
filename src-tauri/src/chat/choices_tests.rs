@@ -30,10 +30,10 @@ async fn an_answer_reaches_the_waiting_round_once() {
         .resolve(id, ChoiceAnswer::Cancel)
         .expect("the first answer"));
     assert_eq!(receiver.await.expect("the answer"), ChoiceAnswer::Cancel);
-    assert!(matches!(
-        choices.resolve(id, ChoiceAnswer::Cancel),
-        Err(HaexError::InvalidInput { .. })
-    ));
+    // A window and the voice assistant answered at once: the slower one is no error.
+    assert!(!choices
+        .resolve(id, ChoiceAnswer::Cancel)
+        .expect("a second answer is no error"));
 }
 
 #[test]

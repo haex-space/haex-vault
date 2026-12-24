@@ -50,8 +50,8 @@ Rust maskiert `needs_choice` nicht.
 { "args": { "requestId": "uuid", "answer": { "kind": "cancel" } } }
 ```
 
-Unbekannte ID → Fehler `InvalidInput`; ID einer abgebrochenen Rückfrage → `Ok(())` (wie
-`respond_tool_permission`). Braucht eine offene Vault (nicht in `APP_SCOPED_COMMANDS`).
+Unbekannte ID → Fehler `InvalidInput`; ID einer abgebrochenen oder schon beantworteten Rückfrage
+→ `Ok(())` ohne Wirkung (Fenster und Sprachassistent können gleichzeitig antworten). Braucht eine offene Vault (nicht in `APP_SCOPED_COMMANDS`).
 
 ## Werkzeug `ask_user`
 

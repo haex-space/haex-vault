@@ -270,10 +270,20 @@ fn an_approved_action_runs_only_with_an_option_that_was_named() {
         "Kalender?",
         "Ja, genau",
         "Die bitte",
+        "Ähm, bitte",
+        "Ähm, ja",
     ] {
         assert_eq!(nothing.hear("de", text), Heard::Unclear, "{text}");
     }
+    assert_eq!(nothing.hear("de", "Ähm, Kalender"), words("Ähm, Kalender"));
     assert_eq!(nothing.hear("de", "Nein, danke"), DECLINED);
+}
+
+/// "i'll take" and "i'll" overlap: trying every combination would take longer than the test run.
+#[test]
+fn a_long_answer_of_overlapping_words_is_understood_at_once() {
+    let text = format!("no {}x", "i'll take ".repeat(60));
+    assert_eq!(asked(&TWO).hear("en", &text), words(&text));
 }
 
 #[test]
