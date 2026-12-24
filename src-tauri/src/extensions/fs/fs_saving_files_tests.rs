@@ -8,7 +8,7 @@ fn saving_files_puts_each_one_in_the_chosen_folder_without_packing_them() {
     let s = setup();
     let folder = s.outside.join("downloads");
     std::fs::create_dir_all(&folder).unwrap();
-    *lock(&s.dialogs.choice) = Some(folder.clone());
+    *lock_or_recover(&s.dialogs.choice) = Some(folder.clone());
     let ctx = s.frame("good-notes-like.xt");
 
     let saved = save_files(
@@ -34,7 +34,7 @@ fn saving_files_never_overwrites_and_numbers_equal_names_whatever_their_case() {
     let folder = s.outside.join("downloads");
     std::fs::create_dir_all(&folder).unwrap();
     std::fs::write(folder.join("a.txt"), "alt").unwrap();
-    *lock(&s.dialogs.choice) = Some(folder.clone());
+    *lock_or_recover(&s.dialogs.choice) = Some(folder.clone());
     let ctx = s.frame("good-notes-like.xt");
 
     let saved = save_files(
@@ -66,7 +66,7 @@ fn saving_files_writes_nothing_when_one_entry_is_invalid_or_the_user_cancels() {
     let s = setup();
     let folder = s.outside.join("downloads");
     std::fs::create_dir_all(&folder).unwrap();
-    *lock(&s.dialogs.choice) = Some(folder.clone());
+    *lock_or_recover(&s.dialogs.choice) = Some(folder.clone());
     let ctx = s.frame("good-notes-like.xt");
     let validation = ExtensionErrorCode::Validation.as_u16();
 
@@ -83,7 +83,7 @@ fn saving_files_writes_nothing_when_one_entry_is_invalid_or_the_user_cancels() {
     assert_eq!(code(save_files(&ctx, json!([]))), validation);
     assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 0);
 
-    *lock(&s.dialogs.choice) = None;
+    *lock_or_recover(&s.dialogs.choice) = None;
     assert_eq!(
         save_files(&ctx, json!([{ "fileName": "a.txt", "data": b64(b"x") }])).unwrap(),
         Value::Null
@@ -94,7 +94,7 @@ fn saving_files_writes_nothing_when_one_entry_is_invalid_or_the_user_cancels() {
 #[test]
 fn saving_files_refuses_the_protected_places_of_haex_vault() {
     let s = setup();
-    *lock(&s.dialogs.choice) = Some(s.protected.clone());
+    *lock_or_recover(&s.dialogs.choice) = Some(s.protected.clone());
     let ctx = s.frame("good-notes-like.xt");
     assert_eq!(
         code(save_files(
@@ -110,7 +110,7 @@ fn saving_files_refuses_the_protected_places_of_haex_vault() {
 #[test]
 fn saving_files_may_fill_a_folder_that_holds_a_protected_place() {
     let s = setup();
-    *lock(&s.dialogs.choice) = Some(s.root.clone());
+    *lock_or_recover(&s.dialogs.choice) = Some(s.root.clone());
     let ctx = s.frame("good-notes-like.xt");
     save_files(&ctx, json!([{ "fileName": "a.txt", "data": b64(b"x") }])).unwrap();
     assert_eq!(std::fs::read(s.root.join("a.txt")).unwrap(), b"x");
@@ -122,7 +122,7 @@ fn saving_files_takes_one_to_two_hundred_entries() {
     let s = setup();
     let folder = s.outside.join("downloads");
     std::fs::create_dir_all(&folder).unwrap();
-    *lock(&s.dialogs.choice) = Some(folder.clone());
+    *lock_or_recover(&s.dialogs.choice) = Some(folder.clone());
     let ctx = s.frame("good-notes-like.xt");
     let entries = |count: usize| {
         Value::Array(
@@ -147,7 +147,7 @@ fn saving_files_holds_each_file_to_the_limit_of_the_extension() {
     let s = setup();
     let folder = s.outside.join("downloads");
     std::fs::create_dir_all(&folder).unwrap();
-    *lock(&s.dialogs.choice) = Some(folder.clone());
+    *lock_or_recover(&s.dialogs.choice) = Some(folder.clone());
     let ctx = s.frame("good-notes-like.xt");
     let id = ctx.session.extension_id.to_string();
     ctx.db
@@ -176,7 +176,7 @@ fn saving_files_cleans_the_names_it_writes() {
     let s = setup();
     let folder = s.outside.join("downloads");
     std::fs::create_dir_all(&folder).unwrap();
-    *lock(&s.dialogs.choice) = Some(folder.clone());
+    *lock_or_recover(&s.dialogs.choice) = Some(folder.clone());
     let ctx = s.frame("good-notes-like.xt");
 
     let saved = save_files(

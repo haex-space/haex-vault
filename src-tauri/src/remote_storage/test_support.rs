@@ -8,7 +8,8 @@ use std::sync::Mutex;
 use async_trait::async_trait;
 use tokio::time::Instant;
 
-use super::{Access, DirListing, ObjectHead, ObjectInfo, ObjectStore, StorageError};
+use super::test_support_env::{etag, slot, VersionHook};
+use super::{Access, DirListing, ObjectHead, ObjectInfo, ObjectStore, StorageError, VersionedRead};
 
 pub use super::test_support_env::{access, credentials, grant_storage, resolver, vault};
 
@@ -49,6 +50,8 @@ pub struct FakeStore {
     no_copy: AtomicBool,
     /// Folders below the connection's root on a WebDAV or SFTP server (spec 050), without `/`.
     folders: Mutex<BTreeSet<String>>,
+    /// Answers `read_version`; without one it is `Unsupported`, as on every provider.
+    pub versions: Mutex<Option<VersionHook>>,
 }
 
 impl FakeStore {
@@ -170,17 +173,6 @@ impl FakeStore {
             None => Ok(()),
         }
     }
-}
-
-/// An ETag that changes with the content, as a provider's does.
-fn etag(body: &[u8]) -> String {
-    use sha2::Digest;
-    let digest = sha2::Sha256::digest(body);
-    format!("\"{}\"", data_encoding::HEXLOWER.encode(&digest[..8]))
-}
-
-fn slot(access: &Access, key: &str) -> (String, String) {
-    (access.location.bucket.clone(), key.to_owned())
 }
 
 #[async_trait]
@@ -327,6 +319,21 @@ impl ObjectStore for FakeStore {
             .saturating_add(usize::try_from(len).unwrap_or(usize::MAX))
             .min(body.len());
         Ok(Box::new(std::io::Cursor::new(body[from..to].to_vec())))
+    }
+
+    async fn read_version(
+        &self,
+        _access: &Access,
+        key: &str,
+        start: u64,
+        _len: u64,
+        expected: Option<&str>,
+        _deadline: Instant,
+    ) -> Result<VersionedRead, StorageError> {
+        match self.versions.lock().expect("lock").as_mut() {
+            Some(answer) => answer(key, start, expected),
+            None => Err(StorageError::Unsupported),
+        }
     }
 
     async fn list_dir(

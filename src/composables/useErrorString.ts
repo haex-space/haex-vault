@@ -60,6 +60,8 @@ export function useErrorString() {
         return t('errors.vaultAlreadyOpenElsewhere')
       if (kind === 'VaultAlreadyActive') return t('errors.vaultAlreadyActive')
       if (kind === 'VaultClosed') return t('errors.vaultClosed')
+      // ADR 0033: a poisoned lock of vault state; the restart toast shows the same text.
+      if (kind === 'LockPoisoned') return t('errors.lockPoisoned')
       if (kind === 'PublishedTestVault') return t('errors.publishedTestVault')
       if (kind === 'TransactionTooLarge') return t('errors.transactionTooLarge')
       // Spec 043 (contract picked-file.md): a chosen file that gives nothing back, a full device.

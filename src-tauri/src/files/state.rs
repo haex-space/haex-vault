@@ -6,10 +6,11 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use crate::files::encrypted::EncryptedFolders;
 use crate::files::thumbnails::MemoryThumbnails;
+use crate::locks::lock_or_recover;
 use crate::vault_gate::VaultGate;
 
 use crate::files::local::{known_places, OwnPlaces, Place};
@@ -137,7 +138,7 @@ impl FilesState {
     }
 
     fn watches(&self) -> MutexGuard<'_, HashMap<u64, Watching>> {
-        self.watches.lock().unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.watches)
     }
 
     fn keep(&self, watching: Watching) -> u64 {

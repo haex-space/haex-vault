@@ -14,6 +14,7 @@
 
 use haex_crdt::Database;
 
+use crate::locks::LockPoisoned;
 use crate::storage::query::{self, Query};
 use crate::sync::column_signer::DeviceSigner;
 use crate::sync::{device_list, keys};
@@ -36,7 +37,7 @@ pub enum Outcome {
 
 /// Runs the repair on an open vault, once the signers are loaded.
 pub fn run(db: &Database) -> haex_crdt::Result<Outcome> {
-    let Some(signer) = DeviceSigner::of(db) else {
+    let Some(signer) = DeviceSigner::of(db).map_err(sync_error)? else {
         return Ok(Outcome::NoProvider);
     };
     query::read(db, |r| signer.reload(r))?;
@@ -44,12 +45,17 @@ pub fn run(db: &Database) -> haex_crdt::Result<Outcome> {
     if !query::read(db, |r| has_effective_list(r))? {
         return Ok(Outcome::NoDeviceList);
     }
-    if !signer.own_is_trusted() {
+    if !signer.own_is_trusted().map_err(sync_error)? {
         return Ok(Outcome::RemovedLocalSigner);
     }
     signer
         .with_legacy_repair_filter(|| db.resign_rejected_once(KEY))
+        .map_err(sync_error)?
         .map(Outcome::Resigned)
+}
+
+fn sync_error(error: LockPoisoned) -> haex_crdt::Error {
+    haex_crdt::Error::consumer(error.to_string())
 }
 
 fn has_effective_list(q: &mut impl Query) -> haex_crdt::Result<bool> {

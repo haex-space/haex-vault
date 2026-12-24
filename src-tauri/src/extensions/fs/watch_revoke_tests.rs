@@ -19,7 +19,7 @@ fn a_denied_permission_ends_the_watch_it_allowed_and_leaves_a_chosen_folder_watc
     std::fs::create_dir(&watched).unwrap();
     let granted = json!({ "ruleId": "granted", "path": watched.to_string_lossy() });
     call(&ctx, "extension_filesystem_watch", &granted).unwrap();
-    *lock(&s.dialogs.choice) = Some(s.outside.clone());
+    *lock_or_recover(&s.dialogs.choice) = Some(s.outside.clone());
     call(&ctx, "extension_filesystem_select_folder", &json!({})).unwrap();
     let chosen = json!({ "ruleId": "chosen", "path": s.outside.to_string_lossy() });
     call(&ctx, "extension_filesystem_watch", &chosen).unwrap();
@@ -104,7 +104,7 @@ fn releasing_a_drive_ends_every_watch_below_it_also_a_chosen_one() {
     std::fs::create_dir(&watched).unwrap();
     let granted = json!({ "ruleId": "granted", "path": watched.to_string_lossy() });
     call(&ctx, "extension_filesystem_watch", &granted).unwrap();
-    *lock(&s.dialogs.choice) = Some(s.outside.clone());
+    *lock_or_recover(&s.dialogs.choice) = Some(s.outside.clone());
     call(&ctx, "extension_filesystem_select_folder", &json!({})).unwrap();
     let chosen = json!({ "ruleId": "chosen", "path": s.outside.to_string_lossy() });
     call(&ctx, "extension_filesystem_watch", &chosen).unwrap();

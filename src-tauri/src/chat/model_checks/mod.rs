@@ -22,6 +22,7 @@ use std::sync::Mutex;
 
 use tokio_util::sync::CancellationToken;
 
+use crate::locks::lock_or_recover;
 use store::Check;
 
 /// The version of the checks themselves: the fixed texts, the example tool, the caps and the rules that
@@ -43,11 +44,7 @@ impl ModelCheckState {
     /// Starts a run: ends the one still registered and hands out the token "Skip" will cancel.
     pub fn begin(&self) -> CancellationToken {
         let token = CancellationToken::new();
-        let previous = self
-            .running
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .replace(token.clone());
+        let previous = lock_or_recover(&self.running).replace(token.clone());
         if let Some(previous) = previous {
             previous.cancel();
         }
@@ -56,11 +53,7 @@ impl ModelCheckState {
 
     /// Ends the running checks, if any; they keep the results that finished. Idempotent.
     pub fn skip(&self) {
-        let token = self
-            .running
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .take();
+        let token = lock_or_recover(&self.running).take();
         if let Some(token) = token {
             token.cancel();
         }
@@ -68,10 +61,7 @@ impl ModelCheckState {
 
     /// The run is over: nothing is left to skip.
     pub fn end(&self) {
-        self.running
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .take();
+        lock_or_recover(&self.running).take();
     }
 }
 

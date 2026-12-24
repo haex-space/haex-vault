@@ -216,7 +216,7 @@ fn a_dialog_choice_allows_the_stream_for_its_own_frame_only() {
     let s = &r.s;
     let chosen = s.frame("good-notes-like.xt");
     let other = sibling(&chosen);
-    *super::super::lock(&s.dialogs.choice) = Some(s.outside.clone());
+    *crate::locks::lock_or_recover(&s.dialogs.choice) = Some(s.outside.clone());
     call(&chosen, "extension_filesystem_select_folder", &json!({})).unwrap();
     let secret = s.outside.join("secret.txt");
     assert!(open(&chosen, &secret).is_ok());
@@ -335,7 +335,7 @@ fn a_revoked_permission_ends_the_stream_it_allowed_and_not_one_a_choice_allowed(
     let s = &r.s;
     let ctx = s.frame("good-notes-like.xt");
     s.grant(&ctx, "read", &s.root);
-    *super::super::lock(&s.dialogs.choice) = Some(s.outside.clone());
+    *crate::locks::lock_or_recover(&s.dialogs.choice) = Some(s.outside.clone());
     call(&ctx, "extension_filesystem_select_folder", &json!({})).unwrap();
     let allowed = url_of(&open(&ctx, &film(s)).unwrap());
     let chosen = url_of(&open(&ctx, &s.outside.join("secret.txt")).unwrap());

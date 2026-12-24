@@ -33,7 +33,7 @@ fn a_watch_belongs_to_its_extension_and_reports_only_to_its_frames() {
     std::fs::write(watched.join("changed.txt"), "x").unwrap();
     let deadline = Instant::now() + Duration::from_secs(10);
     let heard = loop {
-        let events = lock(&s.recorded.0).clone();
+        let events = lock_or_recover(&s.recorded.0).clone();
         if let Some(event) = events
             .iter()
             .find(|e| e["data"]["path"] == "changed.txt")
@@ -47,7 +47,7 @@ fn a_watch_belongs_to_its_extension_and_reports_only_to_its_frames() {
     assert_eq!(heard["frame"], notes.session.frame);
     assert_eq!(heard["type"], "filesync:file-changed");
     assert_eq!(heard["data"]["ruleId"], "r1");
-    assert!(lock(&s.recorded.0)
+    assert!(lock_or_recover(&s.recorded.0)
         .iter()
         .all(|e| e["frame"] != minimal.session.frame));
 
@@ -67,7 +67,7 @@ fn a_watch_a_dialog_choice_allowed_ends_with_its_frame() {
         .host
         .frames
         .open(ctx.session.extension_id, Uuid::new_v4(), "tab-2");
-    *lock(&s.dialogs.choice) = Some(s.outside.clone());
+    *lock_or_recover(&s.dialogs.choice) = Some(s.outside.clone());
     call(&ctx, "extension_filesystem_select_folder", &json!({})).unwrap();
     let watch = json!({ "ruleId": "chosen", "path": s.outside.to_string_lossy() });
     call(&ctx, "extension_filesystem_watch", &watch).unwrap();

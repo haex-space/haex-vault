@@ -15,6 +15,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use haex_crdt::Database;
 
 use crate::error::{HaexError, Result};
+use crate::locks::lock_or_fail;
 use crate::passwords::clipboard::ClipboardClearer;
 use crate::passwords::import::registry::ImportRegistry;
 use crate::passwords::pass::previews::PassImportPreviews;
@@ -165,19 +166,16 @@ impl AppState {
         self.sync_servers_update.lock().await
     }
 
-    fn slot(&self, context: &str) -> Result<MutexGuard<'_, Option<ActiveInstanceHandle>>> {
-        self.active_instance
-            .lock()
-            .map_err(|e| HaexError::CrdtInit {
-                reason: format!("active_instance mutex poisoned{context}: {e}"),
-            })
+    /// The open vault's handle; a poisoned lock fails the call (ADR 0033).
+    fn slot(&self) -> Result<MutexGuard<'_, Option<ActiveInstanceHandle>>> {
+        lock_or_fail(&self.active_instance).map_err(Into::into)
     }
 
     /// The active vault's database as a tracked handle, [`HaexError::VaultClosed`] once a close
     /// has started, or [`HaexError::NoActiveInstance`] if no instance is open.
     pub fn database(&self) -> Result<VaultDb> {
         self.gate.with_admission(|admission| {
-            let guard = self.slot("")?;
+            let guard = self.slot()?;
             let handle = guard.as_ref().ok_or(HaexError::NoActiveInstance)?;
             Ok(admission.vault_db(Arc::clone(&handle.database)))
         })
@@ -192,7 +190,7 @@ impl AppState {
 
     /// The name of the active instance, if any.
     pub fn active_name(&self) -> Result<Option<String>> {
-        Ok(self.slot("")?.as_ref().map(|active| active.name.clone()))
+        Ok(self.slot()?.as_ref().map(|active| active.name.clone()))
     }
 
     /// Publishes `handle`, running `commit` under the same lock right before the publish (an
@@ -205,7 +203,7 @@ impl AppState {
         handle: ActiveInstanceHandle,
         commit: impl FnOnce() -> Result<()>,
     ) -> Result<()> {
-        let mut guard = self.slot(" during publish")?;
+        let mut guard = self.slot()?;
         commit()?;
         self.clear_published_test_vault_classification();
         self.gate.begin_session()?;
@@ -215,7 +213,7 @@ impl AppState {
 
     /// Removes and returns the active handle so the close can drop it once no clone is left.
     pub fn take(&self) -> Result<Option<ActiveInstanceHandle>> {
-        let taken = self.slot("")?.take();
+        let taken = self.slot()?.take();
         self.clear_published_test_vault_classification();
         Ok(taken)
     }

@@ -18,7 +18,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU8, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, PoisonError, Weak};
+use std::sync::{Arc, Mutex, Weak};
 
 use tokio::sync::{Notify, OnceCell};
 use tokio_util::sync::CancellationToken;
@@ -33,6 +33,7 @@ use super::tab::Tab;
 use crate::agent_profiles::Subject;
 use crate::caller::Caller;
 use crate::chat::tools::permission::PermissionMode;
+use crate::locks::lock_or_recover;
 
 #[path = "session_checks.rs"]
 mod checks;
@@ -130,17 +131,13 @@ impl Tabs {
 
 impl Session {
     pub fn remember_tab_subject(&self, tab: &str, subject: Option<Subject>) {
-        self.tab_subjects
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.tab_subjects)
             .entry(tab.to_owned())
             .or_insert(subject);
     }
 
     pub fn tab_subject(&self, tab: &str) -> Option<Subject> {
-        self.tab_subjects
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.tab_subjects)
             .get(tab)
             .cloned()
             .flatten()
@@ -195,7 +192,7 @@ impl Session {
     /// Remembers `values` haex-vault filled into a page of this session: from now on they are removed
     /// from every reply, and screenshots stay refused for the rest of the session (research R7).
     pub fn note_filled<'a>(&self, values: impl IntoIterator<Item = &'a str>) {
-        let mut filled = self.filled.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut filled = lock_or_recover(&self.filled);
         for value in values {
             filled.add(value);
         }
@@ -203,10 +200,7 @@ impl Session {
 
     /// What this session filled so far.
     pub fn filled(&self) -> Filled {
-        self.filled
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+        lock_or_recover(&self.filled).clone()
     }
 
     /// The agent's name as it claims it; empty for the built-in agent.
@@ -225,19 +219,16 @@ impl Session {
 
     /// Notes the approval mode of the current call; the website check uses the latest.
     pub fn set_mode(&self, mode: PermissionMode) {
-        *self.mode.lock().unwrap_or_else(PoisonError::into_inner) = mode;
+        *lock_or_recover(&self.mode) = mode;
     }
 
     /// The websites this session was allowed to visit once.
     pub fn once_allowed_sites(&self) -> BTreeSet<Site> {
-        self.once
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+        lock_or_recover(&self.once).clone()
     }
 
     pub(super) fn mode(&self) -> PermissionMode {
-        *self.mode.lock().unwrap_or_else(PoisonError::into_inner)
+        *lock_or_recover(&self.mode)
     }
 
     /// Ends the session: its questions and running call end, and its tabs go back to the user,

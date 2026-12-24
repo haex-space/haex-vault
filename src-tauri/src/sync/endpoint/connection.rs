@@ -4,6 +4,7 @@ use super::devices::{
     clear_problem, mark_seen, note_failure, notify_devices_changed, record_peer_schema,
 };
 use super::{Inner, NodeError, Side, DUPLICATE, REFUSAL_GRACE};
+use crate::locks::lock_or_recover;
 use crate::sync::connections::{self};
 use crate::sync::handshake::{self, local_schema, Local, Peer};
 use crate::sync::session::{self, SessionContext};
@@ -18,11 +19,7 @@ pub(super) async fn connect_sync(
     inner: &Inner,
     addr: EndpointAddr,
 ) -> Result<Connection, NodeError> {
-    let relays = inner
-        .dial_relays
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .clone();
+    let relays = lock_or_recover(&inner.dial_relays).clone();
     connect_alpn(inner, with_relays(addr, &relays), SYNC_ALPN).await
 }
 
@@ -73,7 +70,7 @@ pub(super) async fn run_connection(inner: Arc<Inner>, connection: Connection, si
     // refuses it (spec 059 FR-005, FR-006): written once the handshake is over, so a device a
     // pushed list just added is already on the list.
     let seen_schema = std::sync::Mutex::new(None);
-    let on_schema = |schema| *seen_schema.lock().unwrap_or_else(|e| e.into_inner()) = Some(schema);
+    let on_schema = |schema| *lock_or_recover(&seen_schema) = Some(schema);
     let handshake = match side {
         Side::Accept => {
             handshake::accept_with(
@@ -100,7 +97,7 @@ pub(super) async fn run_connection(inner: Arc<Inner>, connection: Connection, si
             .await
         }
     };
-    let seen = seen_schema.lock().unwrap_or_else(|e| e.into_inner()).take();
+    let seen = lock_or_recover(&seen_schema).take();
     if let Some(schema) = seen {
         record_peer_schema(&inner, remote, schema).await;
     }
@@ -160,7 +157,7 @@ pub(super) async fn run_connection(inner: Arc<Inner>, connection: Connection, si
     );
 
     let was_live = {
-        let mut peers = inner.peers.lock().unwrap_or_else(|e| e.into_inner());
+        let mut peers = lock_or_recover(&inner.peers);
         let live = peers
             .get(&peer.device_pubkey)
             .is_some_and(|live| live.stable_id() == connection.stable_id());
@@ -178,11 +175,7 @@ pub(super) async fn run_connection(inner: Arc<Inner>, connection: Connection, si
         // at once would only be refused again, and the stream of dials keeps that stale
         // connection from timing out. The peer dials itself once it notices.
         if !closed_as_duplicate(&connection) {
-            let hook = inner
-                .session_ended
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .clone();
+            let hook = lock_or_recover(&inner.session_ended).clone();
             if let Some(hook) = hook {
                 hook();
             }
@@ -228,7 +221,7 @@ pub(super) fn register(
     let own = inner.keys.endpoint_id;
     let dialer = if side == Side::Dial { own } else { remote };
     let preferred = dialer == own.min(remote);
-    let mut peers = inner.peers.lock().unwrap_or_else(|e| e.into_inner());
+    let mut peers = lock_or_recover(&inner.peers);
     match peers.get(&peer.device_pubkey) {
         Some(existing) if existing.close_reason().is_none() && !preferred => false,
         Some(existing) => {

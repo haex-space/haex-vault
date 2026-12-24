@@ -78,8 +78,8 @@ failed for a folder with more entries than a listing takes.
 ordinary local folder. It counts the bytes it handed out. When the stream breaks, it waits, asks for a strong source
 version mark again, compares it with the one from the start, and requests the remaining range using a version-bound
 read that the serving device checks before opening the same source handle. If the source cannot provide a reliable
-mark or version-bound read, the partial data is removed and the transfer asks to restart from zero. The new read
-operation is capability-gated; an older serving app gets the existing non-resuming read path after a restart. Remote
+mark or version-bound read, the partial data is dropped, the transfer starts again from zero and says so (FR-013).
+The new read operation is capability-gated; an older serving app gets the existing non-resuming read path after a restart. Remote
 storage and encrypted-folder targets keep their existing transfer behavior; the new waiting state is not used while a
 provider upload session is idle.
 
@@ -89,12 +89,18 @@ range; otherwise a file changed between those requests could produce a copy with
 
 **When it waits, when it stops**:
 
-| Answer                                                             | What happens                                    |
-| ------------------------------------------------------------------ | ----------------------------------------------- |
-| `Network`, `TimedOut`                                              | Waits and tries again                           |
-| `MissingRight`                                                     | Tries once more after the next wait, then fails |
-| `NotFound`                                                         | Fails                                           |
-| Head differs, no strong mark, or version-bound read is unsupported | Drops the partial data and asks to restart      |
+| Answer                                               | What happens                                    |
+| ---------------------------------------------------- | ----------------------------------------------- |
+| `Network`, `TimedOut`                                | Waits and tries again                           |
+| `MissingRight`                                       | Tries once more after the next wait, then fails |
+| `Protocol` (the device cannot read its source)       | Waits; fails after 20 tries without a byte      |
+| `NotFound`                                           | Fails                                           |
+| `Conflict` (the source changed)                      | Drops the partial data and fails                |
+| No strong mark, or version-bound read is unsupported | Drops the partial data and starts from zero     |
+
+A device that answers but cannot read its source (its cloud storage is away, or refuses the credentials) is not a
+device out of reach. That may pass, but it need not, so the wait has an end. An older serving app does not have the
+bound read; there the two still look alike.
 
 The second try for `MissingRight` is there because a connection that breaks during the handshake looks like a refusal.
 
@@ -114,11 +120,22 @@ longer `RETRIES` (cover the start of a call only, not a stream that breaks).
 the requested range to that mark. A local file uses its size, nanosecond modification time and inode and is read from
 the handle that was checked. A remote storage's ETag is accepted only if that provider documents it as a strong content
 version and can apply it as a conditional read. SFTP's size and second-resolution modification time are not enough.
-When a provider cannot give that guarantee, the app discards the partial data and tells the user to restart from zero.
+When a provider cannot give that guarantee, the app discards the partial data, starts again from zero and says so.
+
+A file system may round times (FAT to two seconds), so a write shortly after the last one can keep the same time. The
+mark of a local file therefore counts only once its last change is at least three seconds old; a younger file is served
+without a mark, and so is one dated before 1970. A bound read of a local file looks at the mark again before it gives
+its last bytes, so a file changed in place while it is read fails instead of ending as a mix. The first read already
+returns the mark (`ReadVersion` without `expected`), so a folder of many small
+files costs no extra round trip.
 
 **Why**: an authenticated and encrypted connection does not prevent the source file from changing between range reads.
 The expected mark is checked by the serving side as it opens the range; comparing only two separate `Stat` requests
 leaves a race.
+
+**The name at the target**: a copy may wait for hours, so a name that was free when it began can be taken at the end.
+The finished part file takes the name only if it is still free; otherwise the transfer asks as for any taken name.
+Without hard links (FAT, the shared storage of Android) the check comes just before the rename.
 
 **Compatibility**: clients use the version-bound read only when the serving device advertises it. If it does not, the
 copy can still use the existing read operation from byte zero, but it cannot resume a partial copy safely.

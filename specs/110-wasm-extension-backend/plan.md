@@ -71,7 +71,7 @@ spike (SC-008). SDK: vitest and the crate's own tests. Every cargo and pnpm comm
 
 **Performance Goals**: a trivial call (echo) adds under 5 ms over the bridge round trip once the component is compiled;
 the first call after a process start pays compilation (measured in T055, recorded in research R4). A backend that never
-returns ends within 1 s of the wall-clock limit (SC-002).
+returns ends within 1 s of the wall-clock limit at the latest, with `timeout` or, for pure computation, `out_of_cpu` (SC-002).
 
 Android example on a Pixel 11 (debug build, T056): first `echo` took 1035 ms including compilation; later calls took
 24–38 ms including the page's bridge round trip. These observations do not measure post-compile runtime overhead against

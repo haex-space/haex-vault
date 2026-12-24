@@ -9,6 +9,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use crate::adapters::types::{ChatMessage, ChatRequest, ChatRole, ToolSpec};
+use crate::locks::lock_or_recover;
 
 use super::ask_user::ASK_USER_TOOL_NAME;
 use super::domains::domain_of;
@@ -310,7 +311,7 @@ pub async fn before_dialog(
         return None;
     }
     let candidates = {
-        let registry = registry.lock().unwrap_or_else(|e| e.into_inner());
+        let registry = lock_or_recover(registry);
         candidates(tool, &registry, offered)
     };
     if candidates.is_empty() {

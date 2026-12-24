@@ -14,6 +14,7 @@ use image::{DynamicImage, ImageDecoder, ImageReader, Limits, RgbImage, RgbaImage
 use sha2::{Digest, Sha256};
 
 use crate::files::{FilesError, FilesErrorCode};
+use crate::locks::lock_or_recover;
 
 /// The longest edge of a thumbnail.
 pub const EDGE: u32 = 320;
@@ -246,9 +247,7 @@ struct Kept {
 
 impl MemoryThumbnails {
     fn kept(&self) -> std::sync::MutexGuard<'_, Kept> {
-        self.kept
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
+        lock_or_recover(&self.kept)
     }
 
     /// The thumbnail under `key`, if one was made in this session.

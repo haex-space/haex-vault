@@ -18,6 +18,7 @@ use super::status::{status_of, SyncRuleView};
 use super::store;
 use crate::files::local::OwnPlaces;
 use crate::files::{FilesError, FilesErrorCode};
+use crate::locks::lock_or_recover;
 use crate::passwords::clock;
 use crate::state::AppState;
 use crate::vault_gate::VaultDb;
@@ -101,7 +102,7 @@ pub async fn list(
 }
 
 pub(super) fn view(rule: SyncRule, pending: usize, shared: Option<&Mutex<Shared>>) -> SyncRuleView {
-    let guard = shared.map(|shared| shared.lock().unwrap_or_else(|e| e.into_inner()));
+    let guard = shared.map(|shared| lock_or_recover(shared));
     let running = guard
         .as_ref()
         .is_some_and(|shared| shared.running.contains(&rule.id));

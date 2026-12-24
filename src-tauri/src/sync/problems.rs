@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 
 use haex_crdt::rusqlite::params;
 
+use crate::locks::lock_or_recover;
 use crate::storage::query::{self, Query};
 use crate::sync::replica::Replica;
 
@@ -76,7 +77,7 @@ impl DuplicateWatch {
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<[u8; 32], Instant>> {
-        self.seen.lock().unwrap_or_else(|e| e.into_inner())
+        lock_or_recover(&self.seen)
     }
 }
 

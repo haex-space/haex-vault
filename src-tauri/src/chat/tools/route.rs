@@ -10,6 +10,7 @@ use uuid::Uuid;
 use crate::adapters::types::{ChatMessage, ChatRequest, ChatRole, Sampling, StreamChunk, ToolSpec};
 use crate::adapters::ProviderAdapter;
 use crate::chat::session::ActiveSession;
+use crate::locks::lock_or_recover;
 use crate::storage::chat_messages::{ChatMessage as StoredMessage, MessageRole};
 use crate::storage::providers::ProviderKind;
 
@@ -243,7 +244,7 @@ pub async fn first_step_offer_in(
     used_tools: &[String],
     message: &str,
 ) -> (Vec<ToolSpec>, Routed) {
-    let lock = || registry.lock().unwrap_or_else(|e| e.into_inner());
+    let lock = || lock_or_recover(registry);
     let installed = domains(&lock());
     let Some(call) = call.filter(|_| availability.offers_tools() && !installed.is_empty()) else {
         return (

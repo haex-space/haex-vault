@@ -15,7 +15,7 @@
 
 use std::collections::HashMap;
 use std::sync::mpsc::{self, Receiver, Sender};
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -27,6 +27,7 @@ use super::bridge::blocking::recv_answer;
 use super::bridge::dispatch::CallContext;
 use super::error::{BridgeError, ExtensionErrorCode};
 use super::protocol::token;
+use crate::locks::lock_or_recover;
 use crate::remote_storage::address::{Resolver, SystemResolver};
 use crate::remote_storage::model::{CredentialsInput, ShownHostKey};
 use crate::remote_storage::{ObjectStore, TestOutcome};
@@ -138,7 +139,7 @@ impl StorageState {
     }
 
     fn dialogs(&self) -> MutexGuard<'_, Dialogs> {
-        self.dialogs.lock().unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.dialogs)
     }
 
     /// Registers a dialog of `frame`; `false` while that frame already has one open.

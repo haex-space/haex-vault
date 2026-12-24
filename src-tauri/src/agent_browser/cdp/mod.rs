@@ -18,12 +18,13 @@ pub mod target;
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{mpsc as std_mpsc, Arc, Mutex, PoisonError};
+use std::sync::{mpsc as std_mpsc, Arc, Mutex};
 
 use serde_json::{json, Value};
 use tokio::sync::{mpsc, oneshot};
 
 use super::error::{BrowserError, Result};
+use crate::locks::lock_or_recover;
 
 /// One event of the browser.
 #[derive(Debug, Clone, PartialEq)]
@@ -51,29 +52,19 @@ struct Shared {
 impl Shared {
     fn close(&self, why: &str) {
         self.closed.store(true, Ordering::SeqCst);
-        let waiting: Vec<Reply> = self
-            .pending
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+        let waiting: Vec<Reply> = lock_or_recover(&self.pending)
             .drain()
             .map(|(_, reply)| reply)
             .collect();
         for reply in waiting {
             let _ = reply.send(Err(BrowserError::Unavailable(why.to_owned())));
         }
-        self.events
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clear();
+        lock_or_recover(&self.events).clear();
     }
 
     fn dispatch(&self, message: Value) {
         if let Some(id) = message.get("id").and_then(Value::as_u64) {
-            let reply = self
-                .pending
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .remove(&id);
+            let reply = lock_or_recover(&self.pending).remove(&id);
             // A reply nobody waits for any more (the call was cancelled) is dropped here.
             if let Some(reply) = reply {
                 let result = match message.get("error") {
@@ -104,7 +95,7 @@ impl Shared {
             session_id,
         };
         let key = event.session_id.clone().unwrap_or_default();
-        let mut events = self.events.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut events = lock_or_recover(&self.events);
         if let Some(subscribers) = events.get_mut(&key) {
             subscribers.retain(|subscriber| subscriber.send(event.clone()).is_ok());
         }
@@ -119,11 +110,7 @@ struct Waiting<'a> {
 
 impl Drop for Waiting<'_> {
     fn drop(&mut self) {
-        self.shared
-            .pending
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .remove(&self.id);
+        lock_or_recover(&self.shared.pending).remove(&self.id);
     }
 }
 
@@ -176,11 +163,7 @@ impl Connection {
         let id = self.next_id.fetch_add(1, Ordering::SeqCst);
         let (reply, answer) = oneshot::channel();
         {
-            let mut pending = self
-                .shared
-                .pending
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner);
+            let mut pending = lock_or_recover(&self.shared.pending);
             if self.is_closed() {
                 return Err(BrowserError::Unavailable("the browser ended".to_owned()));
             }
@@ -197,10 +180,7 @@ impl Connection {
         let mut bytes = serde_json::to_vec(&message)
             .map_err(|error| BrowserError::Protocol(error.to_string()))?;
         bytes.push(0);
-        let sent = self
-            .outgoing
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+        let sent = lock_or_recover(&self.outgoing)
             .as_ref()
             .is_some_and(|outgoing| outgoing.send(bytes).is_ok());
         if !sent {
@@ -215,11 +195,7 @@ impl Connection {
     /// connection.
     pub fn subscribe(&self, session: Option<&str>) -> mpsc::UnboundedReceiver<Event> {
         let (sender, receiver) = mpsc::unbounded_channel();
-        let mut events = self
-            .shared
-            .events
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
+        let mut events = lock_or_recover(&self.shared.events);
         if !self.is_closed() {
             events
                 .entry(session.unwrap_or_default().to_owned())
@@ -236,10 +212,7 @@ impl Connection {
 
     /// Closes haex-vault's end of the pipe; the browser reads its end and quits.
     pub fn close(&self) {
-        self.outgoing
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .take();
+        lock_or_recover(&self.outgoing).take();
     }
 }
 

@@ -15,7 +15,7 @@ pub mod watch;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, RwLock};
+use std::sync::{Arc, Mutex, OnceLock, RwLock};
 
 use serde_json::json;
 use uuid::Uuid;
@@ -32,6 +32,8 @@ use crate::files::local::{known_places, OwnPlaces};
 use crate::files::media::MediaServer;
 use crate::files::picked::{Opener, PickedFile};
 use crate::local_data::folders::LocalFolder;
+use crate::locks::lock_or_recover;
+use crate::locks::{read_or_recover, write_or_recover};
 use crate::vault_gate::VaultDb;
 
 pub use dialogs::FileDialogs;
@@ -138,16 +140,9 @@ pub struct FsState {
     pub(crate) streams: streams::FileStreams,
 }
 
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
 impl FsState {
     pub fn set_environment(&self, environment: FsEnvironment) {
-        *self
-            .environment
-            .write()
-            .unwrap_or_else(PoisonError::into_inner) = Some(Arc::new(environment));
+        *write_or_recover(&self.environment) = Some(Arc::new(environment));
     }
 
     /// Gives the file calls the media server; only the first call counts.
@@ -165,16 +160,14 @@ impl FsState {
 
     /// The environment; a host without one (never in the app) offers no files.
     pub fn environment(&self) -> Result<Arc<FsEnvironment>, BridgeError> {
-        self.environment
-            .read()
-            .unwrap_or_else(PoisonError::into_inner)
+        read_or_recover(&self.environment)
             .clone()
             .ok_or_else(BridgeError::not_available)
     }
 
     /// Lets `frame` reach `path` as the user chose it.
     fn grant(&self, frame: &str, path: PathBuf, access: Access, reach: Reach) {
-        lock(&self.choices)
+        lock_or_recover(&self.choices)
             .entry(frame.to_owned())
             .or_default()
             .push(Choice {
@@ -186,7 +179,7 @@ impl FsState {
 
     /// Lets `frame` reach the chosen document `file`.
     fn grant_document(&self, frame: &str, file: PickedFile, access: Access) {
-        lock(&self.documents)
+        lock_or_recover(&self.documents)
             .entry(frame.to_owned())
             .or_default()
             .push((file, access));
@@ -194,18 +187,20 @@ impl FsState {
 
     /// The document `raw` names, if `frame` chose it for `access`.
     pub fn document(&self, frame: &str, raw: &str, access: Access) -> Option<PickedFile> {
-        lock(&self.documents).get(frame).and_then(|documents| {
-            documents
-                .iter()
-                .find(|(file, granted)| {
-                    file.0 == raw && (access == Access::Read || *granted == Access::Write)
-                })
-                .map(|(file, _)| file.clone())
-        })
+        lock_or_recover(&self.documents)
+            .get(frame)
+            .and_then(|documents| {
+                documents
+                    .iter()
+                    .find(|(file, granted)| {
+                        file.0 == raw && (access == Access::Read || *granted == Access::Write)
+                    })
+                    .map(|(file, _)| file.clone())
+            })
     }
 
     fn chosen(&self, frame: &str, path: &Path, access: Access) -> bool {
-        lock(&self.choices)
+        lock_or_recover(&self.choices)
             .get(frame)
             .is_some_and(|choices| choices.iter().any(|c| c.covers(path, access)))
     }
@@ -213,8 +208,8 @@ impl FsState {
     /// Forgets the choices of a closed frame and ends the watches only they allowed; with its
     /// extension's last frame all its watches end.
     pub fn frame_closed(&self, frame: &str, extension_id: Uuid, last_frame: bool) {
-        lock(&self.choices).remove(frame);
-        lock(&self.documents).remove(frame);
+        lock_or_recover(&self.choices).remove(frame);
+        lock_or_recover(&self.documents).remove(frame);
         self.watches.end_frame(frame);
         // The streams of a frame end with it: their addresses stop answering (spec 109 FR-004).
         self.streams.end_frame(frame);

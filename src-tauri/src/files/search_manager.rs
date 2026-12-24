@@ -10,6 +10,7 @@ use super::encrypted::device::DeviceRoot;
 use super::search::{search_passing, search_storage, FilesSearchEvent, SearchEnd, SearchOptions};
 use super::search_device::search_passed;
 use super::storage_source::StorageFiles;
+use crate::locks::lock_or_recover;
 
 /// A running search: the device folder it walks (`None` for a storage) and its token.
 type Running = (Option<PathBuf>, CancellationToken);
@@ -24,9 +25,7 @@ pub struct SearchManager {
 
 impl SearchManager {
     fn running(&self) -> std::sync::MutexGuard<'_, std::collections::HashMap<String, Running>> {
-        self.running
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
+        lock_or_recover(&self.running)
     }
 
     /// Keeps a new search of `root` with its token; returns its id.

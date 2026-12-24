@@ -4,12 +4,13 @@ use super::super::cdp::Connection;
 use super::super::sessions::{BrowserLastAction, BrowserSessionView, BrowserTabView};
 use super::{Session, Tabs, MAX_TABS};
 use crate::caller::Caller;
+use crate::locks::lock_or_recover;
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::{Arc, PoisonError, Weak};
+use std::sync::{Arc, Weak};
 
 impl Session {
     pub(super) fn targets(&self) -> std::sync::MutexGuard<'_, BTreeMap<Option<String>, String>> {
-        self.targets.lock().unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.targets)
     }
 
     /// The tab whose page or frame is the target `target`.
@@ -43,15 +44,12 @@ impl Session {
     /// Forgets the targets of tab `tab`, which left the session.
     pub fn forget_targets(&self, tab: &str) {
         self.targets().retain(|_, owner| owner != tab);
-        self.tab_subjects
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .remove(tab);
+        lock_or_recover(&self.tab_subjects).remove(tab);
     }
 
     /// What the sessions bar shows of this session.
     pub fn view(&self) -> BrowserSessionView {
-        let shown = self.shown.lock().unwrap_or_else(PoisonError::into_inner);
+        let shown = lock_or_recover(&self.shown);
         BrowserSessionView {
             id: self.id.clone(),
             agent: self.agent.get().cloned().unwrap_or_default(),
@@ -66,7 +64,7 @@ impl Session {
     /// window hears of it.
     pub fn note(&self, tabs: &Tabs, tool: Option<(&str, String)>) {
         {
-            let mut shown = self.shown.lock().unwrap_or_else(PoisonError::into_inner);
+            let mut shown = lock_or_recover(&self.shown);
             shown.tabs = tabs
                 .open
                 .iter()

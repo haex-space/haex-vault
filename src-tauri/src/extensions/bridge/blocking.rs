@@ -1,11 +1,12 @@
 //! Async work from a bridge method: the methods run on a blocking thread of the app's runtime
 //! (`commands::frames`), and some of what they call is async (HTTP, the password service).
 
+use crate::locks::lock_or_recover;
 use std::cell::RefCell;
 use std::future::Future;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 /// Runs `future` to its end on the app's runtime, or, in tests without one, on a runtime of its own.
@@ -63,10 +64,7 @@ impl WaitScope {
 
     /// When the wait that is running now began, if one is.
     pub fn waiting_since(&self) -> Option<Instant> {
-        *self
-            .waiting_since
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+        *lock_or_recover(&self.waiting_since)
     }
 
     /// The time of the waits that ended since the last call; it is returned once.
@@ -97,10 +95,7 @@ pub fn user_wait<R>(work: impl FnOnce() -> R) -> R {
         return work();
     };
     let began = Instant::now();
-    *scope
-        .waiting_since
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner) = Some(began);
+    *lock_or_recover(&scope.waiting_since) = Some(began);
     struct End(Arc<WaitScope>, Instant);
     impl Drop for End {
         fn drop(&mut self) {
@@ -108,11 +103,7 @@ pub fn user_wait<R>(work: impl FnOnce() -> R) -> R {
             // moment with neither.
             let nanos = u64::try_from(self.1.elapsed().as_nanos()).unwrap_or(u64::MAX);
             self.0.recorded_nanos.fetch_add(nanos, Ordering::AcqRel);
-            *self
-                .0
-                .waiting_since
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner) = None;
+            *lock_or_recover(&self.0.waiting_since) = None;
         }
     }
     let _end = End(scope, began);

@@ -438,10 +438,14 @@ Promise<unknown>` over the bridge method `extension_backend_call` with params `{
       estimate in `research.md` R11 and in the plan's performance line. Done 2026-12-23 on a Pixel 11: the example has no
       shell, file watch or slow variant, so step 4a/4b need the variants of T057. APK size: the spike's 3.95 MB estimate
       remains; it was not remeasured in a release APK.
-- [ ] T057 Rig scene on desktop: find where spec 108's end-to-end scene lives (T018 of `specs/108-extension-host-tokens/tasks.md`)
+- [ ] T057 (part 1 done) Rig scene on desktop: find where spec 108's end-to-end scene lives (T018 of `specs/108-extension-host-tokens/tasks.md`)
       and add a scene that follows quickstart §4: install the test bundle, call twice, a `forever` variant ends with `timeout`,
       the foreign-table variant opens the dialog and the repeat after the answer works, removal during a call ends with
       `cancelled`.
+      **Done 2026-12-24 (scene `extension-backend`, fixture `backend-test`): steps 1 to 5** (install, two calls without memory,
+      unknown operation, a call that waits ends with `timeout`, a pure loop ends with `out_of_cpu` or `timeout`, the foreign-table
+      dialog names the extension, a denial ends with `permission_denied`, the repeat after the answer works). **Step 6 moves to
+      §4b** (an update or removal during a call asks first since the amendment); it is still open with the steps below.
       Steps added by T094 (quickstart §4a and §4b; the scene has not landed): close the last tab with a shell and a file
       watch (end, keep, stay), and disable, update and remove while a call runs (wait, end now, cancel).
       Steps added by T080 (quickstart §4 steps 7 to 9; the scene has not landed, so they are listed here): a granted

@@ -4,7 +4,7 @@
 //! ready, or with `null`.
 
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -19,6 +19,7 @@ use super::tool::Links;
 use crate::extensions::bridge::dispatch::Emit;
 use crate::extensions::bridge::frames::FrameSession;
 use crate::extensions::commands::frames::WindowEmitter;
+use crate::locks::lock_or_recover;
 use crate::state::AppState;
 
 /// Event: haex-vault's window shall provide a frame of the extension.
@@ -40,7 +41,7 @@ pub struct FrameRequests {
 
 impl FrameRequests {
     fn pending(&self) -> MutexGuard<'_, HashMap<String, oneshot::Sender<Option<String>>>> {
-        self.pending.lock().unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.pending)
     }
 
     /// Asks for a frame of `extension_id`: its id once ready, `None` when the window could not

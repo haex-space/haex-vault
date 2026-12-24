@@ -8,7 +8,7 @@
 
 use std::collections::HashMap;
 use std::convert::Infallible;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use base64::Engine;
@@ -24,6 +24,7 @@ use sha2::{Digest, Sha256};
 use tokio::net::TcpListener;
 
 use super::blossom::AUTH_KIND;
+use crate::locks::lock_or_recover;
 use crate::sync::keys::hex;
 
 /// One request as the server saw it.
@@ -69,7 +70,7 @@ impl BlossomTestServer {
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, State> {
-        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.state)
     }
 
     /// Refuses uploads larger than `bytes` with `413` and `reason` as `X-Reason`.
