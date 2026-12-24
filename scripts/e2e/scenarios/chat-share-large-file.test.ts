@@ -55,7 +55,7 @@ const textOf = (page: Page, hook: string) =>
 
 scenario('chat-share-large-file', { timeoutMs: 600_000 }, async (ctx) => {
   const group = await ctx.group({
-    users: { anna: ['laptop'], ben: ['desktop'], carla: ['desktop'] },
+    users: { anna: ['laptop'], ben: ['desktop'], carla: ['workstation'] },
     irohRelay: true,
   })
   const annaDevice = group.device('anna/laptop')
@@ -64,7 +64,7 @@ scenario('chat-share-large-file', { timeoutMs: 600_000 }, async (ctx) => {
   const benOnAnna = await acceptCard(anna, await ownCardText(ben, 'Ben'))
   await acceptCard(
     anna,
-    await ownCardText(group.device('carla/desktop').page, 'Carla'),
+    await ownCardText(group.device('carla/workstation').page, 'Carla'),
   )
   await acceptCard(ben, await ownCardText(anna, 'Anna'))
 
