@@ -40,4 +40,4 @@ Report {
 - `logLines` are the lines the sink wrote; the sink writes no vault content (spec 098 FR-009).
 - The scrubbed copy replaces the home folder, user name, host name and network addresses (R12); the private report does not.
 - A report is not authenticated: it is a claim of its sender, and the maintainers treat it as one (spec, assumptions).
-- The text rendering lists the environment, then the failed checks with `tried` and `detail`, then the rest.
+- The text rendering lists the environment, then the failed checks with `tried` and `detail`, then the rest, then the dropped rows.

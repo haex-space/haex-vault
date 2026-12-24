@@ -373,3 +373,18 @@ test('the published-vault refusal has a translation in both locales', () => {
     assert.equal(typeof textOf(locale, 'errors.publishedTestVault'), 'string')
   }
 })
+
+test('a result of an extension with the ids of a check of the app does not take its row', () => {
+  const app = result('platform', 'os', 'failed')
+  const other = result('platform', 'os', 'passed', { source: 'ext-1' })
+  const live = applyProgress([app], 'run-1', { runId: 'run-1', result: other })
+  assert.deepEqual(live, [app, other])
+  assert.deepEqual(
+    rowsOf(SUITES, live)[0]!.rows.map((row) => [row.checkId, row.status]),
+    [
+      ['os', 'failed'],
+      ['webview', 'pending'],
+      ['os', 'passed'],
+    ],
+  )
+})
