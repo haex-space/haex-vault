@@ -184,6 +184,12 @@ A manifest's resource request is validated and ignored for the limit (FR-015): t
 - **Real 1 MB and 5 MB components (T055, 2026-12-23).** Instantiating and calling took 56 µs and 61 µs; compiling took
   1.40 s and 5.22 s (table in R4). The fuel stays at 10 000 000 000: the rate of 1.4 billion per second means about 7 s
   for an empty loop, the order of the wall clock, and no number here argues for another value. `limits.rs` is unchanged.
+- **Which bound a never-ending call meets first (rig scene `extension-backend`, 2026-12-24).** A loop of pure
+  computation burns the fuel in about 7 s on a desktop and ends with `out_of_cpu` before the 10 s wall clock; a slower
+  device ends it with `timeout`. A loop of cheap host calls (the context) ends with `out_of_cpu` too: 10 000 fuel a call
+  allows a million of them. Only a loop whose calls take time (a storage read, a database round trip) is always stopped by
+  the wall clock with `timeout`. So SC-002's "a backend that never returns ends with `timeout`" holds for a backend that
+  waits on the host, and for pure computation the class is whichever bound comes first. The scene asserts exactly that.
 
 **Scheduler.** A `Mutex<State>` and a `Condvar`. `State` holds the running count, per-extension running and waiting
 counts, and a queue of waiters grouped by extension. A call that finds a free slot runs at once. Otherwise it joins its
