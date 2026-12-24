@@ -43,6 +43,8 @@ let leaving = false
 let rightsSaveQueue = Promise.resolve()
 const confirmedRightsByProfile = new Map<string, Rights>()
 const pendingRightsByProfile = new Map<string, number>()
+/** What the user chose last for a profile whose saves are still queued. */
+const queuedRightsByProfile = new Map<string, Rights>()
 
 const label = computed(() =>
   profile.value ? profileLabel(t, profile.value.id, profile.value.name) : '',
@@ -67,9 +69,11 @@ async function reloadAsync() {
     // While a save is queued the draft is what the user just chose; the reload that follows the
     // last save puts the stored rights in. Moving to another profile always resets the draft.
     if (pending > 0) {
+      // Back on a profile with saves in flight: the stored rights may still lack them, and the
+      // next save would send back what the user just removed.
       if (!sameProfile) {
-        const confirmed = confirmedRightsByProfile.get(next.id)
-        if (confirmed) draft.value = rightsDraftOf(confirmed)
+        const queued = queuedRightsByProfile.get(next.id)
+        if (queued) draft.value = rightsDraftOf(queued)
       }
       return
     }
@@ -109,6 +113,7 @@ function saveRights(rights: Rights) {
     idAtChange,
     (pendingRightsByProfile.get(idAtChange) ?? 0) + 1,
   )
+  queuedRightsByProfile.set(idAtChange, rights)
   rightsSaveQueue = rightsSaveQueue.then(async () => {
     const expectedRights =
       confirmedRightsByProfile.get(idAtChange) ?? rightsOf(draft.value)
@@ -119,6 +124,7 @@ function saveRights(rights: Rights) {
     const pending = (pendingRightsByProfile.get(idAtChange) ?? 1) - 1
     if (pending === 0) {
       pendingRightsByProfile.delete(idAtChange)
+      queuedRightsByProfile.delete(idAtChange)
       if (profileId.value === idAtChange) await reloadAsync()
     } else {
       pendingRightsByProfile.set(idAtChange, pending)
