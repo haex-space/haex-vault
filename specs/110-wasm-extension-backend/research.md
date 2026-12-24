@@ -135,10 +135,10 @@ build with `wasmtime` and `cranelift` at `opt-level=3` (as for the desktop table
 a release build compiles them at Cargo's default of 3). The page calls `echo` three times through the frame and times
 each call, so the numbers include the bridge round trip. The first call after a process start includes the compile:
 
-| Component | Size    | First call (compile) | Repeat calls  |
-| --------- | ------- | -------------------- | ------------- |
-| real      | 1.16 MB | 1002 ms (one run)    | 22 ms, 39 ms  |
-| real      | 4.93 MB | 3869 ms, 3839 ms     | 61–64 ms      |
+| Component | Size    | First call (compile) | Repeat calls |
+| --------- | ------- | -------------------- | ------------ |
+| real      | 1.16 MB | 1002 ms (one run)    | 22 ms, 39 ms |
+| real      | 4.93 MB | 3869 ms, 3839 ms     | 61–64 ms     |
 
 The 4.93 MB figures are two cold runs, the second after an app restart; the 1.16 MB figure is a single run. Through
 the two sizes that is about 0.76 s per MB plus roughly 0.1 s fixed, so the 10 s wall clock is reached near 13 MB. The
