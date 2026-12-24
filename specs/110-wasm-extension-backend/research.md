@@ -104,7 +104,10 @@ wrap it in typed functions.
 - At the **first call after a process start**, read the component with `read_verified_file_within(q, bundle_id,
 path, MAX_COMPONENT_BYTES)` (it re-hashes the stored bytes against the signed list: FR-004 "before every start"),
   compile it, build an `InstancePre` and keep it in a map in memory keyed by the component's SHA-256. A later call finds
-  it there. An update gives a new hash, so the old entry is simply never asked for again and is dropped by the gate (R8).
+  it there by the hash the signed list gives for the component and does not read or hash the stored bytes again: the
+  entry was made from bytes that matched that hash, so what runs is the verified code even if the stored blob changed
+  since; the change is refused when the entry is made again (a process start, or an update, a disable or a removal
+  through the gate, R8). An update gives a new hash, so the old entry is simply never asked for again.
 - **No on-disk cache** of compiled code in this phase. `Component::deserialize` is `unsafe` because a tampered file is
   native code; avoiding it keeps the sandbox claim simple (the only native code the process runs is what the compiler
   made from bytes that were just verified). If the compile time is a problem on the Android vault, a cache with an
