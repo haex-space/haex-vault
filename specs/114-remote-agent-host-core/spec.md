@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-05
 
-**Status**: Implemented (steps 0 and 1 of the design; steps 2 to 6 are their own specs)
+**Status**: Implemented (steps 0 and 1 of the design; steps 2 to 6 are their own specs); the amendment of 2026-12-22 (FR-012a, FR-012b) is specified, not built
 
 **Input**: User description (operator, 2026-12-05): steps 0 and 1 of
 [the remote agent host design](../../docs/plans/2026-12-05-remote-agent-host-design.md). Step 0 is the spikes that settle the
@@ -12,6 +12,13 @@ open questions of the design. Step 1 is the core of the agent host: the message 
 per-session sequence number, nonce, issued-at and expiry), the session model and the host-side transcript store, driven by a
 fake agent that prints structured output, over an in-memory relay. No pairing, no adapters for the real CLIs, no phone
 interface yet.
+
+**Amendment input** (operator, 2026-12-22): a session goes on at the machine while a phone follows it, so the host must
+not act on what the phone sent for a state that is gone. When the same question reaches the machine and the phone, the
+first answer counts, whichever device it came from: an answer given at the machine closes the question for the phone, and
+a later answer from the phone is refused. An instruction from the phone that was written before someone else (the person
+at the machine or another device) gave input to the session, and arrives after it, is refused as outdated, not carried
+out late.
 
 ## Clarifications
 
@@ -103,6 +110,19 @@ interface yet.
   counted in one shared row and gets no result. Messages that are no command count the same way. At most 32 results and
   33 rows, whatever is sent.
 
+### Session 2026-12-23 (operator, amendment: answer at the machine, outdated instructions)
+
+- Q: A controller's answer was accepted and waits for the agent, and then the person answers the same question at the
+  machine. Which answer counts? → A: The one that reached the agent first. The machine's answer counts; the waiting
+  controller answer is cancelled and the controller learns "answered at the machine". An answer that the agent already
+  received cannot be overtaken by the machine.
+- Q: Which input of someone else makes an instruction outdated? → A: An answer, an instruction or an interrupt from
+  another controller, and any input at the machine (an answer or text typed there). The agent's own output does not
+  count, nor does the sender's own input.
+- Q: Does the event that records an input carry its text? → A: Yes, shortened like a step: an instruction's text and text
+  typed at the machine, capped and marked `truncated` with an `outputId` that `output` fetches whole (FR-016, FR-017); an
+  interrupt has no text. A controller can show the whole conversation, also what was typed elsewhere.
+
 ## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - Events arrive in order and without loss, also after an absence (Priority: P1)
@@ -169,6 +189,16 @@ refusal reason, each checked for "no effect" or "effect exactly once".
    interpreted.
 9. **Given** an unexpired start command whose own validity is longer than the host's start validity, **When** it arrives,
    **Then** it is refused as `validityTooLong`; if that command is also expired, **Then** `expired` takes precedence.
+10. **Given** an open question that reached both the machine and a controller, **When** the person answers it at the
+    machine, **Then** the host emits "answered" by the machine, and an answer from the controller that arrives later is
+    refused as "already answered".
+11. **Given** a controller's answer that was accepted and still waits for the agent, **When** the person answers the same
+    question at the machine first, **Then** the controller's answer is cancelled and never reaches the agent, and the host
+    emits "answered" by the machine.
+12. **Given** a controller that knew a session up to event N and sent an instruction, **When** the instruction arrives
+    after someone else gave input to the session (an event above N: input at the machine, or an answer, instruction or
+    interrupt of another controller), **Then** it is refused as `outdated` and never reaches the agent; **When** only
+    the agent wrote events above N, or only that controller's own input, **Then** it is accepted.
 
 ---
 
@@ -266,6 +296,10 @@ without repeating the spike.
 - The host restarts while an accepted command is being delivered to an agent and cannot know whether it took effect: the
   session ends with state `error`, and the host does not replay the command.
 - The agent prints a malformed line: it is recorded as raw output in the transcript and the session goes on.
+- A question is answered at the machine and from a controller at about the same time: the answer that reached the agent
+  first counts (FR-012a); the other is cancelled or refused, never delivered as a second answer.
+- A phone was offline for hours with an instruction queued, while the session went on at the machine: the instruction
+  arrives within its 24 h validity but is refused `outdated` (FR-012b), not carried out late.
 - The store cannot be written (disk full): see FR-018.
 - An event would exceed the size the relays accept: it is shortened and marked, never split into an unordered pile.
 - Nonces of accepted commands are remembered for as long as the commands could still be valid, then removed, so the store
@@ -315,12 +349,11 @@ without repeating the spike.
   from N, and fetch a stored output whole. Every supported command MUST be answered with exactly one result, "accepted" or
   a refusal with a reason (`malformed`, `clockSkew`, `expired`, `validityTooLong`, `replay`, `unknownSession`, `rangeBeyondLatest`, `notOpen`, `alreadyAnswered`,
   `notAllowed`, `unknownProject`, `unknownAgent`, `startFieldNotAllowed`, `storeUnavailable`, `limitReached`, `blobUnavailable`,
-  `hostRestarted`). The result of an `output` that needs an upload is appended when the upload ends (FR-016). A driver error after acceptance is
+  `hostRestarted`, `outdated`). The result of an `output` that needs an upload is appended when the upload ends (FR-016). A driver error after acceptance is
   recorded as `delivery-uncertain`, ends the session with `agentControlFailed`, and is published as a durable state event; the
   host MUST NOT retry that uncertain control call. Accepted `answer` and `instruction` commands reach the agent in the order
   they were accepted, through a bounded queue per session; `interrupt` and `stop` are delivered ahead of it and cancel the
-  commands still waiting in it, as does the end of the session; a cancelled command is logged `cancelled`, and a cancelled
-  `answer` closes its request. A full queue refuses with `limitReached`. When local storage cannot commit a
+  commands still waiting in it, as does the end of the session; a cancelled command is logged `cancelled`, and a cancelled `answer` closes its request, except one overtaken by an answer at the machine, whose request stays answered by the machine (FR-012a). A full queue refuses with `limitReached`. When local storage cannot commit a
   command, its refusal `storeUnavailable` is held and sent once the store can safely allocate a result sequence; a refusal
   that is not held, or is lost in a restart, a command of a sender not on the list beyond its first (FR-009), and a copy of a used nonce after its first (FR-004), are the exceptions to "exactly one result" (FR-018).
 - **FR-008**: A command MUST NOT contain a free path or command line. A start command names a project id that the host
@@ -352,6 +385,19 @@ without repeating the spike.
   answer is valid only for an open request of that same session; the first valid answer wins, later ones are refused, and
   the host emits an "answered" event. A controller MUST NOT offer an answer to a request marked `truncated` before it has
   fetched the complete request through its `outputId`.
+- **FR-012a** (amended 2026-12-23): An answer given at the machine MUST count like any answer. The agent reports it with a
+  line of its own (only for an answer the host did not deliver); the host marks an open request answered by the machine
+  and emits "answered" with the machine as the one who answered, so a later answer from a controller is refused
+  `alreadyAnswered`. The answer that reached the agent first wins: when the request was answered by a controller whose answer is not delivered yet (it waits in the queue, or its control call has not returned), the host marks it answered by the machine and emits "answered" by the machine, which takes precedence over the earlier "answered" of that request; a waiting answer MUST be cancelled (logged `cancelled`, never delivered), and one whose call the agent refuses because the question was answered at the machine is logged `cancelled` as well. Neither closes the request, and the session goes on; it does not end with `agentControlFailed`. An answer counts as delivered once its control call returned without an error. A report for a request that is closed, unknown or answered by a delivered controller answer is recorded as a `raw` step.
+- **FR-012b** (amended 2026-12-23): An `instruction` MUST carry the sequence number of the last event of the session its
+  sender knew when it was written (its basis). The host MUST refuse it as `outdated` when the session has an event above
+  that basis that records input of someone else: an answer, instruction or interrupt of another controller, or input at
+  the machine. Events of the agent's own output and the sender's own input do not count. A basis above the session's
+  latest event is refused `rangeBeyondLatest`. Every such input MUST therefore be an event of the session: an accepted
+  instruction or interrupt, an answer (FR-012, FR-012a) and input at the machine, which the agent reports with a line of
+  its own. The event names who gave the input (a controller or the machine) and carries its text, shortened and marked
+  like a step (FR-017); an interrupt has no text. Such an event counts from the commit that accepted the command, also when the command is cancelled or its delivery is uncertain afterwards. `interrupt` and `stop` are never refused as outdated. A refused instruction may be sent again as a new command
+  with a fresh basis.
 - **FR-013**: One session MUST NOT hold up the delivery or catch-up of another.
 - **FR-014**: A session whose agent cannot be reattached after a host restart MUST end with state "error" and a reason,
   its open questions MUST be closed, and an accepted command whose effect is uncertain MUST NOT be replayed.
@@ -417,7 +463,8 @@ without repeating the spike.
   host-to-controller direction; commands have separate sequences for each controller in the controller-to-host direction.
 - **Envelope**: the sealed part of a message with the fields of FR-001.
 - **Event**: a stored message from host to controller: session created or ended, state change, a step (assistant text,
-  tool call or result, shortened), a question or approval, "answered", a request closed, a copy linked.
+  tool call or result, shortened), a question or approval, "answered", a request closed, a copy linked, an input
+  (an instruction or interrupt of a controller, or input at the machine, with its text shortened).
 - **Command**: a message from controller to host, from the set of FR-007.
 - **Result**: the host's answer to one command, retained per recipient (FR-005, FR-007).
 - **Control stream**: the stream without a session id on which `start`, `list` and `resultHistory` travel and the host's
