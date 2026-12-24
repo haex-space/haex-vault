@@ -443,14 +443,18 @@ jobs:
           path: tap
           persist-credentials: false
 
-      - name: Render the candidate's cask
+      - name: Download the candidate's checksums
         if: inputs.part == 'candidate'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+        run: gh release download "v$VERSION" --pattern SHA256SUMS.txt --dir sums
+
+      # The renderer is the tap's code, so it runs without the token.
+      - name: Render the candidate's cask
+        if: inputs.part == 'candidate'
         run: |
           set -euo pipefail
-          gh release download "v$VERSION" --pattern SHA256SUMS.txt --dir sums
           sha() { awk -v name="haexvault-$VERSION-macos-$1.dmg" '{ sub(/^[*.\/]+/, "", $2) } $2 == name { print $1 }' sums/SHA256SUMS.txt; }
           tap/scripts/render-cask.sh "$VERSION" "$(sha aarch64)" "$(sha x86_64)" "$PWD/candidate.rb"
 
