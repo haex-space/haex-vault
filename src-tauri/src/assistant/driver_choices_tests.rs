@@ -69,7 +69,7 @@ fn a_spoken_ordinal_answers_and_the_transcript_says_so() {
         id: "q1".to_owned(),
         declined: false,
     });
-    assert_eq!(rig.ports.settled, [("q1".to_owned(), Outcome::Approved)]);
+    assert_eq!(rig.ports.settled, [("q1".to_owned(), Outcome::Answered)]);
 }
 
 #[test]

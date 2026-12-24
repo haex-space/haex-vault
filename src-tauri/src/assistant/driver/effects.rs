@@ -54,15 +54,10 @@ impl Core {
     pub(super) fn question_over(
         &mut self,
         id: String,
-        agreed: bool,
+        outcome: Outcome,
         now: Instant,
         ports: &mut dyn Ports,
     ) {
-        let outcome = if agreed {
-            Outcome::Approved
-        } else {
-            Outcome::Declined
-        };
         // Answered in a window while haex still asks: drop the question and what haex added to it.
         // The answer before the question is spoken to its end. After a spoken answer the question is
         // not open any more and there is nothing to silence.

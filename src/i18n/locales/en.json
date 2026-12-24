@@ -5982,6 +5982,7 @@
     },
     "outcome": {
       "approved": "approved",
+      "answered": "answered",
       "declined": "declined",
       "open": "open",
       "cancelled": "cancelled"

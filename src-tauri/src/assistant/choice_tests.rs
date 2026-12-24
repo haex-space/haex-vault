@@ -127,8 +127,28 @@ fn an_article_shortened_onto_the_name_is_no_part_of_it() {
         picks("Équipe")
     );
     assert_eq!(
+        asked(&["Réunion d'équipe", "Budget"]).hear("fr", "l'équipe"),
+        picks("Réunion d'équipe")
+    );
+    assert_eq!(
+        asked(&["Budget"]).hear("fr", "D'accord"),
+        picks("Budget"),
+        "a yes keeps its elision"
+    );
+    assert_eq!(
         asked(&["Agenda", "Ufficio"]).hear("it", "quella dell'ufficio"),
         picks("Ufficio")
+    );
+}
+
+#[test]
+fn a_name_said_as_a_question_chooses_none() {
+    let action = named(Some("appId"), &["Quartal", "Roadmap"]);
+    assert_eq!(action.hear("de", "Roadmap?"), Heard::Unclear);
+    assert_eq!(asked(&TWO).hear("de", "Roadmap?"), words("Roadmap?"));
+    assert_eq!(
+        asked(&["Wer kommt?", "Roadmap"]).hear("de", "Wer kommt?"),
+        picks("Wer kommt?")
     );
 }
 
@@ -244,6 +264,16 @@ fn an_approved_action_runs_only_with_an_option_that_was_named() {
     let nothing = named(Some("appId"), &[]);
     assert!(nothing.text("de").ends_with("Wie heißt es genau?"));
     assert_eq!(nothing.hear("de", "Kalender"), words("Kalender"));
+    for text in [
+        "Nicht die Einstellungen",
+        "Welche gibt es denn?",
+        "Kalender?",
+        "Ja, genau",
+        "Die bitte",
+    ] {
+        assert_eq!(nothing.hear("de", text), Heard::Unclear, "{text}");
+    }
+    assert_eq!(nothing.hear("de", "Nein, danke"), DECLINED);
 }
 
 #[test]

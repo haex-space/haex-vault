@@ -412,9 +412,21 @@ impl Core {
                     self.drive(Event::TurnEnded, now, ports);
                 }
             }
-            Input::ApprovalDecided { id, allow } => self.question_over(id, allow, now, ports),
+            Input::ApprovalDecided { id, allow } => {
+                let outcome = if allow {
+                    Outcome::Approved
+                } else {
+                    Outcome::Declined
+                };
+                self.question_over(id, outcome, now, ports);
+            }
             Input::ChoiceAnswered { id, declined } => {
-                self.question_over(id, !declined, now, ports);
+                let outcome = if declined {
+                    Outcome::Declined
+                } else {
+                    Outcome::Answered
+                };
+                self.question_over(id, outcome, now, ports);
             }
             Input::Played(ticket) => {
                 self.played = self.played.max(ticket);

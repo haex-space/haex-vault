@@ -5982,6 +5982,7 @@
     },
     "outcome": {
       "approved": "bestätigt",
+      "answered": "beantwortet",
       "declined": "abgelehnt",
       "open": "offen",
       "cancelled": "abgebrochen"

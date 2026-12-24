@@ -19,7 +19,7 @@ const MAX_OPTION_WORDS: usize = 12;
 /// From this length on a spoken word also means a longer one ("Montag", "Montagsrunde").
 const MIN_PREFIX_CHARS: usize = 4;
 /// Articles French and Italian shorten onto the next word: "l'ultima", "dell'équipe".
-const ELIDED: [&str; 6] = ["l'", "all'", "dall'", "dell'", "nell'", "sull'"];
+const ELIDED: [&str; 7] = ["l'", "d'", "all'", "dall'", "dell'", "nell'", "sull'"];
 /// The word list has `hear.ordinal.1` to `hear.ordinal.5`; `ask_user` offers no more options.
 const ORDINALS: usize = 5;
 
@@ -132,8 +132,11 @@ impl Offer {
                 ..self.clone()
             }),
             // The agent makes sense of other words itself, and what it does then needs its own
-            // approval. An action would run with whatever was understood.
-            Fit::None if self.for_action && !self.options.is_empty() => Heard::Unclear,
+            // approval. An action would run with whatever was understood, so it takes only a name,
+            // and only when there was nothing to choose from.
+            Fit::None if self.for_action && !(self.options.is_empty() && names(language, text)) => {
+                Heard::Unclear
+            }
             Fit::None => Heard::Answer(ChoiceAnswer::Text {
                 text: text.trim().to_owned(),
             }),
@@ -142,7 +145,9 @@ impl Offer {
 
     fn fitting(&self, language: &str, text: &str) -> Fit {
         let said = words(text);
-        if let Some(i) = self.only_one(|label| words(label) == said) {
+        let asks = |text: &str| text.contains('?');
+        if let Some(i) = self.only_one(|label| words(label) == said && (asks(label) || !asks(text)))
+        {
             return Fit::One(i);
         }
         if declines(language, text) {
@@ -163,7 +168,7 @@ impl Offer {
             };
             return self.only_one(same_yes).map_or(Fit::None, Fit::One);
         }
-        if text.contains('?') || lexicon::hears("hear.not", language, text) {
+        if asks(text) || lexicon::hears("hear.not", language, text) {
             return Fit::None;
         }
         let parts = parts(language, &said, self.options.len());
@@ -270,6 +275,10 @@ enum Fit {
 /// The words of `text` without an article shortened onto them.
 fn words(text: &str) -> Vec<String> {
     let bare = |word: String| {
+        // "D'accord" is a yes, not a name.
+        if word.starts_with("d'accord") {
+            return word;
+        }
         ELIDED
             .iter()
             .find_map(|article| word.strip_prefix(article))
@@ -286,6 +295,15 @@ fn declines(language: &str, text: &str) -> bool {
     let rows = ["hear.no", "hear.endExtra", "hear.choiceExtra"];
     let known = rows.map(|id| lexicon().phrases(id, language)).concat();
     lexicon::hears("hear.no", language, text) && approval::consists_of(&said, &known)
+}
+
+/// Whether `text` can be the name an action asked for: no question, no negation, no bare yes, and
+/// more than filler words.
+fn names(language: &str, text: &str) -> bool {
+    !text.contains('?')
+        && !lexicon::hears("hear.not", language, text)
+        && approval::classify(language, text) != Reply::Yes
+        && !content(&parts(language, &words(text), 0)).is_empty()
 }
 
 /// The rows of the word list that name a position; `None` is the last one.
