@@ -184,8 +184,10 @@ fn one_profile_snapshot_cannot_combine_knowledge_and_browser_grants() {
     knowledge_only
         .operate
         .insert(KNOWLEDGE_READ_SCOPE.to_owned(), OperateLevel::Read);
-    let mut browser_only = Rights::default();
-    browser_only.browser = Some(rights(Some(SiteLevel::Operate), None));
+    let browser_only = Rights {
+        browser: Some(rights(Some(SiteLevel::Operate), None)),
+        ..Rights::default()
+    };
 
     let site = "https://example.org/page";
     assert!(profile_allows_scope(
