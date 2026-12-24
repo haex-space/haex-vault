@@ -20,7 +20,7 @@ const REACHED_MS = 90_000
 
 type Share = { id: string; active: boolean | null; shareId: string }
 type Message = { own: boolean; text: string | null; shares: Share[] }
-type Contact = { contactName: string; vaultPubkey: string }
+type Contact = { contactId: string; vaultPubkey: string }
 type FileShare = { id: string; grants: { vaultPubkey: string }[] }
 type Resolved = { state: string; storageId: string; path: string }
 
@@ -62,7 +62,7 @@ scenario('chat-share-large-file', { timeoutMs: 600_000 }, async (ctx) => {
   const anna = annaDevice.page
   const ben = group.device('ben/desktop').page
   const benOnAnna = await acceptCard(anna, await ownCardText(ben, 'Ben'))
-  await acceptCard(
+  const carlaOnAnna = await acceptCard(
     anna,
     await ownCardText(group.device('carla/workstation').page, 'Carla'),
   )
@@ -86,15 +86,15 @@ scenario('chat-share-large-file', { timeoutMs: 600_000 }, async (ctx) => {
     'files_sources',
     await anna.invoke('files_sources'),
   )
-  const vaultOf = (name: string) => {
-    const vault = contacts.find((c) => c.contactName === name)?.vaultPubkey
+  const vaultOf = (contactId: string) => {
+    const vault = contacts.find((c) => c.contactId === contactId)?.vaultPubkey
     assert.ok(
       vault,
-      `${name} is a contact with a card, got ${JSON.stringify(contacts)}`,
+      `${contactId} is a contact with a card, got ${JSON.stringify(contacts)}`,
     )
     return vault
   }
-  const [benVault, carlaVault] = [vaultOf('Ben'), vaultOf('Carla')]
+  const [benVault, carlaVault] = [vaultOf(benOnAnna), vaultOf(carlaOnAnna)]
   const forCarla = unwrap<FileShare>(
     'file_share_save',
     await anna.invoke('file_share_save', {
