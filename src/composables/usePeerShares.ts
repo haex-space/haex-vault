@@ -35,6 +35,8 @@ export function usePeerShares(
   /** The file that waits for a folder to be copied to. */
   const copying = ref<FoundShare | null>(null)
   const ending = ref<ChatPeerShare | null>(null)
+  /** The latest question; the answer to an earlier one is dropped, also for the same card. */
+  let asked = 0
 
   const failure = (error: unknown) => {
     const code = asFilesError(error)?.code
@@ -45,12 +47,13 @@ export function usePeerShares(
     const entry = conversation.value
     if (!entry || asking.value !== null) return null
     asking.value = share.id
+    const question = ++asked
     const name = entry.displayName
     try {
       const found = await invoke<ChatShareResolved>('chat_share_resolve', {
         args: { attachmentId: share.id },
       })
-      if (asking.value !== share.id) return null
+      if (asked !== question) return null
       switch (found.state) {
         case 'ready':
           return {
@@ -72,10 +75,10 @@ export function usePeerShares(
           return null
       }
     } catch (error) {
-      if (asking.value === share.id) failure(error)
+      if (asked === question) failure(error)
       return null
     } finally {
-      if (asking.value === share.id) asking.value = null
+      if (asked === question) asking.value = null
     }
   }
 
@@ -120,6 +123,7 @@ export function usePeerShares(
 
   /** Another conversation is open. */
   function reset() {
+    asked += 1
     asking.value = null
     viewing.value = null
     copying.value = null

@@ -157,3 +157,43 @@ test('an access that changed in "Meine Dateifreigaben" shows on the card', async
   await listener.run()
   assert.equal(messages.value[0].shares[0].active, false)
 })
+
+test('an answer to an earlier question for the same card changes nothing', async () => {
+  const answers: ((found: unknown) => void)[] = []
+  const imports: Record<string, unknown> = {
+    '@tauri-apps/api/core': {
+      invoke: () => new Promise((resolve) => answers.push(resolve)),
+    },
+    'vue-sonner': { toast: { error: assert.fail } },
+    '~/composables/useFiles': { asFilesError: () => null },
+  }
+  const { usePeerShares } = runComposable(
+    composablePath('usePeerShares'),
+    (name) => {
+      assert.ok(Object.hasOwn(imports, name), `unexpected import: ${name}`)
+      return imports[name]
+    },
+    {
+      ref: vue.ref,
+      useErrorString: () => ({ errString: String }),
+      useAction: () => assert.fail,
+      useActionOrThrow: () => assert.fail,
+      useFilesTransfersStore: () => ({}),
+    },
+  )
+  const shares = usePeerShares(vue.ref({ displayName: 'Ben' }), 'tab')
+  const card = { id: 's', name: 'film', size: 1 }
+  const found = { state: 'ready', storageId: 'share:x', path: '/film' }
+
+  const copied = shares.copy(card)
+  shares.reset()
+  const opened = shares.open(card)
+  answers[0]?.(found)
+  await copied
+  assert.equal(shares.copying.value, null, 'the conversation was left')
+  assert.equal(shares.asking.value, 's', 'the later question still runs')
+  answers[1]?.(found)
+  await opened
+  assert.equal(shares.viewing.value?.path, '/film')
+  assert.equal(shares.asking.value, null)
+})

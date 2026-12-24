@@ -76,8 +76,14 @@ watch(picked, async (place) => {
 })
 
 const sending = ref(false)
-/** One key per dialog: a retry after a lost answer sends the message once. */
-const idempotencyKey = crypto.randomUUID()
+/** One key per choice of files: a retry after a lost answer sends the message once. */
+let idempotencyKey = crypto.randomUUID()
+
+/** Takes a file off the list; without any the dialog closes. */
+function remove(file: PeerFile) {
+  files.value = files.value.filter((other) => other !== file)
+  idempotencyKey = crypto.randomUUID()
+}
 
 async function send() {
   if (sending.value || step.value.kind !== 'confirm') return
@@ -129,6 +135,13 @@ function close() {
             <span class="shrink-0 text-muted-foreground">{{
               formatFileSize(file.size)
             }}</span>
+            <UiButtonClose
+              :label="t('chat.peer.removeFile', { name: file.name })"
+              size="icon-sm"
+              :disabled="sending"
+              data-testid="chat-share-large-remove"
+              @click="remove(file)"
+            />
           </li>
         </ul>
         <p
@@ -136,6 +149,13 @@ function close() {
           data-testid="chat-share-large-no-contact"
         >
           {{ t('chat.share.noCard') }}
+        </p>
+        <p
+          v-else-if="step.kind === 'tooMany'"
+          class="text-destructive"
+          data-testid="chat-share-large-too-many"
+        >
+          {{ t('chat.share.tooMany') }}
         </p>
         <template v-else>
           <p>
