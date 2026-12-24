@@ -5,7 +5,6 @@
 
 use std::time::Duration;
 
-use tokio::io::AsyncRead;
 use tokio::time::Instant;
 
 use super::roots::{window_of, Located};
@@ -16,7 +15,7 @@ use crate::files::share::store;
 use crate::files::storage_time::parse_iso_ms;
 use crate::remote_storage::local::access_of;
 use crate::remote_storage::local_fs::etag_of;
-use crate::remote_storage::{ObjectStore, StorageError};
+use crate::remote_storage::{ObjectStore, StorageError, VersionedRead};
 
 /// How long one operation may take before its answer starts.
 const OP_LIMIT: Duration = Duration::from_secs(30);
@@ -202,28 +201,27 @@ pub async fn stat(ctx: &ServeContext, at: &Located) -> Result<WireEntry, FailCod
     })
 }
 
-/// A reader of at most `len` bytes of the file `at` from `start`, the file's size, and how many
-/// bytes the reader gives.
+/// Opens at most `len` bytes of the file `at` from `start`; with `expected` only while the opened
+/// file still carries that mark.
 pub async fn open_read(
     ctx: &ServeContext,
     at: &Located,
     start: u64,
     len: u64,
-) -> Result<(u64, u64, Box<dyn AsyncRead + Send + Unpin>), FailCode> {
+    expected: Option<&str>,
+) -> Result<VersionedRead, FailCode> {
     if at.key.is_empty() {
         return Err(FailCode::NotFound);
     }
-    let access = access_of(&at.root);
-    let head = ctx
-        .store
-        .head(&access, &at.key, deadline())
+    ctx.store
+        .read_version(
+            &access_of(&at.root),
+            &at.key,
+            start,
+            len,
+            expected,
+            deadline(),
+        )
         .await
-        .map_err(fail_of)?;
-    let len = len.min(head.size.saturating_sub(start));
-    let reader = ctx
-        .store
-        .get_range(&access, &at.key, start, len, deadline())
-        .await
-        .map_err(fail_of)?;
-    Ok((head.size, len, reader))
+        .map_err(fail_of)
 }

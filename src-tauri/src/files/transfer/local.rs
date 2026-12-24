@@ -16,6 +16,7 @@ use std::ffi::OsStr;
 use std::fs::{File, Metadata};
 use std::io::{ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use tokio_util::sync::CancellationToken;
 
@@ -74,6 +75,25 @@ pub struct Hooks<'a> {
     pub removal: Removal,
     /// `std::fs::rename`; tests stand in a file system boundary.
     pub rename: &'a dyn Fn(&Path, &Path) -> std::io::Result<()>,
+    /// Waits for a source device that is out of reach instead of failing (spec 125 FR-012); only the
+    /// transfers of the window, as a sync rule or an agent must not wait for hours.
+    pub waiting: Option<Waiting<'a>>,
+}
+
+/// How a transfer waits for its source device.
+pub struct Waiting<'a> {
+    pub tell: &'a mut dyn FnMut(WaitNews),
+    /// The waits before each new try; the last one repeats.
+    pub waits: &'a [Duration],
+}
+
+/// What a transfer that may wait tells the window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WaitNews {
+    Waiting,
+    Running,
+    /// The source cannot go on safely, so the file started again from zero (FR-013).
+    Restarted,
 }
 
 /// Checks a job before it starts and measures it: a folder into itself or below (FR-022), and too

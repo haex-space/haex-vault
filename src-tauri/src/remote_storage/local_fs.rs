@@ -3,13 +3,42 @@
 //! list them, the marks of a file, and errors without a path (FR-027).
 
 use std::fs::{self, Metadata};
-use std::io::{self, Write};
+use std::io::{self, Seek, SeekFrom, Write};
 use std::path::{Component, Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::pin::Pin;
+use std::task::{Context, Poll};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use tokio::io::{AsyncRead, AsyncReadExt, ReadBuf, Take};
+use zeroize::Zeroizing;
 
 use super::tree::{is_part, part_name, DirEntry};
-use super::StorageError;
+use super::{
+    Access, Addressing, Credentials, EndpointScope, Location, PasswordCredentials, Protocol,
+    ProviderKind, StorageError,
+};
 use crate::passwords::clock;
+
+/// What a call needs to reach the folder `root` (absolute) on this device; it needs no
+/// credentials, so they are empty.
+pub fn access_of(root: &Path) -> Access {
+    Access {
+        location: Location {
+            protocol: Protocol::Local,
+            provider_kind: ProviderKind::Other,
+            endpoint: String::new(),
+            endpoint_scope: EndpointScope::Local,
+            region: String::new(),
+            addressing: Addressing::Path,
+            bucket: root.to_string_lossy().into_owned(),
+            host_key: None,
+        },
+        credentials: Credentials::Password(PasswordCredentials {
+            username: String::new(),
+            password: Zeroizing::new(String::new()),
+        }),
+    }
+}
 
 /// The path of `key` under `root` (an absolute folder). A key with an empty, `.` or `..` part, a
 /// leading `/`, a `\`, a NUL or (Windows) a `:` is refused, and so is a path whose existing part
@@ -111,6 +140,80 @@ pub(crate) fn etag_of(meta: &Metadata) -> String {
     #[cfg(not(unix))]
     let inode = 0u64;
     format!("\"{:x}-{nanos:x}-{inode:x}\"", meta.len())
+}
+
+/// How long a file must be unchanged before its [`etag_of`] counts: a file system may round times to
+/// two seconds (FAT), so a write right after another can keep the same time.
+const SETTLED: Duration = Duration::from_secs(3);
+
+/// [`etag_of`], if every later write surely changes it (spec 125 research R7). It holds one value for
+/// all times before 1970, so such a file has none.
+fn version_of(meta: &Metadata) -> Option<String> {
+    let modified = meta.modified().ok()?;
+    modified.duration_since(UNIX_EPOCH).ok()?;
+    let age = SystemTime::now().duration_since(modified).ok()?;
+    (age >= SETTLED).then(|| etag_of(meta))
+}
+
+/// Opens the file `path` at `start`, with its size and mark; with `expected` only while it still
+/// carries that mark. Both come from the opened file, so no other file can slip in between.
+pub(super) fn open_version(
+    path: &Path,
+    start: u64,
+    expected: Option<&str>,
+) -> Result<(fs::File, u64, Option<String>), StorageError> {
+    let mut file = fs::File::open(path).map_err(error_of)?;
+    let meta = file.metadata().map_err(error_of)?;
+    if !meta.is_file() {
+        return Err(StorageError::NotFound);
+    }
+    if expected.is_some_and(|expected| expected != etag_of(&meta)) {
+        return Err(StorageError::Conflict);
+    }
+    file.seek(SeekFrom::Start(start)).map_err(error_of)?;
+    Ok((file, meta.len(), version_of(&meta)))
+}
+
+/// The next `len` bytes of `file`; with `expected` the read fails when the file was changed in place
+/// before all of them were read.
+pub(super) fn reader_of(
+    file: fs::File,
+    len: u64,
+    expected: Option<String>,
+) -> io::Result<Box<dyn AsyncRead + Send + Unpin>> {
+    let Some(expected) = expected else {
+        return Ok(Box::new(tokio::fs::File::from_std(file).take(len)));
+    };
+    Ok(Box::new(BoundReader {
+        checked: file.try_clone()?,
+        inner: tokio::fs::File::from_std(file).take(len),
+        expected,
+    }))
+}
+
+/// Gives the last bytes only while the file still carries its mark: whoever got all of them got one
+/// version.
+struct BoundReader {
+    inner: Take<tokio::fs::File>,
+    /// The same open file, to look at its mark.
+    checked: fs::File,
+    expected: String,
+}
+
+impl AsyncRead for BoundReader {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
+        let before = buf.filled().len();
+        std::task::ready!(Pin::new(&mut self.inner).poll_read(cx, buf))?;
+        if self.inner.limit() == 0 && etag_of(&self.checked.metadata()?) != self.expected {
+            buf.set_filled(before);
+            return Poll::Ready(Err(io::Error::other("the file changed while it was read")));
+        }
+        Poll::Ready(Ok(()))
+    }
 }
 
 /// The entries of the folder `dir`, without haex-vault's temporary files and without links (a link

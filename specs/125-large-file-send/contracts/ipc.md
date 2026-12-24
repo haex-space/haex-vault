@@ -43,6 +43,8 @@ The message keeps its fallback `text`; a window that shows the cards leaves it o
 
 New: `{ kind: 'waiting', waiting: boolean }`. While true, the transfer waits for the other device (R6).
 
+New: `{ kind: 'restarted' }`. The source cannot continue safely, so the file started again from zero (FR-013).
+
 `Failed` with code `conflict` after a break means that the file has changed.
 
 ## Interrupted copies

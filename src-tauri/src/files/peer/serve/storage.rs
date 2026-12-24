@@ -9,7 +9,6 @@ use std::io::Cursor;
 use std::pin::Pin;
 use std::sync::Arc;
 
-use tokio::io::AsyncRead;
 use tokio_util::sync::CancellationToken;
 
 use super::roots::StorageAt;
@@ -23,7 +22,7 @@ use crate::files::peer::wire::{FailCode, WireEntry, WireKind};
 use crate::files::share::store::FileShareRow;
 use crate::files::storage_source::{object_key, storage_error, StorageFiles};
 use crate::files::{EntryKind, FilesError, FilesErrorCode};
-use crate::remote_storage::StorageError;
+use crate::remote_storage::{StorageError, VersionedRead};
 
 /// Opens the storage of a share by its id, with the scope of its encrypted folders.
 pub type StorageOpener = Arc<
@@ -173,13 +172,15 @@ pub async fn version(files: &StorageFiles, path: &str) -> Result<Option<(u64, St
     }
 }
 
-/// A reader of at most `len` bytes of the file `at` from `start`, the file's size, and how many
-/// bytes the reader gives.
+/// Opens at most `len` bytes of the file `at` from `start`; with `expected` only while it is still
+/// that version. A file of an encrypted folder is bound to its version, whose bytes never change; the
+/// provider of a plain one is not asked for a bound read, so it has no mark (spec 125 research R7).
 pub async fn open_read(
     at: &InStorage,
     start: u64,
     len: u64,
-) -> Result<(u64, u64, Box<dyn AsyncRead + Send + Unpin>), FailCode> {
+    expected: Option<&str>,
+) -> Result<VersionedRead, FailCode> {
     let path = at.path();
     if at.at.key.is_empty() {
         return Err(FailCode::NotFound);
@@ -187,6 +188,10 @@ pub async fn open_read(
     let files = &at.files;
     if let Route::Encrypted(located) = route(files, &path).await.map_err(fail_of)? {
         let (folder, version) = file_at(files, &located).await.map_err(fail_of)?;
+        let etag = encode_id(&version.sid);
+        if expected.is_some_and(|expected| expected != etag) {
+            return Err(FailCode::Conflict);
+        }
         let file = Arc::new(
             EncryptedFile::open(files, folder, &version)
                 .await
@@ -211,7 +216,15 @@ pub async fn open_read(
             }
         });
         let reader = tokio_util::io::StreamReader::new(Box::pin(windows));
-        return Ok((size, len, Box::new(reader)));
+        return Ok(VersionedRead {
+            size,
+            len,
+            etag: Some(etag),
+            reader: Box::new(reader),
+        });
+    }
+    if expected.is_some() {
+        return Err(FailCode::Unsupported);
     }
     let key = object_key(&path).map_err(fail_of)?;
     let store = files.store();
@@ -224,7 +237,12 @@ pub async fn open_read(
         .get_range(files.access(), &key, start, len, soon())
         .await
         .map_err(|error| fail_of(storage_error(error)))?;
-    Ok((head.size, len, reader))
+    Ok(VersionedRead {
+        size: head.size,
+        len,
+        etag: None,
+        reader,
+    })
 }
 
 /// Creates the folder `at`; an entry of that name answers `NameTaken`.

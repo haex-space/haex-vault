@@ -5,14 +5,13 @@
 
 use std::path::PathBuf;
 
-use tokio::io::AsyncRead;
-
 use super::roots::Located;
 use super::storage::{self, InStorage};
 use super::{change, ops, ServeContext};
 use crate::files::peer::wire::{FailCode, WireEntry};
 use crate::files::share::{served, FileShareSourceState};
 use crate::files::SourceRef;
+use crate::remote_storage::VersionedRead;
 
 /// A request's target after every check.
 #[derive(Clone)]
@@ -88,10 +87,13 @@ pub async fn open_read(
     target: &Target,
     start: u64,
     len: u64,
-) -> Result<(u64, u64, Box<dyn AsyncRead + Send + Unpin>), FailCode> {
+    expected: Option<&str>,
+) -> Result<VersionedRead, FailCode> {
     match target {
-        Target::Device(at) => ops::open_read(ctx, at, start, len).await,
-        Target::Storage(at) => noted(ctx, at, storage::open_read(at, start, len).await).await,
+        Target::Device(at) => ops::open_read(ctx, at, start, len, expected).await,
+        Target::Storage(at) => {
+            noted(ctx, at, storage::open_read(at, start, len, expected).await).await
+        }
     }
 }
 
