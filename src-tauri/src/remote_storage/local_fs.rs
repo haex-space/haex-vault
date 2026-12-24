@@ -5,8 +5,11 @@
 use std::fs::{self, Metadata};
 use std::io::{self, Seek, SeekFrom, Write};
 use std::path::{Component, Path, PathBuf};
+use std::pin::Pin;
+use std::task::{Context, Poll};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use tokio::io::{AsyncRead, AsyncReadExt, ReadBuf, Take};
 use zeroize::Zeroizing;
 
 use super::tree::{is_part, part_name, DirEntry};
@@ -143,11 +146,12 @@ pub(crate) fn etag_of(meta: &Metadata) -> String {
 /// two seconds (FAT), so a write right after another can keep the same time.
 const SETTLED: Duration = Duration::from_secs(3);
 
-/// [`etag_of`], if every later write surely changes it (spec 125 research R7).
+/// [`etag_of`], if every later write surely changes it (spec 125 research R7). It holds one value for
+/// all times before 1970, so such a file has none.
 fn version_of(meta: &Metadata) -> Option<String> {
-    let age = SystemTime::now()
-        .duration_since(meta.modified().ok()?)
-        .ok()?;
+    let modified = meta.modified().ok()?;
+    modified.duration_since(UNIX_EPOCH).ok()?;
+    let age = SystemTime::now().duration_since(modified).ok()?;
     (age >= SETTLED).then(|| etag_of(meta))
 }
 
@@ -168,6 +172,48 @@ pub(super) fn open_version(
     }
     file.seek(SeekFrom::Start(start)).map_err(error_of)?;
     Ok((file, meta.len(), version_of(&meta)))
+}
+
+/// The next `len` bytes of `file`; with `expected` the read fails when the file was changed in place
+/// before all of them were read.
+pub(super) fn reader_of(
+    file: fs::File,
+    len: u64,
+    expected: Option<String>,
+) -> io::Result<Box<dyn AsyncRead + Send + Unpin>> {
+    let Some(expected) = expected else {
+        return Ok(Box::new(tokio::fs::File::from_std(file).take(len)));
+    };
+    Ok(Box::new(BoundReader {
+        checked: file.try_clone()?,
+        inner: tokio::fs::File::from_std(file).take(len),
+        expected,
+    }))
+}
+
+/// Gives the last bytes only while the file still carries its mark: whoever got all of them got one
+/// version.
+struct BoundReader {
+    inner: Take<tokio::fs::File>,
+    /// The same open file, to look at its mark.
+    checked: fs::File,
+    expected: String,
+}
+
+impl AsyncRead for BoundReader {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
+        let before = buf.filled().len();
+        std::task::ready!(Pin::new(&mut self.inner).poll_read(cx, buf))?;
+        if self.inner.limit() == 0 && etag_of(&self.checked.metadata()?) != self.expected {
+            buf.set_filled(before);
+            return Poll::Ready(Err(io::Error::other("the file changed while it was read")));
+        }
+        Poll::Ready(Ok(()))
+    }
 }
 
 /// The entries of the folder `dir`, without haex-vault's temporary files and without links (a link

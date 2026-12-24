@@ -13,7 +13,7 @@ use tokio_util::sync::CancellationToken;
 use crate::files::storage_source::StorageFiles;
 use crate::files::transfer::local::{Hooks, Outcome, Removal, WaitNews, Waiting};
 use crate::files::transfer::remote::{prepare_remote, run_remote, RemoteJob, Side};
-use crate::files::transfer::{TransferOp, TransferProgress};
+use crate::files::transfer::{ConflictChoice, TransferOp, TransferProgress};
 use crate::files::FilesErrorCode;
 use crate::remote_storage::test_support::{access, FakeStore, Op};
 use crate::remote_storage::{Protocol, StorageError, VersionedRead};
@@ -90,6 +90,18 @@ pub(super) async fn copy(
     path: &str,
     target: &Path,
     waits: &'static [Duration],
+    watch: impl FnMut(Result<TransferProgress, WaitNews>, &CancellationToken) + Send + 'static,
+) -> Outcome {
+    copy_answering(from, path, target, waits, None, watch).await
+}
+
+/// [`copy`], with `answer` to every question about a taken name; without one it must not ask.
+async fn copy_answering(
+    from: Side,
+    path: &str,
+    target: &Path,
+    waits: &'static [Duration],
+    answer: Option<ConflictChoice>,
     mut watch: impl FnMut(Result<TransferProgress, WaitNews>, &CancellationToken) + Send + 'static,
 ) -> Outcome {
     let job = RemoteJob {
@@ -107,7 +119,10 @@ pub(super) async fn copy(
         let watch = std::cell::RefCell::new(&mut watch);
         let hooks = Hooks {
             cancel: &cancel,
-            ask: &mut |name| panic!("asked about {name}"),
+            ask: &mut |name| match answer {
+                Some(choice) => Some((choice, false)),
+                None => panic!("asked about {name}"),
+            },
             progress: &mut |progress| (watch.borrow_mut())(Ok(progress), &cancel),
             removal: Removal::Permanent,
             rename: &|from, to| std::fs::rename(from, to),
@@ -246,6 +261,54 @@ async fn an_older_device_is_read_as_before() {
     assert_eq!(outcome, Outcome::Done);
     assert!(left == [(NAME.to_owned(), body())]);
     assert_eq!(news, [WaitNews::Waiting, WaitNews::Running]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_older_device_gives_the_whole_file_that_grew_during_the_break() {
+    let fake = Arc::new(FakeStore::new());
+    fake.insert(BUCKET, NAME, b"vier");
+    fake.fail_once(Op::GetRange, StorageError::Network);
+    let dir = tempfile::tempdir().expect("dir");
+    let grows = Arc::clone(&fake);
+    let path = format!("/{NAME}");
+    let outcome = copy(device(&fake), &path, dir.path(), NOW, move |seen, _| {
+        if seen == Err(WaitNews::Waiting) {
+            grows.insert(BUCKET, NAME, b"sechs!");
+        }
+    })
+    .await;
+    assert_eq!(outcome, Outcome::Done);
+    assert_eq!(left(dir.path()), [(NAME.to_owned(), b"sechs!".to_vec())]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_name_taken_during_the_wait_asks_before_anything_is_replaced() {
+    let other = || b"anders".to_vec();
+    let second = "film (2).mp4".to_owned();
+    for (choice, expected) in [
+        (ConflictChoice::Skip, vec![(NAME.to_owned(), other())]),
+        (ConflictChoice::Replace, vec![(NAME.to_owned(), body())]),
+        (
+            ConflictChoice::KeepBoth,
+            vec![(second, body()), (NAME.to_owned(), other())],
+        ),
+    ] {
+        let (fake, _) = source(&body(), Some("v1"), &[Break(10)]);
+        let dir = tempfile::tempdir().expect("dir");
+        let taken = dir.path().join(NAME);
+        let path = format!("/{NAME}");
+        let watch = move |seen, _: &CancellationToken| {
+            if seen == Err(WaitNews::Waiting) {
+                std::fs::write(&taken, "anders").expect("write");
+            }
+        };
+        let from = device(&fake);
+        let outcome = copy_answering(from, &path, dir.path(), NOW, Some(choice), watch).await;
+        assert_eq!(outcome, Outcome::Done);
+        let mut left = left(dir.path());
+        left.sort();
+        assert!(left == expected, "{choice:?}: a wrong file is left");
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]

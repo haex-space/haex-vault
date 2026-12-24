@@ -54,6 +54,8 @@ fn soon() -> Instant {
 /// Why a transfer stopped early.
 enum Stop {
     Cancelled,
+    /// The name at the target was taken meanwhile, and the answer was to leave the file out.
+    Skipped,
     Failed(FilesError),
 }
 
@@ -108,7 +110,7 @@ pub fn run_remote(
         result = run.finish_move();
     }
     match result {
-        Ok(()) => Outcome::Done,
+        Ok(()) | Err(Stop::Skipped) => Outcome::Done,
         Err(Stop::Cancelled) => Outcome::Cancelled,
         Err(Stop::Failed(error)) => Outcome::Failed(error),
     }
@@ -116,7 +118,11 @@ pub fn run_remote(
 
 /// The place of an item at the target.
 enum Place {
-    Device(PathBuf),
+    Device {
+        path: PathBuf,
+        /// Whether an entry of that name goes; otherwise the name was free.
+        replace: bool,
+    },
     Key(String),
     /// The names below the target folder in an encrypted folder.
     Encrypted(Vec<String>),
@@ -177,7 +183,10 @@ impl Run<'_, '_> {
             Side::Device => {
                 let mut path = PathBuf::from(&self.job.target);
                 path.extend(rel);
-                Place::Device(path)
+                Place::Device {
+                    path,
+                    replace: false,
+                }
             }
             Side::Storage(_) => {
                 let mut key = folder_prefix(&self.job.target)?;
@@ -192,7 +201,7 @@ impl Run<'_, '_> {
 
     fn taken(&self, place: &Place) -> Result<bool, Stop> {
         match place {
-            Place::Device(path) => Ok(std::fs::symlink_metadata(path).is_ok()),
+            Place::Device { path, .. } => Ok(std::fs::symlink_metadata(path).is_ok()),
             Place::Encrypted(rel) => self.encrypted_taken(rel),
             Place::Key(key) => {
                 let files = self.target_storage().expect("a key is on a storage");
@@ -244,12 +253,19 @@ impl Run<'_, '_> {
         let name = rel.last().cloned().unwrap_or_default();
         let choice = self.choose(&name)?;
         Ok(match choice {
-            ConflictChoice::Replace => Some(place),
+            ConflictChoice::Replace => Some(match place {
+                Place::Device { path, .. } => Place::Device {
+                    path,
+                    replace: true,
+                },
+                place => place,
+            }),
             ConflictChoice::Skip => None,
             ConflictChoice::KeepBoth => Some(match place {
-                Place::Device(path) => {
-                    Place::Device(free_name(path.parent().unwrap_or(&path), &name))
-                }
+                Place::Device { path, .. } => Place::Device {
+                    path: free_name(path.parent().unwrap_or(&path), &name),
+                    replace: false,
+                },
                 Place::Key(key) => Place::Key(self.free_key(&key)?),
                 Place::Encrypted(rel) => Place::Encrypted(self.encrypted_free(rel)?),
             }),
@@ -293,13 +309,18 @@ impl Run<'_, '_> {
                 // On this device only the source can have changed, which no choice of a name solves.
                 Err(Stop::Failed(error))
                     if error.code == FilesErrorCode::Conflict
-                        && !matches!(place, Place::Device(_)) =>
+                        && !matches!(place, Place::Device { .. }) =>
                 {
                     self.done.bytes = before;
                     if !self.after_conflict(item, place)? {
                         self.skipped(item);
                         return Ok(());
                     }
+                }
+                Err(Stop::Skipped) => {
+                    self.done.bytes = before;
+                    self.skipped(item);
+                    return Ok(());
                 }
                 sent => sent?,
             }
@@ -340,7 +361,7 @@ impl Run<'_, '_> {
             Place::Encrypted(rel) => {
                 self.encrypted_folder(&rel)?;
             }
-            Place::Device(path) => {
+            Place::Device { path, .. } => {
                 std::fs::create_dir_all(&path).map_err(|error| io_error(error, &path))?;
             }
             Place::Key(key) => {
@@ -370,9 +391,9 @@ impl Run<'_, '_> {
                     .map_err(|error| io_error(error, Path::new(&item.from)))?;
                 self.upload(key, &mut |buf| file.read(buf))
             }
-            (Side::Storage(from), Place::Device(path)) => {
+            (Side::Storage(from), Place::Device { path, replace }) => {
                 let from = Arc::clone(from);
-                self.download(path, |run, part| {
+                self.download(path, *replace, |run, part| {
                     run.fetch(&from, &item.from, item.size, part)
                 })
             }

@@ -1,7 +1,8 @@
 //! Down from a storage or another device into a folder of this device (FR-020): into a part file
-//! beside the target, renamed at the end.
+//! beside the target, which gets the name at the end. The copy may have waited for hours by then, so a
+//! name that was free when it began and is taken now asks as any other.
 
-use std::io::{Seek, Write};
+use std::io::{ErrorKind, Seek, Write};
 use std::path::Path;
 
 use tokio::io::{AsyncRead, AsyncReadExt};
@@ -10,7 +11,9 @@ use super::resume::{self, Got, ResumingRead};
 use super::{soon, Run, Stop};
 use crate::files::local::ops::io_error;
 use crate::files::storage_source::{storage_error, StorageFiles};
+use crate::files::transfer::entries::{entry_name, free_name, place_new};
 use crate::files::transfer::local::CHUNK;
+use crate::files::transfer::ConflictChoice;
 use crate::files::FilesError;
 use crate::remote_storage::StorageError;
 
@@ -21,10 +24,12 @@ enum Source<'f> {
 }
 
 impl Run<'_, '_> {
-    /// Fills a part file beside `path` with `fetch` and renames it at the end.
+    /// Fills a part file beside `path` with `fetch` and gives it the name at the end; only with
+    /// `replace` over an entry that is there.
     pub(super) fn download(
         &mut self,
         path: &Path,
+        replace: bool,
         fetch: impl FnOnce(&mut Self, &Path) -> Result<(), Stop>,
     ) -> Result<(), Stop> {
         let folder = path
@@ -36,13 +41,34 @@ impl Run<'_, '_> {
             .map(|name| name.to_string_lossy().into_owned())
             .unwrap_or_default();
         let part = folder.join(format!(".{name}.haex-part-{}", uuid::Uuid::new_v4()));
-        let result = fetch(self, &part).and_then(|()| {
-            (self.hooks.rename)(&part, path).map_err(|error| Stop::from(io_error(error, path)))
-        });
+        let result = fetch(self, &part).and_then(|()| self.publish(&part, path, replace));
         if result.is_err() {
             let _ = std::fs::remove_file(&part);
         }
         result
+    }
+
+    fn publish(&mut self, part: &Path, path: &Path, mut replace: bool) -> Result<(), Stop> {
+        let mut target = path.to_path_buf();
+        loop {
+            let placed = if replace {
+                (self.hooks.rename)(part, &target)
+            } else {
+                place_new(part, &target, self.hooks.rename)
+            };
+            match placed {
+                Err(error) if !replace && error.kind() == ErrorKind::AlreadyExists => {}
+                placed => return placed.map_err(|error| io_error(error, &target).into()),
+            }
+            let name = entry_name(&target)?.to_string_lossy().into_owned();
+            match self.choose(&name)? {
+                ConflictChoice::Skip => return Err(Stop::Skipped),
+                ConflictChoice::Replace => replace = true,
+                ConflictChoice::KeepBoth => {
+                    target = free_name(target.parent().unwrap_or(path), &name);
+                }
+            }
+        }
     }
 
     /// Reads the `size` bytes of `key` into the part file `part`.
@@ -54,7 +80,7 @@ impl Run<'_, '_> {
         part: &Path,
     ) -> Result<(), Stop> {
         let mut source = if resume::waits(self.hooks, files) {
-            Source::Resuming(ResumingRead::new(files, key, size))
+            Source::Resuming(ResumingRead::new(files, key))
         } else {
             Source::Plain(self.retried(|| {
                 self.handle.block_on(

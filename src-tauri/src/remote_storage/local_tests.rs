@@ -367,10 +367,22 @@ async fn a_bound_read_gives_only_the_version_it_names() {
     rest.reader.read_to_string(&mut text).await.expect("bytes");
     assert_eq!((rest.size, rest.len, text.as_str()), (10, 3, "789"));
 
+    let mut rest = read(7, mark.clone()).await.expect("the same version");
     write("abcdefghij", 30);
+    let mut bytes = Vec::new();
+    let mixed = rest.reader.read_to_end(&mut bytes).await;
+    assert!(mixed.is_err(), "changed after it was opened: {bytes:?}");
+    assert_eq!(bytes, b"", "nothing of the other version");
+
     assert_eq!(
         read(7, mark).await.err(),
         Some(StorageError::Conflict),
         "same size, another content"
     );
+
+    let file = std::fs::File::options().write(true).open(&path);
+    let old = std::time::UNIX_EPOCH - Duration::from_secs(60);
+    file.expect("open").set_modified(old).expect("time");
+    let ancient = read(0, None).await.expect("read");
+    assert_eq!(ancient.etag, None, "all times before 1970 look the same");
 }

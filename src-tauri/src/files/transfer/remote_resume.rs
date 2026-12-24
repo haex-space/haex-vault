@@ -45,8 +45,6 @@ pub(super) enum Got {
 pub(super) struct ResumingRead<'f> {
     files: &'f StorageFiles,
     key: &'f str,
-    /// The size the plan saw; a bound read knows the size itself.
-    size: u64,
     /// How many bytes were handed out.
     offset: u64,
     /// The version they are of; `None` while the source cannot bind a read to one.
@@ -56,11 +54,10 @@ pub(super) struct ResumingRead<'f> {
 }
 
 impl<'f> ResumingRead<'f> {
-    pub(super) fn new(files: &'f StorageFiles, key: &'f str, size: u64) -> Self {
+    pub(super) fn new(files: &'f StorageFiles, key: &'f str) -> Self {
         Self {
             files,
             key,
-            size,
             offset: 0,
             etag: None,
             reader: None,
@@ -165,10 +162,11 @@ impl<'f> ResumingRead<'f> {
                 }
                 Ok(read.reader)
             }
-            // An older HaexVault; nothing was handed out yet, or `read` would have started over.
+            // An older HaexVault; nothing was handed out yet, or `read` would have started over. It
+            // gives the file up to its end of now, which a break may have moved.
             Err(StorageError::Unsupported) if self.etag.is_none() => {
                 store
-                    .get_range(access, self.key, 0, self.size, deadline)
+                    .get_range(access, self.key, 0, u64::MAX, deadline)
                     .await
             }
             Err(error) => Err(error),

@@ -17,7 +17,7 @@ use uuid::Uuid;
 
 use super::local_fs::{
     append, error_of, etag_of, http_date_of, make_parent, open_version, part_of, read_entries,
-    resolve, resolve_below, settle, settle_if_absent, write_whole,
+    reader_of, resolve, resolve_below, settle, settle_if_absent, write_whole,
 };
 use super::tree;
 use super::{Access, DirListing, ObjectHead, ObjectInfo, ObjectStore, StorageError, VersionedRead};
@@ -239,8 +239,9 @@ impl ObjectStore for LocalStore {
     ) -> Result<VersionedRead, StorageError> {
         let (root, key) = (root(access), key.to_owned());
         let expected = expected.map(str::to_owned);
+        let bound = expected.clone();
         let (file, size, etag) = blocking(deadline, move || {
-            open_version(&resolve(&root, &key)?, start, expected.as_deref())
+            open_version(&resolve(&root, &key)?, start, bound.as_deref())
         })
         .await?;
         let len = len.min(size.saturating_sub(start));
@@ -248,7 +249,7 @@ impl ObjectStore for LocalStore {
             size,
             len,
             etag,
-            reader: Box::new(tokio::fs::File::from_std(file).take(len)),
+            reader: reader_of(file, len, expected).map_err(error_of)?,
         })
     }
 
