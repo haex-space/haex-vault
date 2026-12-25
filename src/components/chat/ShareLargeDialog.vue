@@ -25,9 +25,7 @@ const { t } = useI18n()
 const { errString } = useErrorString()
 const { tabId } = useWmTab()
 const shareFiles = useActionOrThrow('chat.peer.shareFiles', tabId)
-const { sourcesAsync } = useFiles()
-const { nameOfAsync } = usePickedFile()
-const { sizeAsync } = useConversationCommands()
+const { sourcesAsync, statAsync } = useFiles()
 
 const { granted, requestAsync } = useFilesAllAccess(() => void loadAsync())
 const step = computed(() =>
@@ -61,12 +59,10 @@ watch(picked, async (place) => {
   if (place?.kind !== 'file' || current.kind !== 'pick') return
   const replaced = files.value[current.index]
   try {
-    const [name, { size }] = await Promise.all([
-      nameOfAsync(place.path),
-      sizeAsync(place.path),
-    ])
+    // The commands for the system's dialog refuse a path outside the app's folders and "Download".
+    const { name, size } = await statAsync({ kind: 'device' }, place.path)
     files.value = files.value.map((file) =>
-      file === replaced ? { path: place.path, name, size } : file,
+      file === replaced ? { path: place.path, name, size: size ?? 0 } : file,
     )
   } catch (error) {
     toast.error(errString(error))
@@ -133,7 +129,9 @@ function close() {
               file.name
             }}</span>
             <span class="shrink-0 text-muted-foreground">{{
-              formatFileSize(file.size)
+              file.atLeast
+                ? t('chat.share.moreThan', { size: formatFileSize(file.size) })
+                : formatFileSize(file.size)
             }}</span>
             <UiButtonClose
               :label="t('chat.peer.removeFile', { name: file.name })"

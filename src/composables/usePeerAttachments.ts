@@ -57,12 +57,15 @@ export function usePeerAttachments(options: {
           options.direct.value &&
           (size > limit || !options.hasServer.value)
         ) {
-          toShare.push({ path, name, size })
+          toShare.push({ path, name, size, atLeast: size === limit + 1 })
           continue
         }
         const taken = files.value.reduce((sum, file) => sum + file.size, 0)
         if (taken + size > limit) {
-          refuseLarge({ path, name, size }, size > limit)
+          refuseLarge(
+            { path, name, size, atLeast: size === limit + 1 },
+            size > limit,
+          )
           continue
         }
         files.value.push({ path, name, size })

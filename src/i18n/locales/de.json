@@ -657,6 +657,7 @@
       "dialogTitle": "Als Dateifreigabe senden",
       "dialogText": "{name} bekommt Zugriff mit der Stufe „Lesen“ und lädt die Daten direkt von diesem Gerät.",
       "dialogOnline": "Für die Übertragung müssen beide Vaults gleichzeitig geöffnet und online sein.",
+      "moreThan": "mehr als {size}",
       "dialogSend": "Freigeben und senden",
       "pickAgain": "Android gibt HaexVault auf „{file}“ nur vorübergehend Zugriff. Für eine Freigabe muss HaexVault die Datei auch später lesen können. Wähle sie deshalb hier noch einmal aus.",
       "open": "Öffnen",

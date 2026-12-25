@@ -657,6 +657,7 @@
       "dialogTitle": "Send as a file share",
       "dialogText": "{name} gets access with the level “Read” and loads the data directly from this device.",
       "dialogOnline": "Both vaults must be open and online at the same time for the transfer.",
+      "moreThan": "more than {size}",
       "dialogSend": "Share and send",
       "pickAgain": "Android gives HaexVault only temporary access to “{file}”. To share it, HaexVault must be able to read the file later, too. So please pick it here once more.",
       "open": "Open",

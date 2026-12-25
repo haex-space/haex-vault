@@ -158,8 +158,10 @@ test('an access that changed in "Meine Dateifreigaben" shows on the card', async
   assert.equal(messages.value[0].shares[0].active, false)
 })
 
-test('an answer to an earlier question for the same card changes nothing', async () => {
+/** The share cards of a conversation; the backend's `answers` come when the test gives them. */
+function shareCards() {
   const answers: ((found: unknown) => void)[] = []
+  const scope = vue.effectScope()
   const imports: Record<string, unknown> = {
     '@tauri-apps/api/core': {
       invoke: () => new Promise((resolve) => answers.push(resolve)),
@@ -175,14 +177,22 @@ test('an answer to an earlier question for the same card changes nothing', async
     },
     {
       ref: vue.ref,
+      onScopeDispose: vue.onScopeDispose,
       useErrorString: () => ({ errString: String }),
       useAction: () => assert.fail,
       useActionOrThrow: () => assert.fail,
       useFilesTransfersStore: () => ({}),
     },
   )
-  const shares = usePeerShares(vue.ref({ displayName: 'Ben' }), 'tab')
-  const card = { id: 's', name: 'film', size: 1 }
+  const shares = scope.run(() =>
+    usePeerShares(vue.ref({ displayName: 'Ben' }), 'tab'),
+  )
+  return { shares, answers, leave: () => scope.stop() }
+}
+const card = { id: 's', name: 'film', size: 1 }
+
+test('an answer to an earlier question for the same card changes nothing', async () => {
+  const { shares, answers } = shareCards()
   const found = { state: 'ready', storageId: 'share:x', path: '/film' }
 
   const copied = shares.copy(card)
@@ -196,4 +206,22 @@ test('an answer to an earlier question for the same card changes nothing', async
   await opened
   assert.equal(shares.viewing.value?.path, '/film')
   assert.equal(shares.asking.value, null)
+})
+
+test('an answer after the conversation is gone shows no toast', async () => {
+  const { shares, answers, leave } = shareCards()
+  const opened = shares.open(card)
+  leave()
+  answers[0]?.({ state: 'unreachable' })
+  await opened
+  assert.equal(shares.viewing.value, null)
+})
+
+test('a size counted only up to the limit is marked as larger', async () => {
+  const state = attachments({ '/stream': LIMIT + 1, '/film': 500 })
+  await state.attach()
+  assert.deepEqual(
+    state.large.value.map((file: { atLeast?: boolean }) => file.atLeast),
+    [true, false],
+  )
 })
