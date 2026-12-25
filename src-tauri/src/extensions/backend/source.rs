@@ -42,7 +42,7 @@ fn sha256_hex(bytes: &[u8]) -> String {
 }
 
 /// Reads only the signed manifest metadata, without loading every asset of a bundle for each
-/// backend call. The actual component BLOB is hash-checked separately on every load below.
+/// backend call. The actual component BLOB is hash-checked separately below, when it is compiled.
 pub(crate) fn signed_manifest(
     q: &mut impl Query,
     bundle_id: uuid::Uuid,
