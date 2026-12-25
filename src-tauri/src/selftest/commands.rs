@@ -59,6 +59,7 @@ pub struct SelfTestStatus {
     /// The run in progress, `null` when none.
     pub active_run: Option<String>,
     /// The installed extensions that deliver suites (contracts/test-extension.md).
+    #[ts(type = "Array<import(\"./TestExtensionInfo.js\").TestExtensionInfo>")]
     pub test_extensions: Vec<TestExtensionInfo>,
 }
 
@@ -69,6 +70,7 @@ pub struct SelfTestStatus {
 pub struct TestExtensionInfo {
     pub id: String,
     pub title: String,
+    #[ts(type = "Array<import(\"./TestSuiteInfo.js\").TestSuiteInfo>")]
     pub suites: Vec<TestSuiteInfo>,
 }
 
