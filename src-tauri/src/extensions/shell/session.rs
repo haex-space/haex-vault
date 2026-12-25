@@ -154,12 +154,6 @@ impl Session {
         self.flow.acknowledge(frame, count);
     }
 
-    /// The output events `frame` has open, if the reading waits for it.
-    #[cfg(all(test, unix))]
-    pub(super) fn open_events(&self, frame: &str) -> Option<u64> {
-        self.flow.open_of(frame)
-    }
-
     /// Ends the shell: a hangup now, a kill of its whole session after [`HANGUP_GRACE`]. Never
     /// waits. The terminal and the input go with `self`; the output thread reports the end.
     pub(super) fn end(self) {
@@ -456,3 +450,7 @@ impl Pump {
         );
     }
 }
+
+#[cfg(all(test, unix))]
+#[path = "session_test_support.rs"]
+mod test_support;
