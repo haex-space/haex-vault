@@ -4,7 +4,7 @@
 //! run into a table that syncs. It reads what `serve_pull_with_budget` reads, the cells of every
 //! synced table and of the delete log, but before the served cap drops any: a write into a row that
 //! a parked group holds back would not show in a pull now and would be sent later. The `_no_sync`
-//! tables of the self-test are outside it by name.
+//! tables of the self-test are outside it by name, and so is the own contact card ([`OWN_CARD`]).
 //!
 //! Two things keep a concurrent sync from failing a run that wrote nothing. All tables are read in
 //! one hold of the connection, so no commit falls between two tables and the digest is one state of
@@ -22,6 +22,10 @@ use sha2::{Digest, Sha256};
 
 use crate::storage::query::Raw;
 use crate::sync::replica::synced_tables;
+
+/// The own contact card. The app signs it anew whenever the device list or a relay changes, whether
+/// or not a run is in progress, so its cells say nothing about what a run wrote.
+const OWN_CARD: &str = "haex_contacts_own_card";
 
 const DOMAIN: &[u8] = b"haex-vault selftest sync digest v2";
 
@@ -77,6 +81,9 @@ pub fn sync_digest(db: &Database) -> haex_crdt::Result<SyncDigest> {
     db.with_connection(|conn| {
         let mut cells = HashMap::new();
         for table in synced_tables(&mut Raw(conn))? {
+            if table == OWN_CARD {
+                continue;
+            }
             for cell in scan_table_for_local_changes(conn, &table, None, &device_text, filters)? {
                 let mut hasher = Sha256::new();
                 put(&mut hasher, DOMAIN);

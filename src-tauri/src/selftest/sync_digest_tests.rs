@@ -211,3 +211,18 @@ fn a_local_write_after_an_inbound_apply_is_still_a_write_of_the_run() {
 
     assert!(digest(&a).written_since(&before) > 0);
 }
+
+#[test]
+fn a_new_own_card_is_no_write_of_the_run() {
+    let device = Device::new();
+    write(&device, "DELETE FROM haex_contacts_own_card");
+    let before = digest(&device);
+
+    write(
+        &device,
+        "INSERT INTO haex_contacts_own_card (id, card, issued_at) VALUES (1, x'01', 1)",
+    );
+
+    let after = digest(&device);
+    assert_eq!(after.tables_written_since(&before).len(), 0);
+}

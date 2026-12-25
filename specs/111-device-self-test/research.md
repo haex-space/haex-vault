@@ -283,6 +283,10 @@ row key, column, value, hlc, device; the delete log included), taken before and 
 groups themselves: they are received changes, kept in `sync_parked_groups_no_sync`, and never sent. The `_no_sync` tables
 of the self-test are outside it by name. T041-T042 cover the state in which a parked group holds the cap.
 
+The own contact card (`haex_contacts_own_card`) is outside it too: the app signs the card anew whenever the device list
+or a relay changes, so a run next to that failed the proof without having written anything (seen in T052). The limit: a
+check that wrote to that table itself would not be noticed.
+
 Two rules keep a sync that runs next to the self-test from failing a run that wrote nothing:
 
 - All synced tables are read in one hold of the database connection (`Database::with_connection`), so no commit falls
