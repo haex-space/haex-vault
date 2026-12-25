@@ -143,6 +143,37 @@ describe('runScenario', () => {
       assert.equal(seenFailure, 'instance-ready')
     }))
 
+  it('stops an instance that becomes ready only after the deadline', () =>
+    withRunDir(async (runDir) => {
+      let stopped = false
+      let signal: AbortSignal | undefined
+      const result = await runScenario(
+        'late-instance',
+        { timeoutMs: 20 },
+        async (ctx) => {
+          await ctx.startInstance()
+        },
+        depsFor(runDir, {
+          startInstance: async (request) => {
+            signal = request.signal
+            await new Promise((resolve) => setTimeout(resolve, 100))
+            return {
+              stop: async () => {
+                stopped = true
+              },
+            } as unknown as Instance
+          },
+        }),
+      )
+      assert.equal(result.status, 'failed')
+      assert.equal(signal?.aborted, true)
+      const end = Date.now() + 2000
+      while (!stopped && Date.now() < end) {
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      }
+      assert.equal(stopped, true)
+    }))
+
   it('calls the failure hook before teardown', () =>
     withRunDir(async (runDir) => {
       const order: string[] = []
