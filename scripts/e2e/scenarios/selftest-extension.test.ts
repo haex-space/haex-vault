@@ -115,13 +115,10 @@ scenario('selftest-extension', {}, async (ctx) => {
   const passed = await run()
   assert.ok(passed.length > 0, 'the extension delivered results')
   for (const result of passed) {
-    assert.equal(result.source, extension.id, result.checkId)
-    assert.equal(result.sourceName, extension.title, result.checkId)
-    assert.equal(
-      result.outcome,
-      'passed',
-      `${result.checkId}: ${result.detail}`,
-    )
+    const what = `${result.checkId}: ${result.detail}`
+    assert.equal(result.outcome, 'passed', what)
+    assert.equal(result.source, extension.id, what)
+    assert.equal(result.sourceName, extension.title, what)
   }
   await instance.waitForDisplayed(`selftest-suite-title-${suite}`)
   ctx.step('every check of the extension passed and names it as the source')
