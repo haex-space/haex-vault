@@ -52,7 +52,10 @@ fn reading_the_state_never_asks() {
     for (system, expected) in [
         (PermissionState::Granted, LocalNetwork::Granted),
         (PermissionState::Prompt, LocalNetwork::Undecided),
-        (PermissionState::PromptWithRationale, LocalNetwork::Undecided),
+        (
+            PermissionState::PromptWithRationale,
+            LocalNetwork::Undecided,
+        ),
         (PermissionState::Denied, LocalNetwork::Denied),
     ] {
         let phone = Phone::new(true, system, PermissionState::Granted);
