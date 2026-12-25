@@ -69,8 +69,8 @@ the design, with the same result._
   `src-tauri/plugins/haex-android/src/android.rs`
 - `hostname::suggested_alias`: the suggested name of this device, used by `src-tauri/src/device/commands.rs`
 - `usePreferences` with the device scope: `src/composables/usePreferences.ts`
-- `ensureCameraAsync` in `src/composables/useQrScan.ts`: Tauri keeps the answer per permission and not per plugin, so the
-  scanner sees what was answered on the permissions page (R4)
+- `ask_in_turn` of the plugin, which lets one question through at a time: `src-tauri/plugins/haex-android/src/asking.rs`. It
+  comes with #1591 and is used by `HaexAndroid::request_permission` and by `SystemNotifier::allowed` (R5).
 
 **Extended**
 
@@ -81,10 +81,8 @@ the design, with the same result._
   `sync/link/path_watch.rs`.
 - `Permission` of the plugin gains `Notifications` and `Camera`: `src-tauri/plugins/haex-android/src/lib.rs`, with their
   aliases in `HaexAndroidPlugin.kt`. `localNetworkRequired` becomes `permissionKnown`, which answers for any permission.
-- `HaexAndroid::request_permission` lets one request through at a time: `src-tauri/plugins/haex-android/src/android.rs`.
-  Callers `voice/imp.rs`, `contacts/phone/android.rs` keep their behavior.
-- `SystemNotifier::allowed` asks through the same module and drops its own lock:
-  `src-tauri/src/notifications/system.rs`. A refusal holds, as today.
+- `ensureCameraAsync` in `src/composables/useQrScan.ts` asks through `system_permission_request` on Android, so that the
+  scanner waits its turn like every other question (R5). Elsewhere it keeps the scanner plugin's own request.
 - `useLocalNetwork().ensureAskedAsync` asks only while the state is `undecided`, so not after a first refusal (R3).
 - `useColorScheme` gains `show`, the counterpart of `useLanguage().showAsync`, and `loadAsync` stores a scheme chosen
   before the vault was open when the vault has none: `src/composables/useColorScheme.ts`. Callers: the start page and the
@@ -207,7 +205,7 @@ scripts/e2e/scenarios/               # onboarding-first-start, android-permissio
 
 | PR  | Content                                                                                              | Stories |
 | --- | ---------------------------------------------------------------------------------------------------- | ------- |
-| A   | Rust and plugin: one module for all permissions; local network and notifications use it              | 2, 3    |
+| A   | Rust and plugin: one module for all permissions; local network and camera use it                     | 2, 3    |
 | B   | The list of permissions and its page in the settings                                                 | 3       |
 | C   | The page frame; names as pages instead of the drawer; the device name open and required when linking | 1       |
 | D   | The onboarding: marker, welcome, permissions, vault, finish, back gesture                            | 1, 2    |

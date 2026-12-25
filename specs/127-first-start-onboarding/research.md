@@ -60,19 +60,20 @@ none for the local network, and both are then not listed (FR-010, scenario 5 of 
 
 **Why**: the merged manifest already holds both permissions from the plugins for notifications and for scanning. Tauri keeps
 refusals in the shared preferences `PluginPermStates` under the permission's name, not per plugin, so all plugins see the
-same answer. The scanner's own request stays as it is.
+same answer. The notifications
+keep asking through their own plugin, which also covers Android before 13.
 
 **All files** is no question of the system from Android 11 on but a page in its settings. Its state is `granted` or
 `undecided`; the button always leads to that page. Before Android 11 the storage permission stands in, as today.
 
 ## R5. One request at a time
 
-**Decision**: a lock in `HaexAndroid::request_permission`. "Allow recommended" is a loop in the window over the recommended
+**Decision**: `ask_in_turn`, which #1591 brings, for every question, the camera's included. "Allow recommended" is a loop in the window over the recommended
 permissions that are `undecided` or `refused`; each result updates its row.
 
-**Why**: Android drops a second request while one is open. `notifications/system.rs` has such a lock for itself only. With
-the lock in the one function all Rust callers use, it goes. A loop in the window lets each row change at once and keeps
-the command simple.
+**Why**: Tauri keeps one callback for the answers to all plugins' requests. A second request while a question is open replaces
+it, and the first call never returns. The scanner asks from the window past `ask_in_turn` today, so it moves to the common
+command. A loop in the window lets each row change at once and keeps the command simple.
 
 ## R6. The state is read on opening and on return
 
