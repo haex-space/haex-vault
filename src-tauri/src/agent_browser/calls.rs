@@ -261,6 +261,11 @@ pub(super) fn tab_error(error: TabError) -> NativeError {
             "The user blocked this website for this agent.",
         ),
         TabError::Refused("stopped") => stopped(),
+        TabError::Refused("file_chooser") => NativeError::new(
+            "file_chooser",
+            "This opens a file chooser, which an agent cannot use. Put the file in with \
+             browser.upload.",
+        ),
         TabError::Refused(_) => NativeError::new(
             "site_not_allowed",
             "This website is not allowed for this agent.",

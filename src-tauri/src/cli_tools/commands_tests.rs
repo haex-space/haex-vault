@@ -46,7 +46,7 @@ fn every_vendor_of_the_catalog_is_listed_in_catalog_order_and_nothing_touches_th
 fn a_running_install_shows_as_installing_in_this_vault() {
     let data = TempDir::new().unwrap();
     let running = DownloadRegistry::default();
-    let slot = running.begin(&registry_key("codex"));
+    let slot = running.try_begin(&registry_key("codex"));
     let statuses = status_of_all(&tools(&data), &running);
     assert_eq!(statuses[0].state, CliToolState::NotInstalled);
     assert_eq!(statuses[1].state, CliToolState::Installing);

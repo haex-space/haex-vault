@@ -89,11 +89,19 @@ async fn an_agent_downloads_and_uploads_within_its_rights() {
     assert_eq!(question.bytes, Some(150_000_000));
     assert!(!folder.join("gross.bin").exists());
 
+    // A click on the file field opens no chooser: the agent is sent to `browser.upload`.
+    let field = element(&page, "Beleg");
+    let chooser = scene
+        .auto("browser.click", json!({ "tab": tab, "element": field }))
+        .await
+        .expect_err("no file chooser for an agent");
+    assert_eq!(chooser.code, "file_chooser");
+    scene.asked.lock().unwrap().clear();
+
     // An upload without file rights: the same answer whether the file is there or not.
     let source = tempfile::tempdir().unwrap();
     let receipt = source.path().join("Beleg.pdf");
     std::fs::write(&receipt, "%PDF-1.4").unwrap();
-    let field = element(&page, "Beleg");
     for path in [receipt.clone(), source.path().join("missing.pdf")] {
         let refused = scene
             .auto(

@@ -17,6 +17,7 @@ use async_trait::async_trait;
 use serde_json::{json, Value};
 use tokio_util::sync::CancellationToken;
 
+use super::act::in_frames::script_routed;
 use super::act::Acting;
 use super::calls::{
     browser_error, input, new_tab, not_allowed, paused, read_tab, site_of, stopped, tab_error,
@@ -112,14 +113,16 @@ impl BrowserTools {
         let session = self
             .sessions
             .get_or_start(caller, |id, hooks| {
-                Session::new(
+                let session = Session::new(
                     id,
                     caller.clone(),
                     Arc::clone(&self.env),
                     self.prompts.clone(),
                     Arc::clone(&self.closed),
                     hooks,
-                )
+                );
+                session.keep_browser(self.browser.lease());
+                session
             })
             .map_err(|refused| match refused {
                 NoSession::NotAnAgent => not_allowed(),
@@ -286,7 +289,6 @@ impl BrowserTools {
             return Err(not_allowed());
         };
         session.set_mode(call.mode);
-        let _lease = self.browser.lease();
         if action_id == TAKEOVER {
             return takeover::request(self, session, input_value, cancel).await;
         }
@@ -385,7 +387,7 @@ impl BrowserTools {
             "browser.follow_link" => {
                 let FollowLink { tab, element } = input(input_value)?;
                 let tab = tabs.get(&tab).ok_or_else(|| unknown_tab(&tab))?;
-                let link = read::script(&connection, &tab.session, &json!({ "hrefOf": element }))
+                let link = script_routed(&connection, tab, json!({ "hrefOf": element }))
                     .await
                     .map_err(browser_error)?;
                 let Some(href) = link["href"].as_str() else {

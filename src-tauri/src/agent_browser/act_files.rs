@@ -12,8 +12,9 @@ use std::sync::Arc;
 
 use serde_json::json;
 use tokio::sync::{mpsc, oneshot};
+use tokio::time::Instant;
 
-use super::{element_gone, Acting, Target};
+use super::{Acting, Target};
 use crate::agent_browser::calls::{browser_error, site_of, tab_error};
 use crate::agent_browser::cdp::{browser as cdp_browser, input, Connection, Event};
 use crate::agent_browser::downloads::{
@@ -22,7 +23,6 @@ use crate::agent_browser::downloads::{
 };
 use crate::agent_browser::error::BrowserError;
 use crate::agent_browser::prompts::{BrowserPromptKind, BrowserQuestion, Effect};
-use crate::agent_browser::read;
 use crate::agent_browser::submit::{element_asks, shown};
 use crate::agent_browser::tab::{Tab, TabError, LOAD_TIMEOUT};
 use crate::chat::tools::native_action::{NativeError, NativeReply};
@@ -95,7 +95,15 @@ impl Acting<'_> {
         } else {
             (Effect::Change, Vec::new())
         };
+        let asked = Instant::now();
         self.approve(tab, "browser.download", effect, &target, fields)
+            .await?;
+        let target = self
+            .still(
+                asked,
+                target,
+                self.target(tab, json!({ "target": element })),
+            )
             .await?;
         let frames = self
             .connection
@@ -340,6 +348,7 @@ impl Acting<'_> {
         } else {
             target.field.clone()
         };
+        let asked = Instant::now();
         self.approve_as(
             tab,
             "browser.upload",
@@ -349,25 +358,16 @@ impl Acting<'_> {
             false,
         )
         .await?;
-        let object = read::element(
-            self.connection,
-            &tab.session,
-            &json!({ "fileElement": element }),
+        self.still(
+            asked,
+            target,
+            self.target(tab, json!({ "fileOf": element })),
         )
-        .await
-        .map_err(browser_error)?
-        .ok_or_else(element_gone)?;
+        .await?;
         tab.take_refusal();
         let events = tab.events();
-        self.session
-            .own(input::set_files(
-                self.connection,
-                &tab.session,
-                &object,
-                &[file.to_string_lossy().into_owned()],
-            ))
-            .await
-            .map_err(browser_error)?;
+        self.choose_files(tab, element, &[file.to_string_lossy().into_owned()])
+            .await?;
         self.finish(tab, events).await
     }
 

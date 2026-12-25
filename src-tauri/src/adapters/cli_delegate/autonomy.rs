@@ -13,6 +13,7 @@ use ts_rs::TS;
 
 use crate::chat::tools::ApprovalDecision;
 
+use super::haex_mcp::SERVER_NAME;
 use super::DelegateVendor;
 
 /// Per-request posture for a `cli_delegate` invocation (spec FR-001/FR-002). Carried on
@@ -141,18 +142,46 @@ fn matches_credential_pattern(value: Option<&str>) -> bool {
         .unwrap_or(false)
 }
 
-/// Any command-execution-shaped or explicitly network-named Claude tool
-/// call is denied outright while `NetworkAccess` is enabled: Claude's
-/// approval payload carries no structured network signal, so even a
-/// command that doesn't obviously touch the network cannot be positively
-/// ruled out — data-model.md's documented fail-closed default for this
-/// category (recognized cases like `curl`/`wget` are denied for the same
-/// reason, not a different one).
+/// Claude's tools that work on this device alone. Every other tool is denied while
+/// `NetworkAccess` is enabled: Claude's approval payload carries no structured network signal, so
+/// anything that runs a command or code, or that is not known here, cannot be positively ruled out
+/// (data-model.md's fail-closed default for this category).
+const CLAUDE_LOCAL_TOOLS: &[&str] = &[
+    "read",
+    "write",
+    "edit",
+    "glob",
+    "grep",
+    "notebookedit",
+    "todowrite",
+    "task",
+    "agent",
+    "taskcreate",
+    "taskupdate",
+    "taskget",
+    "tasklist",
+    "taskstop",
+    "toolsearch",
+    "askuserquestion",
+    "sendusermessage",
+    "reportfindings",
+];
+
 fn claude_network_denied(tool_name: &str) -> bool {
-    matches!(
-        tool_name.to_ascii_lowercase().as_str(),
-        "webfetch" | "websearch" | "bash"
-    )
+    let name = tool_name.to_ascii_lowercase();
+    // haex-vault's own tools are checked by haex-vault itself.
+    let own = format!("mcp__{SERVER_NAME}__");
+    !name.starts_with(&own) && !CLAUDE_LOCAL_TOOLS.contains(&name.as_str())
+}
+
+/// The paths a Claude tool call names, under whichever field its tool uses.
+fn claude_paths<'a>(tool_name: &str, input: &'a Value) -> impl Iterator<Item = &'a str> {
+    // Glob's `pattern` is a path too; Grep's is a search expression.
+    let pattern = tool_name.eq_ignore_ascii_case("glob").then_some("pattern");
+    ["file_path", "notebook_path", "path"]
+        .into_iter()
+        .chain(pattern)
+        .filter_map(move |field| input.get(field).and_then(Value::as_str))
 }
 
 /// Resolves a lexically (no filesystem access — the path may not exist
@@ -214,6 +243,10 @@ fn resolve_physically(path: &str, workspace_root: &Path) -> PathBuf {
 
 /// Checks physical containment within an existing, canonical workspace root.
 fn is_within_workspace(candidate: &str, workspace_root: &Path) -> bool {
+    // The delegate's tools expand `~` to the home folder, which is not the workspace.
+    if candidate.starts_with('~') {
+        return false;
+    }
     let Ok(canonical_root) = workspace_root.canonicalize() else {
         return false;
     };
@@ -227,13 +260,10 @@ fn category_denies(
     workspace_root: &Path,
 ) -> bool {
     match (category, request) {
-        (DenyCategory::WorkspaceEscape, ApprovalRequestPayload::ClaudeToolCall { input, .. }) => {
-            input
-                .get("file_path")
-                .and_then(Value::as_str)
-                .map(|path| !is_within_workspace(path, workspace_root))
-                .unwrap_or(false)
-        }
+        (
+            DenyCategory::WorkspaceEscape,
+            ApprovalRequestPayload::ClaudeToolCall { tool_name, input },
+        ) => claude_paths(tool_name, input).any(|path| !is_within_workspace(path, workspace_root)),
         (
             DenyCategory::WorkspaceEscape,
             ApprovalRequestPayload::CodexCommandExecution { cwd, .. },
@@ -248,9 +278,16 @@ fn category_denies(
         // an unrecognized approval kind leaves nothing reliable to check.
         (DenyCategory::WorkspaceEscape, ApprovalRequestPayload::CodexUnevaluable) => true,
 
-        (DenyCategory::CredentialPaths, ApprovalRequestPayload::ClaudeToolCall { input, .. }) => {
-            matches_credential_pattern(input.get("file_path").and_then(Value::as_str))
-                || matches_credential_pattern(input.get("command").and_then(Value::as_str))
+        (
+            DenyCategory::CredentialPaths,
+            ApprovalRequestPayload::ClaudeToolCall { tool_name, input },
+        ) => {
+            // The trailing slash lets a folder named on its own (`~/.ssh`) match.
+            claude_paths(tool_name, input)
+                .any(|path| matches_credential_pattern(Some(&format!("{path}/"))))
+                || ["command", "code", "script"].into_iter().any(|field| {
+                    matches_credential_pattern(input.get(field).and_then(Value::as_str))
+                })
         }
         (
             DenyCategory::CredentialPaths,
@@ -366,3 +403,7 @@ pub fn classify_autonomy_spawn_error(
 #[cfg(test)]
 #[path = "autonomy_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "autonomy_claude_tests.rs"]
+mod claude_tool_tests;

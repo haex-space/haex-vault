@@ -1,11 +1,9 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
-#[cfg(unix)]
 use serde::Deserialize;
 use serde_json::{json, Value};
-#[cfg(unix)]
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader};
 use tokio::sync::oneshot;
 use uuid::Uuid;
 
@@ -33,7 +31,6 @@ const MARKER_PERMITTED: &str = "gated_permissive_call_permitted";
 /// credentials).
 const REDACTED_TOOL_INPUT: &str = "[redacted]";
 
-#[cfg(unix)]
 #[derive(Debug, Deserialize)]
 struct ApprovalRequest {
     tool_name: String,
@@ -273,66 +270,95 @@ pub fn start_listener(
             let Ok((stream, _)) = listener.accept().await else {
                 break;
             };
-            let context = context.clone();
-            let workspace_root = workspace_root.clone();
-            tokio::spawn(async move {
-                let (read_half, mut write_half) = stream.into_split();
-                let mut lines = BufReader::new(read_half).lines();
-                while let Ok(Some(line)) = lines.next_line().await {
-                    let Ok(request) = serde_json::from_str::<ApprovalRequest>(&line) else {
-                        break;
-                    };
-                    let payload = ApprovalRequestPayload::ClaudeToolCall {
-                        tool_name: request.tool_name.clone(),
-                        input: request.input.clone(),
-                    };
-                    let decision = request_approval(
-                        &context.pending_tool_approvals,
-                        &context.emit,
-                        context.database.as_ref(),
-                        &context.deny_rules,
-                        thread_id,
-                        autonomy_mode,
-                        &workspace_root,
-                        request.tool_name,
-                        request.input,
-                        payload,
-                    )
-                    .await;
-                    let value = json!({
-                        "decision": match decision {
-                            ApprovalDecision::Allow => "allow",
-                            ApprovalDecision::Deny => "deny",
-                        }
-                    });
-                    let Ok(mut bytes) = serde_json::to_vec(&value) else {
-                        break;
-                    };
-                    bytes.push(b'\n');
-                    if write_half.write_all(&bytes).await.is_err() {
-                        break;
-                    }
-                }
-            });
+            tokio::spawn(serve_connection(
+                stream,
+                context.clone(),
+                thread_id,
+                autonomy_mode,
+                workspace_root.clone(),
+            ));
         }
     })
 }
 
-#[cfg(not(unix))]
-pub fn bind_socket(_path: &std::path::Path) -> io::Result<()> {
-    Err(io::Error::new(
-        io::ErrorKind::Unsupported,
-        "CLI delegate approval sockets are not implemented on this target",
-    ))
+/// The label of the named pipe that stands for the socket `path` on Windows. The app and the
+/// bridge process derive it from the same path.
+#[cfg(windows)]
+pub(super) fn pipe_label(path: &Path) -> String {
+    let id = Uuid::new_v5(&Uuid::NAMESPACE_OID, path.to_string_lossy().as_bytes());
+    format!("approve-{}", id.simple())
 }
 
-#[cfg(not(unix))]
+#[cfg(windows)]
+pub fn bind_socket(path: &Path) -> io::Result<crate::mcp_server::endpoint::Listener> {
+    use crate::mcp_server::endpoint;
+    endpoint::listen(endpoint::pipe_name(&pipe_label(path)))
+}
+
+#[cfg(windows)]
 pub fn start_listener(
-    _listener: (),
-    _context: DelegateChatContext,
-    _thread_id: Option<Uuid>,
-    _autonomy_mode: AutonomyMode,
-    _workspace_root: PathBuf,
+    mut listener: crate::mcp_server::endpoint::Listener,
+    context: DelegateChatContext,
+    thread_id: Option<Uuid>,
+    autonomy_mode: AutonomyMode,
+    workspace_root: PathBuf,
 ) -> tokio::task::JoinHandle<()> {
-    tokio::spawn(async {})
+    tokio::spawn(async move {
+        while let Ok(Some(stream)) = listener.accept().await {
+            tokio::spawn(serve_connection(
+                stream,
+                context.clone(),
+                thread_id,
+                autonomy_mode,
+                workspace_root.clone(),
+            ));
+        }
+    })
+}
+
+/// Answers the approval requests of one bridge connection, one JSON line each.
+async fn serve_connection(
+    stream: impl AsyncRead + AsyncWrite + Send,
+    context: DelegateChatContext,
+    thread_id: Option<Uuid>,
+    autonomy_mode: AutonomyMode,
+    workspace_root: PathBuf,
+) {
+    let (read_half, mut write_half) = tokio::io::split(stream);
+    let mut lines = BufReader::new(read_half).lines();
+    while let Ok(Some(line)) = lines.next_line().await {
+        let Ok(request) = serde_json::from_str::<ApprovalRequest>(&line) else {
+            break;
+        };
+        let payload = ApprovalRequestPayload::ClaudeToolCall {
+            tool_name: request.tool_name.clone(),
+            input: request.input.clone(),
+        };
+        let decision = request_approval(
+            &context.pending_tool_approvals,
+            &context.emit,
+            context.database.as_ref(),
+            &context.deny_rules,
+            thread_id,
+            autonomy_mode,
+            &workspace_root,
+            request.tool_name,
+            request.input,
+            payload,
+        )
+        .await;
+        let value = json!({
+            "decision": match decision {
+                ApprovalDecision::Allow => "allow",
+                ApprovalDecision::Deny => "deny",
+            }
+        });
+        let Ok(mut bytes) = serde_json::to_vec(&value) else {
+            break;
+        };
+        bytes.push(b'\n');
+        if write_half.write_all(&bytes).await.is_err() {
+            break;
+        }
+    }
 }

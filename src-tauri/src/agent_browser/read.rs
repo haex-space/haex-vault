@@ -72,7 +72,17 @@ pub async fn element(
     args: &Value,
 ) -> Result<Option<String>> {
     let (frame, _) = page::main_frame(connection, session).await?;
-    let context = page::isolated_world(connection, session, &frame).await?;
+    element_in(connection, session, &frame, args).await
+}
+
+/// [`element`] in `frame`, a frame of the page in `session`; the id holds for that session.
+pub async fn element_in(
+    connection: &Connection,
+    session: &str,
+    frame: &str,
+    args: &Value,
+) -> Result<Option<String>> {
+    let context = page::isolated_world(connection, session, frame).await?;
     let expression = format!("({SCRIPT})({args})");
     runtime::evaluate_object(connection, session, context, &expression).await
 }

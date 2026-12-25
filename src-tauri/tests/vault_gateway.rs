@@ -26,8 +26,8 @@ async fn list_threads() -> &'static str {
 
 /// The name is on the allow-list of app-scoped commands.
 #[tauri::command]
-async fn get_hardware_info() -> &'static str {
-    "hardware"
+async fn platform_capabilities() -> &'static str {
+    "capabilities"
 }
 
 /// Not in the allow-list and unknown to the gate: a command added later.
@@ -42,7 +42,7 @@ fn build_webview(gate: &VaultGate) -> tauri::WebviewWindow<tauri::test::MockRunt
         .manage(gate.clone())
         .invoke_handler(gate.wrap(tauri::generate_handler![
             list_threads,
-            get_hardware_info,
+            platform_capabilities,
             brand_new_command
         ]))
         .build(mock_context(noop_assets()))
@@ -93,8 +93,8 @@ fn every_command_passes_while_the_gate_is_idle_or_active() {
             "{phase}"
         );
         assert_eq!(
-            invoke(&webview, "get_hardware_info"),
-            Ok("hardware".into()),
+            invoke(&webview, "platform_capabilities"),
+            Ok("capabilities".into()),
             "{phase}"
         );
         assert_eq!(
@@ -131,7 +131,10 @@ fn a_closing_gate_still_passes_an_allow_listed_command() {
     gate.begin_session().expect("Idle to Active");
     gate.request_close();
 
-    assert_eq!(invoke(&webview, "get_hardware_info"), Ok("hardware".into()));
+    assert_eq!(
+        invoke(&webview, "platform_capabilities"),
+        Ok("capabilities".into())
+    );
 }
 
 #[test]
