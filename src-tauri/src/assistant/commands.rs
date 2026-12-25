@@ -23,7 +23,10 @@ use super::conversation::Timing;
 use super::driver::{Core, Input, StateWire};
 use super::listen::{self};
 use super::vad::Utterance;
-use crate::chat::events::{ToolPermissionResolvedEvent, EVENT_TOOL_PERMISSION_RESOLVED};
+use crate::chat::events::{
+    ChoiceResolvedEvent, ToolPermissionResolvedEvent, EVENT_CHOICE_RESOLVED,
+    EVENT_TOOL_PERMISSION_RESOLVED,
+};
 use crate::error::Result;
 use crate::local_time::Clock;
 use crate::state::AppState;
@@ -143,10 +146,27 @@ impl AssistantDriver {
                 },
             )
         };
+        // The same for the agent's questions (US4).
+        let answered = {
+            let inbox = inbox.clone();
+            app.listen(
+                EVENT_CHOICE_RESOLVED,
+                move |event| match serde_json::from_str::<ChoiceResolvedEvent>(event.payload()) {
+                    Ok(event) => {
+                        let _ = inbox.send(Msg::Input(Input::ChoiceAnswered {
+                            id: event.request_id.to_string(),
+                            declined: event.declined,
+                        }));
+                    }
+                    Err(error) => log::warn!("assistant: read an answered choice: {error}"),
+                },
+            )
+        };
         let (task_app, token) = (app.clone(), gate.token());
         gate.spawn(async move {
             run(core, ports, messages, token).await;
             task_app.unlisten(decided);
+            task_app.unlisten(answered);
         })?;
         *slot = Some(inbox.clone());
         Ok(inbox)

@@ -26,14 +26,14 @@ fn the_three_answers_come_from_the_wire_shape() {
 async fn an_answer_reaches_the_waiting_round_once() {
     let choices = PendingChoices::default();
     let (id, receiver) = choices.open();
-    choices
+    assert!(choices
         .resolve(id, ChoiceAnswer::Cancel)
-        .expect("the first answer");
+        .expect("the first answer"));
     assert_eq!(receiver.await.expect("the answer"), ChoiceAnswer::Cancel);
-    assert!(matches!(
-        choices.resolve(id, ChoiceAnswer::Cancel),
-        Err(HaexError::InvalidInput { .. })
-    ));
+    // A window and the voice assistant answered at once: the slower one is no error.
+    assert!(!choices
+        .resolve(id, ChoiceAnswer::Cancel)
+        .expect("a second answer is no error"));
 }
 
 #[test]
@@ -51,9 +51,10 @@ async fn a_late_answer_to_a_cancelled_question_does_nothing() {
     let (all, all_receiver) = choices.open();
     choices.cancel_all();
     assert!(all_receiver.await.is_err(), "the round sees the drop");
-    choices
+    // `false`: the round is gone, so no window is told that the question was answered.
+    assert!(!choices
         .resolve(all, ChoiceAnswer::Cancel)
-        .expect("a late answer is no error");
+        .expect("a late answer is no error"));
 
     let (one, _receiver) = choices.open();
     choices.cancel(one);

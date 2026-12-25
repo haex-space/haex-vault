@@ -24,6 +24,7 @@ fn an_open_question_is_spoken_and_answered_in_the_window() {
         id: "q1".to_owned(),
         kind: QuestionKind::Approval,
         text: "mail.send".to_owned(),
+        offer: None,
     };
     let calls = rig.turn(1, Output::Event(Event::Question(question)));
     assert_eq!(
@@ -74,22 +75,9 @@ fn ask(rig: &mut Rig, id: &str, kind: QuestionKind) {
             id: id.to_owned(),
             kind,
             text: format!("Soll ich {id}?"),
+            offer: None,
         })),
     );
-}
-
-/// Everything said has sounded; returns the listener that starts then.
-fn listening(rig: &mut Rig) -> u64 {
-    let said = rig.ports.tickets;
-    let mut calls = rig.on(Input::Played(said));
-    calls.extend(rig.wake_up());
-    calls
-        .iter()
-        .find_map(|call| match call {
-            Call::Listen(id) => Some(*id),
-            _ => None,
-        })
-        .expect("a listener")
 }
 
 #[test]
