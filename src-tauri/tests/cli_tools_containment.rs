@@ -14,6 +14,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 
+use haex_lib::adapters::cli_delegate::autonomy::AutonomyMode;
 use haex_lib::adapters::cli_delegate::{CliDelegateAdapter, DelegateChatContext, DelegateVendor};
 use haex_lib::adapters::{
     AdapterError, ChatMessage, ChatRequest, ChatRole, ProviderAdapter, StreamChunk,
@@ -210,7 +211,9 @@ fn request() -> ChatRequest {
         reasoning_requested: false,
         max_new_tokens: None,
         tools: Vec::new(),
-        autonomy_mode: Default::default(),
+        // A stub is not the tested program (spec 122 FR-010), so it starts only where nothing
+        // has to be asked.
+        autonomy_mode: AutonomyMode::Ungated,
         autonomy_deny: Default::default(),
         reasoning_option: Default::default(),
         capabilities: Default::default(),
