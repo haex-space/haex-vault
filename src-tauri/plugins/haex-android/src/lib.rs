@@ -9,6 +9,7 @@ use tauri::{Manager, Runtime};
 
 #[cfg(target_os = "android")]
 mod android;
+mod asking;
 pub mod contacts;
 #[cfg(not(target_os = "android"))]
 mod other;
@@ -29,6 +30,7 @@ pub struct Insets {
 #[cfg(not(target_os = "android"))]
 pub use other::HaexAndroid;
 
+pub use asking::ask_in_turn;
 pub use tauri::plugin::PermissionState;
 
 /// A runtime permission the app asks the person for (research R12).

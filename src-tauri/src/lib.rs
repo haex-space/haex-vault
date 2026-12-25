@@ -56,6 +56,8 @@ pub mod openers;
 pub mod panic_report;
 pub mod passwords;
 pub mod patch;
+#[cfg(test)]
+mod permission_turn_tests;
 pub mod platform;
 #[cfg(feature = "platform-probe")]
 pub mod platform_probe;

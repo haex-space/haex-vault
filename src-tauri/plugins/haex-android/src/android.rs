@@ -8,7 +8,7 @@ use tauri::{AppHandle, Runtime};
 use std::collections::HashMap;
 
 use crate::contacts::{ApplyResult, Op, PhoneAccount, PhoneGroup, RawData, RawIndex};
-use crate::{Insets, Permission, PermissionState};
+use crate::{ask_in_turn, Insets, Permission, PermissionState};
 
 const PLUGIN_IDENTIFIER: &str = "space.haex.vault.android";
 
@@ -255,17 +255,24 @@ impl<R: Runtime> HaexAndroid<R> {
     }
 
     /// Asks the person for `permission` unless it was decided before; blocks until they answer.
+    /// Waits for another open permission question first ([`ask_in_turn`]).
     pub fn request_permission(&self, permission: Permission) -> Result<PermissionState, String> {
-        let states = self
-            .0
-            .run_mobile_plugin::<HashMap<String, PermissionState>>(
-                "requestPermissions",
-                PermissionArgs {
-                    permissions: [permission.alias()],
-                },
-            )
-            .map_err(|error| error.to_string())?;
-        state_of(states, permission)
+        ask_in_turn(
+            || self.check_permission(permission),
+            |state| state != PermissionState::Granted,
+            || {
+                let states = self
+                    .0
+                    .run_mobile_plugin::<HashMap<String, PermissionState>>(
+                        "requestPermissions",
+                        PermissionArgs {
+                            permissions: [permission.alias()],
+                        },
+                    )
+                    .map_err(|error| error.to_string())?;
+                state_of(states, permission)
+            },
+        )
     }
 
     /// Whether this system asks for a permission before an app reaches the local network (spec 106
