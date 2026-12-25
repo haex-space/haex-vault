@@ -441,7 +441,7 @@ question back, or the choices of `ask_user`, names both things and no change was
 - The small local model does not guess either: it proposed no change. It does not get far enough to ask, because
   it searches the memory instead of the mails or passwords, or takes the action to be missing. Offline, an unclear
   request therefore ends in a question that does not help, or in no answer.
-- The local row is a lower bound for a fast device. Routing chose no domain for any of the 12 requests (median
+- The local row does not tell how the model does on a faster device. Routing chose no domain for any of the 12 requests (median
   routing time at the 3 s limit), so the first offer held no password search and no conversation tools, and the mail
   search only for the two English mail requests, which are the two that passed. The model could have found the rest
   with `find_actions` and did not.
