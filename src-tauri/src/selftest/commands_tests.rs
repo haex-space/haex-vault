@@ -94,7 +94,7 @@ async fn a_vault_without_a_test_extension_lists_none() {
     let status = status_of(&vault, device, None, false, true)
         .await
         .expect("status");
-    assert!(status.test_extensions.is_empty());
+    assert_eq!(status.test_extensions, Some(vec![]));
 }
 
 #[tokio::test]
@@ -109,11 +109,29 @@ async fn the_installed_test_extension_is_listed_with_the_ids_a_start_takes() {
         .await
         .expect("status");
 
-    assert_eq!(status.test_extensions.len(), 1);
-    let listed = &status.test_extensions[0];
+    let extensions = status.test_extensions.expect("read");
+    assert_eq!(extensions.len(), 1);
+    let listed = &extensions[0];
     assert_eq!(listed.id, id.to_string());
     assert_eq!(listed.title, "Self-test");
     assert_eq!(listed.suites.len(), 1);
     assert_eq!(listed.suites[0].id, ext_suite_id(id, "files"));
     assert_eq!(listed.suites[0].name, "File streams");
+}
+
+#[tokio::test]
+#[allow(clippy::disallowed_methods)]
+async fn an_inventory_that_cannot_be_read_is_unknown_and_hides_no_state() {
+    let (_dir, db) = open_test_vault();
+    let db = Arc::new(db);
+    let vault = VaultGate::new().vault_db(db.clone()).unwrap();
+    db.with_connection(|conn| Ok(conn.execute_batch("DROP TABLE extension_device_status")?))
+        .expect("break the inventory");
+
+    let status = status_of(&vault, Uuid::new_v4(), None, true, true)
+        .await
+        .expect("the status is still read");
+
+    assert!(status.published);
+    assert_eq!(status.test_extensions, None);
 }

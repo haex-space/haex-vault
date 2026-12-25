@@ -51,5 +51,6 @@ unique across those calls without reading it back from the table: a row that rep
 ## The project's extension
 
 First suite: the file streams of spec 109 (open a stream, read ranges, play and seek a video, a refused address, close),
-with the same checks as `scripts/e2e/scenarios/extension-file-streams.test.ts` so the real frame is checked on Windows and
-macOS too. It is signed with a key from a public seed (ADR 0012) and embedded in the app as a resource.
+with the checks of `scripts/e2e/scenarios/extension-file-streams.test.ts` so the real frame is checked on Windows and
+macOS too. One part stays with the e2e scenario: a frame cannot see whether another local listener was asked, so the suite
+tries only addresses of the media server outside the extension's own path. It is signed with a key from a public seed (ADR 0012) and embedded in the app as a resource.
