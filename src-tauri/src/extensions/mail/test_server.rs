@@ -243,7 +243,11 @@ async fn imap_session(stream: TcpStream, state: Shared) {
                             }
                             break;
                         }
-                        _ = arrived.recv() => {
+                        event = arrived.recv() => {
+                            // A test that replaced the channel drops the connection.
+                            if matches!(event, Err(tokio::sync::broadcast::error::RecvError::Closed)) {
+                                return;
+                            }
                             let n = state.lock().unwrap().boxes.get(&selected).map_or(0, Vec::len);
                             let _ = write.write_all(format!("* {n} EXISTS\r\n").as_bytes()).await;
                         }

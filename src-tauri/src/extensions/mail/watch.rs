@@ -31,6 +31,8 @@ use crate::locks::lock_or_recover;
 use crate::passwords::clock::unix_millis;
 use crate::vault_gate::VaultDb;
 #[cfg(test)]
+use test_support::FIRST_RETRY;
+#[cfg(test)]
 pub use test_support::MIN_INTERVAL;
 
 /// The SDK's event for new messages.
@@ -45,6 +47,7 @@ pub const MAX_INTERVAL: Duration = Duration::from_secs(3600);
 /// Watches one extension may run at a time.
 pub const MAX_WATCHES: usize = 16;
 /// The pauses before opening a lost connection again.
+#[cfg(not(test))]
 const FIRST_RETRY: Duration = Duration::from_secs(5);
 const LAST_RETRY: Duration = Duration::from_secs(300);
 const WATCH_OPERATION_TIMEOUT: Duration = Duration::from_secs(60);
@@ -241,13 +244,15 @@ impl Report {
 }
 
 /// One connection's life: log in, select, then IDLE (or poll) until the connection fails or the
-/// watch ends. `Ok` only when the watch ended.
+/// watch ends. `Ok` only when the watch ended. A connection that gets to watching sets `pause`, the
+/// wait before the next one, back to the start.
 async fn connected(
     config: &ServerConfig,
     report: &Report,
     interval: Duration,
     seen: &mut Option<Seen>,
     stop: &CancellationToken,
+    pause: &mut Duration,
 ) -> Result<(), MailError> {
     let mut session = tokio::time::timeout(WATCH_OPERATION_TIMEOUT, imap_login(config))
         .await
@@ -276,6 +281,7 @@ async fn connected(
         .map_err(|_| MailError::Timeout)??;
         report.new_messages(count);
         *seen = Some(current);
+        *pause = FIRST_RETRY;
         if idle {
             let mut handle = session.idle();
             tokio::time::timeout(WATCH_OPERATION_TIMEOUT, handle.init())
@@ -312,7 +318,7 @@ async fn run(config: ServerConfig, report: Report, interval: Duration, stop: Can
     loop {
         let outcome = tokio::select! {
             () = stop.cancelled() => return,
-            outcome = connected(&config, &report, interval, &mut seen, &stop) => outcome,
+            outcome = connected(&config, &report, interval, &mut seen, &stop, &mut pause) => outcome,
         };
         match outcome {
             Ok(()) => return,

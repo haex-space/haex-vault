@@ -307,8 +307,8 @@ pub fn plan(migration: &str, own: &TablePrefix) -> Result<Vec<Step>, BridgeError
         if part.is_empty() || is_foreign_keys_switch(part) {
             continue;
         }
-        check_words(part)?;
         let statement = parse_one(part)?;
+        check_words(part, &statement)?;
         if let Some(step) = check_statement(&statement, part, own)? {
             steps.push(step);
         }

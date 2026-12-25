@@ -3,6 +3,7 @@
 use super::*;
 
 pub const MIN_INTERVAL: Duration = Duration::from_millis(200);
+pub const FIRST_RETRY: Duration = Duration::from_millis(200);
 
 impl MailWatches {
     /// Registers a watch of `extension_id` that runs nothing, for tests of when watches end.
