@@ -13,7 +13,6 @@ mod remote_plan_encrypted;
 mod reserved;
 pub mod sync_copy;
 
-use std::collections::hash_map::Entry;
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::mpsc::{self, Sender};
@@ -157,8 +156,19 @@ struct Known {
     cancel: CancellationToken,
     pause: Pause,
     answers: Sender<(TransferAnswer, bool)>,
+    /// The user cancelled it, which the token below the gate's does not tell from a closing vault.
+    given_up: CancellationToken,
+    /// It has failed and waits for a retry; its worker does nothing more with it.
+    failed: bool,
     /// Turns true when its worker has ended (also when it failed and waits for a retry).
     done: tokio::sync::watch::Receiver<bool>,
+}
+
+impl Known {
+    fn give_up(&self) {
+        self.given_up.cancel();
+        self.cancel.cancel();
+    }
 }
 
 /// Where a copy from another device is noted, so it can go on after the vault was closed (spec 125
@@ -279,30 +289,35 @@ impl TransferManager {
         let pause = Pause::default();
         let (answers, answered) = mpsc::channel();
         let (ended, done) = tokio::sync::watch::channel(false);
-        match self.known().entry(id.to_owned()) {
-            // "Fortsetzen" twice must not write one part file from two workers.
-            Entry::Occupied(_) => {
-                return Err(FilesError::new(
-                    FilesErrorCode::Unsupported,
-                    "the transfer is running already",
-                ));
-            }
-            Entry::Vacant(free) => {
-                free.insert(Known {
-                    work: work.clone(),
-                    channel: channel.clone(),
-                    cancel: cancel.clone(),
-                    pause: pause.clone(),
-                    answers,
-                    done,
-                });
-            }
+        let given_up = CancellationToken::new();
+        let mut known = self.known();
+        // "Fortsetzen" or "Erneut versuchen" twice must not write one part file from two workers.
+        if known.get(id).is_some_and(|job| !job.failed) {
+            return Err(FilesError::new(
+                FilesErrorCode::Unsupported,
+                "the transfer is running already",
+            ));
         }
+        known.insert(
+            id.to_owned(),
+            Known {
+                work: work.clone(),
+                channel: channel.clone(),
+                cancel: cancel.clone(),
+                pause: pause.clone(),
+                answers,
+                given_up: given_up.clone(),
+                failed: false,
+                done,
+            },
+        );
+        drop(known);
         let keep = kept.map(|kept| Keep {
             db: kept.db,
             device: kept.device,
             id: id.to_owned(),
             closing: gate.token(),
+            given_up,
         });
         let manager = self.clone();
         let owned_id = id.to_owned();
@@ -371,10 +386,12 @@ impl TransferManager {
             Outcome::Failed(error) => TransferEvent::Failed { error },
         };
         let mut known = self.known();
-        let keep = matches!(event, TransferEvent::Failed { .. })
-            && known.get(id).is_some_and(|job| !job.cancel.is_cancelled());
-        if !keep {
-            known.remove(id);
+        let failed = matches!(event, TransferEvent::Failed { .. });
+        match known.get_mut(id) {
+            Some(job) if failed && !job.cancel.is_cancelled() => job.failed = true,
+            _ => {
+                known.remove(id);
+            }
         }
         drop(known);
         let _ = channel.send(event);
@@ -392,10 +409,10 @@ impl TransferManager {
     pub fn cancel(&self, id: &str) {
         let mut known = self.known();
         let Some(job) = known.get(id) else { return };
-        if *job.done.borrow() {
+        if job.failed {
             known.remove(id);
         } else {
-            job.cancel.cancel();
+            job.give_up();
         }
     }
 
@@ -417,7 +434,7 @@ impl TransferManager {
             .values()
             .filter(|job| !*job.done.borrow() && job.work.touches(prefix))
             .map(|job| {
-                job.cancel.cancel();
+                job.give_up();
                 job.done.clone()
             })
             .collect();
@@ -440,20 +457,25 @@ impl TransferManager {
         }
     }
 
-    /// Starts a failed transfer again with the same job and channel.
+    /// Starts a failed transfer again with the same job and channel. It stays known all along, so
+    /// nothing else can take its copy in between.
     pub fn retry(
         &self,
         gate: &VaultGate,
         id: &str,
         kept: Option<KeptIn>,
     ) -> Result<(), FilesError> {
-        let Some(known) = self.known().remove(id) else {
+        let known = self
+            .known()
+            .get(id)
+            .map(|job| (job.work.clone(), job.channel.clone()));
+        let Some((work, channel)) = known else {
             return Err(FilesError::new(
                 FilesErrorCode::NotFound,
                 "no such transfer",
             ));
         };
-        self.launch(gate, id, known.work, known.channel, kept)
+        self.launch(gate, id, work, channel, kept)
     }
 }
 

@@ -5,7 +5,7 @@
 //! Only the closing of the vault leaves the partial data and the row. When the copy is done, cancelled
 //! or failed, both go. A write of the row that fails never stops the copy: then less is kept.
 
-use std::fs::File;
+use std::fs::{File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
@@ -20,8 +20,9 @@ use super::super::{ConflictChoice, TransferOp};
 use super::{resume, Place, Run, Stop, PART};
 use crate::diagnostic_log::now_ms;
 use crate::file_sync::place_device::hex;
+use crate::files::local::no_follow::without_following;
 use crate::files::local::ops::io_error;
-use crate::files::transfer::entries::{entry_name, free_name};
+use crate::files::transfer::entries::{entry_name, free_name, sync_folder};
 use crate::files::transfer::local::CHUNK;
 use crate::remote_storage::Protocol;
 use crate::vault_gate::VaultDb;
@@ -34,6 +35,8 @@ pub struct Keep {
     pub id: String,
     /// Cancelled when the vault closes, unlike the token of a transfer the user cancels.
     pub closing: CancellationToken,
+    /// Cancelled when the user cancels the transfer; that holds also when the vault closes then.
+    pub given_up: CancellationToken,
 }
 
 /// The row of a running copy.
@@ -104,8 +107,9 @@ impl Keeper {
         self.state.items_done
     }
 
+    /// Whether the vault closes on a copy the user still wants.
     pub(super) fn closing(&self) -> bool {
-        self.keep.closing.is_cancelled()
+        self.keep.closing.is_cancelled() && !self.keep.given_up.is_cancelled()
     }
 
     fn save(&self) {
@@ -244,32 +248,24 @@ impl Run<'_, '_> {
         let Some(current) = self.keeper.as_ref().and_then(Keeper::current).cloned() else {
             return Ok(None);
         };
-        let size = std::fs::symlink_metadata(part)
-            .ok()
-            .filter(std::fs::Metadata::is_file)
-            .map(|meta| meta.len());
-        let usable = current.checkpoint > 0
-            && current.etag.is_some()
-            && size.is_some_and(|size| size >= current.checkpoint);
-        if !usable {
-            if current.checkpoint > 0 || size.is_some_and(|size| size > 0) {
+        let found = open_regular(File::options().read(true).write(true), part);
+        let size = found.as_ref().map_or(0, |(_, size)| *size);
+        let usable = current.checkpoint > 0 && current.etag.is_some() && size >= current.checkpoint;
+        let Some((mut file, _)) = found.filter(|_| usable) else {
+            if current.checkpoint > 0 || size > 0 {
                 resume::tell(self, WaitNews::Restarted);
             }
             return Ok(None);
-        }
-        let failed = |error| Stop::Failed(io_error(error, part));
-        let mut file = File::options()
-            .read(true)
-            .write(true)
-            .open(part)
-            .map_err(failed)?;
-        file.set_len(current.checkpoint).map_err(failed)?;
-        let hasher = self.hash(&mut file, part)?;
+        };
+        // Nothing of the file is changed before its bytes are known to be the copy's own.
+        let hasher = self.hash(&mut (&mut file).take(current.checkpoint), part)?;
         if current.part_sha256 != Some(hex(&hasher.clone().finalize())) {
             resume::tell(self, WaitNews::Restarted);
             return Ok(None);
         }
-        file.seek(SeekFrom::End(0)).map_err(failed)?;
+        file.set_len(current.checkpoint)
+            .and_then(|()| file.seek(SeekFrom::End(0)))
+            .map_err(|error| Stop::Failed(io_error(error, part)))?;
         Ok(Some(Kept {
             file,
             offset: current.checkpoint,
@@ -303,7 +299,7 @@ impl Run<'_, '_> {
     }
 
     /// The hash of `file` from where it stands; a cancel ends it.
-    fn hash(&self, file: &mut File, path: &Path) -> Result<Sha256, Stop> {
+    fn hash(&self, file: &mut impl Read, path: &Path) -> Result<Sha256, Stop> {
         let mut hasher = Sha256::new();
         let mut buf = vec![0u8; CHUNK];
         loop {
@@ -333,16 +329,18 @@ impl Run<'_, '_> {
 
     /// Whether the file at `path` has the size and the hash of the complete file `step` tells of.
     fn is_whole(&self, path: &Path, step: &LastStep) -> Result<bool, Stop> {
-        let same_size = std::fs::symlink_metadata(path)
-            .is_ok_and(|meta| meta.is_file() && meta.len() == step.size);
-        if !same_size {
-            return Ok(false);
-        }
-        let Ok(mut file) = File::open(path) else {
+        let Some((mut file, size)) = open_regular(File::options().read(true), path) else {
             return Ok(false);
         };
-        Ok(hex(&self.hash(&mut file, path)?.finalize()) == step.sha256)
+        Ok(size == step.size && hex(&self.hash(&mut file, path)?.finalize()) == step.sha256)
     }
+}
+
+/// The file at `path` with its size, if a regular file is there; a link is not one.
+fn open_regular(options: &mut OpenOptions, path: &Path) -> Option<(File, u64)> {
+    let file = without_following(options).open(path).ok()?;
+    let meta = file.metadata().ok().filter(std::fs::Metadata::is_file)?;
+    Some((file, meta.len()))
 }
 
 impl Progress {
@@ -389,11 +387,16 @@ impl Progress {
         out: &File,
         etag: Option<&str>,
     ) -> std::io::Result<()> {
+        let first = self.safe == 0;
         self.safe = self.written;
         let Some(keeper) = run.keeper.as_mut().filter(|_| etag.is_some()) else {
             return Ok(());
         };
         out.sync_data()?;
+        let folder = keeper.current().and_then(|file| file.part.parent());
+        if let (true, Some(folder)) = (first, folder) {
+            sync_folder(folder);
+        }
         keeper.checkpoint(
             etag,
             self.written,

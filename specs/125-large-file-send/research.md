@@ -158,7 +158,12 @@ destination that does not match is treated as a real name conflict and is never 
 The part file is hashed while it is written; a continued copy hashes what is there once before it goes on. A name that
 is taken when the copy goes on asks again: the earlier answer was for what was there then. A part file without a usable
 checkpoint starts again from zero, and the transfer says so (FR-013). The same goes for one whose bytes up to the
-checkpoint do not have the hash noted with it: it lies in an ordinary folder, where others can change it.
+checkpoint do not have the hash noted with it: it lies in an ordinary folder, where others can change it. For the same
+reason it is opened without following a link, nothing of it is changed before its hash was compared, and a file that
+starts again gets a newly created part file.
+
+A row counts a file as done only after the folder it lies in was synced, so a power loss cannot keep the row and lose
+the name. Windows and some file systems offer no such call; there the name is as safe as the system makes it.
 
 A part file that was complete when the vault closed only gets its name; the source is not asked again. It is the file
 as it was read, bound to one version all along, just as if the rename had come a moment earlier.
@@ -168,13 +173,14 @@ before they read its row, so none of them deletes what another has begun.
 
 **A target that is not there**: its drive may only be unplugged, with the part file on it. The sweep and a copy that
 ends then keep the row, so the partial data can still go later. Only "Verwerfen" forgets it, as the folder may be
-deleted for good.
+deleted for good. The sweep looks at the age again once it has taken the copy: it may have gone on since.
 
 **Why the stored list**: listing the folder again could give another order, and finished files would ask about taken
 names.
 
 **Closing the vault and cancelling look the same to a transfer today** (one child token). The manager tells them apart
-by the gate's own token: closed means keep the part file and the row, cancelled means remove both.
+by the gate's own token: closed means keep the part file and the row, cancelled means remove both. A copy the user
+cancelled stays cancelled when the vault closes before its transfer has ended.
 
 **Limits**: copies into a storage or an encrypted folder are not listed after closing. Their partial data lies in an
 upload at the provider, which today is dropped when the vault closes. Moves are left out too: spec 044 removes the

@@ -12,7 +12,7 @@ use super::resume::{self, Got, ResumingRead};
 use super::{soon, Run, Stop};
 use crate::files::local::ops::io_error;
 use crate::files::storage_source::{storage_error, StorageFiles};
-use crate::files::transfer::entries::{entry_name, free_name, place_new};
+use crate::files::transfer::entries::{entry_name, free_name, place_new, sync_folder};
 use crate::files::transfer::local::CHUNK;
 use crate::files::transfer::ConflictChoice;
 use crate::files::FilesError;
@@ -81,7 +81,13 @@ impl Run<'_, '_> {
             };
             match placed {
                 Err(error) if !replace && error.kind() == ErrorKind::AlreadyExists => {}
-                placed => return placed.map_err(|error| io_error(error, &target).into()),
+                Err(error) => return Err(io_error(error, &target).into()),
+                Ok(()) => {
+                    if let (true, Some(folder)) = (self.keeper.is_some(), target.parent()) {
+                        sync_folder(folder);
+                    }
+                    return Ok(());
+                }
             }
             let name = entry_name(&target)?.to_string_lossy().into_owned();
             match self.choose(&name)? {
@@ -111,7 +117,10 @@ impl Run<'_, '_> {
         let (mut out, offset, etag, hasher) = match kept {
             Some(kept) => (kept.file, kept.offset, kept.etag, Some(kept.hasher)),
             None => {
-                let out = std::fs::File::create(part).map_err(|error| io_error(error, part))?;
+                // What an earlier session left goes, and nothing that takes its name is written
+                // through: the folder may be open to others.
+                let _ = std::fs::remove_file(part);
+                let out = std::fs::File::create_new(part).map_err(|error| io_error(error, part))?;
                 (out, 0, None, None)
             }
         };

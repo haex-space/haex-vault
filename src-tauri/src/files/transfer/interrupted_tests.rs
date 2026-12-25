@@ -191,6 +191,19 @@ fn a_target_that_is_not_there_keeps_the_row_until_the_user_discards_it() {
     discard_expired(&db, &transfers, device, 31 * DAY);
     assert_eq!(ids(&db, device), ["1"], "its partial data is still there");
 
+    // Closed between two files it has no part file, and is worth as much.
+    let between = Interrupted {
+        id: "2".to_owned(),
+        state: State {
+            items_done: 1,
+            current: None,
+        },
+        ..copy.clone()
+    };
+    written(&db, device, &between, 0);
+    discard_expired(&db, &transfers, device, 31 * DAY);
+    assert_eq!(ids(&db, device), ["1", "2"]);
+
     std::fs::rename(&unplugged, &target).unwrap();
     discard_expired(&db, &transfers, device, 31 * DAY);
     assert!(ids(&db, device).is_empty() && !part.exists());

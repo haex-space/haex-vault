@@ -17,6 +17,8 @@ use crate::remote_storage::test_support::{vault, FakeStore};
 enum End {
     Closed(u64),
     Cancelled(u64),
+    /// Cancelled by the user, and the vault closes before the copy has ended.
+    CancelledThenClosed(u64),
 }
 
 struct Session {
@@ -86,12 +88,13 @@ impl Fixture {
             target: self.target.path().to_string_lossy().into_owned(),
             known_free: false,
         };
-        let closing = CancellationToken::new();
+        let (closing, given_up) = (CancellationToken::new(), CancellationToken::new());
         let keep = Keep {
             db: self.db.clone(),
             device: self.device,
             id: "copy".to_owned(),
             closing: closing.clone(),
+            given_up: given_up.clone(),
         };
         let (row, db, device) = (self.row(), self.db.clone(), self.device);
         tokio::task::spawn_blocking(move || {
@@ -113,7 +116,14 @@ impl Fixture {
                     let done = progress.bytes_done;
                     match end {
                         Some(End::Closed(at)) if done >= at => closing.cancel(),
-                        Some(End::Cancelled(at)) if done >= at => cancel.cancel(),
+                        Some(End::Cancelled(at)) if done >= at => {
+                            given_up.cancel();
+                            cancel.cancel();
+                        }
+                        Some(End::CancelledThenClosed(at)) if done >= at => {
+                            given_up.cancel();
+                            closing.cancel();
+                        }
                         _ => {}
                     }
                     if done > PART as u64 && progress.items_done == 0 {
@@ -278,10 +288,38 @@ async fn a_source_without_a_strong_mark_starts_again() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_cancelled_copy_leaves_nothing() {
-    let (copy, _) = film(Some("v1"));
-    let session = copy.session(Some(End::Cancelled(300_000)), None).await;
-    assert_eq!(session.outcome, Outcome::Cancelled);
-    assert!(copy.files().is_empty() && copy.row().is_none());
+    for end in [End::Cancelled(300_000), End::CancelledThenClosed(300_000)] {
+        let (copy, _) = film(Some("v1"));
+        let session = copy.session(Some(end), None).await;
+        assert_eq!(session.outcome, Outcome::Cancelled);
+        assert!(copy.files().is_empty() && copy.row().is_none());
+    }
+}
+
+/// The target can be a folder others write to: what they put in the place of the part file must not
+/// lead the copy into another file, whether by a link or by a second name of it.
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_part_file_that_leads_elsewhere_is_not_written_through() {
+    for symbolic in [true, false] {
+        let (copy, _) = film(Some("v1"));
+        copy.closed_at(300_000).await;
+        let (part, elsewhere) = (copy.state().part, tempfile::tempdir().unwrap());
+        let private = elsewhere.path().join("private");
+        let secret = vec![7u8; 1_000_000];
+        std::fs::write(&private, &secret).unwrap();
+        std::fs::remove_file(&part).unwrap();
+        if symbolic {
+            std::os::unix::fs::symlink(&private, &part).unwrap();
+        } else {
+            std::fs::hard_link(&private, &part).unwrap();
+        }
+        let session = copy.go_on().await;
+        assert_eq!(session.outcome, Outcome::Done);
+        assert_eq!(session.news, [WaitNews::Restarted]);
+        assert!(std::fs::read(&private).unwrap() == secret, "{symbolic}");
+        copy.is_complete();
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]

@@ -17,6 +17,7 @@ use super::{authorize_by, Access, Allowed, Reach};
 use crate::extensions::bridge::dispatch::CallContext;
 use crate::extensions::error::{BridgeError, ExtensionErrorCode};
 use crate::extensions::mime;
+use crate::files::local::no_follow::without_following;
 use crate::files::streaming_open::OpenFileSource;
 use crate::locks::lock_or_recover;
 
@@ -84,25 +85,8 @@ impl FileStreams {
     }
 }
 
-#[cfg(unix)]
 fn open_without_following(path: &Path) -> std::io::Result<std::fs::File> {
-    use std::os::unix::fs::OpenOptionsExt;
-    std::fs::OpenOptions::new()
-        .read(true)
-        // A path can become a FIFO after authorization. O_NONBLOCK makes the descriptor check
-        // below safe even for that race; it has no effect on regular-file reads.
-        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
-        .open(path)
-}
-
-#[cfg(windows)]
-fn open_without_following(path: &Path) -> std::io::Result<std::fs::File> {
-    use std::os::windows::fs::OpenOptionsExt;
-    // A link is opened as the link itself, which is not a regular file and is refused later.
-    std::fs::OpenOptions::new()
-        .read(true)
-        .custom_flags(windows_sys::Win32::Storage::FileSystem::FILE_FLAG_OPEN_REPARSE_POINT)
-        .open(path)
+    without_following(std::fs::OpenOptions::new().read(true)).open(path)
 }
 
 /// Which file an open handle is: the device and the file on it.
@@ -145,6 +129,7 @@ fn open_verified(path: &Path) -> Result<std::fs::File, BridgeError> {
     {
         return Err(invalid("path is not a file"));
     }
+    // A link is refused, or opened as the link itself, which the check of the kind refuses.
     let file = open_without_following(path).map_err(|error| failed("open", error))?;
     if !file
         .metadata()

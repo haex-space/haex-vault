@@ -23,6 +23,7 @@ use tokio::io::AsyncReadExt;
 use tokio::runtime::Handle;
 use tokio::time::Instant;
 
+use super::entries::sync_folder;
 use super::local::{Hooks, Outcome, Totals};
 use super::{ConflictChoice, TransferOp, TransferProgress};
 use crate::files::local::ops::io_error;
@@ -281,6 +282,9 @@ impl Run<'_, '_> {
             }
             Place::Device { path, .. } => {
                 std::fs::create_dir_all(&path).map_err(|error| io_error(error, &path))?;
+                if let (true, Some(folder)) = (self.keeper.is_some(), path.parent()) {
+                    sync_folder(folder);
+                }
             }
             Place::Key(key) => {
                 if !self.taken(&Place::Key(key.clone()))? {

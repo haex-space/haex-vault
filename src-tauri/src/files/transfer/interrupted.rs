@@ -288,10 +288,11 @@ pub fn discard(db: &VaultDb, copy: &Interrupted) -> Result<()> {
 }
 
 /// Discards the copies of `device` that were not continued within 30 days, when the vault opens
-/// (FR-016). One the window goes on with meanwhile stays, and one whose target is not there. Never fails the opening; what is left is
-/// tried at the next one.
+/// (FR-016). One the window goes on with meanwhile stays, and one whose target is not there. Never
+/// fails the opening; what is left is tried at the next one.
 pub fn discard_expired(db: &VaultDb, transfers: &TransferManager, device: Uuid, now: i64) {
-    let expired = match db.read_blocking(|q| list(q, device, now - MAX_AGE_MS)) {
+    let list_expired = || db.read_blocking(|q| list(q, device, now - MAX_AGE_MS));
+    let expired = match list_expired() {
         Ok(expired) => expired,
         Err(error) => {
             log::warn!("files: could not read the interrupted copies: {error}");
@@ -303,15 +304,16 @@ pub fn discard_expired(db: &VaultDb, transfers: &TransferManager, device: Uuid, 
             continue;
         };
         // Read again: it may have gone on and stopped since the list was read.
-        let discarded = db
-            .read_blocking(|q| load(q, device, &id))
-            .and_then(|copy| match copy {
+        let discarded = list_expired().and_then(|still| {
+            let copy = still.iter().find(|copy| copy.id == id);
+            match copy.filter(|copy| Path::new(&copy.target).is_dir()) {
                 Some(copy) => {
                     copy.remove_part()?;
-                    discard(db, &copy)
+                    discard(db, copy)
                 }
                 None => Ok(()),
-            });
+            }
+        });
         if let Err(error) = discarded {
             log::warn!("files: an expired copy could not be removed: {error}");
         }
