@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-22
 
-**Status**: Draft (docs only; the feasibility test of research R5 comes before the plan)
+**Status**: Planned (feasibility test of research R5 done; nothing is built yet)
 
 **Input**: User description (operator, 2026-12-22): "ich möchte gerne skydive (von openai) bzw das konzept dahinter in
 haex-vault implementieren. gerne auch als eigenständige crate". Then: "wir brauchen eine lösung, die plattform und
@@ -349,7 +349,8 @@ without desktop control, and on the phone.
 5. Windows and macOS.
 6. Pictures over MCP (story 4).
 
-1 and 2 are independent of each other.
+1 and 2 are independent of each other. The plan builds the first usable version on COSMIC before the phone and before the rest of
+story 6, since none needs the other (`plan.md`, "Delivery").
 
 ## Changes to other specs
 
