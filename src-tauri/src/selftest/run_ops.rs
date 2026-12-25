@@ -254,7 +254,7 @@ pub fn delete_run(
     reports: Option<&Path>,
 ) -> Result<LocalDataReport> {
     let _deleting = guard
-        .begin("delete-run")
+        .begin_work("delete-run")
         .map_err(|_| HaexError::LocalDataBusy {
             kind_id: KIND.to_owned(),
             reason: "a self-test run or report operation is active".to_owned(),

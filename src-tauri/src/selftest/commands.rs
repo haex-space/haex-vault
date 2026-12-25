@@ -188,7 +188,7 @@ async fn status(app: &AppHandle, db: &VaultDb) -> Result<SelfTestStatus> {
     status_of(
         db,
         device,
-        RUN.active(),
+        RUN.active_run(),
         state.is_published_test_vault(),
         state.published_test_vault_classified(),
     )

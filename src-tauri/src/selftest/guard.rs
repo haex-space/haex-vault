@@ -8,9 +8,17 @@ use crate::error::HaexError;
 
 /// The run in progress, if any.
 pub struct RunGuard {
-    active: Mutex<Option<String>>,
+    active: Mutex<Option<Holder>>,
     /// The person asked the run to stop; the run looks at it between checks.
     stop: AtomicBool,
+}
+
+/// What holds the guard.
+#[derive(Clone)]
+struct Holder {
+    /// The id of the run, or the name of the work.
+    id: String,
+    is_run: bool,
 }
 
 /// Holds the guard of one run until it is dropped.
@@ -31,13 +39,26 @@ impl RunGuard {
 
     /// Takes the guard for `run_id`; refused while another run holds it.
     pub fn begin(&self, run_id: &str) -> Result<Running<'_>, HaexError> {
+        self.take(run_id, true)
+    }
+
+    /// Takes the guard for work that must not overlap a run (saving a report, deleting, cleaning
+    /// up); it is not shown as a run.
+    pub fn begin_work(&self, name: &str) -> Result<Running<'_>, HaexError> {
+        self.take(name, false)
+    }
+
+    fn take(&self, id: &str, is_run: bool) -> Result<Running<'_>, HaexError> {
         let mut active = self.active.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(other) = active.as_deref() {
+        if let Some(Holder { id: other, .. }) = active.as_ref() {
             return Err(HaexError::InvalidInput {
                 reason: format!("a self-test run is already active ({other})"),
             });
         }
-        *active = Some(run_id.to_owned());
+        *active = Some(Holder {
+            id: id.to_owned(),
+            is_run,
+        });
         self.stop.store(false, Ordering::SeqCst);
         Ok(Running { guard: self })
     }
@@ -51,8 +72,19 @@ impl RunGuard {
         active.is_some()
     }
 
-    /// The id of the run in progress.
+    /// What holds the guard: the id of the run or the name of the work.
     pub fn active(&self) -> Option<String> {
+        self.holder().map(|holder| holder.id)
+    }
+
+    /// The id of the run in progress; other work that holds the guard is none.
+    pub fn active_run(&self) -> Option<String> {
+        self.holder()
+            .filter(|holder| holder.is_run)
+            .map(|holder| holder.id)
+    }
+
+    fn holder(&self) -> Option<Holder> {
         self.active
             .lock()
             .unwrap_or_else(PoisonError::into_inner)

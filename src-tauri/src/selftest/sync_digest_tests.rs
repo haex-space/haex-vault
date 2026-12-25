@@ -85,7 +85,12 @@ fn a_new_row_in_a_table_that_syncs_changes_the_digest() {
 
     thread(&device, "t1", "one");
 
-    assert!(digest(&device).written_since(&before) > 0);
+    let after = digest(&device);
+    assert!(after.written_since(&before) > 0);
+    assert_eq!(
+        Vec::from_iter(after.tables_written_since(&before)),
+        ["chat_threads"]
+    );
 }
 
 #[test]

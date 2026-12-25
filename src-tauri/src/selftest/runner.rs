@@ -35,8 +35,9 @@ pub trait RunHost: Send + Sync {
     async fn begin(&self, run: &NewRun) -> Result<()>;
     /// Stores one result and tells the page.
     async fn record(&self, run_id: &str, row: &ResultRow) -> Result<()>;
-    /// Writes how the run ended and tells the page.
-    async fn finish(&self, run_id: &str, end: &RunEnd) -> Result<()>;
+    /// Writes how the run ended, gives the guard back and only then tells the page, which asks
+    /// at once whether a run is active.
+    async fn finish(&self, run_id: &str, end: &RunEnd, running: Running<'_>) -> Result<()>;
     /// The digest of what the sync would send now ([`super::sync_digest`]).
     async fn sync_digest(&self) -> Result<SyncDigest>;
 }
@@ -179,6 +180,7 @@ pub async fn run(
             summary_json,
             environment_json: None,
         },
+        running,
     )
     .await?;
     outcome?;
@@ -219,11 +221,16 @@ async fn prove_nothing_synced(
     before: SyncDigest,
 ) -> Result<()> {
     let seen = match host.sync_digest().await {
-        Ok(after) => match after.written_since(&before) {
-            0 => return Ok(()),
-            1 => "1 cell that syncs was written during the run".to_owned(),
-            written => format!("{written} cells that sync were written during the run"),
-        },
+        Ok(after) => {
+            let tables = Vec::from_iter(after.tables_written_since(&before)).join(", ");
+            match after.written_since(&before) {
+                0 => return Ok(()),
+                1 => format!("1 cell that syncs was written during the run, in {tables}"),
+                written => {
+                    format!("{written} cells that sync were written during the run, in {tables}")
+                }
+            }
+        }
         Err(error) => format!("the vault could not be scanned after the run: {error}"),
     };
     let tried =

@@ -105,7 +105,7 @@ pub async fn at_start(
 /// right is logged and tried again at the next start.
 pub async fn run_at_start(app: &tauri::AppHandle, state: &crate::state::AppState) {
     // Keep run admission closed until interrupted-run cleanup and log restoration finish.
-    let _startup = match super::guard::RUN.begin("startup-cleanup") {
+    let _startup = match super::guard::RUN.begin_work("startup-cleanup") {
         Ok(running) => running,
         Err(error) => {
             log::warn!(target: TARGET, "self-test cleanup skipped: {error}");
