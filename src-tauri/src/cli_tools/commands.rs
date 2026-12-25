@@ -152,11 +152,11 @@ pub(crate) fn plan_selected(
         // An install never switches to an older version: that is the revert's job (FR-022).
         let wanted = Version::parse(&version).ok();
         let have = Version::parse(&current.version).ok();
-        // Except from a version that is not tested back to a tested one (spec 122 FR-010).
-        let back_to_tested = wanted < have
-            && rating::rate(vendor, &version, None) == Rating::Tested
+        // Except from a version that is not tested to a tested one, older or newer: that is one
+        // step, which an unconfirmed or still used version does not hold up (spec 122 FR-010).
+        let to_tested = rating::rate(vendor, &version, None) == Rating::Tested
             && rating::rate(vendor, &current.version, None) != Rating::Tested;
-        if back_to_tested {
+        if to_tested {
             if found.iter().any(|entry| {
                 matches!(entry, Found::Usable(installation) if installation.version == version)
             }) {
@@ -170,10 +170,10 @@ pub(crate) fn plan_selected(
         }
         // An update keeps the version in use as the way back until the new one is confirmed, so
         // a second one must wait: the way back would be gone, or unclear (FR-022).
-        if !back_to_tested && !current.confirmed && installed::previous_version(&found).is_some() {
+        if !to_tested && !current.confirmed && installed::previous_version(&found).is_some() {
             return Err(InstallError::UnconfirmedUpdate);
         }
-        if !back_to_tested && current.confirmed && installed::older_remains(&found) {
+        if !to_tested && current.confirmed && installed::older_remains(&found) {
             // A deletion that an earlier run's end or a failure left pending may be doable now.
             uses::prune(&vendor_dir, vendor, Some(host));
             found = installed::scan(&vendor_dir, vendor, Some(host));
@@ -246,7 +246,11 @@ pub async fn cli_tools_install(
     let accept = accept_untested.unwrap_or(false);
     let plan = commands_updates::plan(&tools, definition, version.as_deref(), accept).await;
     let context = match plan.map_err(failed)? {
-        Plan::AlreadyInstalled => return Ok(status_of(&tools, &running, &vendor, definition)),
+        Plan::AlreadyInstalled => {
+            // The plan may have switched to another installed version: tell the other views.
+            emit_changed(&app, &vendor);
+            return Ok(status_of(&tools, &running, &vendor, definition));
+        }
         Plan::Install(context) => context,
     };
 

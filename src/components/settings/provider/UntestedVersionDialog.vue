@@ -41,9 +41,7 @@ function choose(event: 'install' | 'installTested') {
           {{ t('settings.cliTools.untestedDialog.body') }}
           {{
             installed
-              ? t('settings.cliTools.untestedDialog.restorable', {
-                  previous: installed,
-                })
+              ? t('settings.cliTools.untestedDialog.restorable')
               : t('settings.cliTools.untestedDialog.notRestorable')
           }}
         </ShadcnAlertDialogDescription>

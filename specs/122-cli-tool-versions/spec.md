@@ -248,9 +248,10 @@ decides the label and the approvals state. A release whose list names a version 
 
 - **FR-008**: Installing a version that is not on the tested list MUST need a confirmation that states, in the user's
   language: it is not tested with HaexVault, which of the checks did not run (approvals, containment), that the tool's
-  approvals are treated as unverified (FR-010), and, when there is a previous version, that it can be restored until a run
-  with the new one ended normally. For a first install with no previous version, the confirmation MUST state that no prior
-  version can be restored. The confirmation MUST NOT be skippable by a setting.
+  approvals are treated as unverified (FR-010), and that the user can switch back to the newest tested version at any time
+  (it is downloaded again when the vault no longer holds it). For a first install with no previous version, the
+  confirmation states that the user can switch to the tested version at any time. It makes no promise about how long the
+  previous version is kept. The confirmation MUST NOT be skippable by a setting.
 - **FR-009**: The isolation level shown for a tool (094 FR-021) MUST say "not measured" for a version that is not on the
   tested list.
 - **FR-010**: A version that is not on the tested list MUST count as **approvals unverified** for its vendor: the vendor's

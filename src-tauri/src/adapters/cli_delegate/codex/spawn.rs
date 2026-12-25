@@ -29,6 +29,10 @@ pub(in super::super) async fn spawn_codex_app_server(
     // The model as a subject of the agent profiles (`<provider id>:<remote id>`).
     model: String,
 ) -> Result<AdapterStream, AdapterError> {
+    // A version that is not tested starts only where nothing has to be asked (spec 122 FR-010).
+    if req.autonomy_mode != AutonomyMode::Ungated && !runtime.approvals_verified {
+        return Err(super::super::approvals_unverified(DelegateVendor::Codex));
+    }
     if credentials.is_empty() {
         return Err(AdapterError::InvalidCredentials);
     }

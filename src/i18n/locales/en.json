@@ -1040,8 +1040,8 @@
       "untestedDialog": {
         "title": "{name} {version} is not tested",
         "body": "This version is not tested with HaexVault: neither its approvals nor its containment were checked. Its approvals are treated as unverified.",
-        "restorable": "Version {previous} is kept until the new one has finished a request.",
-        "notRestorable": "There is no earlier version you can go back to.",
+        "restorable": "You can switch back to the tested version at any time.",
+        "notRestorable": "You can switch to the tested version at any time.",
         "keep": "Keep {version}",
         "install": "Install {version}",
         "installTested": "Install tested {version}"

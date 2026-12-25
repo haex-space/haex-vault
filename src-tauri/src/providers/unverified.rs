@@ -8,6 +8,7 @@ use crate::adapters::cli_delegate::autonomy::AutonomyMode;
 use crate::adapters::cli_delegate::{abacus_approvals_verified, DelegateVendor};
 use crate::agent_profiles::resolve::rights_of;
 use crate::agent_profiles::Subject;
+use crate::cli_tools::runtime::DelegateTools;
 use crate::error::Result;
 use crate::storage::providers::{self, ProviderKind};
 use crate::storage::query::Query;
@@ -21,21 +22,29 @@ pub async fn cli_delegate_unverified_approvals(
     state: State<'_, AppState>,
 ) -> Result<Vec<String>> {
     let tools = crate::cli_tools::tools_of_open_vault(&app, &state)?;
-    // A vendor without an installation is judged by what an install would bring: a tested one.
-    let verified =
-        |vendor: DelegateVendor| tools.approvals_verified(vendor.as_str()).unwrap_or(true);
-    let mut unverified = Vec::new();
-    if !verified(DelegateVendor::Claude) {
-        unverified.push(DelegateVendor::Claude.as_str());
-    }
-    if !(abacus_approvals_verified() && verified(DelegateVendor::Abacus)) {
-        unverified.push(DelegateVendor::Abacus.as_str());
-    }
+    let unverified = held_back(&tools);
     if unverified.is_empty() {
         return Ok(Vec::new());
     }
     let db = super::active_database(&state)?;
     db.read(move |q| asking_among(q, &unverified)).await
+}
+
+/// The vendors whose version in use, or whose way of asking, is not verified.
+pub(super) fn held_back(tools: &DelegateTools) -> Vec<&'static str> {
+    // A vendor without an installation is judged by what an install would bring: a tested one.
+    let verified =
+        |vendor: DelegateVendor| tools.approvals_verified(vendor.as_str()).unwrap_or(true);
+    let mut unverified = Vec::new();
+    for vendor in [DelegateVendor::Claude, DelegateVendor::Codex] {
+        if !verified(vendor) {
+            unverified.push(vendor.as_str());
+        }
+    }
+    if !(abacus_approvals_verified() && verified(DelegateVendor::Abacus)) {
+        unverified.push(DelegateVendor::Abacus.as_str());
+    }
+    unverified
 }
 
 /// Those of `vendors` whose provider is in a profile that asks. A vendor without a provider goes

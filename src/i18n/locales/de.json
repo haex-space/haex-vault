@@ -1040,8 +1040,8 @@
       "untestedDialog": {
         "title": "{name} {version} ist nicht getestet",
         "body": "Diese Version ist nicht mit HaexVault getestet: Weder ihre Rückfragen noch ihre Abschirmung wurden geprüft. Ihre Rückfragen gelten als nicht geprüft.",
-        "restorable": "Version {previous} bleibt erhalten, bis die neue eine Anfrage beendet hat.",
-        "notRestorable": "Es gibt keine frühere Version, zu der du zurückgehen kannst.",
+        "restorable": "Du kannst jederzeit zur getesteten Version zurückwechseln.",
+        "notRestorable": "Du kannst jederzeit zur getesteten Version wechseln.",
         "keep": "{version} behalten",
         "install": "{version} installieren",
         "installTested": "Getestete {version} installieren"

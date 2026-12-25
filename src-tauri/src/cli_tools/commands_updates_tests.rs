@@ -1,6 +1,7 @@
 //! Planning a version that is not on the list, and the way back to a tested one (spec 122, T008).
 
 use std::fs;
+use std::sync::Arc;
 
 use tempfile::TempDir;
 
@@ -11,6 +12,7 @@ use crate::cli_tools::install::InstallError;
 use crate::cli_tools::installed::{self, InstallMarker, InstalledFile, Resolution};
 use crate::cli_tools::platform::PlatformKey;
 use crate::cli_tools::runtime::DelegateTools;
+use crate::cli_tools::uses::Lease;
 use crate::instances::vault_paths::VaultPaths;
 
 fn claude() -> &'static VendorDefinition {
@@ -67,4 +69,62 @@ async fn the_tested_version_beside_an_untested_one_is_chosen_without_a_download(
         panic!("a version is in use");
     };
     assert_eq!(used.version, tested);
+}
+
+/// Spec 122 US2 scenario 1: from an untested version the newer tested one is one step away, also
+/// while that version is unconfirmed and keeps a way back.
+#[tokio::test]
+async fn a_newer_tested_version_is_installed_over_an_unconfirmed_untested_one() {
+    let data = TempDir::new().unwrap();
+    let tools = tools(&data);
+    let tested = claude().versions[0].version.clone();
+    put(&data, "2.1.311");
+    put(&data, "2.1.340");
+
+    let planned = plan(&tools, claude(), Some(&tested), false).await;
+
+    assert!(matches!(planned, Ok(Plan::Install(context)) if context.version == tested));
+}
+
+#[tokio::test]
+async fn a_run_that_holds_the_way_back_does_not_hold_up_the_step_to_the_tested_version() {
+    let data = TempDir::new().unwrap();
+    let tools = tools(&data);
+    let tested = claude().versions[0].version.clone();
+    put(&data, "2.1.311");
+    put(&data, "2.1.340");
+    let vendor_dir = tools.paths().cli_tool_dir("anna", "claude");
+    fs::write(
+        vendor_dir.join("2.1.340").join(installed::CONFIRMED_FILE),
+        "",
+    )
+    .unwrap();
+    let _run = Lease::take(
+        vendor_dir,
+        "2.1.311".into(),
+        Arc::new(claude().clone()),
+        PlatformKey::host(),
+        None,
+    );
+
+    let planned = plan(&tools, claude(), Some(&tested), false).await;
+
+    assert!(matches!(planned, Ok(Plan::Install(_))));
+}
+
+#[tokio::test]
+async fn an_installed_newer_tested_version_is_chosen_without_a_download() {
+    let data = TempDir::new().unwrap();
+    let tools = tools(&data);
+    let tested = claude().versions[0].version.clone();
+    put(&data, &tested);
+    put(&data, "2.1.340");
+    let vendor_dir = tools.paths().cli_tool_dir("anna", "claude");
+    fs::write(vendor_dir.join("selected"), "2.1.340").unwrap();
+
+    let planned = plan(&tools, claude(), Some(&tested), false).await;
+
+    assert!(matches!(planned, Ok(Plan::AlreadyInstalled)));
+    let used = installed::resolve(&vendor_dir, claude(), PlatformKey::host());
+    assert!(matches!(used, Resolution::Usable(used) if used.version == tested));
 }
