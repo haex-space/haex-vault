@@ -63,7 +63,7 @@ export function connectionBlocks(
           purpose: entry.purpose,
           kind,
           // iroh names its hosts with the root's dot at the end, which reads as a typing error.
-          host: entry.path.host.replace(/\.$/, ''),
+          host: entry.path.host?.replace(/\.$/, ''),
           ...(localNetworkBlocked && { localNetworkBlocked }),
         }
       }
