@@ -23,6 +23,12 @@ gerne", with the Android app Gadgetbridge as the model.
   permission is missing, the way out after a refusal for good, and hints that do not come back once dismissed. Device
   cards and an overview page with tiles are separate, later specs.
 
+### Planning 2026-12-25
+
+- FR-012: "not asked again" holds for questions HaexVault raises by itself. Scanning, recording and the contacts sync cannot
+  work without their permission, so a tap there may ask again after a first refusal (research R3).
+- SC-002: the agreed pages take 5 taps on a desktop and 7 on Android, not 6 (research R9).
+
 ## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - A new user is led from the first start into their vault (Priority: P1)
@@ -177,7 +183,9 @@ open the setting: the hint shows, and choosing it leads to the row "Contacts".
   app; HaexVault MUST NOT remember an answer in its place.
 - **FR-011**: "Allow recommended" MUST ask only for the missing permissions of the group "Recommended", one after the other.
 - **FR-012**: No page MUST require a permission. Without the answer in the onboarding, features MUST ask when first used, as
-  before (spec 106 FR-021 for the local network); a permission answered there is not asked again.
+  before (spec 106 FR-021 for the local network). HaexVault MUST NOT raise a question by itself for a permission that was
+  answered; only a tap on something that cannot work without the permission, such as scanning or recording, may ask again
+  after a first refusal.
 - **FR-013**: Where the system no longer asks, the button MUST open HaexVault's page of the system settings.
 - **FR-014**: The settings MUST have the permissions page on Android, and not where the system has no such permissions.
 - **FR-015**: A setting or feature that is on and lacks its permission MUST show a hint directly above it that leads to the
@@ -192,7 +200,7 @@ open the setting: the hint shows, and choosing it leads to the row "Contacts".
 
 - **Onboarding state**: whether this device has completed or left the onboarding; device-local.
 - **Permission**: name, reason, group (recommended or optional), the features that need it, and its current state from the
-  system (allowed, not decided, refused for good, not present).
+  system (allowed, not decided, refused once, refused for good, not present).
 - **Dismissed hint**: which missing permissions the person has seen and dismissed on this device.
 
 ## Success Criteria _(mandatory)_
@@ -200,8 +208,9 @@ open the setting: the hint shows, and choosing it leads to the row "Contacts".
 ### Measurable Outcomes
 
 - **SC-001**: A person who has never seen HaexVault is in their own vault within 2 minutes of the first start.
-- **SC-002**: The pages need at most one decision each, and with the suggested values at most 6 taps lead from the first
-  page to the open vault, apart from typing the vault's name and passphrase and answering the system's questions.
+- **SC-002**: The pages need at most one decision each, and with the suggested values at most 5 taps on a desktop and 7 on
+  Android, "Allow recommended" included, lead from the first page to the open vault, apart from typing the vault's name and
+  passphrase and answering the system's questions.
 - **SC-003**: After "Allow recommended" and agreeing to every question, linking, a chat message and scanning a code bring
   up no further system question.
 - **SC-004**: From a refused permission to the place that allows it takes at most 2 taps on the permissions page.
