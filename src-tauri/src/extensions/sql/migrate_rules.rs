@@ -6,8 +6,9 @@ use std::collections::HashSet;
 use std::ops::ControlFlow;
 
 use haex_crdt::sqlparser::ast::{
-    AlterTableOperation, ColumnDef, ColumnOption, Expr, ObjectName, ObjectNamePart, ObjectType,
-    Query, SetExpr, Statement, TableConstraint, TableFactor, TableObject, Visit, Visitor,
+    AlterTableOperation, ColumnDef, ColumnOption, CreateTable, Expr, ObjectName, ObjectNamePart,
+    ObjectType, Query, SetExpr, Statement, TableConstraint, TableFactor, TableObject, Visit,
+    Visitor,
 };
 
 use super::ast_check::{check_words, table_name};
@@ -15,6 +16,7 @@ use super::parse::{parse_one, violation};
 use super::{classify, function_allowed, TableClass, TABLE_FUNCTIONS};
 use crate::extensions::error::BridgeError;
 use crate::extensions::ids::TablePrefix;
+use crate::extensions::incompatible::MERGE_INDEX_SUFFIX;
 
 /// The separator Drizzle writes between the statements of a migration.
 pub const BREAKPOINT: &str = "--> statement-breakpoint";
@@ -29,6 +31,17 @@ pub enum Step {
     /// The row copy of a table rebuild (`INSERT INTO __new_… SELECT … FROM …`): run with the CRDT
     /// columns copied unchanged (haex-crdt `copy_rows_verbatim`).
     CopyVerbatim(String),
+    /// `CREATE UNIQUE INDEX` on a synced table: run as written, or as `as_merge_index` when
+    /// haex-crdt asks for a merge index (all columns `NOT NULL`, spec 118, FR-005c).
+    CreateUniqueIndex { sql: String, as_merge_index: String },
+    /// `DROP INDEX` in a migration of synced tables: run as written, or as `as_merge_index` when
+    /// only the index `merge_name` exists, because `name` was created or renamed as one.
+    DropIndex {
+        sql: String,
+        name: String,
+        merge_name: String,
+        as_merge_index: String,
+    },
 }
 
 /// A table of the extension or the temporary table of a Drizzle rebuild (`__new_<own table>`).
@@ -177,6 +190,71 @@ fn check_references(statement: &Statement, own: &TablePrefix) -> Result<(), Brid
     Ok(())
 }
 
+/// Spec 118 keeps synced extension keys to one non-foreign-key column, even though newer CRDT
+/// versions can synchronize composite and foreign keys.
+fn check_synced_primary_key(create: &CreateTable) -> Result<(), BridgeError> {
+    let columns = create
+        .columns
+        .iter()
+        .filter(|column| {
+            column
+                .options
+                .iter()
+                .any(|option| matches!(&option.option, ColumnOption::PrimaryKey(_)))
+        })
+        .map(|column| column.name.value.as_str())
+        .collect::<Vec<_>>();
+    let table_keys = create
+        .constraints
+        .iter()
+        .filter_map(|constraint| match constraint {
+            TableConstraint::PrimaryKey(key) => Some(
+                key.columns
+                    .iter()
+                    .filter_map(|column| match &column.column.expr {
+                        Expr::Identifier(ident) => Some(ident.value.as_str()),
+                        _ => None,
+                    })
+                    .collect::<Vec<_>>(),
+            ),
+            _ => None,
+        });
+    let keys = columns
+        .into_iter()
+        .chain(table_keys.flatten())
+        .collect::<Vec<_>>();
+    let table = create.name.to_string();
+    if keys.len() != 1 {
+        return Err(violation(format!(
+            "synced table {table} must have exactly one primary-key column"
+        )));
+    }
+    let key = keys[0];
+    let inline_foreign_key = create.columns.iter().any(|column| {
+        column.name.value.eq_ignore_ascii_case(key)
+            && column
+                .options
+                .iter()
+                .any(|option| matches!(&option.option, ColumnOption::ForeignKey(_)))
+    });
+    let table_foreign_key = create
+        .constraints
+        .iter()
+        .any(|constraint| match constraint {
+            TableConstraint::ForeignKey(foreign_key) => foreign_key
+                .columns
+                .iter()
+                .any(|column| column.value.eq_ignore_ascii_case(key)),
+            _ => false,
+        });
+    if inline_foreign_key || table_foreign_key {
+        return Err(violation(format!(
+            "synced table {table} primary-key column may not be a foreign key"
+        )));
+    }
+    Ok(())
+}
+
 /// The index names of a migration carry the own prefix, so they never collide with haex-vault's.
 fn own_index(name: &ObjectName, own: &TablePrefix) -> Result<(), BridgeError> {
     let name = single_name(name)?;
@@ -189,10 +267,20 @@ fn own_index(name: &ObjectName, own: &TablePrefix) -> Result<(), BridgeError> {
     }
 }
 
+/// `name` as the name of a merge index, quoted as before.
+fn merge_name(name: &ObjectName) -> ObjectName {
+    let mut name = name.clone();
+    if let Some(ObjectNamePart::Identifier(ident)) = name.0.last_mut() {
+        ident.value.push_str(MERGE_INDEX_SUFFIX);
+    }
+    name
+}
+
 fn check_statement(
     statement: &Statement,
     text: &str,
     own: &TablePrefix,
+    synced: bool,
 ) -> Result<Option<Step>, BridgeError> {
     let sql = text.to_owned();
     match statement {
@@ -211,6 +299,9 @@ fn check_statement(
                     "CREATE TABLE may not be TEMP, AS SELECT, LIKE or CLONE",
                 ));
             }
+            if synced && !is_no_sync(&table_name(&create.name)?) {
+                check_synced_primary_key(create)?;
+            }
             check_references(statement, own)?;
             Ok(Some(Step::Schema(sql)))
         }
@@ -219,6 +310,25 @@ fn check_statement(
             match &create.name {
                 Some(name) => own_index(name, own)?,
                 None => return Err(violation("an index needs a name")),
+            }
+            let reserved = create
+                .name
+                .as_ref()
+                .map(single_name)
+                .transpose()?
+                .is_some_and(|name| name.ends_with(MERGE_INDEX_SUFFIX));
+            if synced && reserved {
+                return Err(violation(format!(
+                    "index names may not end in {MERGE_INDEX_SUFFIX}"
+                )));
+            }
+            if synced && create.unique && !is_no_sync(&table_name(&create.table_name)?) {
+                let mut merge = create.clone();
+                merge.name = create.name.as_ref().map(merge_name);
+                return Ok(Some(Step::CreateUniqueIndex {
+                    sql,
+                    as_merge_index: Statement::CreateIndex(merge).to_string(),
+                }));
             }
             Ok(Some(Step::Schema(sql)))
         }
@@ -258,6 +368,19 @@ fn check_statement(
                     ObjectType::Index => own_index(name, own)?,
                     _ => return Err(violation("DROP form not allowed")),
                 }
+            }
+            if let (true, ObjectType::Index, [name]) = (synced, object_type, names.as_slice()) {
+                let merge = merge_name(name);
+                let mut as_merge_index = statement.clone();
+                if let Statement::Drop { names, .. } = &mut as_merge_index {
+                    *names = vec![merge.clone()];
+                }
+                return Ok(Some(Step::DropIndex {
+                    sql,
+                    name: single_name(name)?,
+                    merge_name: single_name(&merge)?,
+                    as_merge_index: as_merge_index.to_string(),
+                }));
             }
             Ok(Some(Step::Schema(sql)))
         }
@@ -301,6 +424,15 @@ fn is_foreign_keys_switch(part: &str) -> bool {
 
 /// Checks a whole migration and returns its steps, or the first rule it breaks.
 pub fn plan(migration: &str, own: &TablePrefix) -> Result<Vec<Step>, BridgeError> {
+    plan_for_tables(migration, own, true)
+}
+
+/// Checks a whole migration for synced or device-local tables.
+pub fn plan_for_tables(
+    migration: &str,
+    own: &TablePrefix,
+    synced: bool,
+) -> Result<Vec<Step>, BridgeError> {
     let mut steps = Vec::new();
     for part in migration.split(BREAKPOINT) {
         let part = part.trim();
@@ -309,7 +441,7 @@ pub fn plan(migration: &str, own: &TablePrefix) -> Result<Vec<Step>, BridgeError
         }
         let statement = parse_one(part)?;
         check_words(part, &statement)?;
-        if let Some(step) = check_statement(&statement, part, own)? {
+        if let Some(step) = check_statement(&statement, part, own, synced)? {
             steps.push(step);
         }
     }

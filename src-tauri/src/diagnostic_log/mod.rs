@@ -17,7 +17,7 @@ pub mod sink;
 
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, LazyLock, Mutex, PoisonError};
+use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use log::{Level, LevelFilter, Log, Metadata, Record};
@@ -29,6 +29,7 @@ use ts_rs::TS;
 use self::expiry::{LevelState, DEADLINE};
 use self::level::LogLevel;
 use self::sink::DiagnosticSink;
+use crate::locks::lock_or_recover;
 use crate::platform::PlatformName;
 use crate::state::AppState;
 use crate::vault_gate::{VaultDb, VaultGate};
@@ -90,7 +91,7 @@ pub type Emitter = Arc<dyn Fn(DiagnosticLogStatus) + Send + Sync>;
 
 /// The status now.
 pub fn status() -> DiagnosticLogStatus {
-    let current = *CURRENT.lock().unwrap_or_else(PoisonError::into_inner);
+    let current = *lock_or_recover(&CURRENT);
     DiagnosticLogStatus {
         level: current.level,
         until_ms: current.until_ms,
@@ -271,7 +272,7 @@ pub fn end() {
 
 /// Makes `state` the level in force: for the status, the sink's files and the `log` macros.
 pub(crate) fn apply_state(state: LevelState) {
-    *CURRENT.lock().unwrap_or_else(PoisonError::into_inner) = state;
+    *lock_or_recover(&CURRENT) = state;
     state.level.apply();
 }
 
@@ -330,14 +331,14 @@ pub(crate) fn cancel_expiry() {
 }
 
 fn replace_expiry(next: Option<(u64, tokio::task::AbortHandle)>) {
-    let mut slot = EXPIRY.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut slot = lock_or_recover(&EXPIRY);
     if let Some(old) = std::mem::replace(&mut *slot, next) {
         old.1.abort();
     }
 }
 
 fn take_expiry(generation: u64) -> Option<tokio::task::AbortHandle> {
-    let mut slot = EXPIRY.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut slot = lock_or_recover(&EXPIRY);
     if slot
         .as_ref()
         .is_some_and(|(current, _)| *current == generation)
@@ -349,7 +350,7 @@ fn take_expiry(generation: u64) -> Option<tokio::task::AbortHandle> {
 }
 
 fn restore_expiry(generation: u64, handle: tokio::task::AbortHandle) {
-    let mut slot = EXPIRY.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut slot = lock_or_recover(&EXPIRY);
     if EXPIRY_GENERATION.load(Ordering::Acquire) == generation && slot.is_none() {
         *slot = Some((generation, handle));
     } else {

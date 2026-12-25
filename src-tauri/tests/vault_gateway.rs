@@ -5,6 +5,7 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 
+use haex_lib::locks::lock_or_recover;
 use haex_lib::vault_gate::VaultGate;
 use tauri::http::HeaderMap;
 use tauri::ipc::{CallbackFn, InvokeBody};
@@ -79,7 +80,7 @@ fn vault_closed() -> serde_json::Value {
 
 #[test]
 fn every_command_passes_while_the_gate_is_idle_or_active() {
-    let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
+    let _turn = lock_or_recover(&TURN);
     let gate = VaultGate::new();
     let webview = build_webview(&gate);
 
@@ -107,7 +108,7 @@ fn every_command_passes_while_the_gate_is_idle_or_active() {
 
 #[test]
 fn a_closing_gate_rejects_a_vault_command_at_once_and_never_runs_its_body() {
-    let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
+    let _turn = lock_or_recover(&TURN);
     let gate = VaultGate::new();
     let webview = build_webview(&gate);
     gate.begin_session().expect("Idle to Active");
@@ -125,7 +126,7 @@ fn a_closing_gate_rejects_a_vault_command_at_once_and_never_runs_its_body() {
 
 #[test]
 fn a_closing_gate_still_passes_an_allow_listed_command() {
-    let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
+    let _turn = lock_or_recover(&TURN);
     let gate = VaultGate::new();
     let webview = build_webview(&gate);
     gate.begin_session().expect("Idle to Active");
@@ -139,7 +140,7 @@ fn a_closing_gate_still_passes_an_allow_listed_command() {
 
 #[test]
 fn a_command_added_later_is_denied_by_default_once_closing() {
-    let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
+    let _turn = lock_or_recover(&TURN);
     let gate = VaultGate::new();
     let webview = build_webview(&gate);
     gate.request_close();

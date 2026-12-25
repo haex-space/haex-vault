@@ -8,14 +8,16 @@ use super::{
     error_payload, unix_ms, Msg, NoteWrite, RealPorts, RunningTurn, EVENT_ERROR, EVENT_STATE,
 };
 use crate::chat::approvals;
+use crate::chat::choices::{self, ChoiceAnswer};
 use crate::chat::session::ChatState;
 use crate::chat::tools::ApprovalDecision;
 use crate::error::HaexError;
+use crate::locks::lock_or_recover;
 use crate::storage::voice_transcript::{EntryKind, NewEntry, Outcome};
 use crate::tts::{self};
 use crate::voice::VoiceState;
 use std::sync::atomic::Ordering;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tauri::{Emitter, Manager};
 use uuid::Uuid;
@@ -134,8 +136,7 @@ impl Ports for RealPorts {
         let spawned = self.gate.spawn(async move {
             match turn::start(&app, turn, sink).await {
                 Ok(Started::Running(started)) => {
-                    *chat_turn.lock().unwrap_or_else(|e| e.into_inner()) =
-                        Some(started.assistant_message_id);
+                    *lock_or_recover(&chat_turn) = Some(started.assistant_message_id);
                     chat_round.store(round, Ordering::Release);
                     // End can arrive after chat::start_turn creates its generation but before
                     // this task publishes that fact to the actor. In that window abort_turn
@@ -181,6 +182,18 @@ impl Ports for RealPorts {
         }
     }
 
+    fn answer_choice(&mut self, id: &str, answer: ChoiceAnswer) {
+        let answered = Uuid::parse_str(id)
+            .map_err(|error| HaexError::InvalidInput {
+                reason: format!("choice id {id}: {error}"),
+            })
+            .and_then(|id| choices::answer(&self.app, id, answer));
+        if let Err(error) = answered {
+            // A window was faster, or the turn is over.
+            log::warn!("assistant: a spoken choice came too late: {error}");
+        }
+    }
+
     fn settle_question(&mut self, id: String, outcome: Outcome) {
         let _ = self.notes.send(NoteWrite::Settle {
             ref_id: id,
@@ -199,7 +212,7 @@ impl Ports for RealPorts {
                 .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
                 .is_ok()
         {
-            let started = *turn.chat_turn.lock().unwrap_or_else(|e| e.into_inner());
+            let started = *lock_or_recover(&turn.chat_turn);
             if let Some(chat_turn) = started {
                 self.app.state::<ChatState>().abort_turn_by_id(chat_turn);
             }
@@ -234,7 +247,7 @@ impl Ports for RealPorts {
     }
 
     fn publish(&mut self, state: &StateWire) {
-        *self.shared.lock().unwrap_or_else(PoisonError::into_inner) = Some(state.clone());
+        *lock_or_recover(&self.shared) = Some(state.clone());
         let _ = self.app.emit(EVENT_STATE, state);
     }
 

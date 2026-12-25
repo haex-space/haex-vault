@@ -5,7 +5,7 @@
 //! milliseconds) and the id of the app run that switched, so a new start of the app, or a vault
 //! file copied to another device, begins at "Standard".
 
-use std::sync::{Mutex, OnceLock, PoisonError};
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use haex_crdt::rusqlite::params;
@@ -14,6 +14,7 @@ use uuid::Uuid;
 
 use super::level::LogLevel;
 use crate::error::Result;
+use crate::locks::lock_or_recover;
 use crate::storage::query::Query;
 
 /// How long "Ausführlich" runs before it falls back to "Standard".
@@ -143,16 +144,16 @@ impl Deadline {
 
     /// "Ausführlich" was switched on at `from`.
     pub fn set(&self, from: Instant) {
-        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(from + VERBOSE_FOR);
+        *lock_or_recover(&self.0) = Some(from + VERBOSE_FOR);
     }
 
     pub fn clear(&self) {
-        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = None;
+        *lock_or_recover(&self.0) = None;
     }
 
     /// What remains at `now`, if this run switched it on.
     pub fn left(&self, now: Instant) -> Option<Duration> {
-        let end = (*self.0.lock().unwrap_or_else(PoisonError::into_inner))?;
+        let end = (*lock_or_recover(&self.0))?;
         Some(end.saturating_duration_since(now))
     }
 }

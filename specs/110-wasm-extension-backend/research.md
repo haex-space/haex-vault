@@ -104,7 +104,10 @@ wrap it in typed functions.
 - At the **first call after a process start**, read the component with `read_verified_file_within(q, bundle_id,
 path, MAX_COMPONENT_BYTES)` (it re-hashes the stored bytes against the signed list: FR-004 "before every start"),
   compile it, build an `InstancePre` and keep it in a map in memory keyed by the component's SHA-256. A later call finds
-  it there. An update gives a new hash, so the old entry is simply never asked for again and is dropped by the gate (R8).
+  it there by the hash the signed list gives for the component and does not read or hash the stored bytes again: the
+  entry was made from bytes that matched that hash, so what runs is the verified code even if the stored blob changed
+  since; the change is refused when the entry is made again (a process start, or an update, a disable or a removal
+  through the gate, R8). An update gives a new hash, so the old entry is simply never asked for again.
 - **No on-disk cache** of compiled code in this phase. `Component::deserialize` is `unsafe` because a tampered file is
   native code; avoiding it keeps the sandbox claim simple (the only native code the process runs is what the compiler
   made from bytes that were just verified). If the compile time is a problem on the Android vault, a cache with an
@@ -126,9 +129,31 @@ compilation, as the goal in the plan assumes). **The compile counts against the 
 starts the clock, then `source::load` compiles the component and nothing can interrupt it; if the clock has run out by
 then, `run_for_frame` answers `timeout`. The compiled component stays in the cache, so the repeat of that call is fast.
 This happens once per component and process start, and only when compile time plus the call exceeds the wall clock:
-10 s is about 9 MB on this machine, and a phone that is three times slower reaches it near 3 MB. The remedies, none
-chosen yet (T056 shows whether a phone needs one): compile outside the call's clock under a bound of its own, compile
-when the extension starts, or the cache with an integrity tag below.
+10 s is about 9 MB on this machine. The remedies, none chosen (the phone numbers below say none is needed at these
+sizes): compile outside the call's clock under a bound of its own, compile when the extension starts, or the cache with
+an integrity tag below.
+
+**Measured on a phone (2026-12-24, T055).** A Pixel 11 (Android 17), the same two components, the app built as a debug
+build with `wasmtime` and `cranelift` at `opt-level=3` (as for the desktop table; `main`'s dev profile does not set it,
+a release build compiles them at Cargo's default of 3). The page calls `echo` three times through the frame and times
+each call, so the numbers include the bridge round trip. The first call after a process start includes the compile:
+
+| Component | Size    | First call (compile) | Repeat calls |
+| --------- | ------- | -------------------- | ------------ |
+| real      | 1.16 MB | 1002 ms (one run)    | 22 ms, 39 ms |
+| real      | 4.93 MB | 3869 ms, 3839 ms     | 61–64 ms     |
+
+The 4.93 MB figures are two cold runs, the second after an app restart; the 1.16 MB figure is a single run. Through
+the two sizes that is about 0.76 s per MB plus roughly 0.1 s fixed, so the 10 s wall clock is reached near 13 MB. The
+phone compiled faster than the desktop of the table above (about 1.06 s per MB), so the earlier guess that a phone
+needs a remedy from about 3 MB was wrong; **no remedy is needed for components up to a few MB**. A build without the
+`opt-level=3` setting is far slower: the debug app of T056 took 1035 ms for the 75 KB example.
+
+The repeat calls grow with the size of the component (22–39 ms at 1.16 MB, 61–64 ms at 4.93 MB), while the desktop
+table puts instantiate and one call at 56–61 µs. [Likely] the difference is the read and the new hash of the stored
+bytes that `source::load` did on every call when this was measured, which the desktop measurement leaves out; it was not
+profiled. With that load the goal "a trivial call adds under 5 ms once compiled" did not hold on the phone for a
+component of several MB.
 
 **Why not compile once and share across extensions.** Each extension has its own component; a shared `Engine` is enough.
 
@@ -415,8 +440,8 @@ Size added to the APK: not measured in the app build (a debug build of 354 MB sa
 release build with and without the runtime). The spike's figure of about 3.95 MB stays the number; the operator judged
 it negligible for the app, so no further measurement is planned.
 
-Not measured: compile time of a 1 MB and a 5 MB component on the device (T055) and release-build timings. The times above
-are a debug build and include the page's own message round trip.
+Compile time of a 1.16 MB and a 4.93 MB component on the device (T055, 2026-12-24): 1002 ms and about 3.85 s, see R4.
+Not measured: a release build. The times above are a debug build and include the page's own message round trip.
 
 ## R12. Bounding every host call: the runner (FR-026)
 

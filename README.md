@@ -363,10 +363,41 @@ is on `main` and equals the version, then runs, side by side, the whole CI
 probes, which branch protection leaves optional), the desktop installers, the
 signed APKs, the llama.cpp engine with a real model on Windows and macOS
 (`llamacpp-platforms.yml`) and the tests the CI skips because they need a real
-model (`model-suites.yml`). Only when every job passed does it attest the build
-provenance of every file, create the GitHub release and attach all files with
-`SHA256SUMS.txt`; until then no release exists. A flaky job is repeated with
-"Re-run failed jobs" of the run.
+model (`model-suites.yml`). Every installer and APK is installed and started on
+a clean system, except that no emulator starts the arm64 APK completely: start
+that one on a phone before you tag.
+
+Only when every job passed does the release go out, in this order:
+
+1. It attests the build provenance of every file and creates the GitHub release
+   with all files and `SHA256SUMS.txt`, marked **Pre-release**. No install method
+   serves a prerelease.
+2. It installs, starts and updates HaexVault from the package repositories'
+   candidate channel and with a Homebrew cask made for the prerelease.
+3. It makes the release the **latest** one. The package repositories, the
+   Homebrew tap and the website take it over from there.
+4. It waits until the repositories and the tap serve the version and installs
+   from them with the commands of the install page.
+
+What to do when a job fails:
+
+- **Up to step 2** users still get the previous release. If GitHub had no runner
+  or a test is flaky, use "Re-run failed jobs". If something is broken, fix it
+  and release a new version; do not reuse the tag, because the repositories do
+  not fetch the same tag twice.
+- **In step 3** use "Re-run failed jobs".
+- **In step 4** the release is already out: release a fix. Until it is ready,
+  `gh release edit v<version> --prerelease` makes the website and Homebrew offer
+  the previous release again. It does not help with APT, DNF and Zypper: their
+  repositories keep every version and offer the highest one.
+
+Do not use "Re-run all jobs" once the prerelease exists. It would replace files
+that were already tested, so the run refuses it.
+
+The release needs the repository secret `HOMEBREW_TAP_DISPATCH_TOKEN` to start
+the tap's cask sync: a fine-grained access token for `haex-space/homebrew-vault`
+only, with the permission "Actions: Read and write". The run fails before any
+build when it is missing or expired.
 
 ### Desktop releases
 

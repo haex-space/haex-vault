@@ -27,7 +27,11 @@ pub fn stop(text: &str) -> Option<InterruptCommand> {
 /// Whether an utterance holds nothing to answer: no words, or only hesitation sounds (row
 /// `hear.filler`). It gets a request to repeat and no model call (FR-019).
 pub fn is_empty(language: &str, text: &str) -> bool {
-    let mut said = lexicon::words(text);
+    only_filler(language, lexicon::words(text))
+}
+
+/// Whether `said` holds nothing but hesitation sounds.
+pub(super) fn only_filler(language: &str, mut said: Vec<String>) -> bool {
     remove_all(&mut said, lexicon().phrases("hear.filler", language));
     said.is_empty()
 }
@@ -45,6 +49,16 @@ pub fn yes_or_no(language: &str) -> String {
 /// The answer to an approval was unclear again and counts as a no (FR-024).
 pub fn no_clear_yes(language: &str) -> String {
     lexicon::say("say.approval.unclear", language, &[])
+}
+
+/// The answer to a choice named no option (US4).
+pub fn which_choice(language: &str) -> String {
+    lexicon::say("say.choice.again", language, &[])
+}
+
+/// The answer to a choice named no option again, so haex leaves it (US4).
+pub fn no_choice(language: &str) -> String {
+    lexicon::say("say.choice.unclear", language, &[])
 }
 
 /// A chat turn already runs in a window; the assistant waits (research R12).

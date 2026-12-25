@@ -2,10 +2,11 @@
 //! the extension is open, a notification with two buttons otherwise, the window again where the
 //! system shows none, and the prompt goes when the invitation does.
 
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 
 use super::*;
 use crate::extensions::peers::test_support::{Admit, Vault};
+use crate::locks::lock_or_recover;
 
 fn info(vault: &Vault) -> Arc<PromptInfo> {
     Arc::new(PromptInfo {
@@ -21,15 +22,13 @@ fn recorder() -> (Answer, Arc<Mutex<Vec<bool>>>) {
     let heard = Arc::new(Mutex::new(Vec::new()));
     let sink = Arc::clone(&heard);
     let answer: Answer = Arc::new(move |accept| {
-        sink.lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .push(accept);
+        lock_or_recover(&sink).push(accept);
     });
     (answer, heard)
 }
 
 fn heard(heard: &Mutex<Vec<bool>>) -> Vec<bool> {
-    heard.lock().unwrap_or_else(PoisonError::into_inner).clone()
+    lock_or_recover(heard).clone()
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

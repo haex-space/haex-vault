@@ -14,6 +14,7 @@ use crossbeam_queue::ArrayQueue;
 
 use super::blocks::{block_queue, Block, BlockReceiver, BlockSender};
 use crate::assistant::custom_tones::MAX_DURATION as MAX_TONE;
+use crate::locks::lock_or_recover;
 
 /// Samples per queued block.
 const BLOCK_LEN: usize = 1024;
@@ -111,7 +112,7 @@ impl MixerInput {
     /// `false` when speech was stopped, `cancelled` becomes true, or the mixer is gone.
     /// Cancellation is checked before every block and while waiting for room.
     pub fn queue_speech(&self, samples: &[f32], cancelled: impl Fn() -> bool) -> bool {
-        let speech = self.speech.lock().unwrap_or_else(|e| e.into_inner());
+        let speech = lock_or_recover(&self.speech);
         let stopped_at = self.shared.flush_below.load(Ordering::Acquire);
         queue(
             &speech,
@@ -135,7 +136,7 @@ impl MixerInput {
         ticket: u64,
         cancelled: impl Fn() -> bool,
     ) -> bool {
-        let speech = self.speech.lock().unwrap_or_else(|e| e.into_inner());
+        let speech = lock_or_recover(&self.speech);
         queue(
             &speech,
             samples,
@@ -149,7 +150,7 @@ impl MixerInput {
     /// stops. Never waits, so an output that stopped pulling cannot hold the caller: returns
     /// `false` when the queue has no room left or the mixer is gone.
     pub fn play_tone(&self, samples: &[f32]) -> bool {
-        let tones = self.tones.lock().unwrap_or_else(|e| e.into_inner());
+        let tones = lock_or_recover(&self.tones);
         samples.chunks(BLOCK_LEN).all(|chunk| {
             let Ok(mut block) = tones.take() else {
                 return false;

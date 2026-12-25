@@ -1,6 +1,39 @@
 //! How open questions are kept, ordered, answered and dropped during a conversation.
 
 use super::*;
+use crate::assistant::choice::{Offer, Request};
+use crate::chat::choices::ChoiceAnswer;
+
+fn answer(text: &str) -> ChoiceAnswer {
+    ChoiceAnswer::Text {
+        text: text.to_owned(),
+    }
+}
+
+fn said(text: &str) -> Event {
+    Event::Utterance(Utterance::Answer(answer(text)))
+}
+
+/// A choice among `labels`.
+fn choice(id: &str, labels: &[&str]) -> OpenQuestion {
+    let options: Vec<_> = labels
+        .iter()
+        .map(|label| serde_json::json!({ "value": label, "label": label }))
+        .collect();
+    let request: Request = serde_json::from_value(serde_json::json!({
+        "requestId": Uuid::new_v4(),
+        "question": "Welche?",
+        "options": options,
+    }))
+    .expect("a choice");
+    let offer = Offer::from(request);
+    OpenQuestion {
+        id: id.to_owned(),
+        kind: QuestionKind::Choice,
+        text: offer.text("de"),
+        offer: Some(offer),
+    }
+}
 
 #[test]
 fn an_open_question_keeps_listening_for_its_answer() {
@@ -10,10 +43,10 @@ fn an_open_question_keeps_listening_for_its_answer() {
     assert_eq!(run.state.next_deadline(), None);
     assert!(run.send(Event::Tick, HOUR).is_empty());
     assert_eq!(run.state.open_question().map(|q| q.id.as_str()), Some("r1"));
-    let effects = run.send(request("ja"), HOUR + 1);
+    let effects = run.send(said("ja"), HOUR + 1);
     assert!(effects.contains(&Effect::AnswerQuestion {
         id: "r1".to_owned(),
-        text: "ja".to_owned()
+        answer: answer("ja")
     }));
 }
 
@@ -38,13 +71,13 @@ fn an_open_question_is_asked_first_on_the_next_wake_word_and_answered_by_voice()
         ]
     );
     assert_eq!(
-        run.send(request("ja, senden"), 62_000),
+        run.send(said("ja, senden"), 62_000),
         [
             Effect::Tone(ToneId::Understood),
             Effect::StopListening,
             Effect::AnswerQuestion {
                 id: "r1".to_owned(),
-                text: "ja, senden".to_owned()
+                answer: answer("ja, senden")
             },
             Effect::Listen,
         ]
@@ -58,7 +91,7 @@ fn questions_are_asked_in_order() {
     let mut run = Run::asking(0);
     run.send(Event::Question(question("r1")), 1_000);
     assert!(run.send(Event::Question(question("r2")), 1_100).is_empty());
-    let effects = run.send(request("ja"), 2_000);
+    let effects = run.send(said("ja"), 2_000);
     assert!(effects.contains(&Effect::AskQuestion("r2".to_owned())));
     assert_eq!(run.phase(), Phase::AwaitingAnswer);
 }
@@ -116,5 +149,52 @@ fn a_question_asked_while_speaking_comes_after_the_answer_so_far() {
             Effect::Listen,
         ]
     );
+    assert_eq!(run.phase(), Phase::AwaitingAnswer);
+}
+
+#[test]
+fn an_answer_that_names_no_option_is_asked_once_more_and_then_left() {
+    let mut run = Run::asking(0);
+    run.send(Event::Question(choice("r1", &["A", "B"])), 1_000);
+    let unclear = || Event::Utterance(Utterance::Unclear);
+    assert_eq!(
+        run.send(unclear(), 2_000),
+        [
+            Effect::Tone(ToneId::NotUnderstood),
+            Effect::Say(Line::WhichChoice),
+            Effect::Listen,
+        ]
+    );
+    assert_eq!(
+        run.send(unclear(), 3_000),
+        [
+            Effect::Tone(ToneId::NotUnderstood),
+            Effect::StopListening,
+            Effect::Say(Line::NoChoice),
+            Effect::AnswerQuestion {
+                id: "r1".to_owned(),
+                answer: ChoiceAnswer::Cancel,
+            },
+            Effect::Listen,
+        ]
+    );
+    assert_eq!(run.phase(), Phase::Thinking);
+}
+
+#[test]
+fn a_narrower_question_takes_the_place_of_the_first_one() {
+    let mut run = Run::asking(0);
+    run.send(Event::Question(choice("r1", &["A", "B", "C"])), 1_000);
+    let fewer = choice("r1", &["A", "B"]);
+    assert_eq!(
+        run.send(Event::Utterance(Utterance::Narrowed(fewer.clone())), 2_000),
+        [
+            Effect::StopListening,
+            Effect::Tone(ToneId::Question),
+            Effect::AskQuestion("r1".to_owned()),
+            Effect::Listen,
+        ]
+    );
+    assert_eq!(run.state.open_question(), Some(&fewer));
     assert_eq!(run.phase(), Phase::AwaitingAnswer);
 }

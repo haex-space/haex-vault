@@ -11,7 +11,7 @@
 //! conversation at once and the assistant switches itself off after a pause.
 
 use std::sync::atomic::AtomicU64;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use tauri::{AppHandle, Emitter, Listener, Manager, State};
@@ -23,7 +23,10 @@ use super::conversation::Timing;
 use super::driver::{Core, Input, StateWire};
 use super::listen::{self};
 use super::vad::Utterance;
-use crate::chat::events::{ToolPermissionResolvedEvent, EVENT_TOOL_PERMISSION_RESOLVED};
+use crate::chat::events::{
+    ChoiceResolvedEvent, ToolPermissionResolvedEvent, EVENT_CHOICE_RESOLVED,
+    EVENT_TOOL_PERMISSION_RESOLVED,
+};
 use crate::error::Result;
 use crate::local_time::Clock;
 use crate::state::AppState;
@@ -38,6 +41,8 @@ mod speech_io;
 
 use audio::{open_audio, Audio};
 use runtime::{closing, error_payload, make_fallback_notice, run};
+
+use crate::locks::lock_or_recover;
 
 /// Event with the state of the assistant (`AssistantStateWire`).
 pub const EVENT_STATE: &str = "assistant-state";
@@ -92,16 +97,14 @@ enum Msg {
 
 impl AssistantDriver {
     pub fn state(&self) -> StateWire {
-        self.state
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.state)
             .clone()
             .unwrap_or_else(StateWire::off)
     }
 
     /// The inbox of the running task, started on first use.
     fn inbox(&self, app: &AppHandle, gate: &VaultGate) -> Result<mpsc::UnboundedSender<Msg>> {
-        let mut slot = self.inbox.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut slot = lock_or_recover(&self.inbox);
         if let Some(inbox) = slot.as_ref().filter(|inbox| !inbox.is_closed()) {
             return Ok(inbox.clone());
         }
@@ -143,10 +146,27 @@ impl AssistantDriver {
                 },
             )
         };
+        // The same for the agent's questions (US4).
+        let answered = {
+            let inbox = inbox.clone();
+            app.listen(
+                EVENT_CHOICE_RESOLVED,
+                move |event| match serde_json::from_str::<ChoiceResolvedEvent>(event.payload()) {
+                    Ok(event) => {
+                        let _ = inbox.send(Msg::Input(Input::ChoiceAnswered {
+                            id: event.request_id.to_string(),
+                            declined: event.declined,
+                        }));
+                    }
+                    Err(error) => log::warn!("assistant: read an answered choice: {error}"),
+                },
+            )
+        };
         let (task_app, token) = (app.clone(), gate.token());
         gate.spawn(async move {
             run(core, ports, messages, token).await;
             task_app.unlisten(decided);
+            task_app.unlisten(answered);
         })?;
         *slot = Some(inbox.clone());
         Ok(inbox)

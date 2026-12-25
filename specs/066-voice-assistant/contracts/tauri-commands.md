@@ -172,7 +172,7 @@ Oberfläche. `assistant-transcript` trägt nie ein Geheimnis.
 
 `tool-permission-resolved` (`{requestId, allowed}`) meldet jede entschiedene Freigabe, egal ob in einem
 Fenster oder per Stimme beantwortet: Fenster nehmen den Dialog weg, der Assistent beendet seine
-offene Frage.
+offene Frage. `chat-choice-resolved` (`{requestId, declined}`) meldet ebenso jede beantwortete Auswahl.
 
 ## Android-Plugin (`haex-android`)
 

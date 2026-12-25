@@ -156,11 +156,7 @@ async fn open(
     let mut handle = match client::connect_stream(config, stream, client).await {
         Ok(handle) => handle,
         Err(russh::Error::UnknownKey) => {
-            let shown_key = shown
-                .lock()
-                .expect("shown key")
-                .as_ref()
-                .map(keys::host_key_line);
+            let shown_key = lock_or_recover(&shown).as_ref().map(keys::host_key_line);
             let error = if had_key {
                 log::warn!("remote storage: the SFTP server showed another host key");
                 StorageError::HostKeyChanged

@@ -3,7 +3,7 @@
 //! haex-crdt 0.6 refuses to open a store whose synced tables still have the old natural keys, so
 //! a vault from before 0077 cannot be built by opening a truncated migration set. The test builds
 //! a current vault, takes the seven tables back to their columns before 0077 through the raw
-//! connection, forgets that 0077 ran, and opens the vault again.
+//! connection, forgets that 0077 and its 0084 follow-up ran, and opens the vault again.
 
 // The test rebuilds tables and edits the migration journal, which the CRDT write path does not
 // expose.
@@ -45,15 +45,16 @@ fn drop_derived_key(db: &Database, table: &str) {
     .expect("rebuild without the derived key");
 }
 
-fn forget_0077(db: &Database) {
+fn forget_single_column_key_migrations(db: &Database) {
     db.with_connection(|conn| {
         conn.execute(
-            "DELETE FROM haex_app_migrations_no_sync WHERE migration_name = ?1",
-            params!["0077_single_column_keys"],
+            "DELETE FROM haex_app_migrations_no_sync \
+             WHERE migration_name IN (?1, ?2)",
+            params!["0077_single_column_keys", "0084_natural_key_merge_indexes"],
         )?;
         Ok(())
     })
-    .expect("forget 0077");
+    .expect("forget the single-column-key migrations");
 }
 
 /// `(id, key, value, row HLC)` of every preference, by key.
@@ -143,7 +144,7 @@ fn an_upgraded_vault_keys_its_rows_by_the_derived_id_and_keeps_their_hlcs() {
     for table in TABLES {
         drop_derived_key(&db, table);
     }
-    forget_0077(&db);
+    forget_single_column_key_migrations(&db);
     drop(db);
 
     let db = open(dir.path(), &passphrase, false, haex_migration_source());

@@ -26,7 +26,7 @@ PRAGMA foreign_keys=ON;";
 fn own_tables_references_columns_and_data_are_allowed() {
     for ok in [
         "CREATE TABLE t:pages (id TEXT PRIMARY KEY NOT NULL, book TEXT REFERENCES t:books(id))",
-        "CREATE TABLE t:a (id TEXT, FOREIGN KEY (id) REFERENCES t:b(id) ON DELETE CASCADE)",
+        "CREATE TABLE t:a (id TEXT PRIMARY KEY NOT NULL, book_id TEXT, FOREIGN KEY (book_id) REFERENCES t:b(id) ON DELETE CASCADE)",
         "CREATE TABLE t:cache_no_sync (k TEXT PRIMARY KEY)",
         "ALTER TABLE t:pages ADD COLUMN orientation TEXT DEFAULT 'portrait' NOT NULL",
         "ALTER TABLE t:pages ADD COLUMN book TEXT REFERENCES t:books(id)",
@@ -90,7 +90,9 @@ fn forbidden_migration_statements_refuse_the_whole_migration() {
         )
         .leak(),
     ] {
-        let migration = format!("CREATE TABLE t:ok (id TEXT);--> statement-breakpoint\n{bad}");
+        let migration = format!(
+            "CREATE TABLE t:ok (id TEXT PRIMARY KEY NOT NULL);--> statement-breakpoint\n{bad}"
+        );
         assert!(steps(&migration).is_err(), "{bad} was accepted");
     }
 }

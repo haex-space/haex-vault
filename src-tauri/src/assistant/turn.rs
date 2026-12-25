@@ -12,7 +12,7 @@
 //! chosen exactly as for a typed turn (FR-020): whether the agent is driven by text or by voice
 //! makes no difference, so there is no model setting of its own.
 
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use serde::Deserialize;
@@ -34,9 +34,11 @@ use crate::error::{HaexError, Result};
 use crate::storage::chat_threads::ThreadOrigin;
 
 use super::approval::{self, ToolFacts};
+use super::choice::{self, Offer};
 use super::conversation::{Event, OpenQuestion, QuestionKind};
 use super::phrases;
 use super::speakable::{Clock, Speech};
+use crate::locks::lock_or_recover;
 
 /// How long a round waits for a chat turn that already runs in a window (research R12).
 pub const BUSY_WAIT: Duration = Duration::from_secs(10);
@@ -78,15 +80,6 @@ struct Token {
 #[serde(rename_all = "camelCase")]
 struct Availability {
     state: String,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Choice {
-    request_id: Uuid,
-    question: Option<String>,
-    #[serde(default)]
-    value: String,
 }
 
 impl Bridge {
@@ -165,16 +158,20 @@ impl Bridge {
                             QuestionKind::Approval
                         },
                         text: approval::question(&self.language, &request, &facts),
+                        offer: None,
                     })));
                 }
             }
             EVENT_CHOICE_REQUEST => {
-                if let Some(choice) = parse::<Choice>(payload) {
-                    self.asked.push(choice.request_id.to_string());
+                if let Some(request) = parse::<choice::Request>(payload) {
+                    let id = request.request_id.to_string();
+                    let offer = Offer::from(request);
+                    self.asked.push(id.clone());
                     out.push(Output::Event(Event::Question(OpenQuestion {
-                        id: choice.request_id.to_string(),
+                        id,
                         kind: QuestionKind::Choice,
-                        text: choice.question.unwrap_or(choice.value),
+                        text: offer.text(&self.language),
+                        offer: Some(offer),
                     })));
                 }
             }
@@ -258,10 +255,7 @@ pub async fn start(app: &AppHandle, turn: VoiceTurn, sink: Sink) -> Result<Start
 
     let tools = Arc::clone(&app.state::<ChatState>().tool_registry);
     let tool_facts = move |name: &str| {
-        let tool = tools
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .get(name);
+        let tool = lock_or_recover(&tools).get(name);
         tool.map_or_else(ToolFacts::default, |tool| ToolFacts {
             titles: tool
                 .action_definition()
@@ -280,10 +274,7 @@ pub async fn start(app: &AppHandle, turn: VoiceTurn, sink: Sink) -> Result<Start
     let to_sink = Arc::clone(&sink);
     let emit = Arc::new(move |name: &'static str, payload: Value| {
         // The conversation first: a window cannot answer a question it does not know yet.
-        let outputs = bridge
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .on_event(name, &payload);
+        let outputs = lock_or_recover(&bridge).on_event(name, &payload);
         for output in outputs {
             to_sink(output);
         }

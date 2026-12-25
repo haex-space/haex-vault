@@ -3,7 +3,8 @@
 //! A lock is poisoned when a thread panicked while holding it. Most locks guard state a later
 //! call can use as it is: [`lock_or_recover`] (and [`read_or_recover`], [`write_or_recover`])
 //! takes the lock anyway and writes one warning per call site and process to the diagnostic log;
-//! [`wait_or_recover`] does the same for the guard a `Condvar` wait hands back.
+//! [`wait_or_recover`] does the same for the guard a `Condvar` wait hands back, and
+//! [`value_or_recover`] for any other `LockResult` (`Mutex::into_inner`, a poisoned `try_write`).
 //! A lock whose half-changed state could corrupt the vault uses [`lock_or_fail`] (and
 //! [`read_or_fail`], [`write_or_fail`]): the call ends with [`LockPoisoned`], which becomes
 //! [`crate::HaexError::LockPoisoned`], and the window shows "Interner Fehler – bitte die App neu
@@ -66,6 +67,14 @@ pub fn write_or_recover<T: ?Sized>(lock: &RwLock<T>) -> RwLockWriteGuard<'_, T> 
 pub fn wait_or_recover<G>(woken: LockResult<G>) -> G {
     let site = Location::caller();
     woken.unwrap_or_else(|poison| recover(poison, site))
+}
+
+/// The value of any other `LockResult` (`Mutex::into_inner`, the guard of a poisoned
+/// `try_lock`/`try_write`); a poisoned one is used anyway and logged once for this call site.
+#[track_caller]
+pub fn value_or_recover<T>(result: LockResult<T>) -> T {
+    let site = Location::caller();
+    result.unwrap_or_else(|poison| recover(poison, site))
 }
 
 /// Takes `mutex`, or [`LockPoisoned`] when it is poisoned (a lock of ADR 0033's list).

@@ -11,10 +11,13 @@ use super::driver::{echoes, Core, EchoMode, Input, Note, Ports, StateWire};
 use super::phrases;
 use super::tones::ToneId;
 use super::turn::Output;
+use crate::chat::choices::ChoiceAnswer;
 use crate::storage::voice_transcript::{EntryKind, Outcome, Speaker};
 
 #[path = "driver_barge_in_tests.rs"]
 mod barge_in;
+#[path = "driver_choices_tests.rs"]
+mod choices;
 #[path = "driver_pause_and_mute_tests.rs"]
 mod pause_and_mute;
 #[path = "driver_questions_and_shutdown_tests.rs"]
@@ -42,6 +45,7 @@ enum Call {
         delegate_notice_due: bool,
     },
     Decide(String, bool),
+    Choose(String, ChoiceAnswer),
     AbortTurn,
     Say(String),
     StopOutput,
@@ -112,6 +116,9 @@ impl Ports for Fake {
     }
     fn decide(&mut self, id: &str, allow: bool) {
         self.calls.push(Call::Decide(id.to_owned(), allow));
+    }
+    fn answer_choice(&mut self, id: &str, answer: ChoiceAnswer) {
+        self.calls.push(Call::Choose(id.to_owned(), answer));
     }
     fn settle_question(&mut self, id: String, outcome: Outcome) {
         self.settled.push((id, outcome));
@@ -205,6 +212,20 @@ fn say(text: &str) -> Output {
 
 const FIRST: Output = Output::Event(Event::FirstWords);
 const ENDED: Output = Output::Event(Event::TurnEnded);
+
+/// Everything said has sounded; returns the listener that starts then.
+fn listening(rig: &mut Rig) -> u64 {
+    let said = rig.ports.tickets;
+    let mut calls = rig.on(Input::Played(said));
+    calls.extend(rig.wake_up());
+    calls
+        .iter()
+        .find_map(|call| match call {
+            Call::Listen(id) => Some(*id),
+            _ => None,
+        })
+        .expect("a listener")
+}
 
 /// The notes as (thread, speaker, kind, text, spoken until).
 fn notes(rig: &Rig) -> Vec<(Uuid, Speaker, EntryKind, String, Option<i64>)> {

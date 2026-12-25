@@ -17,6 +17,7 @@ use tauri::{path::BaseDirectory, AppHandle, Manager, Runtime};
 use tokio_util::sync::CancellationToken;
 
 use crate::error::{HaexError, Result};
+use crate::locks::lock_or_recover;
 
 pub const MODELS_DIRECTORY: &str = "models";
 
@@ -24,7 +25,7 @@ pub const MODELS_DIRECTORY: &str = "models";
 /// directories themselves, not inside one, so the installed-slug scan and the staging cleanup
 /// (`src-tauri/src/models/commands.rs`, `src-tauri/src/models/import.rs`) must skip it (spec 013
 /// T071).
-const MODEL_LOCKS_DIRECTORY: &str = ".locks";
+pub(super) const MODEL_LOCKS_DIRECTORY: &str = ".locks";
 
 /// Poll cadence while [`acquire_model_publication_lock`] waits for another process's exclusive
 /// file lock (spec 013 FR-019/FR-020, T070). ponytail: fixed 50 ms poll; ceiling "the wait costs up
@@ -58,9 +59,7 @@ pub async fn acquire_model_publication_lock<R: Runtime>(
     validate_slug(slug)?;
     let in_process_lock = {
         let locks = MODEL_PUBLICATION_LOCKS.get_or_init(|| Mutex::new(HashMap::new()));
-        let mut locks = locks.lock().map_err(|e| HaexError::CrdtInit {
-            reason: format!("model publication lock map poisoned: {e}"),
-        })?;
+        let mut locks = lock_or_recover(locks);
         locks
             .entry(slug.to_string())
             .or_insert_with(|| Arc::new(tokio::sync::Mutex::new(())))

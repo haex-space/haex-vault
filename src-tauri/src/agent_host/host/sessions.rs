@@ -104,6 +104,8 @@ impl Sessions {
         &self.config
     }
 
+    // Not `crate::locks`: agent_host/host imports nothing of the app (ADR 0033).
+    #[allow(clippy::disallowed_methods)]
     pub(crate) fn held_errors(&self) -> std::sync::MutexGuard<'_, Vec<String>> {
         self.held_errors
             .lock()

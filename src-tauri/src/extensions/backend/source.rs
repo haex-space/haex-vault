@@ -1,9 +1,11 @@
 //! Where the component of a backend comes from: the stored, hash-checked file of the bundle the
 //! frame runs (spec 110, FR-004, SC-007).
 //!
-//! The file is read by its expected hash and hashed again on every load, so a stored blob that
+//! The file is read by its expected hash and hashed when it is compiled, so a stored blob that
 //! was changed after install is not run. The compiled component stays in the runtime's cache
-//! under the hash of its bytes, so a second call does not compile again.
+//! under the hash of its bytes, so a second call neither compiles nor reads and hashes it again:
+//! what runs is the code made from the bytes that were verified. A change of the stored blob is
+//! seen the next time the component is compiled (a process start, an update, a disable).
 
 use std::sync::Arc;
 
@@ -40,7 +42,7 @@ fn sha256_hex(bytes: &[u8]) -> String {
 }
 
 /// Reads only the signed manifest metadata, without loading every asset of a bundle for each
-/// backend call. The actual component BLOB is hash-checked separately on every load below.
+/// backend call. The actual component BLOB is hash-checked separately below, when it is compiled.
 pub(crate) fn signed_manifest(
     q: &mut impl Query,
     bundle_id: uuid::Uuid,
@@ -184,6 +186,8 @@ enum Found {
     Unverified,
     HasBackend,
     Component(Vec<u8>),
+    /// Compiled in this process from bytes that were verified then; they are not read again.
+    Cached(Arc<Prepared>),
 }
 
 /// Verify that the frame's current bundle offers a backend without reading its component bytes or
@@ -223,7 +227,9 @@ pub fn check(ctx: &CallContext) -> Result<(), InvocationError> {
         Found::UnsupportedWorld => {
             unreachable!("the world is checked when the component is loaded")
         }
-        Found::Component(_) => unreachable!("component bytes were not loaded in this check"),
+        Found::Component(_) | Found::Cached(_) => {
+            unreachable!("component bytes were not loaded in this check")
+        }
     }
 }
 
@@ -236,6 +242,7 @@ pub fn load(ctx: &CallContext, bounds: &RunBounds) -> Result<Arc<Prepared>, Invo
         .ok_or(InvocationError::NoBackend)?;
     let frame_extension_id = ctx.session.extension_id;
     let max_component = bounds.max_component;
+    let host = ctx.host.clone();
     let found = ctx
         .db
         .read_blocking(move |q| {
@@ -280,6 +287,20 @@ pub fn load(ctx: &CallContext, bounds: &RunBounds) -> Result<Arc<Prepared>, Invo
             if listed_hash.as_deref() != Some(signed_file.sha256.as_str()) {
                 return Ok(Found::Unverified);
             }
+            // Verified when it was compiled (FR-004: before every start, a start being the first
+            // use in a process, not every call), so a repeat call does not read and hash it again.
+            if let Some(prepared) = host
+                .backends_if_started()
+                .and_then(|runtime| runtime.cached_for(frame_extension_id, &signed_file.sha256))
+            {
+                return Ok(
+                    if prepared.len as u64 == signed_file.size && prepared.len <= max_component {
+                        Found::Cached(prepared)
+                    } else {
+                        Found::Unverified
+                    },
+                );
+            }
             Ok(
                 match read_verified_file_within(q, bundle_id, &declared.component, max_component) {
                     Ok(VerifiedFile::Data(bytes)) if bytes.len() as u64 == signed_file.size => {
@@ -303,6 +324,7 @@ pub fn load(ctx: &CallContext, bounds: &RunBounds) -> Result<Arc<Prepared>, Invo
         )),
         Found::Unverified => Err(InvocationError::Unverified),
         Found::HasBackend => unreachable!("component bytes were not loaded in this check"),
+        Found::Cached(prepared) => Ok(prepared),
         Found::Component(bytes) => ctx
             .host
             .backends()

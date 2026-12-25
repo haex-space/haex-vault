@@ -52,17 +52,49 @@ fn muting_while_speaking_stops_the_output() {
 }
 
 #[test]
-fn a_question_while_muted_is_only_shown_and_asked_on_the_next_wake_word() {
+fn a_question_while_muted_is_only_shown_and_asked_once_unmuted() {
     let mut run = Run::asking(0);
     run.send(Event::Mute(true), 500);
     assert!(run.send(Event::Question(question("r1")), 1_000).is_empty());
     assert_eq!(run.phase(), Phase::AwaitingAnswer);
-    // Unmuting listens again but does not repeat the question on its own.
+    // Nobody has heard it yet: haex asks before it listens for an answer.
     assert_eq!(
         run.send(Event::Mute(false), 5_000),
+        [
+            Effect::Tone(ToneId::Unmuted),
+            Effect::Tone(ToneId::Question),
+            Effect::AskQuestion("r1".to_owned()),
+            Effect::Listen,
+        ]
+    );
+    // From then on it is not repeated on its own.
+    run.send(Event::Mute(true), 10_000);
+    assert_eq!(
+        run.send(Event::Mute(false), 15_000),
         [Effect::Tone(ToneId::Unmuted), Effect::Listen]
     );
     let effects = run.send(Event::Wake, 20_000);
+    assert!(effects.contains(&Effect::AskQuestion("r1".to_owned())));
+}
+
+#[test]
+fn a_question_cut_off_from_its_answer_by_muting_is_asked_once_unmuted() {
+    let mut run = Run::asking(0);
+    run.send(Event::FirstWords, 500);
+    // It waits until the answer so far is spoken.
+    assert!(run.send(Event::Question(question("r1")), 800).is_empty());
+    run.send(Event::Mute(true), 900);
+    assert_eq!(run.phase(), Phase::AwaitingAnswer);
+    let effects = run.send(Event::Mute(false), 5_000);
+    assert!(effects.contains(&Effect::AskQuestion("r1".to_owned())));
+}
+
+#[test]
+fn a_question_while_paused_is_asked_when_the_pause_ends() {
+    let mut run = Run::asking(0);
+    run.send(Event::Pause(true), 500);
+    run.send(Event::Question(question("r1")), 1_000);
+    let effects = run.send(Event::Pause(false), 5_000);
     assert!(effects.contains(&Effect::AskQuestion("r1".to_owned())));
 }
 

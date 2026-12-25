@@ -30,6 +30,8 @@ pub struct Held {
 }
 
 impl Held {
+    // Not `crate::locks`: agent_host/host imports nothing of the app (ADR 0033).
+    #[allow(clippy::disallowed_methods)]
     fn refusals(&self) -> MutexGuard<'_, VecDeque<HeldRefusal>> {
         self.refusals.lock().unwrap_or_else(PoisonError::into_inner)
     }

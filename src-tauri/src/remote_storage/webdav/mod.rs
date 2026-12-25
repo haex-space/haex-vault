@@ -39,6 +39,8 @@ use super::{
 use request::{method, send, url_of};
 use upload::Sessions;
 
+use crate::locks::lock_or_recover;
+
 /// Requests that may run at once against one connection (research R12).
 const PER_CONNECTION: usize = 4;
 
@@ -81,9 +83,7 @@ impl WebDavStore {
             _ => "",
         };
         let lane = Arc::clone(
-            self.lanes
-                .lock()
-                .expect("lanes")
+            lock_or_recover(&self.lanes)
                 .entry(format!("{user}@{}", access.location.endpoint))
                 .or_insert_with(|| Arc::new(Semaphore::new(PER_CONNECTION))),
         );
