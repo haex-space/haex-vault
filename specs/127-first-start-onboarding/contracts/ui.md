@@ -61,11 +61,11 @@ Test ids: `permission-hint-<feature>`, `permission-hint-<feature>-open`, `permis
 
 `OnboardingLinkSheet` shows one of three steps. Each has its own title, so a change of step reads as a new drawer.
 
-| Step       | Title                 | Content                                                                                       | Actions                                                     |
-| ---------- | --------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| `start`    | Mit Vault verknüpfen  | one sentence on where the other device shows the code; on a desktop the preview while it runs | QR-Code scannen; below it the link "Daten manuell eingeben" |
-| `form`     | Passphrase festlegen  | see below                                                                                     | Verknüpfen; a back button to `start`                        |
-| `progress` | Vault wird verknüpft  | the states of spec 024 and spec 106; at the end "Vault wird geöffnet …"                       | Abbrechen while it runs; Erneut versuchen after a failure   |
+| Step       | Title                | Content                                                                                       | Actions                                                     |
+| ---------- | -------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `start`    | Mit Vault verknüpfen | one sentence on where the other device shows the code; on a desktop the preview while it runs | QR-Code scannen; below it the link "Daten manuell eingeben" |
+| `form`     | Passphrase festlegen | see below                                                                                     | Verknüpfen; a back button to `start`                        |
+| `progress` | Vault wird verknüpft | the states of spec 024 and spec 106; at the end "Vault wird geöffnet …"                       | Abbrechen while it runs; Erneut versuchen after a failure   |
 
 - The fields of `form`, in this order: the code (only when entered by hand), name of the vault, name of this device, passphrase
   with the hint that it is only for this device, passphrase again. Below them the accordion "Server", closed; after a scan
