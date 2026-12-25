@@ -163,7 +163,7 @@ access and ends are in `portal.rs` and `watch.rs`, pointer and keyboard in `dire
 Each needs a machine of its kind; the tests with the stand-in run there in CI already. T060 and T061 come right after phase 2,
 T062 after phase 5 (operator, 2026-12-25).
 
-- [ ] T060 [P] [US1] Windows in `lib/src/windows/`: picture (`xcap`), input (`enigo`), elements (`uiautomation`), the user's own input told apart by the system's mark for injected input. Windows of higher rights are named as not reachable. The device check of T016 runs in a virtual machine.
+- [ ] T060 [P] [US1] Windows in `lib/src/windows/`: picture and input with the official `windows` crate (research R2), the user's own input told apart by a mark on the library's own. Windows of higher rights are named as not reachable. The device check of T016 runs in a virtual machine. Built as PR 3 of the library and tried on Windows 11 with one screen; the elements (`uiautomation`) are left, and so are several screens and real hardware.
 - [ ] T061 [P] [US1] macOS in `lib/src/macos/`: the same, with the two system permissions named and the way to grant them. A small probe for people with a Mac comes first (from January 2027); macOS counts as supported only after it ran on a real one.
 - [ ] T062 [US2] haex-vault: stop window outside the capture, shortcut, texts for permissions, device check on both.
 

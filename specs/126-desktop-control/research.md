@@ -36,6 +36,8 @@ A pure Tauri plugin was rejected: programs without Tauri could not use it (FR-02
 - **Wayland**: therefore the portal directly, through `ashpd` 0.14.3: one session of `RemoteDesktop` with `ScreenCast`, whose
   absolute positions refer to the shared stream. Pictures come over PipeWire; `pipewire` would be a new native dependency in
   the devShell and the packages.
+- **Windows** (changed on 2026-12-25): neither `xcap` nor `enigo`. `enigo` does not reach a second screen, and the mouse hook,
+  the lock and the rights of a window need direct calls anyway, so the official `windows` crate does all of it.
 - **Element list**: `atspi` 0.30.0 (Linux), `uiautomation` 0.26.0 (Windows), the system's accessibility interface (macOS). No
   maintained library covering all three was found.
 
