@@ -150,7 +150,7 @@ async fn an_install_whose_choice_cannot_be_kept_leaves_no_version_behind() {
     let fixture = Fixture::new();
     put_version(&fixture, "1.1.0").await;
     fs::create_dir(fixture.vendor_dir("claude").join("selected")).unwrap();
-    let program = script("exit 0");
+    let program = reports("1.0.0");
     let (_server, url) = serve(program.clone()).await;
     let mut ctx = fixture.context("claude", artifact(&url, &program, ArtifactKind::File, None));
     ctx.version = "1.0.0".into();

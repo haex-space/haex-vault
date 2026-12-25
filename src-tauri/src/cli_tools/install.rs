@@ -395,7 +395,7 @@ async fn publish(ctx: &InstallContext, staging: &Path) -> Result<Installation, I
         ctx.platform,
         ctx.version.clone(),
     );
-    tokio::task::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || -> Result<Installation, InstallError> {
         // Held over the whole publication, so no pruning sees the version before it is chosen.
         let _guard = selection::guard();
         let had = target.exists();
