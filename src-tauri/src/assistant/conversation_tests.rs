@@ -86,6 +86,7 @@ fn question(id: &str) -> OpenQuestion {
         id: id.to_owned(),
         kind: QuestionKind::Approval,
         text: "Soll ich die Mail senden?".to_owned(),
+        offer: None,
     }
 }
 

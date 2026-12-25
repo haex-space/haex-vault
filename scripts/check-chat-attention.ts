@@ -5,7 +5,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { dropPrompt } from '../src/lib/chat/promptQueue.ts'
-import { createChatState, flush } from './lib/chat-state-harness.ts'
+import {
+  composablePath,
+  createChatState,
+  flush,
+  runComposable,
+} from './lib/chat-state-harness.ts'
 
 test('the end of another conversation’s turn leaves the mark of a waiting approval', async () => {
   let turnComplete!: (e: {
@@ -89,4 +94,39 @@ test('an approval decided by voice leaves its queue, and the last one ends the w
   assert.equal(drop('parked'), true)
   assert.equal(parked.size, 0)
   assert.equal(drop('parked'), false, 'only once')
+})
+
+test('a question answered by voice or in another window leaves its queue', async () => {
+  const listeners = new Map<string, (e: { payload: unknown }) => void>()
+  const { promptSubscriptions } = runComposable(
+    composablePath('useChatChoices'),
+    (specifier: string) => {
+      if (specifier === '@tauri-apps/api/core') return {}
+      if (specifier === '@tauri-apps/api/event')
+        return {
+          listen: async (
+            event: string,
+            handler: (e: { payload: unknown }) => void,
+          ) => {
+            listeners.set(event, handler)
+            return () => {}
+          },
+        }
+      return { dropPrompt }
+    },
+  )
+  let cleared = 0
+  const open = { value: [{ kind: 'choice', requestId: 'q1' }] }
+  await Promise.all(
+    promptSubscriptions(
+      { onToolPermissionRequest: async () => () => {} },
+      { requestAttention: () => {}, clearAttention: () => (cleared += 1) },
+      { handleToolPermissionRequest() {}, handleChoiceRequest() {} },
+      open,
+      new Map(),
+    ),
+  )
+  listeners.get('chat-choice-resolved')?.({ payload: { requestId: 'q1' } })
+  assert.equal(open.value.length, 0)
+  assert.equal(cleared, 1)
 })

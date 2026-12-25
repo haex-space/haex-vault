@@ -85,6 +85,8 @@ text_enum! {
     /// How an approval or a choice ended. `Open` is updated once it is answered.
     Outcome {
         Approved => "approved",
+        /// A choice got an answer, which consents to nothing.
+        Answered => "answered",
         Declined => "declined",
         Open => "open",
         Cancelled => "cancelled",

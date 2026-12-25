@@ -15,12 +15,13 @@ export function onChoiceRequest(
   )
 }
 
-/** Listens for approvals that were decided, in any window or by voice (spec 066 T079). */
-function onApprovalResolved(
+/** Listens for approvals that were decided and questions that were answered, in any window or by
+ * voice (spec 066 T079, US4). */
+function onPromptResolved(
   handler: (requestId: string) => void,
-): Promise<UnlistenFn> {
-  return listen<{ requestId: string }>('tool-permission-resolved', (ev) =>
-    handler(ev.payload.requestId),
+): Promise<UnlistenFn>[] {
+  return ['tool-permission-resolved', 'chat-choice-resolved'].map((event) =>
+    listen<{ requestId: string }>(event, (ev) => handler(ev.payload.requestId)),
   )
 }
 
@@ -33,7 +34,7 @@ export async function respondChoiceAsync(
 }
 
 /** The subscriptions around a turn that waits on the user. Approvals and questions mark the tab as
- * waiting before they queue the prompt; an approval decided elsewhere takes its prompt away, and the
+ * waiting before they queue the prompt; one answered elsewhere takes its prompt away, and the
  * mark with the last one. */
 export function promptSubscriptions(
   chat: Pick<ReturnType<typeof useChat>, 'onToolPermissionRequest'>,
@@ -53,7 +54,7 @@ export function promptSubscriptions(
       wmTab.requestAttention()
       handlers.handleChoiceRequest(e)
     }),
-    onApprovalResolved((requestId) => {
+    ...onPromptResolved((requestId) => {
       if (dropPrompt(requestId, ...queues)) wmTab.clearAttention()
     }),
   ]

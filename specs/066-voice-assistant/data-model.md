@@ -75,7 +75,7 @@ CREATE TABLE voice_transcript_entries (
   kind TEXT NOT NULL,              -- siehe unten
   text TEXT NOT NULL,              -- vollständiger Text; nie ein Geheimnis
   spoken_until INTEGER,            -- Zeichen-Offset, bis zu dem gesprochen wurde (unterbrochen)
-  outcome TEXT,                    -- Freigaben: 'approved'|'declined'|'open'|'cancelled'
+  outcome TEXT,                    -- 'approved' (Freigabe)|'answered' (Auswahl)|'declined'|'open'|'cancelled'
   ref_id TEXT,                     -- requestId der Freigabe/Rückfrage oder chat_messages.id
   created_at INTEGER NOT NULL
 );

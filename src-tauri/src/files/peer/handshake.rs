@@ -6,11 +6,13 @@ use iroh::endpoint::{Connection, RecvStream, SendStream};
 
 use crate::contacts::service::{Caller as ContactsCaller, ContactsService, VaultCard};
 use crate::error::Result;
-use crate::files::peer::wire::{read_head, write_head, Mode, Welcome, VERSION};
+use crate::files::peer::wire::{
+    read_head, write_head, Mode, Welcome, FEATURES, HEAD_LIMIT, VERSION,
+};
 use crate::files::share::{device_access, store, FEATURE};
 use crate::sync::foreign_auth::{self, ForeignAuthError, Local, Purpose, Trust, Verified};
 use crate::sync::signing::Domain;
-use crate::sync::wire::FILES_ALPN;
+use crate::sync::wire::{read_value, FILES_ALPN};
 use crate::vault_gate::VaultDb;
 
 /// What the proofs of `haex-files/1` are bound to.
@@ -90,7 +92,9 @@ pub async fn accept(
             trash,
         };
         write_head(&mut send, &welcome).await.ok()?;
-        send.finish().ok()?;
+        // An older device stops reading after the welcome, which is no failure.
+        let _ = write_head(&mut send, &FEATURES).await;
+        let _ = send.finish();
         Some((verified, mode))
     };
     tokio::time::timeout(foreign_auth::HANDSHAKE_LIMIT, exchange)
@@ -112,12 +116,12 @@ pub enum DialError {
     Version,
 }
 
-/// The dialing side on the first stream of `connection`: the verified serving device and its
-/// welcome.
+/// The dialing side on the first stream of `connection`: the verified serving device, its welcome
+/// and its features (none for an older one, which ends the stream after the welcome).
 pub async fn dial(
     local: &Local<'_>,
     connection: &Connection,
-) -> std::result::Result<(Verified, Welcome), DialError> {
+) -> std::result::Result<(Verified, Welcome, u32), DialError> {
     let remote = *connection.remote_id().as_bytes();
     let exchange = async {
         let (mut send, mut recv): (SendStream, RecvStream) =
@@ -127,7 +131,8 @@ pub async fn dial(
         if welcome.v != VERSION {
             return Err(DialError::Version);
         }
-        Ok((verified, welcome))
+        let features = read_value(&mut recv, HEAD_LIMIT).await.ok().flatten();
+        Ok((verified, welcome, features.unwrap_or_default()))
     };
     tokio::time::timeout(foreign_auth::HANDSHAKE_LIMIT, exchange)
         .await
