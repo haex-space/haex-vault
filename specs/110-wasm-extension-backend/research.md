@@ -148,10 +148,9 @@ needs a remedy from about 3 MB was wrong; **no remedy is needed for components u
 
 The repeat calls grow with the size of the component (22–39 ms at 1.16 MB, 61–64 ms at 4.93 MB), while the desktop
 table puts instantiate and one call at 56–61 µs. [Likely] the difference is the read and the new hash of the stored
-bytes that `source::load` does on every call (FR-004, "before every start"), which the desktop measurement leaves out;
-it was not profiled. It means the goal "a trivial call adds under 5 ms once compiled" does not hold on the phone for a
-component of several MB. Whether that read is kept on every call or done once per process is open (the hash check per
-call is what keeps a changed blob from running, SC-007).
+bytes that `source::load` did on every call when this was measured, which the desktop measurement leaves out; it was not
+profiled. With that load the goal "a trivial call adds under 5 ms once compiled" did not hold on the phone for a
+component of several MB.
 
 **Why not compile once and share across extensions.** Each extension has its own component; a shared `Engine` is enough.
 

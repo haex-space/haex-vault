@@ -434,7 +434,7 @@ Promise<unknown>` over the bridge method `extension_backend_call` with params `{
       R4 and R5, change `limits.rs`, and update the table of R5. If a trivial call exceeds 5 ms over the bridge round trip
       once compiled, find out why before moving on. Android part done 2026-12-24 on a Pixel 11 (research R4): 1.16 MB
       compiles in about 1.0 s and 4.93 MB in about 3.85 s, no remedy needed. Repeat calls grow with the size (22–64 ms),
-      likely the read and hash of the stored component on every call; not profiled, left open in R4.
+      likely from the read and hash of the stored component on every call at that time; not profiled (R4).
 - [x] T056 Android (SC-008, research R11): build the vault for Android with the feature, install the bundle of T049, run quickstart
       step 1 and the lifecycle actions from step 4 that the example supports on-device, and record the result and APK-size
       estimate in `research.md` R11 and in the plan's performance line. Done 2026-12-23 on a Pixel 11: the example has no
