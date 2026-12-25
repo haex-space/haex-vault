@@ -5,11 +5,11 @@ probe's page (`../probe.html`, `../probe.js`: `window.probe.request(method, para
 calls `extension_backend_call` the way a frame does. Its bundle `../backend-test.xt` is built and signed by
 `tests/extension_e2e_fixtures.rs` with the fixtures' test key.
 
-| File                   | Role                                                                                                    |
-| ---------------------- | ------------------------------------------------------------------------------------------------------- |
-| `manifest.json`        | The manifest with the `backend` block; no permissions                                                   |
-| `backend-src/`         | The Rust crate of the component (`transform`, `loop`, `wait`, `activity`, `foreign`), its own workspace |
-| `backend/backend.wasm` | The component built from `backend-src/` by `backend-src/build.sh`, committed                            |
+| File                   | Role                                                                                                            |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `manifest.json`        | The manifest with the `backend` block; no permissions                                                           |
+| `backend-src/`         | The Rust crate of the component (`transform`, `loop`, `wait`, `activity`, `foreign`, `host`), its own workspace |
+| `backend/backend.wasm` | The component built from `backend-src/` by `backend-src/build.sh`, committed                                    |
 
 `backend/backend.wasm` is a component of `haex:backend@0.1.0` built for `wasm32-unknown-unknown` (not `wasip2`, whose
 standard library imports `wasi:` interfaces that install refuses). `backend-src/wit/world.wit` is a copy of
