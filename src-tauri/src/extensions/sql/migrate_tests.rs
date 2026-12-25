@@ -153,7 +153,7 @@ fn a_refused_or_failing_migration_applies_nothing() {
         &s,
         0,
         "0000_fails",
-        "CREATE TABLE t:books (id TEXT PRIMARY KEY NOT NULL);--> statement-breakpoint\nCREATE TABLE t:books (id TEXT)",
+        "CREATE TABLE t:books (id TEXT PRIMARY KEY NOT NULL);--> statement-breakpoint\nCREATE TABLE t:books (id TEXT PRIMARY KEY NOT NULL)",
     );
     assert!(matches!(migrate(&s), Err(MigrationError::Failed { .. })));
     assert!(!table_exists(&s, "t:books"), "rolled back as a whole");
