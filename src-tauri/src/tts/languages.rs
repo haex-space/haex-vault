@@ -4,7 +4,7 @@
 //! is spoken with the sentence's own voice.
 
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 
 use tauri::{AppHandle, Manager};
 
@@ -14,6 +14,7 @@ use crate::state::AppState;
 use super::check::{Level, SpeechShare};
 use super::local::{LanguageVoice, LanguageVoices};
 use super::{commands, voices};
+use crate::locks::lock_or_recover;
 
 /// The voices of this device's settings, by language.
 pub struct AppVoices {
@@ -32,12 +33,7 @@ impl AppVoices {
 
 impl LanguageVoices for AppVoices {
     fn voice(&self, language: &str) -> Option<Arc<LanguageVoice>> {
-        if let Some(known) = self
-            .loaded
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .get(language)
-        {
+        if let Some(known) = lock_or_recover(&self.loaded).get(language) {
             return known.clone();
         }
         // Called on the speaker's own thread, never inside the async runtime.
@@ -48,10 +44,7 @@ impl LanguageVoices for AppVoices {
                 None
             }
         };
-        self.loaded
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert(language.to_owned(), voice.clone());
+        lock_or_recover(&self.loaded).insert(language.to_owned(), voice.clone());
         voice
     }
 }

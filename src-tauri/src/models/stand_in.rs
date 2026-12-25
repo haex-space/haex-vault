@@ -6,6 +6,7 @@ use std::sync::RwLock;
 
 use crate::catalog::CatalogEntry;
 use crate::error::{HaexError, Result};
+use crate::locks::{read_or_recover, write_or_recover};
 
 struct StandIn {
     base_url: String,
@@ -34,27 +35,21 @@ pub fn e2e_stand_in_models(base_url: String, entries: Vec<CatalogEntry>) -> Resu
     // The catalog hands out `&'static` entries; a scenario sets its stand-ins once, so the few
     // bytes a call leaks do not add up.
     let entries: &'static [CatalogEntry] = Box::leak(entries.into_boxed_slice());
-    *STAND_IN.write().unwrap_or_else(|e| e.into_inner()) = Some(StandIn { base_url, entries });
+    *write_or_recover(&STAND_IN) = Some(StandIn { base_url, entries });
     Ok(())
 }
 
 /// The stand-in catalog entries; none outside an e2e run.
 pub fn entries() -> &'static [CatalogEntry] {
-    STAND_IN
-        .read()
-        .unwrap_or_else(|e| e.into_inner())
+    read_or_recover(&STAND_IN)
         .as_ref()
         .map_or(&[], |stand_in| stand_in.entries)
 }
 
 /// Where HuggingFace requests go: the stand-in server in an e2e run, HuggingFace otherwise.
 pub fn hf_base_url() -> String {
-    STAND_IN
-        .read()
-        .unwrap_or_else(|e| e.into_inner())
-        .as_ref()
-        .map_or_else(
-            || super::huggingface::DEFAULT_BASE_URL.to_string(),
-            |stand_in| stand_in.base_url.clone(),
-        )
+    read_or_recover(&STAND_IN).as_ref().map_or_else(
+        || super::huggingface::DEFAULT_BASE_URL.to_string(),
+        |stand_in| stand_in.base_url.clone(),
+    )
 }

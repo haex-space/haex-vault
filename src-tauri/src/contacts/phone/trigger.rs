@@ -5,13 +5,14 @@
 //! succession collapse into one.
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard, TryLockError};
 use std::time::Duration;
 
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 
 use super::android::AndroidPhoneBook;
 use super::{run, state, Mode, Paused, RunSummary};
+use crate::locks::{lock_or_recover, value_or_recover};
 use crate::passwords::clock;
 use crate::state::AppState;
 use crate::vault_gate::VaultDb;
@@ -81,7 +82,7 @@ pub struct PhoneRuns {
 impl PhoneRuns {
     /// Waits for a running run and holds the next one.
     pub fn hold(&self) -> MutexGuard<'_, ()> {
-        self.lock.lock().unwrap_or_else(|error| error.into_inner())
+        lock_or_recover(&self.lock)
     }
 }
 
@@ -117,12 +118,16 @@ fn begin<R: Runtime>(app: &AppHandle<R>, full: bool) {
     };
     let app = app.clone();
     let started = state.gate().spawn_blocking(move || {
-        let Ok(_held) = runs.lock.try_lock() else {
-            if full {
-                runs.again_full.store(true, Ordering::SeqCst);
+        let _held = match runs.lock.try_lock() {
+            Ok(held) => held,
+            Err(TryLockError::Poisoned(poison)) => value_or_recover(Err(poison)),
+            Err(TryLockError::WouldBlock) => {
+                if full {
+                    runs.again_full.store(true, Ordering::SeqCst);
+                }
+                runs.again.store(true, Ordering::SeqCst);
+                return;
             }
-            runs.again.store(true, Ordering::SeqCst);
-            return;
         };
         let mut full = full;
         loop {

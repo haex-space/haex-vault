@@ -265,6 +265,8 @@ impl Intake {
         envelope: &Envelope,
         kind: MessageType,
     ) -> Result<Received, StoreError> {
+        // Not `crate::locks`: agent_host/host imports nothing of the app (ADR 0033).
+        #[allow(clippy::disallowed_methods)]
         let _order = self
             .order
             .lock()

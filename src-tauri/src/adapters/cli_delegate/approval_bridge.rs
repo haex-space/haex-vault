@@ -16,6 +16,7 @@ use crate::vault_gate::VaultDb;
 
 use super::autonomy::{self, ApprovalRequestPayload, AutonomyMode};
 use super::{DelegateChatContext, EventEmitter, PendingToolApprovals};
+use crate::locks::lock_or_recover;
 
 /// Fixed, non-localized markers for a `gated-permissive` tool-call audit
 /// row's `tool_result` content — the frontend translates them, the same
@@ -85,10 +86,7 @@ pub async fn request_approval(
         permission::Decision::Ask => {
             let request_id = Uuid::new_v4();
             let (sender, receiver) = oneshot::channel();
-            pending
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner())
-                .insert(request_id, sender);
+            lock_or_recover(pending).insert(request_id, sender);
             emit(
                 "tool-permission-request",
                 json!({

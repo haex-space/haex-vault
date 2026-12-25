@@ -7,6 +7,8 @@
 
 use std::time::Duration;
 
+use crate::locks::lock_or_recover;
+
 pub mod catalog;
 pub mod client;
 pub mod commands;
@@ -125,10 +127,8 @@ impl MarketplaceState {
     /// Registers a new catalog call and aborts the one still running.
     pub fn begin_catalog(&self) -> futures::future::AbortRegistration {
         let (handle, registration) = futures::future::AbortHandle::new_pair();
-        if let Ok(mut running) = self.catalog.lock() {
-            if let Some(previous) = running.replace(handle) {
-                previous.abort();
-            }
+        if let Some(previous) = lock_or_recover(&self.catalog).replace(handle) {
+            previous.abort();
         }
         registration
     }

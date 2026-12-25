@@ -12,7 +12,7 @@
 use std::fs;
 use std::io::ErrorKind;
 use std::path::{Component, Path, PathBuf};
-use std::sync::{Mutex, PoisonError};
+use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
@@ -21,6 +21,7 @@ use ts_rs::TS;
 
 use crate::error::{HaexError, Result};
 use crate::local_data::folders::LocalFolder;
+use crate::locks::lock_or_recover;
 
 /// The directory below the app's cache directory where the copies are made.
 pub const DIRECTORY: &str = "shared-files";
@@ -161,7 +162,7 @@ impl SharedFiles {
         // The whole name decides the kind; only the shown name is shortened.
         let kind = SharedKind::of(&incoming.mime, last_part(&incoming.name));
         let name = display_name(&incoming.name);
-        let mut waiting = self.waiting.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut waiting = lock_or_recover(&self.waiting);
         let (true, Some(kind), true) = (plain, kind, waiting.len() < MAX_WAITING) else {
             drop(waiting);
             self.remove(&path);
@@ -179,7 +180,7 @@ impl SharedFiles {
     /// Every waiting file; none waits afterwards (the window owns them and removes each copy when
     /// it is done, [`SharedFiles::discard`]).
     pub fn take_all(&self) -> Vec<SharedFileView> {
-        std::mem::take(&mut *self.waiting.lock().unwrap_or_else(PoisonError::into_inner))
+        std::mem::take(&mut *lock_or_recover(&self.waiting))
     }
 
     /// Removes a copy, whether it still waits or the window has taken it. A path that is no copy
@@ -191,10 +192,7 @@ impl SharedFiles {
                 reason: "not a shared file".to_owned(),
             });
         }
-        self.waiting
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .retain(|file| Path::new(&file.path) != path);
+        lock_or_recover(&self.waiting).retain(|file| Path::new(&file.path) != path);
         self.remove(path);
         Ok(())
     }

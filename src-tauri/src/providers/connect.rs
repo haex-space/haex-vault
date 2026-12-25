@@ -41,6 +41,8 @@ use claude_completion::spawn_claude_auto_completion;
 #[cfg(test)]
 pub(super) use claude_completion::{watch_claude_auto_completion, ClaudeAutoCompleteOutcome};
 use provider_row::upsert_delegate_provider;
+
+use crate::locks::lock_or_recover;
 pub(super) use provider_row::write_delegate_provider;
 
 pub const DELEGATE_CONNECT_PROGRESS_EVENT: &str = "delegate-connect-progress";
@@ -113,7 +115,7 @@ impl DelegateConnectState {
     pub(super) fn begin_abacus(&self) -> (Uuid, CancellationToken) {
         let id = Uuid::new_v4();
         let token = CancellationToken::new();
-        let mut slot = self.abacus.lock().unwrap_or_else(|p| p.into_inner());
+        let mut slot = lock_or_recover(&self.abacus);
         if let Some(previous) = slot.replace(AbacusCancellation {
             id,
             token: token.clone(),
@@ -126,7 +128,7 @@ impl DelegateConnectState {
     /// Clears a completed sign-in only if it still owns the slot. A newer connect may have
     /// replaced it while this command was returning from the vault gate.
     pub(super) fn finish_abacus(&self, id: Uuid) {
-        let mut slot = self.abacus.lock().unwrap_or_else(|p| p.into_inner());
+        let mut slot = lock_or_recover(&self.abacus);
         if slot.as_ref().is_some_and(|active| active.id == id) {
             slot.take();
         }
@@ -159,11 +161,7 @@ impl DelegateConnectState {
     /// Code sign-in that cannot be looked at because another call holds it counts as waiting.
     pub(crate) fn is_connecting(&self, vendor: &str) -> bool {
         match DelegateVendor::parse(vendor) {
-            Some(DelegateVendor::Abacus) => self
-                .abacus
-                .lock()
-                .unwrap_or_else(|p| p.into_inner())
-                .is_some(),
+            Some(DelegateVendor::Abacus) => lock_or_recover(&self.abacus).is_some(),
             Some(DelegateVendor::Claude) => {
                 self.completing_claude
                     .load(std::sync::atomic::Ordering::SeqCst)
@@ -179,7 +177,7 @@ impl DelegateConnectState {
 
     /// Ends the sign-in of Abacus that is waiting, if any. Idempotent.
     pub(super) fn cancel_abacus(&self) {
-        let mut slot = self.abacus.lock().unwrap_or_else(|p| p.into_inner());
+        let mut slot = lock_or_recover(&self.abacus);
         if let Some(active) = slot.take() {
             active.token.cancel();
         }

@@ -6,7 +6,7 @@
 //! slot is held too, so no model is loaded or chosen in between. The rows that describe the models are
 //! untouched: with their files gone they read as not installed, as after the deletion of one model.
 
-use std::sync::{Mutex, PoisonError};
+use std::sync::Mutex;
 
 use tauri::{AppHandle, Manager, Runtime};
 use tokio::sync::OwnedRwLockWriteGuard;
@@ -15,6 +15,7 @@ use super::cancel::{ClearGuard, DownloadRegistry};
 use crate::chat::session::ChatState;
 use crate::error::{HaexError, Result};
 use crate::local_data::owner::Owner;
+use crate::locks::lock_or_recover;
 
 pub struct ModelsOwner<R: Runtime> {
     app: AppHandle<R>,
@@ -61,20 +62,14 @@ impl<R: Runtime> Owner for ModelsOwner<R> {
                 reason: "a model is loaded in the chat; unload it first".to_owned(),
             });
         }
-        *self.clearing.lock().unwrap_or_else(PoisonError::into_inner) = Some(clearing);
-        *self.slot.lock().unwrap_or_else(PoisonError::into_inner) = Some(guard);
+        *lock_or_recover(&self.clearing) = Some(clearing);
+        *lock_or_recover(&self.slot) = Some(guard);
         Ok(())
     }
 
     fn after(&self) {
-        self.slot
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .take();
-        self.clearing
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .take();
+        lock_or_recover(&self.slot).take();
+        lock_or_recover(&self.clearing).take();
     }
 }
 

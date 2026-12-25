@@ -28,6 +28,7 @@ use super::{
 };
 use crate::error::HaexError;
 use crate::files::thumbnails::upright_rgba_within;
+use crate::locks::lock_or_recover;
 
 /// How many redirects an icon request follows.
 const MAX_REDIRECTS: usize = 5;
@@ -199,7 +200,7 @@ impl Icons {
     }
 
     fn cached(&self, key: &str) -> Option<String> {
-        let cache = self.cache.lock().ok()?;
+        let cache = lock_or_recover(&self.cache);
         cache
             .entries
             .iter()
@@ -208,15 +209,14 @@ impl Icons {
     }
 
     fn remember(&self, key: String, data: String) {
-        if let Ok(mut cache) = self.cache.lock() {
-            if cache.entries.iter().any(|(known, _)| *known == key) {
-                return;
-            }
-            while cache.entries.len() >= self.capacity.max(1) {
-                cache.entries.pop_front();
-            }
-            cache.entries.push_back((key, data));
+        let mut cache = lock_or_recover(&self.cache);
+        if cache.entries.iter().any(|(known, _)| *known == key) {
+            return;
         }
+        while cache.entries.len() >= self.capacity.max(1) {
+            cache.entries.pop_front();
+        }
+        cache.entries.push_back((key, data));
     }
 
     /// The icon at `url` as a `data:` URL, for a marketplace at `source_base`.

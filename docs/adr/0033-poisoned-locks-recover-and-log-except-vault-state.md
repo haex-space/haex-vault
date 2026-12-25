@@ -38,6 +38,11 @@ These locks are taken with the failing variants:
 | `DeviceSigner` state        | `src-tauri/src/sync/column_signer.rs` | The own device signing key and the trusted signers that sign and verify every synced column. |
 | The signer registry         | `src-tauri/src/sync/column_signer.rs` | Which signer belongs to which open store.                                                    |
 
+Two locks of native speech engines also stay unused once poisoned, without the restart toast: the Qwen3-TTS engine
+(`src-tauri/src/tts/qwen/mod.rs`) and the Parakeet recognizer (`src-tauri/src/stt/sherpa.rs`). A panic in the middle of
+a generation can leave the engine in a state that must not be called again, so every later call to that engine instance
+fails. A newly loaded engine (after choosing another model, or a restart) works again. The vault is not affected.
+
 A lock joins the list when a panic between two of its updates could leave state that is then written to the vault, or
 used to sign, verify or encrypt vault data. Its PR updates this table.
 
