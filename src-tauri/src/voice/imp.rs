@@ -17,6 +17,8 @@ use crate::vault_gate::VaultGate;
 mod stt_model;
 
 use stt_model::resolve_local_adapter;
+
+use crate::locks::lock_or_recover;
 pub(crate) use stt_model::resolve_stt_catalog_entry;
 #[cfg(test)]
 pub(crate) use stt_model::resolve_stt_catalog_entry_from_pref;
@@ -136,11 +138,7 @@ impl VoiceState {
     /// of `closing` so a vault close stops it too.
     pub(crate) fn begin_preview(&self, closing: &CancellationToken) -> CancellationToken {
         let token = closing.child_token();
-        let previous = self
-            .preview
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .replace(token.clone());
+        let previous = lock_or_recover(&self.preview).replace(token.clone());
         if let Some(previous) = previous {
             previous.cancel();
         }
@@ -149,12 +147,7 @@ impl VoiceState {
 
     /// Stops the voice sample or reading aloud that is playing, if any.
     pub(crate) fn stop_preview(&self) {
-        if let Some(previous) = self
-            .preview
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .take()
-        {
+        if let Some(previous) = lock_or_recover(&self.preview).take() {
             previous.cancel();
         }
     }
@@ -169,7 +162,7 @@ impl VoiceState {
 
     /// Stops a recording that is still running, if any. Idempotent.
     fn cancel_recording(&self) {
-        let mut slot = self.slot.lock().unwrap_or_else(|e| e.into_inner());
+        let mut slot = lock_or_recover(&self.slot);
         if let VoiceSlot::Recording(_) = &*slot {
             let VoiceSlot::Recording(capture) = std::mem::replace(&mut *slot, VoiceSlot::Idle)
             else {
@@ -268,7 +261,7 @@ pub async fn start_voice_recording(app: AppHandle, voice: State<'_, VoiceState>)
     let app_for_watcher = app.clone();
     app.state::<VaultGate>()
         .run(async move {
-            let mut slot = voice.slot.lock().unwrap_or_else(|e| e.into_inner());
+            let mut slot = lock_or_recover(&voice.slot);
             if !matches!(&*slot, VoiceSlot::Idle) {
                 return Err(HaexError::AlreadyRecording);
             }
@@ -331,7 +324,7 @@ pub async fn cancel_voice_recording(voice: State<'_, VoiceState>) -> Result<()> 
 /// (data-model.md "Backend-seitig wird der Puffer... atomar...").
 async fn do_stop(app: &AppHandle, voice: &VoiceState) -> Result<TranscriptionResultWire> {
     let mut rx = {
-        let mut slot = voice.slot.lock().unwrap_or_else(|e| e.into_inner());
+        let mut slot = lock_or_recover(&voice.slot);
         match std::mem::replace(&mut *slot, VoiceSlot::Idle) {
             VoiceSlot::Idle => return Err(HaexError::NotRecording),
             VoiceSlot::Recording(capture) => {
@@ -343,7 +336,7 @@ async fn do_stop(app: &AppHandle, voice: &VoiceState) -> Result<TranscriptionRes
                     let voice_task = app_task.state::<VoiceState>();
                     let result = run_transcription(&app_task, &voice_task, pcm).await;
                     let _ = tx.send(Some(result));
-                    *voice_task.slot.lock().unwrap_or_else(|e| e.into_inner()) = VoiceSlot::Idle;
+                    *lock_or_recover(&voice_task.slot) = VoiceSlot::Idle;
                 })?;
                 rx
             }
@@ -378,7 +371,7 @@ fn spawn_cap_watcher(app: AppHandle) {
             tokio::time::sleep(CAP_POLL_INTERVAL).await;
             let voice = app.state::<VoiceState>();
             let capped = {
-                let slot = voice.slot.lock().unwrap_or_else(|e| e.into_inner());
+                let slot = lock_or_recover(&voice.slot);
                 match &*slot {
                     VoiceSlot::Recording(capture) => {
                         if capture.has_capped() {

@@ -16,7 +16,7 @@
 //!   since the fetch port is a blocking client.
 //! - Permanent removal is no action here (haex-brain T068a).
 
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use brain_core::actor::Actor;
@@ -95,6 +95,8 @@ mod ops;
 
 pub use grant::granted;
 use grant::GrantedPermit;
+
+use crate::locks::lock_or_recover;
 
 #[cfg(test)]
 #[path = "tools_tests.rs"]
@@ -196,7 +198,7 @@ fn ports_for(
     slot: &Mutex<Option<Arc<Cached>>>,
     open: OpenVault,
 ) -> Result<Arc<Cached>, NativeError> {
-    let mut slot = slot.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut slot = lock_or_recover(slot);
     if let Some(cached) = slot.as_ref().filter(|cached| cached.key == open.key) {
         return Ok(Arc::clone(cached));
     }

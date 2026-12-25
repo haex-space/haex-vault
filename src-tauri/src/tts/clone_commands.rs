@@ -141,6 +141,7 @@ mod imp {
     use super::{CloneCheck, CloneLevel, EVENT_CLONE_LEVEL};
     use crate::audio::Capture;
     use crate::error::{HaexError, Result};
+    use crate::locks::lock_or_recover;
     use crate::state::AppState;
     use crate::tts::clone::{analyse, live_level};
     use crate::voice::VoiceState;
@@ -172,7 +173,7 @@ mod imp {
 
     impl CloneSessions {
         fn lock(&self) -> std::sync::MutexGuard<'_, Option<Session>> {
-            self.0.lock().unwrap_or_else(|e| e.into_inner())
+            lock_or_recover(&self.0)
         }
 
         /// Makes `next` the one session. A recording it replaces ends here: its microphone goes
@@ -204,7 +205,7 @@ mod imp {
             ..
         }) = session
         {
-            drop(shared.lock().unwrap_or_else(|e| e.into_inner()).take());
+            drop(lock_or_recover(&shared).take());
         }
     }
 
@@ -247,13 +248,13 @@ mod imp {
                 tokio::select! {
                     () = token.cancelled() => {
                         // The vault closes: the microphone goes at once.
-                        drop(shared.lock().unwrap_or_else(|e| e.into_inner()).take());
+                        drop(lock_or_recover(&shared).take());
                         return;
                     }
                     () = tokio::time::sleep(LEVEL_EVERY) => {}
                 }
                 let (tail, recorded) = {
-                    let guard = shared.lock().unwrap_or_else(|e| e.into_inner());
+                    let guard = lock_or_recover(&shared);
                     match &*guard {
                         Some(capture) => capture.tail(LEVEL_EVERY.as_secs_f32()),
                         None => return,
@@ -341,11 +342,7 @@ mod imp {
                 _ => return Err(not_a_session()),
             }
         };
-        let capture = shared
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .take()
-            .ok_or_else(not_a_session)?;
+        let capture = lock_or_recover(&shared).take().ok_or_else(not_a_session)?;
         let (samples, rate) = state
             .gate()
             .spawn_blocking(move || capture.stop_native())?

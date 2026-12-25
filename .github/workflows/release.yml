@@ -3,20 +3,41 @@ name: Release
 # A tag `v<version>` on a commit of main releases HaexVault for every platform. The tag starts, all
 # in this one run:
 #
-#   guard    the tag is on main and equals the app version, so a mistake fails before any build,
+#   guard    the tag is on main, equals the app version, and the Homebrew token works, so a mistake
+#            fails before any build,
 #   ci       the whole CI (`ci.yml`) on the tagged commit: desktop and Android end-to-end suites,
 #            Android build and clippy. Unlike branch protection, which leaves the Android jobs
 #            optional, every one of them has to pass here,
 #   probes   the platform probes on Windows, macOS, Linux and Android (`platform-probes.yml`),
-#   desktop  the installers for Linux, Windows and macOS (`desktop-release.yml`),
-#   android  the signed APKs (`android-release.yml`),
+#   desktop  the installers for Linux, Windows and macOS (`desktop-release.yml`), each installed and
+#            started on a clean system,
+#   android  the signed APKs (`android-release.yml`), installed and started on an emulator (which
+#            cannot start the arm64 one completely, research R5),
 #   llamacpp the llama.cpp engine on Windows and macOS with a real model (`llamacpp-platforms.yml`),
 #   models   the tests that need a real model, on Linux (`model-suites.yml`); the CI skips them.
 #
-# The builds run beside the CI to save time; `publish` waits for all of them. Only when every job
-# passed does it create the GitHub release (as a draft first, so nobody sees a half-filled one)
-# and attach every file plus `SHA256SUMS.txt`. A flaky job is fixed by "Re-run failed jobs" of this
-# run; the release does not exist until the run is green.
+# The builds run beside the CI to save time. When all of them passed, the gate follows (spec 124,
+# research R7), one step after the other:
+#
+#   publish          creates the GitHub release with every file, as a **prerelease**. The package
+#                    repositories, the Homebrew tap and the website serve the latest release only, so
+#                    no user gets it yet.
+#   candidate-tests  the package repositories' candidate channel and the cask of the prerelease, with the
+#                    install page's commands (`install-tests.yml`).
+#   promote          makes it the latest release. From here on every install method takes it over.
+#   published-tests  waits until the repositories and the tap serve it, and installs from them.
+#
+# What a failure means:
+#   up to `candidate-tests`  every method still serves the previous release. A flaky job, or one GitHub had no
+#                            runner for: "Re-run failed jobs". A real fault: fix it and release a new
+#                            version; the prerelease stays as it is.
+#   `promote`                "Re-run failed jobs"; it can be repeated.
+#   `published-tests`        the release is out. Release a fix. `gh release edit <tag> --prerelease` stops
+#                            the downloads and Homebrew from offering it, but APT, DNF and Zypper keep
+#                            every version they served and go on offering the highest one.
+#
+# Never "Re-run all jobs" once the prerelease exists: it would replace files that were already tested.
+# `publish` refuses that.
 #
 # To release: raise `version` in `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml` in a pull
 # request, merge it, wait for the CI on main, then tag the merge commit (README, "Releases").
@@ -65,6 +86,26 @@ jobs:
           version=$(scripts/ci/app-version.sh --tag "$REF_NAME")
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
+      # `promote` starts the tap's cask sync with this token. A missing or expired one is found here and
+      # not hours later (FR-014), and so is a sync workflow GitHub switched off after 60 quiet days.
+      # Whether the token may start the workflow shows only when `promote` does it.
+      - name: Check the Homebrew tap token
+        env:
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_DISPATCH_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::the secret HOMEBREW_TAP_DISPATCH_TOKEN is missing (README, \"Releasing\")"
+            exit 1
+          fi
+          if ! state=$(gh api repos/haex-space/homebrew-vault/actions/workflows/sync-cask.yml --jq .state); then
+            echo "::error::GitHub refuses HOMEBREW_TAP_DISPATCH_TOKEN, it may have expired (README, \"Releasing\")"
+            exit 1
+          fi
+          if [ "$state" != active ]; then
+            echo "::error::the cask sync of haex-space/homebrew-vault is $state; enable it: gh workflow enable sync-cask.yml -R haex-space/homebrew-vault"
+            exit 1
+          fi
+
   ci:
     name: CI
     needs: guard
@@ -108,7 +149,7 @@ jobs:
 
   # A job of its own, so the write token never shares a job with a build or a signing key.
   publish:
-    name: Publish the release
+    name: Publish the prerelease
     needs: [guard, ci, probes, desktop, android, llamacpp, models]
     runs-on: ubuntu-24.04
     permissions:
@@ -118,6 +159,27 @@ jobs:
       id-token: write
       attestations: write
     steps:
+      # Only a draft may be filled again. The repositories do not fetch a tag twice, so new files under a
+      # published tag would reach users without having been tested.
+      - name: Check the release is not published yet
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          published=$(gh api --paginate "repos/$GH_REPO/releases" | jq -r --arg tag "$TAG" '.[] | select(.tag_name == $tag and (.draft | not)) | .html_url')
+          if [ -n "$published" ]; then
+            echo "::error::$TAG is already published ($published). If this job succeeded before, use \"Re-run failed jobs\"; if it is the one that failed, release a new version."
+            exit 1
+          fi
+
+      - name: Check out the install methods
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: packaging
+
       - name: Download the installers and APKs
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -130,10 +192,12 @@ jobs:
           set -euo pipefail
           # The empty lock file of the build is not part of the published vault.
           rm -f files/haex-selftest.db.lock
+          # The commands the install tests run, for the install page (FR-015).
+          cp packaging/install-methods.json files/
           # Fewer files than expected means a build silently uploaded less than it should.
           count=$(find files -type f | wc -l)
-          if [ "$count" -ne 11 ]; then
-            echo "::error::expected 11 files (9 installers and APKs, the published test vault and its passphrase), found $count"
+          if [ "$count" -ne 12 ]; then
+            echo "::error::expected 12 files (9 installers and APKs, the published test vault and its passphrase, the install methods), found $count"
             find files -type f
             exit 1
           fi
@@ -147,9 +211,9 @@ jobs:
         with:
           subject-path: files/*
 
-      # Draft first: the release becomes visible only after every file is attached. A rerun of this
+      # Draft first: the prerelease becomes visible only after every file is attached. A rerun of this
       # job finds the draft and refills it.
-      - name: Create the release and attach the files
+      - name: Create the prerelease and attach the files
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -169,6 +233,7 @@ jobs:
           - The desktop installers are not signed yet: Windows SmartScreen and macOS Gatekeeper warn
             when they are opened.
           - \`haex-selftest.db\` is the published test vault; \`passphrase.txt\` contains its public passphrase.
+          - \`install-methods.json\` holds the commands of the install page, as this release was tested with.
           - \`SHA256SUMS.txt\` lists the checksum of every file.
           - Every file has a build provenance attestation: \`gh attestation verify <file> --repo $GH_REPO\`
             shows that this repository's release workflow built it from the tagged commit.
@@ -178,8 +243,63 @@ jobs:
             generate=(--generate-notes)
           fi
           if ! gh release view "$TAG" > /dev/null 2>&1; then
-            gh release create "$TAG" --draft --verify-tag --title "HaexVault $VERSION" \
+            gh release create "$TAG" --draft --prerelease --verify-tag --title "HaexVault $VERSION" \
               --notes-file "$RUNNER_TEMP/notes.md" "${generate[@]}"
           fi
           gh release upload "$TAG" files/* --clobber
-          gh release edit "$TAG" --draft=false
+          gh release edit "$TAG" --draft=false --prerelease
+
+  candidate-tests:
+    name: Candidate
+    needs: [guard, publish]
+    uses: ./.github/workflows/install-tests.yml
+    with:
+      part: candidate
+      version: ${{ needs.guard.outputs.version }}
+
+  # One action switches every install method: they all follow GitHub's latest release (FR-013).
+  promote:
+    name: Make it the latest release
+    needs: candidate-tests
+    runs-on: ubuntu-24.04
+    # One tag at a time: two at once could both pass the version check, and the older one win.
+    concurrency:
+      group: promote-release
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    steps:
+      - name: Promote the prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          # Re-running this job of an older tag must not take users back to it.
+          latest=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)
+          newest=$(printf '%s\n' "$latest" "$TAG" | sort -V | tail -n 1)
+          if [ "$newest" != "$TAG" ]; then
+            echo "::error::$latest is already the latest release and newer than $TAG"
+            exit 1
+          fi
+          gh release edit "$TAG" --prerelease=false --latest
+
+      # The package repositories look for a new release every five minutes on their own; the tap's schedule
+      # can be hours late.
+      - name: Start the Homebrew cask sync
+        env:
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_DISPATCH_TOKEN }}
+        run: |
+          if ! gh workflow run sync-cask.yml -R haex-space/homebrew-vault; then
+            echo "::error::the release is out, but HOMEBREW_TAP_DISPATCH_TOKEN could not start the cask sync. Start it by hand (gh workflow run sync-cask.yml -R haex-space/homebrew-vault), give the token \"Actions: write\", then re-run this job."
+            exit 1
+          fi
+
+  published-tests:
+    name: Published
+    needs: [guard, promote]
+    uses: ./.github/workflows/install-tests.yml
+    with:
+      part: published
+      version: ${{ needs.guard.outputs.version }}

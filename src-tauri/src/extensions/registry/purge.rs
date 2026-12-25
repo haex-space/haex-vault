@@ -3,7 +3,8 @@
 //! The removing device sets `purge_hlc` (and `purge_data` for "delete data") on the extension's
 //! row. Every device, the removing one included, clears up once per new `purge_hlc` in one local
 //! write: always this device's key-value rows and the logs; with `purge_data` also the prefixed
-//! tables, the migration journal and the held sync groups older than the removal. Newer groups
+//! tables, the migration journal, the held sync groups older than the removal and the values of
+//! its tables that haex-crdt kept in its conflict log. Newer groups
 //! were held by haex-crdt while this clear-up was due (`sync::hold_policy`) and apply after the
 //! migrations of a reinstall. The trigger is `purge_hlc`, not `state`: a device that was offline while the
 //! extension was removed and installed again only sees `state = installed`, yet must clear up.
@@ -68,6 +69,30 @@ pub(crate) fn quoted(name: &str) -> String {
     format!("\"{}\"", name.replace('"', "\"\""))
 }
 
+/// Deletes haex-crdt's conflict entries of the extension's tables up to the removal: they hold the
+/// values a collision on a unique index displaced. A write of its own, as guarded SQL may not read
+/// the log.
+fn forget_conflicts(db: &VaultDb, removal: &Removal) -> Result<()> {
+    db.write_blocking(|tx| {
+        let claims: Vec<(String, String)> = tx.query_map(
+            "SELECT DISTINCT table_name, claim_hlc FROM haex_conflicts",
+            &[],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?;
+        for (table, claim) in claims {
+            let own = ExtensionTable::parse(&table).is_ok_and(|t| t.prefix == removal.prefix);
+            if own && compare_hlc_strings(&claim, &removal.purge_hlc) != std::cmp::Ordering::Greater
+            {
+                tx.execute(
+                    "DELETE FROM haex_conflicts WHERE table_name = ?1 AND claim_hlc = ?2",
+                    params![table, claim],
+                )?;
+            }
+        }
+        Ok(())
+    })
+}
+
 /// Clears up for `removal` on `device` in one write and records its `purge_hlc`. Holds the
 /// migration lock and reads the tables inside the write, so a migration of a starting frame cannot
 /// add a table that would outlive the cleared journal. Blocking.
@@ -87,6 +112,7 @@ pub fn run(db: &VaultDb, removal: &Removal, device: Uuid) -> Result<()> {
         // discarding twice changes nothing. Newer groups belong to a reinstall and stay.
         db.database()
             .discard_held(Some(&removal.prefix.to_string()), &removal.purge_hlc)?;
+        forget_conflicts(db, &removal)?;
     }
     db.write_guarded_blocking(
         &guard,
@@ -129,3 +155,7 @@ pub fn run(db: &VaultDb, removal: &Removal, device: Uuid) -> Result<()> {
     )?;
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "purge_tests.rs"]
+mod tests;

@@ -9,13 +9,15 @@ use std::time::{Duration, Instant};
 
 use haex_crdt::db::error::DatabaseError;
 use haex_crdt::rusqlite::params;
-use haex_crdt::{CrdtSetupError, GuardedWriteOptions, SqlGuard};
+use haex_crdt::{
+    CrdtSetupError, CrdtTransaction, GuardedWriteOptions, SqlGuard, UniqueIndexReason,
+};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
 use super::authorizer::{self, MigrationPhase, PhaseCell, MIGRATION_JOURNAL};
 use super::exec::limits_of;
-use super::migrate_rules::{plan, Step};
+use super::migrate_rules::{plan_for_tables, Step};
 use super::parse::violation;
 use crate::extensions::default_limits::MIGRATION_TIMEOUT_MS;
 use crate::extensions::error::BridgeError;
@@ -177,10 +179,13 @@ fn apply(
     max_value_bytes: u64,
     now_ms: i64,
 ) -> Result<(), MigrationError> {
-    let steps = plan(&migration.sql, own).map_err(|error| MigrationError::Refused {
-        name: migration.name.clone(),
-        error: Box::new(error),
-    })?;
+    let steps =
+        plan_for_tables(&migration.sql, own, tables == Tables::Synced).map_err(|error| {
+            MigrationError::Refused {
+                name: migration.name.clone(),
+                error: Box::new(error),
+            }
+        })?;
     let phase = Arc::new(PhaseCell::default());
     // Extension SQL never holds the vault's write lock without a limit; a migration gets more time
     // than a call because it may rebuild a large table.
@@ -212,6 +217,31 @@ fn apply(
                     Step::CopyVerbatim(sql) => {
                         phase.set(MigrationPhase::Data);
                         tx.copy_rows_verbatim(sql, &[])?;
+                    }
+                    Step::CreateUniqueIndex {
+                        sql,
+                        as_merge_index,
+                    } => {
+                        phase.set(MigrationPhase::Schema);
+                        // The crate undoes the refused statement alone, so the next one can run.
+                        match tx.execute(sql, &[]) {
+                            Err(error) if needs_merge_index(&error) => {
+                                tx.execute(as_merge_index, &[])?;
+                            }
+                            result => {
+                                result?;
+                            }
+                        }
+                    }
+                    Step::DropIndex {
+                        sql,
+                        name,
+                        merge_name,
+                        as_merge_index,
+                    } => {
+                        phase.set(MigrationPhase::Schema);
+                        let renamed = !index_exists(tx, name)? && index_exists(tx, merge_name)?;
+                        tx.execute(if renamed { as_merge_index } else { sql }, &[])?;
                     }
                 }
             }
@@ -246,16 +276,40 @@ fn apply(
     })
 }
 
-/// haex-crdt's refusal of a synced table whose primary key breaks its rule: one `NOT NULL` column
-/// that is no foreign key (spec 118, FR-005a). The crate checks it when it sets up the table's
-/// triggers in the migration's write, which then rolls back; its message names the table.
+/// Whether haex-crdt refused a unique index only because it is not named as a merge index.
+fn needs_merge_index(error: &haex_crdt::Error) -> bool {
+    matches!(
+        error,
+        haex_crdt::Error::Database(DatabaseError::CrdtSetup(
+            CrdtSetupError::UniqueIndexUnresolvable {
+                reason: UniqueIndexReason::NotNullWithoutMerge,
+                ..
+            }
+        ))
+    )
+}
+
+/// Reads `sqlite_master`, which the authorizer allows in the schema phase only.
+fn index_exists(tx: &mut CrdtTransaction<'_>, name: &str) -> haex_crdt::Result<bool> {
+    let found = tx.query_row(
+        "SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = ?1 COLLATE NOCASE",
+        &[&name],
+        |_| Ok(()),
+    )?;
+    Ok(found.is_some())
+}
+
+/// haex-crdt's refusal of a synced table whose key, membership or unique rules cannot be
+/// synchronized. The crate checks these rules when it sets up the table's triggers in the
+/// migration's write, which then rolls back; its message names the table.
 fn key_rule_violation(error: &haex_crdt::Error) -> Option<String> {
     match error {
         haex_crdt::Error::Database(DatabaseError::CrdtSetup(
             setup @ (CrdtSetupError::PrimaryKeyMissing { .. }
-            | CrdtSetupError::PrimaryKeyComposite { .. }
-            | CrdtSetupError::PrimaryKeyForeignKey { .. }
-            | CrdtSetupError::PrimaryKeyNullable { .. }),
+            | CrdtSetupError::PrimaryKeyNullable { .. }
+            | CrdtSetupError::PrimaryKeyCollation { .. }
+            | CrdtSetupError::MissingMembershipColumn { .. }
+            | CrdtSetupError::UniqueIndexUnresolvable { .. }),
         )) => Some(setup.to_string()),
         _ => None,
     }

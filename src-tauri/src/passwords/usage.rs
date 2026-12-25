@@ -6,6 +6,8 @@
 
 use std::sync::{Arc, Mutex};
 
+use crate::locks::lock_or_recover;
+
 /// A haex-vault function that keeps references to entries and can say whether it uses one.
 pub trait EntryUsage: Send + Sync {
     /// The name the warning shows, for example `s3-storage`.
@@ -27,9 +29,7 @@ impl UsageRegistry {
 
     /// Adds a provider; one with the same feature name replaces the earlier one in its place.
     pub fn register(&self, provider: Arc<dyn EntryUsage>) {
-        let Ok(mut providers) = self.providers.lock() else {
-            return;
-        };
+        let mut providers = lock_or_recover(&self.providers);
         match providers
             .iter()
             .position(|existing| existing.feature() == provider.feature())
@@ -41,11 +41,7 @@ impl UsageRegistry {
 
     /// The names of the functions that use the entry, in registration order.
     pub fn used_by(&self, item_id: &str) -> Vec<&'static str> {
-        let providers: Vec<Arc<dyn EntryUsage>> = self
-            .providers
-            .lock()
-            .map(|providers| providers.clone())
-            .unwrap_or_default();
+        let providers: Vec<Arc<dyn EntryUsage>> = lock_or_recover(&self.providers).clone();
         // The lock is not held while the providers answer, so a provider may use the manager.
         providers
             .iter()

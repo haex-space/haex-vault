@@ -80,6 +80,8 @@ impl Sessions {
         id: &str,
         settlements: impl IntoIterator<Item = HeldSettlement>,
     ) {
+        // Not `crate::locks`: agent_host/host imports nothing of the app (ADR 0033).
+        #[allow(clippy::disallowed_methods)]
         self.held_settlements
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -93,6 +95,8 @@ impl Sessions {
     /// its probe committed. The first that the store still cannot write stays held with the rest,
     /// and its error is returned.
     pub fn retry_held(&self) -> Result<usize, StoreError> {
+        // Not `crate::locks`: agent_host/host imports nothing of the app (ADR 0033).
+        #[allow(clippy::disallowed_methods)]
         let pending = self
             .held_settlements
             .lock()
@@ -109,6 +113,8 @@ impl Sessions {
             }) {
                 Ok(()) => {
                     // A worker may have held another one while this was written.
+                    // Not `crate::locks`: agent_host/host imports nothing of the app (ADR 0033).
+                    #[allow(clippy::disallowed_methods)]
                     let mut all = self
                         .held_settlements
                         .lock()

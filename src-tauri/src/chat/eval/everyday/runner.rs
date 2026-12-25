@@ -159,6 +159,17 @@ fn reply_language(lang: Lang) -> ReplyLanguage {
     }
 }
 
+/// What the voice assistant tells the model in `language`.
+fn voice_instruction(language: ReplyLanguage) -> Option<String> {
+    #[cfg(feature = "voice")]
+    return crate::assistant::turn::voice_instruction(language.code());
+    #[cfg(not(feature = "voice"))]
+    panic!(
+        "a voice set needs the feature `voice` ({})",
+        language.code()
+    );
+}
+
 /// What a step sends besides its conversation and offer.
 #[derive(Clone, Copy)]
 struct Turn<'a> {
@@ -167,6 +178,8 @@ struct Turn<'a> {
     clock: Clock,
     lang: Lang,
     routed: bool,
+    /// What the voice assistant tells the model, for a set of its conversations.
+    voice: Option<&'a str>,
     /// The memory block of spec 097, the same for every step of the request.
     memory: Option<&'a str>,
     /// The names of the tools a search adds, for a turn that does not route (as in the chat).
@@ -180,17 +193,18 @@ fn request(turn: &Turn<'_>, messages: Vec<ChatMessage>, tools: Vec<ToolSpec>) ->
         clock,
         lang,
         routed,
+        voice,
         memory,
         names,
     } = *turn;
     ChatRequest {
         model_id: model.to_owned(),
         thread_id: None,
-        // What a voice turn sends today: no given prompt but the memory block, the tool
-        // instruction (with the routed turn's sentence when it routed), the reply language and the
+        // What a turn sends: the voice assistant's instruction for a set of its conversations, the
+        // memory block, the tool instruction (with the routed turn's sentence when it routed), the reply language and the
         // clock (R3).
         system_prompt: system_prompt_with(
-            with_memory(None, memory).as_deref(),
+            with_memory(voice, memory).as_deref(),
             &tools,
             Some(clock),
             Some(reply_language(lang)),
@@ -361,12 +375,17 @@ pub async fn run_everyday(
             end: End::StepLimit,
             first_chunk_ms: None,
         };
+        let voice = set
+            .voice
+            .then(|| voice_instruction(reply_language(item.lang)))
+            .flatten();
         let turn = Turn {
             model,
             deterministic,
             clock,
             lang: item.lang,
             routed: route.is_some(),
+            voice: voice.as_deref(),
             memory: memory.as_deref(),
             names: tool_names.as_deref().filter(|_| route.is_none()),
         };

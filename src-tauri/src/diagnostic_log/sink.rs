@@ -222,6 +222,9 @@ impl DiagnosticSink {
 
     /// What an attempt may log now. Non-blocking because a panic hook can run while the caller
     /// holds this lock; logging that panic into the same mutex would deadlock.
+    // The logger's own lock, taken without blocking: `crate::locks` has no `try_lock` and would
+    // log while holding it (ADR 0033).
+    #[allow(clippy::disallowed_methods)]
     pub fn try_session(&self) -> Option<String> {
         match self.attached.try_lock() {
             Ok(attached) => attached.as_ref().map(|active| active.session.clone()),
@@ -274,9 +277,7 @@ impl DiagnosticSink {
         };
         let line = format_record(now(), level, origin, message);
         let sender = self
-            .writer
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+            .writer_slot()
             .as_ref()
             .map(|writer| writer.sender.clone());
         if let Some(sender) = sender {
@@ -313,9 +314,7 @@ impl DiagnosticSink {
             return false;
         }
         let Some(sender) = self
-            .writer
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+            .writer_slot()
             .as_ref()
             .map(|writer| writer.sender.clone())
         else {
@@ -348,7 +347,7 @@ impl DiagnosticSink {
     }
 
     fn ensure_writer(&self) -> std::io::Result<()> {
-        let mut slot = self.writer.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut slot = self.writer_slot();
         if slot.is_some() {
             return Ok(());
         }
@@ -366,9 +365,7 @@ impl DiagnosticSink {
 
     fn sender(&self) -> std::io::Result<SyncSender<WriterCommand>> {
         self.ensure_writer()?;
-        self.writer
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+        self.writer_slot()
             .as_ref()
             .map(|writer| writer.sender.clone())
             .ok_or_else(|| std::io::Error::other("diagnostic log writer is unavailable"))
@@ -382,8 +379,17 @@ impl DiagnosticSink {
         }
     }
 
+    // The logger's own locks recover without `crate::locks` (ADR 0033): its warning is logged
+    // while the poisoned guard is held, and logging it would take the same lock again.
+    #[allow(clippy::disallowed_methods)]
     fn lock(&self) -> MutexGuard<'_, Option<Attached>> {
         self.attached.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    // See `lock`.
+    #[allow(clippy::disallowed_methods)]
+    fn writer_slot(&self) -> MutexGuard<'_, Option<Writer>> {
+        self.writer.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
@@ -410,9 +416,7 @@ impl Log for DiagnosticSink {
 
     fn flush(&self) {
         let sender = self
-            .writer
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+            .writer_slot()
             .as_ref()
             .map(|writer| writer.sender.clone());
         if let Some(sender) = sender {

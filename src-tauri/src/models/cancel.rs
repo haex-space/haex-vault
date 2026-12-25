@@ -7,9 +7,11 @@
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use tokio_util::sync::CancellationToken;
+
+use crate::locks::lock_or_recover;
 
 #[derive(Default)]
 pub struct DownloadRegistry {
@@ -35,7 +37,7 @@ pub struct ClearGuard(Arc<Mutex<bool>>);
 
 impl Drop for ClearGuard {
     fn drop(&mut self) {
-        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = false;
+        *lock_or_recover(&self.0) = false;
     }
 }
 
@@ -123,11 +125,11 @@ impl DownloadRegistry {
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<String, CancellationToken>> {
-        self.running.lock().unwrap_or_else(|e| e.into_inner())
+        lock_or_recover(&self.running)
     }
 
     fn lock_clearing(&self) -> MutexGuard<'_, bool> {
-        self.clearing.lock().unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.clearing)
     }
 }
 

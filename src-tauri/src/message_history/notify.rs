@@ -5,11 +5,13 @@
 //! second: the first append after a quiet second sends at once, later ones within the second send
 //! one event at its end. The sink calls this on its writer thread, so nothing here logs.
 
-use std::sync::{Arc, LazyLock, Mutex, OnceLock, PoisonError};
+use std::sync::{Arc, LazyLock, Mutex, OnceLock};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, Emitter as _, Runtime};
+
+use crate::locks::lock_or_recover;
 
 /// The event the open "Meldungen" page listens to; it carries no payload.
 pub const EVENT_APPENDED: &str = "haex:message-history-appended";
@@ -67,7 +69,7 @@ impl Gate {
 
     pub(crate) fn appended(&self) {
         let now = Instant::now();
-        let mut state = self.0.state.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut state = lock_or_recover(&self.0.state);
         if state.timer {
             state.pending = true;
             return;
@@ -94,7 +96,7 @@ impl Gate {
             .name("message-history-notify".into())
             .spawn(move || {
                 thread::sleep(deadline.saturating_duration_since(Instant::now()));
-                let mut state = shared.state.lock().unwrap_or_else(PoisonError::into_inner);
+                let mut state = lock_or_recover(&shared.state);
                 state.timer = false;
                 if !std::mem::take(&mut state.pending) {
                     return;
@@ -105,7 +107,7 @@ impl Gate {
             });
         if spawned.is_err() {
             // No thread: send now rather than lose the event; the next append arms the timer again.
-            let mut state = self.0.state.lock().unwrap_or_else(PoisonError::into_inner);
+            let mut state = lock_or_recover(&self.0.state);
             state.timer = false;
             state.pending = false;
             state.last_sent = Some(Instant::now());

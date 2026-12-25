@@ -85,10 +85,10 @@
   "dependencies": {
     "@haex-space/ui": "^0.4.0",
     "@internationalized/date": "^3.12.4",
-    "@lucide/vue": "^1.92.0",
+    "@lucide/vue": "^1.94.0",
     "@nuxt/icon": "2.6.5",
     "@nuxtjs/i18n": "10.8.0",
-    "@pinia/nuxt": "1.0.3",
+    "@pinia/nuxt": "1.0.4",
     "@tauri-apps/api": "~2.12.5",
     "@tauri-apps/plugin-barcode-scanner": "^2.5.3",
     "@tauri-apps/plugin-deep-link": "2.6.3",
@@ -99,7 +99,7 @@
     "@vueuse/nuxt": "15.1.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "dompurify": "^3.5.1",
+    "dompurify": "^3.5.2",
     "embla-carousel-vue": "^8.6.0",
     "fuse.js": "^7.5.0",
     "jsqr": "^1.4.0",
@@ -107,16 +107,16 @@
     "nuxt": "4.7.1",
     "pdfjs-dist": "^6.5",
     "photoswipe": "^5.4",
-    "pinia": "^4.1.0",
+    "pinia": "^4.1.1",
     "reka-ui": "^2.12.0",
     "swiper": "^14",
     "tailwind-merge": "^3.7.3",
     "vaul-vue": "^0.4.1",
-    "vue": "^3.5.47",
+    "vue": "^3.5.48",
     "vue-sonner": "^2.1.0"
   },
   "devDependencies": {
-    "@iconify-json/lucide": "^1.2.166",
+    "@iconify-json/lucide": "^1.2.168",
     "@nuxt/eslint": "^1.17.0",
     "@tailwindcss/vite": "4.3.5",
     "@tauri-apps/cli": "^2.13.1",
@@ -127,7 +127,7 @@
     "tailwindcss": "4.3.5",
     "tw-animate-css": "^1.5.0",
     "typescript": "^6.0.3",
-    "vue-tsc": "^3.4.1"
+    "vue-tsc": "^3.4.4"
   },
   "packageManager": "pnpm@9.15.0",
   "engines": {

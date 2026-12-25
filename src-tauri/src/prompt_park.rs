@@ -5,12 +5,14 @@
 //! each with its own types (T080).
 
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
 use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
+
+use crate::locks::lock_or_recover;
 
 /// Why a question ended without an answer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -58,20 +60,12 @@ impl<Q, A: Send> PromptPark<Q, A> {
 
     /// Set once the window exists (from `setup()`), or by a test.
     pub fn set_emitter(&self, emitter: Emitter<Q>) {
-        *self
-            .inner
-            .emitter
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner) = Some(emitter);
+        *lock_or_recover(&self.inner.emitter) = Some(emitter);
     }
 
     /// Set the emitter only when no emitter has been set yet.
     pub fn set_emitter_once(&self, emitter: Emitter<Q>) -> bool {
-        let mut configured = self
-            .inner
-            .emitter
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
+        let mut configured = lock_or_recover(&self.inner.emitter);
         if configured.is_some() {
             return false;
         }
@@ -81,11 +75,7 @@ impl<Q, A: Send> PromptPark<Q, A> {
 
     /// Whether a window can be asked yet.
     pub fn has_emitter(&self) -> bool {
-        self.inner
-            .emitter
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .is_some()
+        lock_or_recover(&self.inner.emitter).is_some()
     }
 
     /// Asks and waits. `on_id` learns the id before the question goes out, so a caller can tie it
@@ -96,11 +86,7 @@ impl<Q, A: Send> PromptPark<Q, A> {
         cancel: &CancellationToken,
         on_id: impl FnOnce(&str),
     ) -> Result<A, PromptEnd> {
-        let emitter = self
-            .inner
-            .emitter
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+        let emitter = lock_or_recover(&self.inner.emitter)
             .clone()
             .ok_or(PromptEnd::NoWindow)?;
         let id = Uuid::new_v4().to_string();
@@ -140,10 +126,7 @@ impl<Q, A: Send> PromptPark<Q, A> {
     }
 
     fn pending(&self) -> MutexGuard<'_, HashMap<String, oneshot::Sender<A>>> {
-        self.inner
-            .pending
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.inner.pending)
     }
 }
 

@@ -51,6 +51,8 @@ pub enum PrepareError {
 /// A component that is compiled and linked, ready to be instantiated once per invocation.
 pub struct Prepared {
     pub hash: ComponentHash,
+    /// The size of the bytes it was compiled from.
+    pub len: usize,
     pub engine: Engine,
     pub pre: InstancePre<Caller>,
 }
@@ -137,6 +139,7 @@ impl BackendRuntime {
         let pre = compile(&self.engine, bytes, &self.compiled)?;
         let prepared = Arc::new(Prepared {
             hash,
+            len: bytes.len(),
             engine: self.engine.clone(),
             pre,
         });
@@ -158,6 +161,21 @@ impl BackendRuntime {
         Ok(prepared)
     }
 
+    /// The component compiled before from bytes whose SHA-256 is `hex`, remembered under
+    /// `extension` like [`BackendRuntime::prepare_for`]; the stored bytes are not read again. An
+    /// entry exists only for bytes that hashed to its key when it was compiled, so stored bytes
+    /// that changed since cannot reach it; a change is seen when the entry is made again (an
+    /// update, a disable or a removal drops it, and so does a process start).
+    pub fn cached_for(&self, extension: Uuid, hex: &str) -> Option<Arc<Prepared>> {
+        let hash = hash_from_hex(hex)?;
+        let prepared = lock_or_recover(&self.cache).get(&hash).cloned()?;
+        lock_or_recover(&self.owners)
+            .entry(extension)
+            .or_default()
+            .insert(hash);
+        Some(prepared)
+    }
+
     /// Drop every component the calls of `extension` loaded.
     pub fn forget_extension(&self, extension: Uuid) {
         let hashes = lock_or_recover(&self.owners)
@@ -172,6 +190,18 @@ impl BackendRuntime {
     pub fn forget(&self, hash: &ComponentHash) {
         lock_or_recover(&self.cache).remove(hash);
     }
+}
+
+/// The hash a lower-case hex string of 64 digits spells.
+fn hash_from_hex(hex: &str) -> Option<ComponentHash> {
+    if hex.len() != 64 || !hex.is_ascii() {
+        return None;
+    }
+    let mut hash = [0u8; 32];
+    for (byte, pair) in hash.iter_mut().zip(hex.as_bytes().chunks(2)) {
+        *byte = u8::from_str_radix(std::str::from_utf8(pair).ok()?, 16).ok()?;
+    }
+    Some(hash)
 }
 
 /// The engine of backends: component model, fuel and epoch interruption on, nothing else that a

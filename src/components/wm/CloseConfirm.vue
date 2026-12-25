@@ -54,7 +54,7 @@ function describe(reason: ConfirmationReason): string {
     :open="pending !== null"
     @update:open="(open) => !open && resolvePending(false)"
   >
-    <ShadcnAlertDialogContent v-if="pending">
+    <ShadcnAlertDialogContent v-if="pending" data-testid="wm-close-confirm">
       <ShadcnAlertDialogHeader>
         <ShadcnAlertDialogTitle>{{
           t('wm.close.confirmTitle')
@@ -68,7 +68,10 @@ function describe(reason: ConfirmationReason): string {
         </ShadcnAlertDialogDescription>
       </ShadcnAlertDialogHeader>
       <ShadcnAlertDialogFooter>
-        <ShadcnAlertDialogCancel @click="resolvePending(false)">
+        <ShadcnAlertDialogCancel
+          data-testid="wm-close-cancel"
+          @click="resolvePending(false)"
+        >
           {{ t('wm.close.cancel') }}
         </ShadcnAlertDialogCancel>
         <template v-if="choices.length > 0">
@@ -76,6 +79,7 @@ function describe(reason: ConfirmationReason): string {
             v-for="choice in choices"
             :key="choice.id"
             :variant="choice.id === 'keep' ? 'default' : 'outline'"
+            :data-testid="`wm-close-choice-${choice.id}`"
             @click="choose(choice.id)"
           >
             {{ t(choice.labelKey) }}

@@ -7,7 +7,7 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicI32, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use sha2::{Digest, Sha256};
 #[cfg(mobile)]
@@ -19,6 +19,7 @@ use tauri_plugin_notification::{Action, ActionType, NotificationExt};
 
 use super::{NotificationResponse, NotificationSpec, ShownNotification, Target, CHAT_OPEN};
 use crate::local_data::folders::LocalFolder;
+use crate::locks::lock_or_recover;
 use crate::sync::keys::hex;
 
 /// The plugin's action id of a click on the notification itself.
@@ -42,7 +43,7 @@ struct Shown {
 
 impl Shown {
     fn lock(&self) -> MutexGuard<'_, HashMap<i32, Waiting>> {
-        self.waiting.lock().unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.waiting)
     }
 
     /// The action types of every waiting notification: iOS replaces the whole set on each
@@ -97,7 +98,7 @@ impl<R: Runtime> SystemNotifier<R> {
     #[cfg(mobile)]
     pub fn allowed(&self) -> bool {
         static ASKING: Mutex<()> = Mutex::new(());
-        let _asking = ASKING.lock().unwrap_or_else(PoisonError::into_inner);
+        let _asking = lock_or_recover(&ASKING);
         let notifications = self.app.notification();
         // `PromptWithRationale` means the person refused once: that answer holds.
         let state = match notifications.permission_state() {

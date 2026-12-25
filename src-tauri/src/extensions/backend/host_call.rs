@@ -17,12 +17,17 @@ use super::error::InvocationError;
 use super::host_runner::{end_registered, HostRunner};
 use super::limits::RunBounds;
 use crate::extensions::bridge::dispatch::{call_as_backend, CallContext};
-use crate::extensions::error::{BridgeError, ExtensionErrorCode};
+use crate::extensions::error::{Asks, BridgeError, ExtensionErrorCode};
 
 /// A backend's host calls, answered for the session of the frame that started the invocation.
 pub struct SessionBridge {
     ctx: CallContext,
     runner: HostRunner,
+    /// The first refusal (a denial or a prompt) has been answered; the guest's own bookkeeping
+    /// (`Caller::note_error`) keeps the first one too, so the two stay about the same call.
+    refused: bool,
+    /// What the question of that refusal names, when it was a prompt (see `take_prompt_asks`).
+    prompt_asks: Option<Box<Asks>>,
 }
 
 impl SessionBridge {
@@ -54,7 +59,12 @@ impl SessionBridge {
             Arc::new(call_as_backend),
             Arc::new(end_registered),
         );
-        Self { ctx, runner }
+        Self {
+            ctx,
+            runner,
+            refused: false,
+            prompt_asks: None,
+        }
     }
 }
 
@@ -66,15 +76,24 @@ impl HostBridge for SessionBridge {
                     .into_bridge(),
             )
         })?;
-        self.runner
-            .call(method, &params)
-            .map(|value| value.to_string())
-            .map_err(|error| {
+        match self.runner.call(method, &params) {
+            Ok(value) => Ok(value.to_string()),
+            Err(error) => {
                 if let Some(class) = refusal_class(&error) {
                     super::log_failure(&self.ctx, class, "a host call was refused");
                 }
-                error_json(&error)
-            })
+                let prompt = error.code == ExtensionErrorCode::PermissionPromptRequired;
+                if !self.refused && (prompt || error.code == ExtensionErrorCode::PermissionDenied) {
+                    self.refused = true;
+                    self.prompt_asks = if prompt { error.asks.clone() } else { None };
+                }
+                Err(error_json(&error))
+            }
+        }
+    }
+
+    fn take_prompt_asks(&mut self) -> Option<Box<Asks>> {
+        self.prompt_asks.take()
     }
 }
 

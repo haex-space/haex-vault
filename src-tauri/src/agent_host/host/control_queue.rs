@@ -70,6 +70,8 @@ pub struct Queue {
 }
 
 impl Queue {
+    // Not `crate::locks`: agent_host/host imports nothing of the app (ADR 0033).
+    #[allow(clippy::disallowed_methods)]
     fn lanes(&self) -> MutexGuard<'_, Lanes> {
         self.lanes.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -215,6 +217,8 @@ impl Default for ControlQueues {
 }
 
 impl ControlQueues {
+    // Not `crate::locks`: agent_host/host imports nothing of the app (ADR 0033).
+    #[allow(clippy::disallowed_methods)]
     fn map(&self) -> MutexGuard<'_, QueueMap> {
         self.by_session
             .lock()
