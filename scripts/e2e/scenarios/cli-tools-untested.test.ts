@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { releaseFixture as fixture } from '../lib/file-fixtures.ts'
+import { editStandardRights } from '../lib/agent-profiles.ts'
 import { scenario } from '../lib/scenario.ts'
 import { createAndUnlock, unwrap } from '../lib/flows.ts'
 import { runAction } from '../lib/settings.ts'
@@ -15,16 +16,11 @@ import { runAction } from '../lib/settings.ts'
 
 const TESTED = '1.0.0'
 const NEWEST = '9.9.9'
-const STANDARD_PROFILE_ID = '61705f70-726f-6669-6c65-5f7374640083'
 
 interface ToolStatus {
   vendor: string
   installedVersion: string | null
   rating: string | null
-}
-
-interface Rights {
-  delegate?: { autonomy: string; deny: string[] } | null
 }
 
 scenario('cli-tools-untested', { timeoutMs: 300_000 }, async (ctx) => {
@@ -127,23 +123,8 @@ scenario('cli-tools-untested', { timeoutMs: 300_000 }, async (ctx) => {
         'cli_delegate_unverified_approvals',
         await instance.invoke('cli_delegate_unverified_approvals', {}),
       ) as string[]
-    const setStandard = async (autonomy: 'standard' | 'ungated') => {
-      const detail = unwrap(
-        'agent_profile_get',
-        await instance.invoke('agent_profile_get', {
-          args: { id: STANDARD_PROFILE_ID },
-        }),
-      ) as { rights: Rights }
-      unwrap(
-        'agent_profile_rights_set',
-        await instance.invoke('agent_profile_rights_set', {
-          args: {
-            id: STANDARD_PROFILE_ID,
-            rights: { ...detail.rights, delegate: { autonomy, deny: [] } },
-          },
-        }),
-      )
-    }
+    const setStandard = (autonomy: 'standard' | 'ungated') =>
+      editStandardRights(instance, { delegate: { autonomy, deny: [] } })
 
     const opened = await runAction(instance, 'wm.app.open', {
       appId: 'system.settings',
