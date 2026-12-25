@@ -8,16 +8,13 @@
  * cannot tell a new installation about them, so the form takes them: only the ones added here are
  * listed, the built-in ones are always in use and need no row.
  *
- * Spec 085: the main device's QR code (or the link it copies) carries the code, the vault's name
- * and those servers. A scan on a phone, a scan with the webcam, a paste or typing it fills the
- * form, and only the name of this device and the passphrase are left; the server blocks fold to
- * one line then. Nothing is started by a scan alone.
- *
- * Scanning is the way in, so the form shows the scan button, the vault's name and the passphrase
- * only. The code, the name of this device and the servers sit in one accordion, closed at first:
- * they are what a person without a camera, or with servers of their own, needs.
+ * Spec 127 (user story 5): the sheet has three steps. `start` offers the scan and, quieter, the entry
+ * by hand; `form` asks for what is left, after a scan only the passphrase; then the link runs. When
+ * it is finished the backend opens the vault with the passphrase it was started with, and the
+ * person is inside without entering it again. Nothing is started by a scan alone (spec 085).
  */
 import { toast } from 'vue-sonner'
+import { errorKey } from '~/lib/onboarding/errorKey'
 import { isLinkTextInput, serversTakenOver } from '~/lib/sync/linkForm'
 import type { LinkJoinState } from '@bindings/LinkJoinState'
 
@@ -36,30 +33,46 @@ const props = withDefaults(defineProps<Props>(), {
 })
 const emit = defineEmits<{
   'update:open': [value: boolean]
-  /** The link finished; the vault exists and can be unlocked. */
+  /** The link finished and its vault is open. */
+  opened: [name: string]
+  /** The link finished, but its vault could not be opened: it is unlocked like any other. */
   linked: [name: string]
 }>()
 
 const { t } = useI18n()
-const fieldLabels = useFieldLabels()
-const { joinStartAsync, joinCancelAsync, onJoinState, parseTextAsync } =
-  useDeviceLink()
+const {
+  joinStartAsync,
+  joinCancelAsync,
+  joinOpenAsync,
+  suggestedDeviceNameAsync,
+  onJoinState,
+  parseTextAsync,
+} = useDeviceLink()
+
+/** What shows while no link runs. */
+const step = ref<'start' | 'form'>('start')
+/** The data are entered by hand: the form has a field for the code. */
+const byHand = ref(false)
 
 const code = ref('')
 const vaultName = ref('')
-const deviceName = ref(t('onboarding.firstOpen.device.defaultName'))
+const defaultDeviceName = t('onboarding.firstOpen.device.defaultName')
+const deviceName = ref(defaultDeviceName)
 const passphrase = ref('')
 const passphraseConfirm = ref('')
+const vaultNameError = ref<string | undefined>(undefined)
+const deviceNameError = ref<string | undefined>(undefined)
+watch(vaultName, () => (vaultNameError.value = undefined))
+watch(deviceName, () => (deviceNameError.value = undefined))
 /** The servers added here, and the ones of both kinds, built-in or added, switched off. */
 const nostrRelays = ref<string[]>([])
 const irohRelays = ref<string[]>([])
 const disabledRelays = ref<string[]>([])
 const submitting = ref(false)
-/** The servers came with a link text; the blocks fold to one line until the user opens them. */
+/** The servers came with a link text, not from the person's own input. */
 const serversFromLink = ref(false)
+/** The accordion with the servers is open. */
 const serversOpen = ref(false)
-/** The accordion with the code, the name of this device and the servers is open. */
-const moreOpen = ref(false)
 /** The camera preview of a desktop is showing. */
 const scannerOpen = ref(false)
 const {
@@ -87,27 +100,59 @@ const {
     disabledRelays,
     serversFromLink,
     serversOpen,
-    moreOpen,
     scannerOpen,
   },
   parseTextAsync,
 )
 
+// The name the system knows is a better suggestion than the general one; a failed read keeps that.
+onMounted(async () => {
+  try {
+    const suggested = await suggestedDeviceNameAsync()
+    if (suggested && deviceName.value === defaultDeviceName)
+      deviceName.value = suggested
+  } catch (e: unknown) {
+    console.error('[link] reading the name of this device failed', e)
+  }
+})
+
+/** Back to the first step. The name of this device stays: it does not depend on the code. */
 function reset() {
   discardPendingRead()
+  step.value = 'start'
+  byHand.value = false
   code.value = ''
   vaultName.value = ''
-  deviceName.value = t('onboarding.firstOpen.device.defaultName')
   passphrase.value = ''
   passphraseConfirm.value = ''
+  vaultNameError.value = undefined
+  deviceNameError.value = undefined
   nostrRelays.value = []
   irohRelays.value = []
   disabledRelays.value = []
   serversFromLink.value = false
   serversOpen.value = false
-  moreOpen.value = false
   scannerOpen.value = false
   state.value = null
+}
+
+function onManual() {
+  scannerOpen.value = false
+  byHand.value = true
+  step.value = 'form'
+}
+
+async function onScanStart() {
+  if (!(await onScan())) return
+  // The sheet was closed while the camera was open: nothing of the scan stays.
+  if (props.open) step.value = 'form'
+  else reset()
+}
+
+async function onScanned(text: string): Promise<boolean> {
+  const taken = await acceptScanned(text)
+  if (taken) step.value = 'form'
+  return taken
 }
 
 // Closing the sheet ends a link in progress; its vault is removed (FR-025).
@@ -130,13 +175,6 @@ watch(
   },
 )
 
-/** Shown under the repeat field (red) once it holds something that differs from the passphrase. */
-const confirmError = computed(() =>
-  passphraseConfirm.value && passphraseConfirm.value !== passphrase.value
-    ? t('onboarding.create.passphraseMismatch')
-    : undefined,
-)
-
 const canSubmit = computed(
   () =>
     code.value.trim().length > 0 &&
@@ -151,6 +189,10 @@ async function onSubmit() {
   if (isLinkTextInput(code.value)) {
     if (!(await readLinkText())) return
   }
+  if (deviceName.value.trim() === '') {
+    deviceNameError.value = t('onboarding.link.deviceNameMissing')
+    return
+  }
   submitting.value = true
   // Shown from the first moment, so an event that arrives before `joinStartAsync` returns is not lost.
   state.value = { state: 'searching' }
@@ -158,8 +200,7 @@ async function onSubmit() {
     const started = await joinStartAsync({
       code: code.value,
       vaultName: vaultName.value,
-      deviceName:
-        deviceName.value.trim() || t('onboarding.firstOpen.device.defaultName'),
+      deviceName: deviceName.value.trim(),
       passphrase: passphrase.value,
       servers:
         nostrRelays.value.length ||
@@ -184,16 +225,16 @@ async function onSubmit() {
     passphraseConfirm.value = ''
   } catch (e: unknown) {
     state.value = null
-    // The backend names error kinds in PascalCase; the texts are keyed in camelCase.
     const { kind, reason } = (e as { kind?: string; reason?: string }) ?? {}
-    const key = kind
-      ? kind.charAt(0).toLowerCase() + kind.slice(1)
-      : 'openFailed'
+    if (kind === 'NameConflict') {
+      vaultNameError.value = t('onboarding.link.vaultNameTaken')
+      return
+    }
     // An invalid server says which one; every other kind has its own text.
     toast.error(
       kind === 'InvalidInput' && reason
         ? reason
-        : t(`errors.${key}`, t('errors.openFailed')),
+        : t(`errors.${errorKey(e)}`, t('errors.openFailed')),
     )
   } finally {
     submitting.value = false
@@ -204,126 +245,70 @@ async function onCancel() {
   await joinCancelAsync()
 }
 
-/** Back to the form after a failure. */
-function onRetry() {
-  state.value = null
+/**
+ * The link is finished: into the vault, without asking for the passphrase again (FR-019). If that
+ * fails, the vault is there all the same and opens like any other.
+ */
+async function openLinkedAsync(name: string) {
+  try {
+    const info = await joinOpenAsync()
+    emit('opened', info.name)
+  } catch (e: unknown) {
+    toast.error(t(`errors.${errorKey(e)}`, t('errors.openFailed')), {
+      id: 'link-open',
+    })
+    emit('linked', name)
+  }
+  emit('update:open', false)
 }
 
-function onOpenVault() {
-  if (state.value?.state !== 'done') return
-  const name = state.value.vaultName
-  emit('update:open', false)
-  emit('linked', name)
-}
+watch(state, (now, before) => {
+  if (now?.state === 'done' && before?.state !== 'done')
+    void openLinkedAsync(now.vaultName)
+})
+
+/** What the drawer is about; a new title makes a step read as a new drawer. */
+const title = computed(() => {
+  if (state.value !== null) return t('onboarding.link.progressTitle')
+  return step.value === 'start'
+    ? t('onboarding.link.title')
+    : t('onboarding.link.formTitle')
+})
 </script>
 
 <template>
   <UiDrawerModal
     :open="props.open"
-    :title="t('onboarding.link.title')"
+    :title="title"
     @update:open="$emit('update:open', $event)"
   >
     <template #content>
-      <form
-        v-if="state === null"
-        id="link-form"
-        class="space-y-4 px-6 py-2"
-        @submit.prevent="onSubmit"
+      <OnboardingLinkStart
+        v-if="state === null && step === 'start'"
+        v-model:scanner-open="scannerOpen"
+        :accept="onScanned"
+        @scan="onScanStart"
+        @manual="onManual"
+      />
+      <OnboardingLinkForm
+        v-else-if="state === null"
+        v-model:code="code"
+        v-model:vault-name="vaultName"
+        v-model:device-name="deviceName"
+        v-model:passphrase="passphrase"
+        v-model:passphrase-confirm="passphraseConfirm"
+        v-model:nostr-relays="nostrRelays"
+        v-model:iroh-relays="irohRelays"
+        v-model:disabled-relays="disabledRelays"
+        v-model:servers-from-link="serversFromLink"
+        v-model:servers-open="serversOpen"
+        :by-hand="byHand"
+        :taken-over="serversTakenOver(fields())"
+        :vault-name-error="vaultNameError"
+        :device-name-error="deviceNameError"
+        @submit="onSubmit"
         @focusout="onFocusOut"
-      >
-        <UiButton
-          v-if="!scannerOpen"
-          type="button"
-          variant="outline"
-          class="w-full"
-          data-testid="link-scan"
-          @click="onScan"
-        >
-          <Icon name="lucide:scan-qr-code" class="size-4" />
-          {{ t('onboarding.link.scan') }}
-        </UiButton>
-        <OnboardingLinkScanner
-          v-if="scannerOpen"
-          :accept="acceptScanned"
-          @close="scannerOpen = false"
-        />
-        <p class="text-sm text-muted-foreground">
-          {{ t('onboarding.link.intro') }}
-        </p>
-        <UiInput
-          id="link-vault-name"
-          v-model="vaultName"
-          :label="t('onboarding.link.vaultName')"
-          :labels="fieldLabels.input.value"
-          autofocus
-          data-testid="link-vault-name"
-        />
-        <div class="space-y-1.5">
-          <UiInputPassword
-            id="link-passphrase"
-            v-model="passphrase"
-            :label="t('onboarding.link.passphrase')"
-            :labels="fieldLabels.password.value"
-          />
-          <p class="text-xs text-muted-foreground">
-            {{ t('onboarding.link.passphraseHint') }}
-          </p>
-        </div>
-        <UiInputPassword
-          id="link-passphrase-confirm"
-          v-model="passphraseConfirm"
-          :label="t('onboarding.create.passphraseConfirm')"
-          :error="confirmError"
-          :labels="fieldLabels.password.value"
-        />
-        <details
-          class="group rounded-xl border"
-          :open="moreOpen"
-          @toggle="moreOpen = ($event.target as HTMLDetailsElement).open"
-        >
-          <summary
-            class="flex cursor-pointer list-none items-center gap-3 px-4 py-3 outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden"
-            data-testid="link-more"
-          >
-            <span class="min-w-0 flex-1 text-sm font-medium">
-              {{ t('onboarding.link.more') }}
-            </span>
-            <Icon
-              name="lucide:chevron-down"
-              class="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
-              :aria-hidden="true"
-            />
-          </summary>
-          <div class="flex flex-col gap-4 border-t px-4 py-4">
-            <UiInput
-              id="link-code"
-              v-model="code"
-              :label="t('onboarding.link.code')"
-              :labels="fieldLabels.input.value"
-              autocomplete="off"
-              spellcheck="false"
-              class="font-mono uppercase"
-              :placeholder="t('onboarding.link.codePlaceholder')"
-              data-testid="link-code"
-            />
-            <UiInput
-              id="link-device-name"
-              v-model="deviceName"
-              :label="t('onboarding.link.deviceName')"
-              :labels="fieldLabels.input.value"
-              data-testid="link-device-name"
-            />
-            <OnboardingLinkServerSettings
-              v-model:nostr-relays="nostrRelays"
-              v-model:iroh-relays="irohRelays"
-              v-model:disabled-relays="disabledRelays"
-              v-model:from-link="serversFromLink"
-              v-model:open="serversOpen"
-              :taken-over="serversTakenOver(fields())"
-            />
-          </div>
-        </details>
-      </form>
+      />
 
       <div
         v-else
@@ -356,44 +341,55 @@ function onOpenVault() {
           </p>
         </template>
         <template v-else-if="stateKind === 'done'">
-          <Icon name="lucide:circle-check" class="size-8 text-primary" />
+          <Icon name="lucide:loader-circle" class="size-8 animate-spin" />
+          <p class="font-medium">{{ t('onboarding.link.opening') }}</p>
         </template>
         <template v-else-if="stateKind === 'failed'">
           <Icon name="lucide:circle-alert" class="size-8 text-destructive" />
         </template>
       </div>
     </template>
-    <template #footer>
+    <!-- No footer where there is nothing to choose: on the first step, while a paused link shows its own
+         button to give up, and while the vault opens. -->
+    <template
+      v-if="
+        state === null
+          ? step === 'form'
+          : (running && !paused) || stateKind === 'failed'
+      "
+      #footer
+    >
+      <template v-if="state === null">
+        <UiButton
+          form="link-form"
+          type="submit"
+          :disabled="!canSubmit"
+          :loading="submitting"
+          class="w-full sm:order-2 sm:flex-1"
+          data-testid="link-submit"
+        >
+          {{ t('onboarding.link.submit') }}
+        </UiButton>
+        <UiButton
+          type="button"
+          variant="outline"
+          class="w-full sm:order-1 sm:w-auto"
+          data-testid="link-form-back"
+          @click="reset"
+        >
+          {{ t('onboarding.link.back') }}
+        </UiButton>
+      </template>
       <UiButton
-        v-if="state === null"
-        form="link-form"
-        type="submit"
-        :disabled="!canSubmit"
-        :loading="submitting"
-        class="w-full"
-        data-testid="link-submit"
-      >
-        {{ t('onboarding.link.submit') }}
-      </UiButton>
-      <UiButton
-        v-else-if="running && !paused"
+        v-else-if="running"
         variant="outline"
         class="w-full"
         @click="onCancel"
       >
         {{ t('onboarding.link.cancel') }}
       </UiButton>
-      <UiButton
-        v-else-if="state.state === 'done'"
-        class="w-full"
-        data-testid="link-open-vault"
-        @click="onOpenVault"
-      >
-        {{ t('onboarding.link.openVault') }}
-      </UiButton>
-      <!-- Paused: the button to give up is part of the paused view itself. -->
-      <template v-else-if="paused" />
-      <UiButton v-else class="w-full" @click="onRetry">
+      <!-- A code is good for one link only, so a new try begins with a new one. -->
+      <UiButton v-else class="w-full" data-testid="link-retry" @click="reset">
         {{ t('onboarding.link.retry') }}
       </UiButton>
     </template>

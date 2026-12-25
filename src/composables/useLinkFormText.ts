@@ -21,7 +21,6 @@ export function useLinkFormText(
     disabledRelays: Ref<string[]>
     serversFromLink: Ref<boolean>
     serversOpen: Ref<boolean>
-    moreOpen: Ref<boolean>
     scannerOpen: Ref<boolean>
   },
   parseTextAsync: (text: string) => Promise<LinkText>,
@@ -34,7 +33,6 @@ export function useLinkFormText(
     disabledRelays,
     serversFromLink,
     serversOpen,
-    moreOpen,
     scannerOpen,
   } = form
   const { t } = useI18n()
@@ -94,9 +92,7 @@ export function useLinkFormText(
       serversFromLink.value = next.serversFromLink
       serversOpen.value = false
       if (parsed.droppedServers > 0) {
-        // The message sends the person to the servers, which sit in the closed accordion: show them
-        // instead of the one-line summary.
-        moreOpen.value = true
+        // The message sends the person to the servers, which sit in a closed accordion.
         serversOpen.value = true
         toast.error(t('onboarding.link.serversDropped'), {
           id: 'link-servers-dropped',
@@ -153,16 +149,17 @@ export function useLinkFormText(
     document.querySelector<HTMLElement>('[data-testid="link-scan"]')?.focus()
   })
 
-  async function onScan() {
+  /** Scans on a phone, or opens the preview of a desktop; `true` once a code filled the form. */
+  async function onScan(): Promise<boolean> {
     if (usesPreview.value) {
       scannerOpen.value = true
-      return
+      return false
     }
     try {
-      await applyLinkTextAsync(await scanAsync())
+      return await applyLinkTextAsync(await scanAsync())
     } catch (e: unknown) {
-      if (isScanCancelled(e)) return
-      toast.error(errString(e), { id: 'link-scan' })
+      if (!isScanCancelled(e)) toast.error(errString(e), { id: 'link-scan' })
+      return false
     }
   }
 

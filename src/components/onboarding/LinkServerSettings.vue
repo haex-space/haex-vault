@@ -1,20 +1,14 @@
 <script setup lang="ts">
 /**
  * The servers of the link form (spec 024, spec 085): the Nostr-Relays and iroh-Relays a new
- * installation uses to find the main device. When a link text brought them, they fold to one line
- * until the person opens them; any change by hand makes them the person's own. Moved out of
- * `LinkSheet.vue` unchanged (spec 106), which keeps the state in the form and passes it in.
+ * installation uses to find the main device. Any change by hand makes servers that came with a link
+ * text the person's own. `LinkForm.vue` shows them in its accordion; the state is in `LinkSheet.vue`.
  */
 import {
   serverEntries,
   withEnabled,
   withoutServer,
 } from '~/lib/sync/serverEntries'
-
-defineProps<{
-  /** How many servers the link text brought, for the one line that replaces the lists. */
-  takenOver: number
-}>()
 
 const nostrRelays = defineModel<string[]>('nostrRelays', { required: true })
 const irohRelays = defineModel<string[]>('irohRelays', { required: true })
@@ -23,8 +17,6 @@ const disabledRelays = defineModel<string[]>('disabledRelays', {
 })
 /** The servers came with a link text and are still exactly what it brought. */
 const fromLink = defineModel<boolean>('fromLink', { required: true })
-/** The lists are open although the servers came with a link text. */
-const open = defineModel<boolean>('open', { required: true })
 
 const { t } = useI18n()
 
@@ -62,25 +54,7 @@ function onRemoveRelay(kind: Kind, url: string) {
 </script>
 
 <template>
-  <div
-    v-if="fromLink && !open"
-    class="flex items-center justify-between gap-3 rounded-md border px-4 py-3 text-sm"
-    data-testid="link-servers-summary"
-  >
-    <span class="text-muted-foreground">
-      {{ t('onboarding.link.serversTaken', { count: takenOver }) }}
-    </span>
-    <UiButton
-      type="button"
-      variant="ghost"
-      size="sm"
-      data-testid="link-servers-open"
-      @click="open = true"
-    >
-      {{ t('onboarding.link.serversShow') }}
-    </UiButton>
-  </div>
-  <template v-else>
+  <div class="contents">
     <SettingsServerList
       :label="t('onboarding.link.nostr')"
       :description="t('onboarding.link.nostrDescription')"
@@ -101,5 +75,5 @@ function onRemoveRelay(kind: Kind, url: string) {
       @toggle="onToggleRelay"
       @remove="onRemoveRelay('iroh', $event)"
     />
-  </template>
+  </div>
 </template>

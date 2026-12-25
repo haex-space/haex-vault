@@ -47,14 +47,12 @@
       "loadingDeviceInfo": "Loading device info…"
     },
     "link": {
-      "title": "Link vault",
+      "title": "Link with a vault",
       "intro": "On a main device, open “Federation” and show a code, then scan it here. The vault is only created once the main device agrees.",
       "code": "Code from the main device",
       "codePlaceholder": "ABCD-EFGH-IJKL-MNOP-QRST-UV",
       "scan": "Scan QR code",
-      "more": "Enter code",
       "serversTaken": "Server settings taken over from your other device ({count})",
-      "serversShow": "Show",
       "serversDropped": "Some servers of the QR code could not be taken over. Check the servers below.",
       "camera": {
         "region": "Camera",
@@ -84,10 +82,7 @@
       "submit": "Link",
       "cancel": "Cancel",
       "retry": "Try again",
-      "openVault": "Open vault",
       "searchingHint": "The code has to be showing on the main device right now.",
-      "done": "The vault “{name}” is linked.",
-      "doneHint": "Open it with the passphrase you just chose.",
       "failedHint": "Nothing was created on this device.",
       "state": {
         "searching": "Looking for the main device …",
@@ -101,7 +96,15 @@
         "rejected": "The main device declined the link.",
         "incompatible": "This device and the main device run versions that cannot sync. Update the older one.",
         "connection_lost": "The connection was lost."
-      }
+      },
+      "formTitle": "Choose a passphrase",
+      "progressTitle": "Linking the vault",
+      "manual": "Enter the data by hand",
+      "servers": "Own servers",
+      "back": "Back",
+      "deviceNameMissing": "Give this device a name.",
+      "vaultNameTaken": "This device already has a vault with this name.",
+      "opening": "Opening the vault …"
     },
     "import": {
       "button": "Open vault file",
