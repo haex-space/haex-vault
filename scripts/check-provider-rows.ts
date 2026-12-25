@@ -216,6 +216,23 @@ test('a newer version that is not tested is marked as such, a blocked one says w
   ])
 })
 
+test('a blocked newer version says why also while nothing is installed', () => {
+  const state = vendorState({
+    ...base,
+    status: status({
+      state: 'not_installed',
+      installedVersion: null,
+      rating: null,
+      newestKnownVersion: '2.1.330',
+      newestKnownRating: 'blocked',
+      newestBlockedReason: 'asks nothing',
+    }),
+  })
+  assert.deepEqual(state.notes.map(render), [
+    'settings.cliTools.newerBlocked(version=2.1.330,reason=asks nothing)',
+  ])
+})
+
 test('unverified approvals make a connected tool a warning', () => {
   const state = vendorState({
     ...base,

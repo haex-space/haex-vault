@@ -5,6 +5,7 @@ import {
   isolationKey,
   progressFraction,
   revertible,
+  startable,
   untestedOffer,
   updatable,
   usable,
@@ -94,7 +95,9 @@ const percent = computed(() => {
 /** The sign-in is offered once the program can run. */
 const canSignIn = computed(() =>
   props.status
-    ? usable(props.status) && !installing(props.status)
+    ? usable(props.status) &&
+      startable(props.status.rating) &&
+      !installing(props.status)
     : props.connected,
 )
 
@@ -257,7 +260,7 @@ function confirmRemove() {
       :data-testid="`cli-tool-isolation-${vendor}`"
     />
     <SettingsRow
-      v-if="status && usable(status) && status.rating === 'untested' && tested"
+      v-if="status && usable(status) && status.rating !== 'tested' && tested"
       :title="t('settings.cliTools.useTested', { version: tested })"
     >
       <UiButtonIcon

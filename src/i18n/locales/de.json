@@ -340,6 +340,7 @@
       "delegateNotConnected": "Nicht verbunden — in den Einstellungen verbinden",
       "delegateNotInstalled": "Nicht in diesem Vault installiert — in den Einstellungen installieren",
       "delegateApprovalsUnverified": "Vorerst gesperrt — Freigaben nicht geprüft",
+      "delegateVersionRefused": "Version gesperrt oder zu alt — in den Einstellungen wechseln",
       "answeredByDelegate": "Beantwortet von {name}"
     },
     "newChat": "Neuer Chat",

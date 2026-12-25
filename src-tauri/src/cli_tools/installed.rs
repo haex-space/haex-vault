@@ -307,6 +307,7 @@ pub fn prune_older(
     host: Option<PlatformKey>,
     in_use: &dyn Fn(&str) -> bool,
 ) -> usize {
+    let _guard = selection::guard();
     let found = scan(vendor_dir, vendor, host);
     let Some((newest, rest)) = split_newest_usable(&found) else {
         return 0;
@@ -360,7 +361,7 @@ pub fn revert(
         return Err(RevertError::NothingToRevert);
     }
     fs::remove_dir_all(&newest.dir).map_err(|_| RevertError::Io)?;
-    selection::clear(vendor_dir);
+    selection::clear(vendor_dir).map_err(|_| RevertError::Io)?;
     Ok(previous)
 }
 

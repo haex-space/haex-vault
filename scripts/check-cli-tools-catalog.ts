@@ -295,3 +295,33 @@ test('the minimum and a blocked range are set on a vendor with an update source 
   assert.equal(catalog.vendors[0]!.updates!.minimum, '1.0.0')
   assert.throws(() => setPolicy(catalog, 'codex', { minimum: '1.0.0' }))
 })
+
+test('a blocked range is added to a catalog entry without a blocked list', () => {
+  const catalog = {
+    vendors: [{ vendor: 'claude', updates: { minimum: '1.0.0' } }],
+  } as unknown as Catalog
+  const block = { from: '1.1.0', to: '1.1.0', reason: 'broken' }
+  const next = setPolicy(catalog, 'claude', { block })
+  assert.deepEqual(
+    (next.vendors[0] as unknown as { updates: { blocked: unknown } }).updates
+      .blocked,
+    [block],
+  )
+})
+
+test('a version that is not started is neither offered in the picker nor for sign-in, and has a way to the tested one', () => {
+  const store = readFileSync(
+    new URL('../src/lib/models/delegateQuestions.ts', import.meta.url),
+    'utf8',
+  )
+  assert.match(store, /!startable\(tool\.rating\)/)
+  const row = readFileSync(
+    new URL(
+      '../src/components/settings/provider/StatusSection.vue',
+      import.meta.url,
+    ),
+    'utf8',
+  )
+  assert.match(row, /startable\(props\.status\.rating\)/)
+  assert.match(row, /status\.rating !== 'tested' && tested/)
+})

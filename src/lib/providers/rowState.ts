@@ -141,8 +141,23 @@ function vendorTail(facts: VendorFacts): RowState['tail'] {
 }
 
 function vendorNotes(status: CliToolStatusLike | undefined): Msg[] {
-  if (!status || !usable(status)) return []
+  if (!status) return []
   const notes: Msg[] = []
+  // Also without a usable program: it says why the newest version is not offered (FR-011).
+  if (
+    status.newestKnownRating === 'blocked' &&
+    status.newestKnownVersion &&
+    status.newestKnownVersion !== status.installedVersion
+  ) {
+    notes.push({
+      key: 'settings.cliTools.newerBlocked',
+      params: {
+        version: status.newestKnownVersion,
+        reason: status.newestBlockedReason ?? '',
+      },
+    })
+  }
+  if (!usable(status)) return notes
   if (status.previousVersion) {
     notes.push({
       key: 'settings.cliTools.unconfirmed',
@@ -167,19 +182,6 @@ function vendorNotes(status: CliToolStatusLike | undefined): Msg[] {
     notes.push({
       key: 'settings.cliTools.blocked',
       params: { reason: status.blockedReason ?? '' },
-    })
-  }
-  if (
-    status.newestKnownRating === 'blocked' &&
-    status.newestKnownVersion &&
-    status.newestKnownVersion !== status.installedVersion
-  ) {
-    notes.push({
-      key: 'settings.cliTools.newerBlocked',
-      params: {
-        version: status.newestKnownVersion,
-        reason: status.newestBlockedReason ?? '',
-      },
     })
   }
   return notes

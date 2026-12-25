@@ -298,12 +298,17 @@ export function useDelegateVendor(vendor: DelegateVendor) {
     }
   }
 
+  // Only the newest of overlapping reads counts: an older one may answer last.
+  let unverifiedRead = 0
   async function loadUnverifiedAsync() {
+    const read = ++unverifiedRead
+    let answer: Awaited<ReturnType<typeof unverifiedApprovalsAsync>> = []
     try {
-      unverifiedApprovals.value = await unverifiedApprovalsAsync()
+      answer = await unverifiedApprovalsAsync()
     } catch {
-      unverifiedApprovals.value = []
+      // Nothing known: nothing is marked.
     }
+    if (read === unverifiedRead) unverifiedApprovals.value = answer
   }
   // The answer depends on the version in use and on the agent profile (spec 122 FR-010).
   watch(() => cliTools.statusOf(vendor)?.installedVersion, loadUnverifiedAsync)

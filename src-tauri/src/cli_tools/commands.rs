@@ -12,7 +12,7 @@ use tauri::{AppHandle, Emitter, State};
 use super::catalog::{Artifact, Catalog, VendorDefinition};
 use super::commands_updates;
 use super::install::{self, InstallContext, InstallError, Phase, Progress};
-use super::installed::{self, Found, Resolution};
+use super::installed::{self, Resolution};
 use super::platform::{self, PlatformKey};
 use super::rating::{self, Rating};
 use super::runtime::DelegateTools;
@@ -157,12 +157,11 @@ pub(crate) fn plan_selected(
         let to_tested = rating::rate(vendor, &version, None) == Rating::Tested
             && rating::rate(vendor, &current.version, None) != Rating::Tested;
         if to_tested {
-            if found.iter().any(|entry| {
-                matches!(entry, Found::Usable(installation) if installation.version == version)
-            }) {
-                selection::choose(&vendor_dir, &version).map_err(|e| InstallError::Io {
+            let chosen = selection::choose_installed(&vendor_dir, &version, vendor, Some(host))
+                .map_err(|e| InstallError::Io {
                     reason: format!("keep the chosen version: {e}"),
                 })?;
+            if chosen {
                 return Ok(Plan::AlreadyInstalled);
             }
         } else if wanted.is_some() && have.is_some() && wanted <= have {
@@ -244,20 +243,34 @@ pub async fn cli_tools_install(
         .ok_or_else(|| failed(InstallError::UnknownVendor))?;
 
     let accept = accept_untested.unwrap_or(false);
-    let plan = commands_updates::plan(&tools, definition, version.as_deref(), accept).await;
-    let context = match plan.map_err(failed)? {
-        Plan::AlreadyInstalled => {
-            // The plan may have switched to another installed version: tell the other views.
-            emit_changed(&app, &vendor);
-            return Ok(status_of(&tools, &running, &vendor, definition));
-        }
-        Plan::Install(context) => context,
-    };
-
+    // Claimed before the plan: for a version that is not listed the plan asks the vendor, which
+    // shows as an install and can be cancelled like one.
     let slot = running
         .try_begin(&registry_key(&vendor))
         .ok_or_else(|| failed(InstallError::Locked))?;
     emit_changed(&app, &vendor);
+    let planned = state
+        .gate()
+        .run(async {
+            tokio::select! {
+                () = slot.token().cancelled() => Err(InstallError::Cancelled),
+                planned = commands_updates::plan(&tools, definition, version.as_deref(), accept) => {
+                    planned
+                }
+            }
+        })
+        .await;
+    let context = match planned {
+        Ok(Ok(Plan::Install(context))) => context,
+        ended => {
+            drop(slot);
+            // Also after a switch to an installed version, which the other views must learn.
+            emit_changed(&app, &vendor);
+            ended?.map_err(failed)?;
+            return Ok(status_of(&tools, &running, &vendor, definition));
+        }
+    };
+
     let progress_app = app.clone();
     let progress_vendor = vendor.clone();
     let outcome = state

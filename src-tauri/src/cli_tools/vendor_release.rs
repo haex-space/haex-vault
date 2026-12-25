@@ -15,6 +15,7 @@ use pgp::composed::{Deserializable, DetachedSignature};
 use reqwest::{redirect, Client};
 use semver::Version;
 use serde::{Deserialize, Serialize};
+use uuid::Uuid;
 
 use super::catalog::{check_url, Artifact, ArtifactKind, VendorDefinition};
 use super::install::InstallError;
@@ -80,7 +81,13 @@ pub async fn check(
         .map_err(std::io::Error::from)
         .and_then(|bytes| {
             fs::create_dir_all(vendor_dir)?;
-            fs::write(vendor_dir.join(ANSWER_FILE), bytes)
+            // Written aside and renamed, so that a failed write keeps the answer there was.
+            let aside = vendor_dir.join(format!("{ANSWER_FILE}.{}.tmp", Uuid::new_v4().simple()));
+            fs::write(&aside, bytes)
+                .and_then(|()| fs::rename(&aside, vendor_dir.join(ANSWER_FILE)))
+                .inspect_err(|_| {
+                    let _ = fs::remove_file(&aside);
+                })
         });
     written.map_err(|error| InstallError::Io {
         reason: format!("keep the answer: {error}"),

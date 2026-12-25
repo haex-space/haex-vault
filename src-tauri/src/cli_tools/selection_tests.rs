@@ -75,3 +75,13 @@ fn a_version_that_is_not_listed_runs_on_a_cpu_without_avx2_like_the_listed_ones(
         Some("9.0.0")
     );
 }
+
+#[test]
+fn a_choice_that_cannot_be_removed_is_an_error() {
+    let dir = TempDir::new().unwrap();
+    install(dir.path(), "1.0.0");
+    // A folder in the place of the file cannot be removed as one.
+    fs::create_dir(dir.path().join("selected")).unwrap();
+
+    assert!(choose(dir.path(), "1.0.0").is_err());
+}

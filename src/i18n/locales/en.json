@@ -340,6 +340,7 @@
       "delegateNotConnected": "Not connected — connect in Settings",
       "delegateNotInstalled": "Not installed in this vault — install it in Settings",
       "delegateApprovalsUnverified": "Locked for now — approvals not verified",
+      "delegateVersionRefused": "Version blocked or too old — change it in Settings",
       "answeredByDelegate": "Answered by {name}"
     },
     "newChat": "New chat",
