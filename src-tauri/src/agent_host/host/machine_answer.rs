@@ -25,9 +25,9 @@ impl Sessions {
         id: &str,
         request_id: &str,
     ) -> Result<(), StoreError> {
-        let overtaken = self
-            .queues()
-            .get(id)
+        let queue = self.queues().get(id);
+        let overtaken = queue
+            .as_ref()
             .map_or(Overtaken::None, |queue| queue.overtake_answer(request_id));
         let now = self.now();
         let taken = self.store().transaction(|tx| {
@@ -46,7 +46,16 @@ impl Sessions {
             }
             self.answer_at_machine(tx, id, request_id, now)?;
             Ok(true)
-        })?;
+        });
+        let taken = match taken {
+            Ok(taken) => taken,
+            Err(error) => {
+                if let (Some(queue), Overtaken::Waiting(job)) = (queue, overtaken) {
+                    queue.keep_cancelled(job);
+                }
+                return Err(error);
+            }
+        };
         if !taken {
             let line = Line::Answered {
                 request: request_id.to_owned(),

@@ -163,6 +163,32 @@ async fn a_queued_answer_is_cancelled_by_the_answer_at_the_machine_and_never_rea
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_queued_answer_whose_cancellation_cannot_be_written_is_cancelled_by_the_end() {
+    let (host, id) = asking().await;
+    let agent = host.launcher.agent(0);
+    agent.hold_calls();
+    assert_eq!(instruct(&host, &id, "slow")["outcome"], "accepted");
+    host.settle().await;
+    assert_eq!(answer(&host, &id, "r1")["outcome"], "accepted");
+    host.settle().await;
+
+    host.store.refuse_writes(true);
+    agent.answered_at_machine("r1");
+    host.settle().await;
+    host.store.refuse_writes(false);
+    host.tick().await.expect("the probe commits");
+    agent.release_calls();
+    host.settle().await;
+
+    assert_eq!(host.log_outcomes("answer"), ["cancelled"]);
+    assert_eq!(session_state(&host, &id), "error");
+    assert!(!agent
+        .calls()
+        .iter()
+        .any(|call| matches!(call, ControlCall::Answer { .. })));
+}
+
+#[tokio::test(start_paused = true)]
 async fn an_answer_at_the_machine_while_the_answer_is_delivered_leaves_the_request_to_the_machine()
 {
     let (host, id) = asking().await;

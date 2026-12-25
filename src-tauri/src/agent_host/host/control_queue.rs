@@ -169,6 +169,12 @@ impl Queue {
         }
         Overtaken::None
     }
+
+    /// Puts back a job [`Self::overtake_answer`] took out whose cancellation could not be
+    /// written: it is never delivered, and the end of the session cancels it.
+    pub(crate) fn keep_cancelled(&self, job: Job) {
+        self.lanes().cancelled.push(job);
+    }
 }
 
 /// What [`Queue::overtake_answer`] found.
