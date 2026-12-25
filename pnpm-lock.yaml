@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@haex-space/ui':
-        specifier: ^0.4.0
-        version: 0.4.0(erp5rj7x6opxw5djg7v2uabiwy)
+        specifier: ^0.4.2
+        version: 0.4.2(erp5rj7x6opxw5djg7v2uabiwy)
       '@internationalized/date':
         specifier: ^3.12.4
         version: 3.12.4
@@ -615,8 +615,8 @@ packages:
     peerDependencies:
       vue: '>=3.3.0'
 
-  '@haex-space/ui@0.4.0':
-    resolution: {integrity: sha512-C4c9a1Fns1i2kgOVr6o6hyUNznH3PV8zL/MTxbt4A0bAWVcIkiTqwCyUZO9bV2H8iUaMR8DhkNoxzkxw4oD4dQ==}
+  '@haex-space/ui@0.4.2':
+    resolution: {integrity: sha512-sHiOaXxvAtUmPHjzsCk6Q2egbIdTMZIyxhTZ0O7TRvf6yL/XXh9uSpBNgTx7aT8fA3xPDO4h3965ZCj74BCvgg==}
     peerDependencies:
       '@internationalized/date': ^3.10.1
       '@lucide/vue': ^1.45.0
@@ -5625,7 +5625,7 @@ snapshots:
       '@floating-ui/utils': 0.2.12
       vue: 3.5.48(typescript@6.0.3)
 
-  '@haex-space/ui@0.4.0(erp5rj7x6opxw5djg7v2uabiwy)':
+  '@haex-space/ui@0.4.2(erp5rj7x6opxw5djg7v2uabiwy)':
     dependencies:
       '@internationalized/date': 3.12.4
       '@lucide/vue': 1.94.0(vue@3.5.48(typescript@6.0.3))
