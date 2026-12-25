@@ -8,6 +8,7 @@ use nostr::event::Kind;
 use nostr::filter::Filter;
 use vodozemac::olm::{Account, AccountPickle, OlmMessage, Session, SessionConfig, SessionPickle};
 
+use crate::chat::peer::messages::DeliveryState;
 use crate::chat::peer::ratchet::wire::RatchetRumor;
 use crate::chat::peer::ratchet::{account, store, RATCHET_KIND};
 use crate::chat::peer::test_support::{mock_relay, two_vaults};
@@ -25,8 +26,12 @@ async fn an_archived_wrap_still_opens_but_its_message_no_longer_decrypts() {
         anna.send(&ben, &format!("an Ben {n}"));
         ben.send(&anna, &format!("an Anna {n}"));
     }
-    ben.wait_for(&anna, "Anna's messages", |m| {
+    // Her receipts are ratchet messages too: one that arrives after the stop keeps its key.
+    ben.wait_for(&anna, "Anna's messages and receipts", |m| {
         m.iter().filter(|m| !m.own).count() == 3
+            && m.iter()
+                .filter(|m| m.own)
+                .all(|m| m.delivery == Some(DeliveryState::Delivered))
     })
     .await;
     anna.wait_for(&ben, "Ben's messages", |m| {

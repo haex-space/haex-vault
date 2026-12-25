@@ -1,7 +1,10 @@
 //! Hands an event to the conversation and carries out what it decides: listening, speaking, turns and transcript entries.
 
 use super::super::approval::{self, Reply};
-use super::super::conversation::{Effect, Event, Line, Phase, QuestionKind, Utterance};
+use super::super::choice::Heard;
+use super::super::conversation::{
+    Effect, Event, Line, OpenQuestion, Phase, QuestionKind, Utterance,
+};
 use super::super::phrases;
 use super::super::tones::ToneId;
 use super::super::turn::Output;
@@ -17,9 +20,20 @@ impl Core {
             Utterance::End
         } else if phrases::is_empty(&self.language, &text) {
             Utterance::Empty
-        } else if let Some(kind) = self.awaited_approval() {
+        } else if let Some(question) = self.awaited() {
+            if let Some(offer) = &question.offer {
+                return match offer.hear(&self.language, &text) {
+                    Heard::Answer(answer) => Utterance::Answer(answer),
+                    Heard::Narrowed(offer) => Utterance::Narrowed(OpenQuestion {
+                        text: offer.text(&self.language),
+                        offer: Some(offer),
+                        ..question.clone()
+                    }),
+                    Heard::Unclear => Utterance::Unclear,
+                };
+            }
             match approval::classify(&self.language, &text) {
-                Reply::Yes if kind == QuestionKind::Approval => Utterance::Decision(true),
+                Reply::Yes if question.kind == QuestionKind::Approval => Utterance::Decision(true),
                 Reply::No => Utterance::Decision(false),
                 Reply::Yes | Reply::Unclear => Utterance::Unclear,
             }
@@ -28,29 +42,22 @@ impl Core {
         }
     }
 
-    /// The kind of the approval haex waits for.
-    fn awaited_approval(&self) -> Option<QuestionKind> {
+    /// The question haex waits for an answer to.
+    fn awaited(&self) -> Option<&OpenQuestion> {
         self.state
             .open_question()
             .filter(|_| self.state.phase() == Phase::AwaitingAnswer)
-            .map(|q| q.kind)
-            .filter(|kind| *kind != QuestionKind::Choice)
     }
 
-    /// An approval was decided, by voice or in a window: its question is over and the transcript
-    /// says how it ended.
-    pub(super) fn approval_decided(
+    /// An approval or a choice was answered, by voice or in a window: its question is over and the
+    /// transcript says how it ended.
+    pub(super) fn question_over(
         &mut self,
         id: String,
-        allow: bool,
+        outcome: Outcome,
         now: Instant,
         ports: &mut dyn Ports,
     ) {
-        let outcome = if allow {
-            Outcome::Approved
-        } else {
-            Outcome::Declined
-        };
         // Answered in a window while haex still asks: drop the question and what haex added to it.
         // The answer before the question is spoken to its end. After a spoken answer the question is
         // not open any more and there is nothing to silence.
@@ -149,10 +156,7 @@ impl Core {
                 ports.start_turn(self.round, thread_id, text, due);
             }
             Effect::Decide { id, allow } => ports.decide(&id, allow),
-            // Spoken choices come with T089; until then the window answers.
-            Effect::AnswerQuestion { id, .. } => {
-                log::info!("assistant: spoken answer to question {id} is left to the window");
-            }
+            Effect::AnswerQuestion { id, answer } => ports.answer_choice(&id, answer),
             Effect::AskQuestion(id) => {
                 // What was said before the question is over.
                 self.answer_over(ports);
@@ -197,6 +201,8 @@ impl Core {
                     Line::Goodbye => Some(phrases::goodbye(&self.language)),
                     Line::YesOrNo => Some(phrases::yes_or_no(&self.language)),
                     Line::NoClearYes => Some(phrases::no_clear_yes(&self.language)),
+                    Line::WhichChoice => Some(phrases::which_choice(&self.language)),
+                    Line::NoChoice => Some(phrases::no_choice(&self.language)),
                     Line::Progress | Line::DoneSoFar => None,
                 };
                 if let Some(text) = text {

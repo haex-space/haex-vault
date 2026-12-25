@@ -26,7 +26,7 @@ server, US4 needs US1 and US3.
 
 **Purpose**: the hotfix this spec starts from.
 
-- [ ] T001 Merge #1462 (rpath, ALSA, `linux-install` job, 3.2.3) and tag `v3.2.3` on the merge commit after main's CI
+- [x] T001 Merge #1462 (rpath, ALSA, `linux-install` job, 3.2.3) and tag `v3.2.3` on the merge commit after main's CI
       is green (README "Releases"); confirm the release run's `Install and start` jobs passed and the v3.2.3 rpm starts
       in `fedora:43` with `scripts/ci/linux-install-probe.sh` (quickstart L1)
 
@@ -116,7 +116,7 @@ quickstart L1 and R2.
       (`gh release download --pattern`), skipped with a printed notice when no earlier release has that file
 - [x] T016 (no image starts it fully, see research R5) [US2] Confirm on the run that the arm64 APK installs and starts on the x86_64 emulator (research R5); if
       the image does not translate arm64, record it in research.md R5 and choose a system image that does
-- [ ] T017 [US2] In `.github/workflows/release.yml`, make `publish` need the `downloads` part (`install-tests.yml`)
+- [x] T017 [US2] In `.github/workflows/release.yml`, make `publish` need the `downloads` part (`install-tests.yml`)
       besides `ci`, `desktop`, `android`; `android-release.yml` gets the same PR path trigger as `desktop-release.yml`
       for its own files and the Android probe
 
@@ -146,7 +146,7 @@ FR-010).
 - [x] T021 [P] [US1] `ansible: roles/haex-vault-package-repo/tests/`: build the image, run one sync against a fixed
       release JSON with the v3.2.3 files, assert the three stable metadata files name 3.2.3 and every signature
       verifies with the public key; run it again with a prerelease JSON for the candidate channel
-- [ ] T022 [US1] Operator: deploy with `ansible-playbook haex.space.play.yml --tags haex-vault-package-repo`; check
+- [x] T022 [US1] Operator: deploy with `ansible-playbook haex.space.play.yml --tags haex-vault-package-repo`; check
       `https://{apt,rpm,arch}.haex.space/pubkey.gpg` answer and `gpg --show-keys` prints `92B1 6ADF … D4EA`
 
 ### Repository tests (PR F, haex-vault)
@@ -179,7 +179,7 @@ Rosetta.
 - [x] T026 [US3] `tap: scripts/render-cask.sh <version> <arm-sha> <intel-sha>`: writes `Casks/haex-vault.rb` with
       `url "https://github.com/haex-space/haex-vault/releases/download/v#{version}/haexvault-#{version}-macos-#{arch}.dmg"`
       (`aarch64` / `x86_64`), `app "HaexVault.app"`, `name "HaexVault"`, the `zap` paths of `space.haex.vault`
-- [ ] T027 [US3] `tap: .github/workflows/sync-cask.yml`: asset patterns `-macos-aarch64.dmg` / `-macos-x86_64.dmg`,
+- [x] T027 [US3] `tap: .github/workflows/sync-cask.yml`: asset patterns `-macos-aarch64.dmg` / `-macos-x86_64.dmg`,
       rewrite through T026, keep cron, keep `workflow_dispatch`; dispatch it once by hand and check
       `Casks/haex-vault.rb` names the latest release
 
@@ -203,18 +203,18 @@ Rosetta.
 
 **Independent Test**: quickstart R1 on a real release; R2 on a throwaway PR.
 
-- [ ] T030 [US4] `.github/workflows/release.yml` `guard`: fail before any build when the secret
+- [x] T030 [US4] `.github/workflows/release.yml` `guard`: fail before any build when the secret
       `HOMEBREW_TAP_DISPATCH_TOKEN` is missing, naming it (FR-014)
-- [ ] T031 [US4] `.github/workflows/release.yml` `publish`: attach `packaging/install-methods.json` as
+- [x] T031 [US4] `.github/workflows/release.yml` `publish`: attach `packaging/install-methods.json` as
       `install-methods.json` (expected file count 12), create the release with `--prerelease` and publish it as a
       prerelease (`gh release edit --draft=false --prerelease`)
-- [ ] T032 [US4] `.github/workflows/release.yml`: job `candidate-tests` calling `install-tests.yml` with
+- [x] T032 [US4] `.github/workflows/release.yml`: job `candidate-tests` calling `install-tests.yml` with
       `part: candidate`, then job `promote` (`gh release edit "$TAG" --prerelease=false --latest`, then `gh workflow
 run sync-cask.yml -R haex-space/homebrew-vault` with `HOMEBREW_TAP_DISPATCH_TOKEN`), then `published-tests`
       with `part: published`; failure messages name method, system and observation (FR-012)
-- [ ] T033 [US4] Update the header comment of `.github/workflows/release.yml` and README "Releases" with the new order,
-      what a failure in each part means, and the operator's choice after a failure in `published` (fix release, or
-      `gh release edit --prerelease`), research R7
+- [x] T033 [US4] Update the header comment of `.github/workflows/release.yml` and README "Releases" with the new order,
+      what a failure in each part means, and what to do after a failure in `published` (a fix release),
+      research R7
 - [ ] T034 [US4] Run quickstart R2 (throwaway PR without the ALSA dependency, expect "Ubuntu 24.04, deb" to fail
       naming `libasound.so.2`), then close the PR and delete its branch
 

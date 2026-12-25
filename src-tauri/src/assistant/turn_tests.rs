@@ -5,6 +5,7 @@ use serde_json::json;
 use uuid::Uuid;
 
 use super::approval::ToolFacts;
+use super::choice::{Offer, Request};
 use super::conversation::{Event, OpenQuestion, QuestionKind};
 use super::lexicon;
 use super::phrases;
@@ -139,7 +140,8 @@ fn approvals_and_choices_become_open_questions() {
             id: request.to_string(),
             kind: QuestionKind::Approval,
             text: "Ich brauche deine Freigabe: Titel von mail.send, Anna. Soll ich das machen?"
-                .to_owned()
+                .to_owned(),
+            offer: None,
         }))]
     );
 
@@ -151,14 +153,19 @@ fn approvals_and_choices_become_open_questions() {
         "question": "Welcher Kalender?",
         "field": null,
         "value": "",
-        "options": []
+        "options": [
+            { "value": "Arbeit", "label": "Arbeit" },
+            { "value": "Privat", "label": "Privat" }
+        ]
     });
+    let offer = Offer::from(serde_json::from_value::<Request>(asked.clone()).unwrap());
     assert_eq!(
         b.on_event("chat-choice-request", &asked),
         [Output::Event(Event::Question(OpenQuestion {
             id: choice_id.to_string(),
             kind: QuestionKind::Choice,
-            text: "Welcher Kalender?".to_owned()
+            text: "Welcher Kalender? Erstens: Arbeit. Zweitens: Privat.".to_owned(),
+            offer: Some(offer),
         }))]
     );
     let action = json!({
@@ -171,7 +178,7 @@ fn approvals_and_choices_become_open_questions() {
         "options": []
     });
     let out = b.on_event("chat-choice-request", &action);
-    assert!(matches!(&out[..], [Output::Event(Event::Question(q))] if q.text == "Jonas"));
+    assert!(matches!(&out[..], [Output::Event(Event::Question(q))] if q.text.contains("„Jonas“")));
 }
 
 #[test]
