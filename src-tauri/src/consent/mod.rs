@@ -159,6 +159,9 @@ impl ConsentRegister {
             let Some(entry) = entries.iter_mut().find(|entry| entry.id == id) else {
                 return Decided::TooLate;
             };
+            if entry.decide.is_none() {
+                return Decided::TooLate;
+            }
             if let (true, Some(missing)) = (yes, entry.missing) {
                 return Decided::Needs(missing);
             }
@@ -170,6 +173,11 @@ impl ConsentRegister {
         } else {
             Decided::TooLate
         }
+    }
+
+    /// Closes a question that was answered or ended elsewhere, before its ticket is dropped.
+    pub(crate) fn close(&self, id: &str) {
+        self.change(|entries| entries.retain(|entry| entry.id != id));
     }
 
     fn change(&self, change: impl FnOnce(&mut Vec<Entry>)) {
@@ -188,8 +196,7 @@ pub struct OpenTicket {
 
 impl Drop for OpenTicket {
     fn drop(&mut self) {
-        self.register
-            .change(|entries| entries.retain(|entry| entry.id != self.id));
+        self.register.close(&self.id);
     }
 }
 

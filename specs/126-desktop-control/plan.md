@@ -201,6 +201,8 @@ first usable version on the computer first.
    also after PR C: a subscription agent's own clicks pass the gate.
 2. **Keeping access to the screen while the vault is open** (research R15). Proposal: a setting, off by default. Without it COSMIC
    asks before every session, which cannot be answered by voice. PR C works without it: every session asks the system.
+3. **Usernames and addresses in the password window** (FR-017). The password right "read" shows an agent titles only, while
+   the window it opens for clicks shows usernames and addresses too. Needed before PR C.
 
 Decided on 2026-12-25:
 

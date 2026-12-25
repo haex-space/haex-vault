@@ -73,6 +73,15 @@ fn a_yes_that_does_not_say_enough_leaves_the_question_open() {
 }
 
 #[test]
+fn an_answered_question_asks_for_nothing_more() {
+    let register = ConsentRegister::default();
+    let missing = Some(Missing::Choice);
+    let _ticket = register.enter("q", facts(), missing, Box::new(|_| true));
+    assert_eq!(register.decide("q", false), Decided::Taken);
+    assert_eq!(register.decide("q", true), Decided::TooLate);
+}
+
+#[test]
 fn every_change_is_told() {
     let register = ConsentRegister::default();
     let mut changes = register.changes();

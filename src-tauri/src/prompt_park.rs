@@ -152,15 +152,20 @@ impl<Q: Parked<A> + 'static, A: Send + 'static> PromptPark<Q, A> {
 
     /// The window's answer; `false` for an unknown or already answered id.
     pub fn answer(&self, id: &str, answer: A) -> bool {
-        match self.pending().remove(id) {
-            Some(sender) => sender.send(answer).is_ok(),
-            None => false,
-        }
+        let Some(sender) = self.pending().remove(id) else {
+            return false;
+        };
+        // Before the asker resumes, so that the register never asks about an answered question.
+        self.inner.register.close(id);
+        sender.send(answer).is_ok()
     }
 
     /// Ends every waiting question as [`PromptEnd::Cancelled`].
     pub fn cancel_all(&self) {
-        self.pending().clear();
+        let ended: Vec<_> = self.pending().drain().collect();
+        for (id, _) in &ended {
+            self.inner.register.close(id);
+        }
     }
 
     /// How many questions wait.

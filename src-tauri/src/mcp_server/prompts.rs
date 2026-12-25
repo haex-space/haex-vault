@@ -122,11 +122,12 @@ impl Parked<RegistrationAnswer> for RegistrationQuestion {
         Some(Consent {
             facts: Facts {
                 target: chosen.map(|choice| choice.name.clone()),
+                // What the agent reads or deletes with its profile's rights stays so.
                 ..Facts::new(
                     ConsentKind::AgentRegistration,
                     Asker::Claimed(self.client_name.clone()),
                     Lasts::Always,
-                    Effect::Reversible,
+                    Effect::ForGood,
                 )
             },
             yes: match &profile {

@@ -245,9 +245,11 @@ without desktop control, and on the phone.
   protected setting: a click of the agent looks like a click of the user. This MUST be enforced where the answer or the
   change takes effect, and MUST cover new questions and settings without a further list.
 - **FR-016a**: While a consent question is open, the agent MUST be paused in every program. Clicks and keys, also from a
-  switch, an eye tracker or an on-screen keyboard, then are the user's and count.
+  switch, an eye tracker or an on-screen keyboard, then are accepted as the user's. While a desktop session is open, one
+  of them answers a consent question only together with the proof of FR-016d.
 - **FR-016d**: While a desktop session is open, also a paused one, an answer to any consent question MUST come with the
-  proof of FR-035: a click may come from a script the agent started earlier (operator, 2026-12-25).
+  proof of FR-035, whether it is given by voice, click or key: a click may come from a script the agent started earlier
+  (operator, 2026-12-25).
 - **FR-016b**: A refused attempt MUST be shown to the user and written to the log.
 - **FR-016c**: FR-016 and FR-016a MUST also hold for an agent that brings its own computer use, such as a subscription agent.
   HaexVault MUST switch that off or keep its input apart from the user's. Where neither is possible, a consent question or

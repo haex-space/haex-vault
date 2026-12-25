@@ -277,9 +277,11 @@ impl WriteQuestion {
         Consent {
             facts: Facts {
                 action: Some(self.method.clone()),
+                writes: true,
+                // A plain yes allows writing until the bridge stops, deleting included.
                 ..self
                     .client
-                    .facts(ConsentKind::BridgeWrite, Lasts::Once, Effect::Reversible)
+                    .facts(ConsentKind::BridgeWrite, Lasts::Session, Effect::ForGood)
             },
             yes: if self.needs_default_tag {
                 Yes::Needs(Missing::Tag)

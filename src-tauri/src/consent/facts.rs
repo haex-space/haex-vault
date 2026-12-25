@@ -46,6 +46,8 @@ pub enum Asker {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Lasts {
     Once,
+    /// Until the asker's running task ends.
+    Task,
     /// Until the session of the asker or of the vault ends.
     Session,
     /// Until the user takes it back.

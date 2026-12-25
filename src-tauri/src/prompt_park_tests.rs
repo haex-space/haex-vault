@@ -188,3 +188,29 @@ async fn a_question_whose_asker_is_gone_is_closed() {
     assert!(!register.is_open());
     assert_eq!(park.waiting(), 0);
 }
+
+/// The asker has not resumed yet, but the question is over.
+#[tokio::test(start_paused = true)]
+async fn an_answer_or_a_cancel_closes_the_question_at_once() {
+    for cancel in [false, true] {
+        let register = ConsentRegister::default();
+        let park = PromptPark::in_register(Duration::from_secs(120), register.clone());
+        park.set_emitter(Arc::new(|_: &str, _: &String| true));
+        let mut changes = register.changes();
+        let asker = {
+            let park = park.clone();
+            let token = CancellationToken::new();
+            tokio::spawn(async move { park.ask(&"q".to_owned(), &token, |_| {}).await })
+        };
+        changes.changed().await.expect("it is told");
+        let id = register.questions()[0].id.clone();
+        if cancel {
+            park.cancel_all();
+        } else {
+            assert!(park.answer(&id, 1));
+        }
+        assert!(!register.is_open());
+        assert_eq!(register.decide(&id, true), Decided::TooLate);
+        asker.await.expect("join").ok();
+    }
+}

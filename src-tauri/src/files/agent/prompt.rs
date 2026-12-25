@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 use ts_rs::TS;
 
+use crate::chat::tools::agent_task;
 use crate::consent::{Asker, Consent, ConsentKind, Effect, Facts, Lasts, Parked, Yes};
 use crate::prompt_park::PromptPark;
 
@@ -105,13 +106,18 @@ impl Parked<FilesAgentAnswer> for FilesAgentPermissionRequest {
     fn consent(&self) -> Option<Consent<FilesAgentAnswer>> {
         let (kind, lasts) = match (self.kind, &self.folder) {
             (FilesAgentQuestionKind::Contacts, _) => (ConsentKind::ContactsAccess, Lasts::Once),
+            // A folder's plain answer holds for the running task; without one, for this call.
+            (_, Some(_)) if agent_task::current().is_some() => {
+                (ConsentKind::FolderAccess, Lasts::Task)
+            }
             (_, Some(_)) => (ConsentKind::FolderAccess, Lasts::Once),
             // A storage's answer is always kept.
             (_, None) => (ConsentKind::StorageAccess, Lasts::Always),
         };
         let folder = self.folder.as_ref();
-        // What a model in the cloud has read is out of the house.
-        let effect = if folder.is_some_and(|folder| folder.cloud) {
+        // What a model in the cloud has read is out of the house, and what is deleted is gone.
+        let writes = self.wants == FilesAgentWant::ReadWrite;
+        let effect = if writes || folder.is_some_and(|folder| folder.cloud) {
             Effect::ForGood
         } else {
             Effect::Reversible
@@ -121,7 +127,7 @@ impl Parked<FilesAgentAnswer> for FilesAgentPermissionRequest {
         Some(Consent {
             facts: Facts {
                 target: (!name.is_empty()).then(|| name.clone()),
-                writes: self.wants == FilesAgentWant::ReadWrite,
+                writes,
                 to: folder
                     .map(|folder| folder.model.clone())
                     .into_iter()

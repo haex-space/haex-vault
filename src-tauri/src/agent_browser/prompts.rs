@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 use ts_rs::TS;
 
+use super::sites::Site;
 use super::submit::BrowserField;
 use crate::chat::tools::permission::PermissionMode;
 use crate::consent::{
@@ -134,6 +135,10 @@ pub struct BrowserQuestion {
     /// The rows of an entry fill, for every entry ([`BrowserPromptKind::EntryFill`]); empty
     /// otherwise.
     pub mapping: Vec<BrowserMappingRow>,
+    /// A yes to a [`BrowserPromptKind::NewTab`] question also allows its website for the session.
+    #[serde(skip)]
+    #[ts(skip)]
+    pub grants_site: bool,
 }
 
 /// What a browser tool does, for the approval table.
@@ -246,6 +251,9 @@ impl Parked<BrowserAnswer> for BrowserQuestion {
             Kind::Action => (ConsentKind::BrowserAction, Lasts::Once, Reversible),
             Kind::Submit => (ConsentKind::BrowserSubmit, Lasts::Once, ForGood),
             Kind::Request => (ConsentKind::BrowserRequest, Lasts::Once, ForGood),
+            Kind::NewTab if self.grants_site => {
+                (ConsentKind::BrowserNewTab, Lasts::Session, Reversible)
+            }
             Kind::NewTab => (ConsentKind::BrowserNewTab, Lasts::Once, Reversible),
             Kind::Takeover => (ConsentKind::BrowserTakeover, Lasts::Once, Reversible),
             Kind::Download => (ConsentKind::BrowserDownload, Lasts::Once, Reversible),
@@ -261,8 +269,17 @@ impl Parked<BrowserAnswer> for BrowserQuestion {
             entry: None,
             skip: None,
         };
+        // A website allowed for the session may be operated too, unless it is over `http`.
+        let opens_site = matches!(self.kind, Kind::Site) || self.grants_site;
+        let writes = opens_site
+            && self
+                .site
+                .as_deref()
+                .and_then(|site| Site::parse(site).ok())
+                .is_some_and(|site| !site.is_plain_http());
         Some(Consent {
             facts: Facts {
+                writes,
                 action: self.tool.clone(),
                 target: self.site.clone().or_else(|| self.label.clone()),
                 claim: self.reason.clone(),

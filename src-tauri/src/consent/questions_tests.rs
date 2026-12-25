@@ -12,13 +12,19 @@ use crate::browser_bridge::prompts::{
     ApprovalQuestion, BridgeAnswer, BridgeClientRef, BridgeDeclaredGrant, BridgeQuestion,
     PresenceCeremony, PresenceChoice, PresenceQuestion, WriteQuestion,
 };
+use crate::chat::tools::agent_task;
+use crate::files::access::Locality;
 use crate::files::agent::prompt::{
     FilesAgentChoice, FilesAgentFolderQuestion, FilesAgentPermissionRequest,
     FilesAgentQuestionKind, FilesAgentWant,
 };
 use crate::files::agent::share_confirm::{FileShareConfirmGrant, FileShareConfirmRequest};
 use crate::files::share::FileShareLevel;
-use crate::mcp_server::prompts::{CallDecision, CallEffect, CallQuestion, CallTitles};
+use crate::mcp_server::grants::Rights;
+use crate::mcp_server::prompts::{
+    CallDecision, CallEffect, CallQuestion, CallTitles, RegistrationQuestion,
+};
+use crate::mcp_server::registry::Transport;
 
 fn consent<A, Q: Parked<A>>(question: &Q) -> Consent<A> {
     question.consent().expect("a question to the user")
@@ -48,6 +54,7 @@ fn fill(entries: usize) -> BrowserQuestion {
         entries: (1..=entries).map(entry).collect(),
         profile: None,
         mapping: Vec::new(),
+        grants_site: false,
     }
 }
 
@@ -211,6 +218,97 @@ fn a_storage_is_allowed_for_what_was_asked() {
         panic!("a yes is enough");
     };
     assert!(!answer.remember && !answer.also_cloud);
+    assert_eq!(folder.facts.lasts, Lasts::Once, "no task is running");
+}
+
+#[tokio::test]
+async fn a_folder_is_allowed_for_the_running_task() {
+    let folder = FilesAgentFolderQuestion {
+        name: "Taxes".into(),
+        model: "Local model".into(),
+        cloud: false,
+    };
+    let question = FilesAgentPermissionRequest {
+        request_id: String::new(),
+        agent_id: "agent".into(),
+        kind: FilesAgentQuestionKind::Storage,
+        storage_id: "s".into(),
+        storage_name: "Backup".into(),
+        wants: FilesAgentWant::Read,
+        folder: Some(folder),
+    };
+    let facts =
+        agent_task::with_origin(None, Locality::Local, async { consent(&question).facts }).await;
+    assert_eq!(facts.lasts, Lasts::Task);
+    assert_eq!(facts.effect, Effect::Reversible);
+}
+
+#[test]
+fn write_access_to_a_storage_or_the_contacts_is_for_good() {
+    for kind in [
+        FilesAgentQuestionKind::Storage,
+        FilesAgentQuestionKind::Contacts,
+    ] {
+        let effect = |wants| {
+            let question = FilesAgentPermissionRequest {
+                request_id: String::new(),
+                agent_id: "agent".into(),
+                kind,
+                storage_id: String::new(),
+                storage_name: String::new(),
+                wants,
+                folder: None,
+            };
+            consent(&question).facts.effect
+        };
+        assert_eq!(effect(FilesAgentWant::Read), Effect::Reversible);
+        assert_eq!(effect(FilesAgentWant::ReadWrite), Effect::ForGood);
+    }
+}
+
+#[test]
+fn an_allowed_website_is_allowed_for_the_session_and_may_be_operated() {
+    let ask = |kind, site: &str, grants_site| {
+        let mut question = fill(0);
+        question.kind = kind;
+        question.site = Some(site.to_owned());
+        question.grants_site = grants_site;
+        let facts = consent(&question).facts;
+        (facts.lasts, facts.writes)
+    };
+    let (https, http) = ("https://example.org", "http://example.org");
+    let site = BrowserPromptKind::Site;
+    assert_eq!(ask(site, https, false), (Lasts::Session, true));
+    assert_eq!(ask(site, http, false), (Lasts::Session, false));
+    let tab = BrowserPromptKind::NewTab;
+    assert_eq!(ask(tab, https, true), (Lasts::Session, true));
+    assert_eq!(ask(tab, http, true), (Lasts::Session, false));
+    assert_eq!(ask(tab, https, false), (Lasts::Once, false));
+}
+
+#[test]
+fn a_bridge_write_holds_for_the_session_and_a_registration_is_for_good() {
+    let write = consent(&BridgeQuestion::Write(WriteQuestion {
+        client: client(),
+        method: "bookmarks-delete".into(),
+        scope_tags: None,
+        needs_default_tag: false,
+    }))
+    .facts;
+    assert_eq!(
+        (write.lasts, write.writes, write.effect),
+        (Lasts::Session, true, Effect::ForGood)
+    );
+    let registration = consent(&RegistrationQuestion {
+        slug: "agent".into(),
+        client_name: "Agent".into(),
+        client_version: None,
+        transport: Transport::Http,
+        rights: Rights::default(),
+        profiles: Vec::new(),
+        profile_id: Uuid::nil().to_string(),
+    });
+    assert_eq!(registration.facts.effect, Effect::ForGood);
 }
 
 #[test]
