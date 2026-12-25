@@ -9,6 +9,7 @@ use tauri::{AppHandle, Emitter, State};
 use ts_rs::TS;
 use uuid::Uuid;
 
+use super::cleanup::scratch_of;
 use super::declaration;
 use super::extension_discovery::find;
 use super::guard::RUN;
@@ -16,8 +17,8 @@ use super::host::{HostEvent, VaultHost};
 use super::report::{result_of, Environment, ReportResult};
 use super::run_log::DiagnosticLevel;
 use super::run_ops::{
-    begin_run, delete_run, extension_plans, read_report, save_report, select_all, suite_infos,
-    Chosen, SuiteInfo,
+    begin_run, delete_run, extension_plans, extension_suite_infos, read_report, save_report,
+    select_all, suite_infos, Chosen, SuiteInfo,
 };
 use super::runner::RunHost;
 use super::store::{self, RunSummary};
@@ -102,6 +103,20 @@ fn all_files_access(_: &AppHandle) -> Option<AllFilesAccess> {
     None
 }
 
+/// The model of this device, never the name the person gave it.
+#[cfg(target_os = "android")]
+fn device_model(app: &AppHandle) -> Option<String> {
+    use tauri_plugin_haex_android::HaexAndroidExt;
+    app.haex_android().device_model()
+}
+
+#[cfg(not(target_os = "android"))]
+fn device_model(_: &AppHandle) -> Option<String> {
+    sysinfo::Product::name()
+        .map(|name| name.trim().to_owned())
+        .filter(|name| !name.is_empty())
+}
+
 /// Serves the files the window plays and returns where.
 fn serve_media(media: &MediaServer, tab: &str) -> WindowMedia {
     let url = |name: &str| {
@@ -130,22 +145,28 @@ fn io_error(error: impl std::fmt::Display) -> HaexError {
 }
 
 /// The environment of this device, for a run and for a report of a run that stored none.
-async fn current_environment(db: &VaultDb, scratch_root: &std::path::Path) -> Result<Environment> {
+async fn current_environment(
+    app: &AppHandle,
+    db: &VaultDb,
+    scratch_root: &std::path::Path,
+) -> Result<Environment> {
     let reference = db
         .read(|q| declaration::read_state(q))
         .await?
         .reference_device;
     let root = scratch_root.to_path_buf();
-    let free = tokio::task::spawn_blocking(move || {
+    let app = app.clone();
+    let (model, free) = tokio::task::spawn_blocking(move || {
         let existing = root
             .ancestors()
             .find(|path| path.is_dir())
             .unwrap_or(root.as_path());
-        crate::models::download_check::free_bytes(existing).unwrap_or(0)
+        let free = crate::models::download_check::free_bytes(existing).unwrap_or(0);
+        (device_model(&app), free)
     })
     .await
     .map_err(io_error)?;
-    Ok(Environment::current(None, free, reference))
+    Ok(Environment::current(model, free, reference))
 }
 
 async fn roots(app: &AppHandle, state: &AppState) -> Result<Roots> {
@@ -153,10 +174,14 @@ async fn roots(app: &AppHandle, state: &AppState) -> Result<Roots> {
     Roots::from_app(app, Some(&vault))
 }
 
-/// The suites and their checks.
+/// The suites and their checks, those of installed test extensions included.
 #[tauri::command]
-pub async fn selftest_suites(state: State<'_, AppState>) -> Result<Vec<SuiteInfo>> {
-    active_database(&state)?;
+pub async fn selftest_suites(app: AppHandle, state: State<'_, AppState>) -> Result<Vec<SuiteInfo>> {
+    let db = active_database(&state)?;
+    let device = current_device_uuid(&app, &db)?;
+    let found = db
+        .read(move |q| find(q, device).map_err(Into::into))
+        .await?;
     // Only listed, never run: the window link here is never asked.
     let window = WindowLink::new(
         "listing",
@@ -173,7 +198,9 @@ pub async fn selftest_suites(state: State<'_, AppState>) -> Result<Vec<SuiteInfo
         window: Some(Arc::new(window)),
         ..Env::default()
     };
-    Ok(suite_infos(&suites::all(&env)))
+    let mut infos = suite_infos(&suites::all(&env));
+    infos.extend(extension_suite_infos(&found));
+    Ok(infos)
 }
 
 /// Starts a run of the chosen suites. A refusal (not eligible, developer mode off, a run is
@@ -189,7 +216,8 @@ pub async fn selftest_start(
     let device = current_device_uuid(&app, &db)?;
     let run_id = Uuid::new_v4().to_string();
     let scratch_root = LocalFolder::SelfTestScratch.in_cache(&app)?;
-    let scratch = scratch_root.join(&run_id);
+    let vault = state.active_name()?.ok_or(HaexError::NoActiveInstance)?;
+    let scratch = scratch_of(&scratch_root, &vault).join(&run_id);
     let reference = db
         .read(|q| declaration::read_state(q))
         .await?
@@ -221,7 +249,7 @@ pub async fn selftest_start(
         window: Some(Arc::new(window)),
         ..Env::default()
     };
-    let environment = current_environment(&db, &scratch_root).await?;
+    let environment = current_environment(&app, &db, &scratch_root).await?;
     let host: Arc<dyn RunHost> = Arc::new(VaultHost::new(
         db.clone(),
         device,
@@ -310,7 +338,7 @@ async fn report_of(
         .path(&roots)
         .ok_or(HaexError::NoActiveInstance)?;
     let scratch_root = LocalFolder::SelfTestScratch.in_cache(app)?;
-    let current = current_environment(db, &scratch_root).await?;
+    let current = current_environment(app, db, &scratch_root).await?;
     read_report(db, &logs, run_id, &current).await
 }
 

@@ -187,3 +187,20 @@ fn the_run_id_stays_the_same_within_a_run() {
     assert_eq!(run_id(), run_id());
     assert!(!run_id().is_empty());
 }
+
+#[test]
+fn the_timer_ends_after_a_suspend_and_looks_again_at_least_every_minute() {
+    let day = Duration::from_millis(DAY_MS as u64);
+    assert_eq!(
+        next_wait(NOW + DAY_MS, NOW, day),
+        Some(Duration::from_secs(60))
+    );
+    // The device slept past the end: the monotonic clock still has most of the day left.
+    assert_eq!(next_wait(NOW + DAY_MS, NOW + DAY_MS + 1, day), None);
+    // A clock set back does not stretch the monotonic deadline.
+    assert_eq!(next_wait(NOW + DAY_MS, NOW - DAY_MS, Duration::ZERO), None);
+    assert_eq!(
+        next_wait(NOW + 50, NOW, day),
+        Some(Duration::from_millis(50))
+    );
+}

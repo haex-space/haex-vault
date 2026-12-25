@@ -6,7 +6,7 @@
 //! A run changes no row that syncs, so there is nothing to reset in the vault itself.
 
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use super::declaration;
 use super::extension_buffers;
@@ -47,6 +47,12 @@ fn empty_folder(scratch: &Path) -> io::Result<usize> {
         removed += 1;
     }
     Ok(removed)
+}
+
+/// Where the runs of `vault` write under the scratch folder `root`. The cache is shared by every
+/// process of the app, so each vault empties only its own.
+pub fn scratch_of(root: &Path, vault: &str) -> PathBuf {
+    root.join(vault)
 }
 
 /// Cleans up after a run that did not end. Call it when the vault session starts, before a run can.
@@ -115,8 +121,11 @@ pub async fn run_at_start(app: &tauri::AppHandle, state: &crate::state::AppState
     let Ok(db) = state.database() else {
         return;
     };
+    let Ok(Some(vault)) = state.active_name() else {
+        return;
+    };
     let scratch = match LocalFolder::SelfTestScratch.in_cache(app) {
-        Ok(scratch) => scratch,
+        Ok(root) => scratch_of(&root, &vault),
         Err(error) => {
             log::warn!(target: TARGET, "self-test cleanup: no scratch folder: {error}");
             return;

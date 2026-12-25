@@ -285,9 +285,16 @@ pub(crate) fn schedule_expiry(db: VaultDb, gate: &VaultGate, until_ms: i64, emit
     let emit = Arc::clone(emit);
     let spawned = gate.spawn(async move {
         let mut retry_delay = std::time::Duration::from_secs(1);
-        tokio::select! {
-            () = token.cancelled() => return,
-            () = tokio::time::sleep(left) => {}
+        let deadline = tokio::time::Instant::now() + left;
+        while let Some(wait) = expiry::next_wait(
+            until_ms,
+            now_ms(),
+            deadline.saturating_duration_since(tokio::time::Instant::now()),
+        ) {
+            tokio::select! {
+                () = token.cancelled() => return,
+                () = tokio::time::sleep(wait) => {}
+            }
         }
         loop {
             // Keep this generation installed until Standard is stored and applied. On a transient

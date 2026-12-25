@@ -13,11 +13,15 @@ use std::time::{Duration, Instant};
 use crossbeam_queue::ArrayQueue;
 
 use super::blocks::{block_queue, Block, BlockReceiver, BlockSender};
+use crate::assistant::custom_tones::MAX_DURATION as MAX_TONE;
 
 /// Samples per queued block.
 const BLOCK_LEN: usize = 1024;
 /// Blocks per queue: about 1.4 s of speech at 48 kHz, enough to bridge a slow sentence start.
 const QUEUE_BLOCKS: usize = 64;
+/// Tones of the longest kind the tone queue holds: one playing and one behind it, so that queueing
+/// a tone never has to wait for the output.
+const QUEUED_TONES: usize = 2;
 /// How long a producer waits before it looks for a free block again.
 const WAIT: Duration = Duration::from_millis(5);
 /// A rendered sample louder than this counts as haex being audible (about −60 dBFS).
@@ -74,7 +78,10 @@ pub fn mixer(sample_rate: u32) -> (MixerInput, MixerRender) {
         audible_at: AtomicU64::new(0),
     });
     let (speech_tx, speech_rx) = block_queue(QUEUE_BLOCKS, BLOCK_LEN);
-    let (tones_tx, tones_rx) = block_queue(QUEUE_BLOCKS, BLOCK_LEN);
+    // Each tone fills whole blocks of its own, so the blocks are counted per tone.
+    let tone_blocks = (sample_rate as usize * MAX_TONE.as_secs() as usize).div_ceil(BLOCK_LEN);
+    let (tones_tx, tones_rx) =
+        block_queue((QUEUED_TONES * tone_blocks).max(QUEUE_BLOCKS), BLOCK_LEN);
     (
         MixerInput {
             sample_rate,
@@ -139,10 +146,17 @@ impl MixerInput {
     }
 
     /// Queues a mono tone at [`Self::sample_rate`]. Tones play to the end, even when speech
-    /// stops. Returns `false` when the mixer is gone.
+    /// stops. Never waits, so an output that stopped pulling cannot hold the caller: returns
+    /// `false` when the queue has no room left or the mixer is gone.
     pub fn play_tone(&self, samples: &[f32]) -> bool {
         let tones = self.tones.lock().unwrap_or_else(|e| e.into_inner());
-        queue(&tones, samples, 0, || false, || 0)
+        samples.chunks(BLOCK_LEN).all(|chunk| {
+            let Ok(mut block) = tones.take() else {
+                return false;
+            };
+            block.samples.extend_from_slice(chunk);
+            tones.send(block)
+        })
     }
 
     /// Silences speech within one rendered block: everything queued so far is dropped. A tone

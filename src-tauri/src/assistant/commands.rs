@@ -382,17 +382,6 @@ pub async fn assistant_apply_speech_model(
     Ok(())
 }
 
-/// "Gespräch beenden" (FR-014, FR-039): ends the conversation, also a running round.
-#[tauri::command]
-pub async fn assistant_end_conversation(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    driver: State<'_, AssistantDriver>,
-) -> Result<()> {
-    let gate = state.gate().clone();
-    gate.run(driver.handle(&app, &gate, Input::End)).await?
-}
-
 /// Mute on or off (US9). Muted, haex neither listens nor speaks; answers show in the window.
 #[tauri::command]
 pub async fn assistant_set_muted(

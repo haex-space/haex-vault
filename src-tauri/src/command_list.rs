@@ -185,7 +185,6 @@ macro_rules! command_list_with {
         open_instance,
         close_instance,
         change_vault_passphrase,
-        get_hardware_info,
         list_catalog,
         catalog_recommend_tiers,
         add_provider,
@@ -249,7 +248,6 @@ macro_rules! command_list_with {
         read_attachment_preview,
         chat::pasted_attachments::stage_pasted_attachment,
         abort_current_generation,
-        abort_turn_by_id,
         chat_inject_message,
         chat_withdraw_injection,
         respond_tool_permission,
@@ -303,7 +301,6 @@ macro_rules! command_list_with {
         sync::commands::link_paused_vaults,
         sync::commands::link_join_resume_after_restart,
         sync::commands::link_paused_vault_remove,
-        sync::commands::link_paused_list,
         sync::commands::link_paused_cancel,
         sync::commands::link_text_parse,
         camera_gate::camera_scan_begin,
@@ -339,8 +336,6 @@ macro_rules! command_list_with {
         stt_recommend_tiers,
         list_installed_stt_models,
         download_stt_model,
-        list_tts_catalog,
-        list_installed_tts_voices,
         tts_voices_list,
         tts_speech_models,
         assistant_tts_preview,
@@ -359,7 +354,6 @@ macro_rules! command_list_with {
         assistant::commands::assistant_get_state,
         assistant::commands::assistant_set_enabled,
         assistant::commands::assistant_apply_speech_model,
-        assistant::commands::assistant_end_conversation,
         assistant::commands::assistant_set_muted,
         assistant::transcript::assistant_transcript_list,
         assistant::transcript::assistant_transcript_search,
@@ -377,7 +371,6 @@ macro_rules! command_list_with {
         assistant::speakers::assistant_speaker_rename,
         assistant::speakers::assistant_speaker_delete,
         tts::credits::speech_credits,
-        assistant::assets::download_assistant_assets,
             $($rest)*
         ]
     };
