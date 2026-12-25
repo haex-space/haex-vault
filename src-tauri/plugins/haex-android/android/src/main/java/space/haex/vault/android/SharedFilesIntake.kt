@@ -110,7 +110,8 @@ class SharedFilesIntake(private val activity: Activity) {
      */
     private fun readable(uri: Uri): Boolean {
         if (uri.scheme != "content") return false
-        val authority = uri.authority ?: return false
+        // The resolver drops a user id ("0@authority") before it looks for the provider.
+        val authority = uri.authority?.substringAfterLast('@') ?: return false
         val own = activity.packageName
         return authority != own && !authority.startsWith("$own.")
     }

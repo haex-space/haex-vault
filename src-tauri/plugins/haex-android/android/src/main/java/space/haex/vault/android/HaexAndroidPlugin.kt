@@ -250,6 +250,14 @@ class HaexAndroidPlugin(private val activity: Activity) : Plugin(activity) {
         invoke.resolve(result)
     }
 
+    /** The model of the phone, for reports that must not hold the person's name for it. */
+    @Command
+    fun deviceModel(invoke: Invoke) {
+        val result = JSObject()
+        result.put("name", Build.MODEL)
+        invoke.resolve(result)
+    }
+
     /** The name a document provider shows for a chosen file (contract picked-file.md). */
     @Command
     fun displayName(invoke: Invoke) {

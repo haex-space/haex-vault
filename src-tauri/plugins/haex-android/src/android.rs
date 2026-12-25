@@ -240,6 +240,14 @@ impl<R: Runtime> HaexAndroid<R> {
             .name
     }
 
+    /// The model of the phone, never the name the person gave it.
+    pub fn device_model(&self) -> Option<String> {
+        self.0
+            .run_mobile_plugin::<DeviceName>("deviceModel", ())
+            .ok()?
+            .name
+    }
+
     /// The state of `permission` without asking.
     pub fn check_permission(&self, permission: Permission) -> Result<PermissionState, String> {
         let states = self
