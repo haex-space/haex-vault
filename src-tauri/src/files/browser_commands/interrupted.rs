@@ -3,14 +3,14 @@
 
 use serde::Serialize;
 use tauri::ipc::Channel;
-use tauri::{AppHandle, Runtime, State};
+use tauri::{AppHandle, Manager, Runtime, State};
 use ts_rs::TS;
 
 use super::{blocking, device_path, window_storage};
 use crate::files::access::Want;
 use crate::files::state::FilesState;
 use crate::files::transfer::interrupted::{self, Interrupted};
-use crate::files::transfer::{KeptIn, TransferEvent, TransferManager};
+use crate::files::transfer::{KeptIn, Reserved, TransferEvent, TransferManager};
 use crate::files::{FilesError, FilesErrorCode, SourceRef};
 use crate::state::AppState;
 
@@ -65,22 +65,21 @@ fn unreadable(error: crate::error::HaexError) -> FilesError {
     )
 }
 
-/// The copy `id`, unless it runs in this session.
+/// The copy `id`, taken until the caller is done with it; not one that runs or is taken already.
 async fn copy_of(
     kept: &KeptIn,
     transfers: &TransferManager,
     id: String,
-) -> Result<Interrupted, FilesError> {
+) -> Result<(Reserved, Interrupted), FilesError> {
+    let gone = || FilesError::new(FilesErrorCode::NotFound, "no such interrupted copy");
+    let reserved = transfers.reserve(&id).ok_or_else(gone)?;
     let device = kept.device;
-    let running = transfers.knows(&id);
     let found = kept
         .db
         .read(move |q| interrupted::load(q, device, &id))
         .await
         .map_err(unreadable)?;
-    found
-        .filter(|_| !running)
-        .ok_or_else(|| FilesError::new(FilesErrorCode::NotFound, "no such interrupted copy"))
+    Ok((reserved, found.ok_or_else(gone)?))
 }
 
 /// The copies an earlier session left, oldest first.
@@ -114,17 +113,16 @@ pub async fn files_interrupted_continue(
     channel: Channel<TransferEvent>,
 ) -> Result<String, FilesError> {
     let kept = needed(&app, &state)?;
-    let copy = copy_of(&kept, &transfers, id).await?;
+    let (_reserved, copy) = copy_of(&kept, &transfers, id).await?;
     let target = device_path(&files, &SourceRef::Device, &copy.target, Want::Write)?;
     let from = window_storage(&app, &state, &files, &copy.source_id).await?;
-    let rest = copy.bytes_total().saturating_sub(copy.bytes_done());
     let folder = target.clone();
-    blocking(move || match crate::files::local::drives::space(&folder) {
-        Some((_, free)) if rest > free => Err(FilesError::new(
+    let copy = blocking(move || match crate::files::local::drives::space(&folder) {
+        Some((_, free)) if copy.bytes_to_write() > free => Err(FilesError::new(
             FilesErrorCode::NoSpace,
             "not enough free space at the target",
         )),
-        _ => Ok(()),
+        _ => Ok(copy),
     })
     .await?;
     let target = target.to_string_lossy().into_owned();
@@ -140,7 +138,7 @@ pub async fn files_interrupted_discard(
     id: String,
 ) -> Result<(), FilesError> {
     let kept = needed(&app, &state)?;
-    let copy = copy_of(&kept, &transfers, id).await?;
+    let (_reserved, copy) = copy_of(&kept, &transfers, id).await?;
     blocking(move || interrupted::discard(&kept.db, &copy).map_err(unreadable)).await
 }
 
@@ -149,10 +147,14 @@ pub(crate) fn discard_expired<R: Runtime>(app: &AppHandle<R>, state: &AppState) 
     let Some(KeptIn { db, device }) = kept_in(app, state) else {
         return;
     };
+    let Some(transfers) = app.try_state::<TransferManager>() else {
+        return;
+    };
+    let transfers = transfers.inner().clone();
     let now = crate::diagnostic_log::now_ms();
     let spawned = state
         .gate()
-        .spawn_blocking(move || interrupted::discard_expired(&db, device, now));
+        .spawn_blocking(move || interrupted::discard_expired(&db, &transfers, device, now));
     if let Err(error) = spawned {
         log::warn!("files: the expired copies were not looked for: {error}");
     }

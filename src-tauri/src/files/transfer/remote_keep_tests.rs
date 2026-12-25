@@ -205,8 +205,26 @@ async fn bytes_after_the_checkpoint_are_not_trusted() {
     bytes[400_000..].fill(0);
     bytes.extend([7; 1000]);
     std::fs::write(&part, bytes).unwrap();
-    copy.change(|file| file.checkpoint = 400_000);
+    copy.change(|file| {
+        file.checkpoint = 400_000;
+        file.part_sha256 = Some(hex(&Sha256::digest(&body()[..400_000])));
+    });
     assert_eq!(copy.go_on().await.outcome, Outcome::Done);
+    copy.is_complete();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_part_file_somebody_changed_is_not_used() {
+    let (copy, asked) = film(Some("v1"));
+    copy.closed_at(600_000).await;
+    let part = copy.state().part;
+    let mut bytes = std::fs::read(&part).unwrap();
+    bytes[100] ^= 1;
+    std::fs::write(&part, bytes).unwrap();
+    let session = copy.go_on().await;
+    assert_eq!(session.outcome, Outcome::Done);
+    assert_eq!(session.news, [WaitNews::Restarted]);
+    assert_eq!(asked.lock().unwrap()[1], (0, None));
     copy.is_complete();
 }
 
@@ -368,6 +386,17 @@ async fn another_file_of_that_name_is_never_taken_for_it() {
                 (NAME.to_owned(), other)
             ]
     );
+    assert!(copy.row().is_none());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn cancelled_at_the_question_nothing_of_it_stays() {
+    let (copy, paths) = before_the_name().await;
+    std::fs::write(&paths.place, "anderes").unwrap();
+    let session = copy.session(None, None).await;
+    assert_eq!(session.outcome, Outcome::Cancelled);
+    assert_eq!(session.asked, [NAME]);
+    assert_eq!(copy.files(), [(NAME.to_owned(), b"anderes".to_vec())]);
     assert!(copy.row().is_none());
 }
 

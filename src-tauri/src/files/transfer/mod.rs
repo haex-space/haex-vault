@@ -10,6 +10,7 @@ mod pause;
 pub mod remote;
 mod remote_plan;
 mod remote_plan_encrypted;
+mod reserved;
 pub mod sync_copy;
 
 use std::collections::hash_map::Entry;
@@ -32,6 +33,7 @@ use interrupted::Interrupted;
 use local::{Job, Outcome, Removal, Totals};
 use pause::Pause;
 use remote::{Keep, Plan, RemoteJob, Side};
+pub use reserved::Reserved;
 
 mod execution;
 mod work;
@@ -170,6 +172,8 @@ pub struct KeptIn {
 #[derive(Clone, Default)]
 pub struct TransferManager {
     known: Arc<Mutex<HashMap<String, Known>>>,
+    /// The interrupted copies something acts on.
+    reserved: reserved::Ids,
 }
 
 impl TransferManager {

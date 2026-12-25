@@ -39,6 +39,7 @@ pub struct Keep {
 /// The row of a running copy.
 pub(super) struct Keeper {
     keep: Keep,
+    target: PathBuf,
     state: State,
 }
 
@@ -93,6 +94,7 @@ impl Keeper {
         }
         Some(Self {
             keep,
+            target: PathBuf::from(&job.target),
             state: state.unwrap_or_default(),
         })
     }
@@ -137,16 +139,19 @@ impl Keeper {
             part: part.to_path_buf(),
             etag: None,
             checkpoint: 0,
+            part_sha256: None,
             last_step: None,
         });
         self.save();
     }
 
-    /// The first `bytes` of the part file, of the version `etag`, are safely on the disk.
-    fn checkpoint(&mut self, etag: Option<&str>, bytes: u64) {
+    /// The first `bytes` of the part file, of the version `etag`, are safely on the disk; `sha256` is
+    /// their hash.
+    fn checkpoint(&mut self, etag: Option<&str>, bytes: u64, sha256: Option<String>) {
         if let Some(current) = &mut self.state.current {
             current.etag = etag.map(str::to_owned);
             current.checkpoint = bytes;
+            current.part_sha256 = sha256;
             current.last_step = None;
             self.save();
         }
@@ -164,11 +169,20 @@ impl Keeper {
         }
     }
 
-    /// The end of the copy: only a closed vault leaves the row.
+    /// The end of the copy: only a closed vault leaves the row and the part file. A copy can end with
+    /// a part file before its download began, at the question about a taken name.
     pub(super) fn end(self, complete: bool) {
         if !complete && self.closing() {
             self.save();
             return;
+        }
+        if let Some(current) = self.current() {
+            if let Err(error) = interrupted::remove_part(current, &self.target) {
+                log::warn!(
+                    "files: the partial data of a copy stays, to be discarded later: {error}"
+                );
+                return;
+            }
         }
         let removed = self
             .keep
@@ -206,19 +220,26 @@ impl Run<'_, '_> {
         self.keeper.as_ref().is_some_and(Keeper::closing)
     }
 
-    /// What an earlier session noted of `part`, if it had read all of it.
-    pub(super) fn complete_part(&self, part: &Path) -> Option<Complete> {
-        let step = self.keeper.as_ref()?.current()?.last_step.as_ref()?;
-        let whole = std::fs::symlink_metadata(part)
-            .is_ok_and(|meta| meta.is_file() && meta.len() == step.size);
-        whole.then(|| Complete {
+    /// What an earlier session noted of `part`, if it had read all of it. The source is not asked
+    /// again: this is the file as it was read, and only its name is missing.
+    pub(super) fn complete_part(&self, part: &Path) -> Result<Option<Complete>, Stop> {
+        let step = self
+            .keeper
+            .as_ref()
+            .and_then(Keeper::current)
+            .and_then(|current| current.last_step.as_ref());
+        let Some(step) = step else {
+            return Ok(None);
+        };
+        Ok(self.is_whole(part, step)?.then(|| Complete {
             size: step.size,
             sha256: step.sha256.clone(),
-        })
+        }))
     }
 
     /// Opens the part file of an earlier session, cut to its checkpoint. `None` when the copy has to
-    /// start this file again: the part file is gone or too short, or its version is not known.
+    /// start this file again: the part file is gone, too short or was changed, or its version is not
+    /// known.
     pub(super) fn reopen(&mut self, part: &Path) -> Result<Option<Kept>, Stop> {
         let Some(current) = self.keeper.as_ref().and_then(Keeper::current).cloned() else {
             return Ok(None);
@@ -244,6 +265,10 @@ impl Run<'_, '_> {
             .map_err(failed)?;
         file.set_len(current.checkpoint).map_err(failed)?;
         let hasher = self.hash(&mut file, part)?;
+        if current.part_sha256 != Some(hex(&hasher.clone().finalize())) {
+            resume::tell(self, WaitNews::Restarted);
+            return Ok(None);
+        }
         file.seek(SeekFrom::End(0)).map_err(failed)?;
         Ok(Some(Kept {
             file,
@@ -299,19 +324,24 @@ impl Run<'_, '_> {
         let Some(step) = &current.last_step else {
             return Ok(false);
         };
-        let same_size = std::fs::symlink_metadata(&step.path)
-            .is_ok_and(|meta| meta.is_file() && meta.len() == step.size);
-        if !same_size {
-            return Ok(false);
-        }
-        let Ok(mut file) = File::open(&step.path) else {
-            return Ok(false);
-        };
-        if hex(&self.hash(&mut file, &step.path)?.finalize()) != step.sha256 {
+        if !self.is_whole(&step.path, step)? {
             return Ok(false);
         }
         let _ = std::fs::remove_file(&current.part);
         Ok(true)
+    }
+
+    /// Whether the file at `path` has the size and the hash of the complete file `step` tells of.
+    fn is_whole(&self, path: &Path, step: &LastStep) -> Result<bool, Stop> {
+        let same_size = std::fs::symlink_metadata(path)
+            .is_ok_and(|meta| meta.is_file() && meta.len() == step.size);
+        if !same_size {
+            return Ok(false);
+        }
+        let Ok(mut file) = File::open(path) else {
+            return Ok(false);
+        };
+        Ok(hex(&self.hash(&mut file, path)?.finalize()) == step.sha256)
     }
 }
 
@@ -331,7 +361,7 @@ impl Progress {
     pub(super) fn restart(&mut self, run: &mut Run<'_, '_>) {
         (self.hasher, self.written, self.safe) = (Sha256::new(), 0, 0);
         if let Some(keeper) = &mut run.keeper {
-            keeper.checkpoint(None, 0);
+            keeper.checkpoint(None, 0, None);
         }
     }
 
@@ -364,7 +394,11 @@ impl Progress {
             return Ok(());
         };
         out.sync_data()?;
-        keeper.checkpoint(etag, self.written);
+        keeper.checkpoint(
+            etag,
+            self.written,
+            Some(hex(&self.hasher.clone().finalize())),
+        );
         Ok(())
     }
 

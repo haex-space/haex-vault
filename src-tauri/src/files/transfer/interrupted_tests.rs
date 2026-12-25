@@ -42,6 +42,7 @@ fn at(part: &Path) -> State {
             part: part.to_path_buf(),
             etag: Some("v1".to_owned()),
             checkpoint: 5,
+            part_sha256: Some("cd".to_owned()),
             last_step: Some(LastStep {
                 path: part.with_file_name("b (2)"),
                 size: 20,
@@ -115,7 +116,7 @@ fn another_device_sees_nothing_of_it() {
 
     let other = Uuid::new_v4();
     assert!(ids(&db, other).is_empty());
-    discard_expired(&db, other, 31 * DAY);
+    discard_expired(&db, &TransferManager::default(), other, 31 * DAY);
     assert_eq!(ids(&db, device), ["1"]);
     assert!(part.exists());
 }
@@ -131,7 +132,13 @@ fn after_thirty_days_the_partial_data_goes_with_its_row() {
         copy.state = at(part);
         written(&db, device, &copy, now);
     }
-    discard_expired(&db, device, 31 * DAY);
+    let transfers = TransferManager::default();
+    let taken = transfers.reserve("old").expect("free");
+    assert!(transfers.reserve("old").is_none(), "one action at a time");
+    discard_expired(&db, &transfers, device, 31 * DAY);
+    assert_eq!(ids(&db, device), ["old", "new"], "the window has it");
+    drop(taken);
+    discard_expired(&db, &transfers, device, 31 * DAY);
     assert_eq!(ids(&db, device), ["new"]);
     assert!(!old.exists() && new.exists());
 }
@@ -165,4 +172,17 @@ fn a_part_file_that_is_gone_does_not_keep_the_row() {
     written(&db, device, &copy, 0);
     discard(&db, &copy).expect("discard");
     assert!(ids(&db, device).is_empty());
+}
+
+#[test]
+fn a_complete_file_needs_no_more_room() {
+    let target = tempfile::tempdir().unwrap();
+    let part = part_in(target.path());
+    let mut copy = copy("1", target.path());
+    copy.state = at(&part);
+    assert_eq!(copy.bytes_to_write(), 15, "its part file is gone");
+    std::fs::write(&part, [0; 20]).unwrap();
+    assert_eq!(copy.bytes_to_write(), 0);
+    std::fs::rename(&part, target.path().join("b (2)")).unwrap();
+    assert_eq!(copy.bytes_to_write(), 0, "it got its name already");
 }

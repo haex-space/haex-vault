@@ -50,6 +50,10 @@ export const useFilesTransfersStore = defineStore('filesTransfers', () => {
   const transfers = ref<TransferView[]>([])
   /** Copies an earlier session left in the middle (spec 125 FR-016). */
   const interrupted = ref<InterruptedCopy[]>([])
+  /** The interrupted copies the user just continues or discards: one action at a time for each. */
+  const settling = ref<string[]>([])
+  /** How many continued copies are through: the open folders load again, as not all are watched. */
+  const continued = ref(0)
   const running = computed(() => transfers.value.length > 0)
   let nextKey = 0
   /** The interrupted copies are asked for once: a session only makes new ones when it ends. */
@@ -260,30 +264,43 @@ export const useFilesTransfersStore = defineStore('filesTransfers', () => {
     }
   }
 
-  /** Goes on with an interrupted copy as a transfer of `tabId`; a refusal rejects and it stays. */
-  async function continueAsync(
-    copy: InterruptedCopy,
-    tabId: string,
+  /** Runs `act` on an interrupted copy, unless another action on it is still under way. */
+  async function settle(
+    { id }: InterruptedCopy,
+    act: () => Promise<void>,
   ): Promise<void> {
-    const others = () => interrupted.value.filter(({ id }) => id !== copy.id)
-    interrupted.value = others()
+    if (settling.value.includes(id)) return
+    settling.value.push(id)
     try {
+      await act()
+    } finally {
+      settling.value = settling.value.filter((other) => other !== id)
+    }
+  }
+
+  /** Goes on with an interrupted copy as a transfer of `tabId`; a refusal rejects and it stays. */
+  function continueAsync(copy: InterruptedCopy, tabId: string): Promise<void> {
+    return settle(copy, async () => {
       await track(
         'copy',
         tabId,
         (onEvent) => files.interruptedContinueAsync(copy.id, onEvent),
-        undefined,
+        () => (continued.value += 1),
         { kind: 'storage', storageId: copy.sourceId },
       )
-    } catch (error) {
-      interrupted.value = [copy, ...others()]
-      throw error
-    }
+      forget(copy)
+    })
   }
 
   /** Deletes the partial data of an interrupted copy and forgets it. */
-  async function discardAsync(copy: InterruptedCopy): Promise<void> {
-    await files.interruptedDiscardAsync(copy.id)
+  function discardAsync(copy: InterruptedCopy): Promise<void> {
+    return settle(copy, async () => {
+      await files.interruptedDiscardAsync(copy.id)
+      forget(copy)
+    })
+  }
+
+  function forget(copy: InterruptedCopy) {
     interrupted.value = interrupted.value.filter(({ id }) => id !== copy.id)
   }
 
@@ -291,6 +308,8 @@ export const useFilesTransfersStore = defineStore('filesTransfers', () => {
     clipboard,
     transfers,
     interrupted,
+    settling,
+    continued,
     running,
     startAsync,
     importAsync,

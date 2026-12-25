@@ -29,6 +29,7 @@ validation is left out; the message text and other valid references stay. The ow
 | `part`              | TEXT    | Its part file; may be empty                                                   |
 | `mark_etag`         | TEXT    | Version mark of the bytes in the part file; empty without a strong one        |
 | `checkpoint`        | INTEGER | Bytes of the part file that are safely on the disk                            |
+| `part_sha256`       | TEXT    | SHA-256 of these bytes, checked before the copy goes on                       |
 | `finalizing_path`   | TEXT    | Destination path being atomically finalized; empty outside finalization       |
 | `final_size`        | INTEGER | Expected size of the completed destination during finalization                |
 | `final_sha256`      | TEXT    | SHA-256 of the completed part, persisted before its final rename              |

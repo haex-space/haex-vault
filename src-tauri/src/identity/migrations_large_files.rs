@@ -30,6 +30,7 @@ CREATE TABLE haex_files_interrupted_no_sync (
   part TEXT,
   mark_etag TEXT,
   checkpoint INTEGER NOT NULL,
+  part_sha256 TEXT,
   finalizing_path TEXT,
   final_size INTEGER,
   final_sha256 TEXT,

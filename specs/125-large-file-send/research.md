@@ -157,7 +157,14 @@ destination that does not match is treated as a real name conflict and is never 
 
 The part file is hashed while it is written; a continued copy hashes what is there once before it goes on. A name that
 is taken when the copy goes on asks again: the earlier answer was for what was there then. A part file without a usable
-checkpoint starts again from zero, and the transfer says so (FR-013).
+checkpoint starts again from zero, and the transfer says so (FR-013). The same goes for one whose bytes up to the
+checkpoint do not have the hash noted with it: it lies in an ordinary folder, where others can change it.
+
+A part file that was complete when the vault closed only gets its name; the source is not asked again. It is the file
+as it was read, bound to one version all along, just as if the rename had come a moment earlier.
+
+**One action at a time**: "Fortsetzen", "Verwerfen" and the sweep after 30 days each take the copy for themselves
+before they read its row, so none of them deletes what another has begun.
 
 **Why the stored list**: listing the folder again could give another order, and finished files would ask about taken
 names.

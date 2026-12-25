@@ -168,6 +168,20 @@ scenario('files-copy-resume', { timeoutMs: 600_000 }, async (ctx) => {
   assert.deepEqual(phoneFiles.files(), ['film.mp4'], 'no part file is left')
 
   await startPaused(phone, 'serie.mp4')
+  // The pause may come before the first byte; then it runs for another moment.
+  await ctx.waitFor('the paused copy to have some bytes', async () => {
+    const [copy] = await transfers(phone)
+    assert.ok(copy, 'the copy was through before it could be paused')
+    if (copy.state === 'paused' && (copy.progress?.bytesDone ?? 0) > 0)
+      return true
+    await phone.exec(
+      `const store = ${TRANSFERS};
+       return store.pauseAsync(arguments[0], false)
+         .then(() => store.pauseAsync(arguments[0], true)).then(() => true)`,
+      [copy.key],
+    )
+    return false
+  })
   await phoneDevice.lock()
   assert.ok(
     !phoneFiles.files().includes('serie.mp4'),

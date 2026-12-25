@@ -103,7 +103,7 @@ impl Run<'_, '_> {
         size: u64,
         part: &Path,
     ) -> Result<Option<Complete>, Stop> {
-        if let Some(complete) = self.complete_part(part) {
+        if let Some(complete) = self.complete_part(part)? {
             self.done.bytes += size;
             return Ok(Some(complete));
         }

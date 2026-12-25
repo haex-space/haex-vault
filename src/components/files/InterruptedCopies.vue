@@ -49,6 +49,7 @@ async function run(work: () => Promise<void>) {
       <UiButton
         size="sm"
         variant="outline"
+        :disabled="store.settling.includes(copy.id)"
         data-testid="files-interrupted-continue"
         @click="run(() => store.continueAsync(copy, tabId))"
       >
@@ -57,6 +58,7 @@ async function run(work: () => Promise<void>) {
       <UiButton
         size="sm"
         variant="ghost"
+        :disabled="store.settling.includes(copy.id)"
         data-testid="files-interrupted-discard"
         @click="run(() => store.discardAsync(copy))"
       >

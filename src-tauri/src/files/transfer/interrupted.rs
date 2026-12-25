@@ -13,6 +13,7 @@ use haex_crdt::CrdtTransaction;
 use uuid::Uuid;
 
 use super::remote_plan::Item;
+use super::TransferManager;
 use crate::error::Result;
 use crate::storage::query::Query;
 use crate::vault_gate::VaultDb;
@@ -21,7 +22,7 @@ use crate::vault_gate::VaultDb;
 pub const MAX_AGE_MS: i64 = 30 * 24 * 60 * 60 * 1000;
 
 const COLUMNS: &str = "id, source_id, target, items, items_done, place, part, mark_etag, \
-                       checkpoint, finalizing_path, final_size, final_sha256";
+                       checkpoint, finalizing_path, final_size, final_sha256, part_sha256";
 
 /// A copy as its row holds it.
 #[derive(Debug, Clone)]
@@ -55,6 +56,8 @@ pub(super) struct Current {
     pub(super) etag: Option<String>,
     /// How many bytes of `part` are safely on the disk.
     pub(super) checkpoint: u64,
+    /// The hash of these bytes: the part file lies in an ordinary folder, where others can write it.
+    pub(super) part_sha256: Option<String>,
     pub(super) last_step: Option<LastStep>,
 }
 
@@ -94,19 +97,40 @@ impl Interrupted {
                 .map_or(0, |file| file.checkpoint)
     }
 
+    /// The bytes the disk still needs room for: none for a file that was complete already, though its
+    /// checkpoint is behind.
+    pub fn bytes_to_write(&self) -> u64 {
+        let left = self.bytes_total().saturating_sub(self.bytes_done());
+        let complete = self.state.current.as_ref().and_then(|file| {
+            let step = file.last_step.as_ref()?;
+            let there = |path: &Path| {
+                std::fs::symlink_metadata(path)
+                    .is_ok_and(|meta| meta.is_file() && meta.len() == step.size)
+            };
+            (there(&step.path) || there(&file.part))
+                .then(|| step.size.saturating_sub(file.checkpoint))
+        });
+        left.saturating_sub(complete.unwrap_or(0))
+    }
+
     /// Deletes the part file; one that is gone already is fine.
     pub fn remove_part(&self) -> std::io::Result<()> {
-        let Some(current) = &self.state.current else {
-            return Ok(());
-        };
-        if !is_part(&current.part, Path::new(&self.target)) {
-            log::warn!("files: an interrupted copy names a file that is not its own; it stays");
-            return Ok(());
+        match &self.state.current {
+            Some(current) => remove_part(current, Path::new(&self.target)),
+            None => Ok(()),
         }
-        match std::fs::remove_file(&current.part) {
-            Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error),
-            _ => Ok(()),
-        }
+    }
+}
+
+/// Deletes the part file of `file`, if it is one of a copy into `target`.
+pub(super) fn remove_part(file: &Current, target: &Path) -> std::io::Result<()> {
+    if !is_part(&file.part, target) {
+        log::warn!("files: an interrupted copy names a file that is not its own; it stays");
+        return Ok(());
+    }
+    match std::fs::remove_file(&file.part) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error),
+        _ => Ok(()),
     }
 }
 
@@ -162,7 +186,7 @@ pub(super) fn save(
     tx.execute(
         "UPDATE haex_files_interrupted_no_sync SET items_done = ?2, place = ?3, part = ?4, \
          mark_etag = ?5, checkpoint = ?6, finalizing_path = ?7, final_size = ?8, \
-         final_sha256 = ?9, updated_at = ?10 WHERE id = ?1",
+         final_sha256 = ?9, updated_at = ?10, part_sha256 = ?11 WHERE id = ?1",
         params![
             id,
             state.items_done as i64,
@@ -174,6 +198,7 @@ pub(super) fn save(
             last.map(|step| step.size as i64),
             last.map(|step| step.sha256.as_str()),
             now,
+            current.and_then(|file| file.part_sha256.as_deref()),
         ],
     )?;
     Ok(())
@@ -233,6 +258,7 @@ fn from_row(row: &Row<'_>) -> haex_crdt::rusqlite::Result<Interrupted> {
             part,
             etag: row.get(7)?,
             checkpoint: row.get::<_, i64>(8)? as u64,
+            part_sha256: row.get(12)?,
             last_step,
         }),
         _ => None,
@@ -257,8 +283,9 @@ pub fn discard(db: &VaultDb, copy: &Interrupted) -> Result<()> {
 }
 
 /// Discards the copies of `device` that were not continued within 30 days, when the vault opens
-/// (FR-016). Never fails the opening; what is left is tried at the next one.
-pub fn discard_expired(db: &VaultDb, device: Uuid, now: i64) {
+/// (FR-016). One the window goes on with meanwhile stays. Never fails the opening; what is left is
+/// tried at the next one.
+pub fn discard_expired(db: &VaultDb, transfers: &TransferManager, device: Uuid, now: i64) {
     let expired = match db.read_blocking(|q| list(q, device, now - MAX_AGE_MS)) {
         Ok(expired) => expired,
         Err(error) => {
@@ -266,8 +293,15 @@ pub fn discard_expired(db: &VaultDb, device: Uuid, now: i64) {
             return;
         }
     };
-    for copy in expired {
-        if let Err(error) = discard(db, &copy) {
+    for Interrupted { id, .. } in expired {
+        let Some(_reserved) = transfers.reserve(&id) else {
+            continue;
+        };
+        // Read again: it may have gone on and stopped since the list was read.
+        let discarded = db
+            .read_blocking(|q| load(q, device, &id))
+            .and_then(|copy| copy.map_or(Ok(()), |copy| discard(db, &copy)));
+        if let Err(error) = discarded {
             log::warn!("files: an expired copy could not be removed: {error}");
         }
     }

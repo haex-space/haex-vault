@@ -97,7 +97,9 @@ test('a continued copy is a transfer of the tab and names the device it waits fo
   await vue.nextTick()
   await new Promise((resolve) => setImmediate(resolve))
   assert.equal(transfer.waitsFor, 'Laptop')
+  assert.equal(store.continued, 0)
   tell({ kind: 'done' })
+  assert.equal(store.continued, 1, 'the open folders load again')
   assert.equal(store.transfers.length, 0)
   assert.deepEqual(calls, ['list', 'continue film'])
 })
@@ -127,4 +129,20 @@ test('a discarded copy goes only once its data is gone', async () => {
   fails = false
   await store.discardAsync(film)
   assert.deepEqual(listed(), ['fotos'])
+})
+
+test('a copy is continued or discarded, not both', async () => {
+  let gone = () => {}
+  const { store, calls, listed } = storeWith({
+    interruptedDiscardAsync: () =>
+      new Promise<void>((resolve) => (gone = resolve)),
+  })
+  await store.loadInterruptedAsync()
+  const discarded = store.discardAsync(film)
+  assert.deepEqual(store.settling, ['film'], 'its buttons are off')
+  await store.continueAsync(film, 'tab')
+  assert.deepEqual(calls, ['list'], 'it was not continued')
+  gone()
+  await discarded
+  assert.deepEqual([listed(), store.settling], [['fotos'], []])
 })
