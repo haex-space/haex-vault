@@ -280,14 +280,22 @@ refused addresses and close appear with outcomes from the real frame.
       extension as `<extension id>/<suite id>` next to the app's. A row must name the suite that was called or one called before it
       in the run (a buffer that could not be read stays for the next suite). `extension_buffers.rs` deletes what a run left in
       the tables of extensions: all of it at the start of a vault session, a run's rows with Delete Run. The page does not list them yet (T050)._
-- [ ] T047 [P] [US3] The sources of the project's extension in `extensions/selftest/`: manifest with the tool `selftest_run`
+- [x] T047 [P] [US3] The sources of the project's extension in `extensions/selftest/`: manifest with the tool `selftest_run`
       (`{ runId, suite, deadlineMs }` to `{ done, count }`), the metadata `selftest.suites`, a migration for its own
       `selftest_results_no_sync` table (extensions may own `_no_sync` tables, `extensions/sql/migrate_rules.rs`).
-- [ ] T048 [US3] The file stream suite of the extension: the same checks as
+- [x] T048 [US3] The file stream suite of the extension: the same checks as
       `scripts/e2e/scenarios/extension-file-streams.test.ts` (open a stream, read ranges, play and seek a video, a refused
       address, close) written to its table; a `node --test` for the check ordering and result rows.
-- [ ] T049 [P] [US3] Build the extension into a signed `.xt` with a key from a public seed (ADR 0012) in CI, embed it as a
+- [x] T049 [P] [US3] Build the extension into a signed `.xt` with a key from a public seed (ADR 0012) in CI, embed it as a
       resource (T007), and let `selftest_status` say which test extensions are installed.
+      _Stage F4: the suite logic is in `extensions/selftest/suite.js` (tested by `node --test` in `check:selftest`),
+      `main.js` wires it to the SDK and `build.sh` bundles it into the committed `app.js`. The files the suite streams
+      are written by the app into `haex-selftest-<runId>` in the system temp folder and passed as `files` in the call
+      (research A5); the first open asks the person like any read of an extension. `bundle_tests.rs` builds the signed
+      `.xt` from the sources with the public seed and fails in CI when the embedded `selftest/bundle/selftest.xt` differs;
+      `HAEX_WRITE_SELFTEST_BUNDLE=1` rewrites it. `selftest_status` lists the installed test extensions and their
+      suites as `testExtensions`. CI does not rebuild `app.js` from `main.js`; `build.sh` pins its tools so a rebuild
+      gives the same bytes._
 - [ ] T050 [US3] The page offers to install the project's extension through the normal install flow when none delivering
       suites is installed and says so; the suites of the app still run (FR-011); the extension's suites appear in
       `selftest_suites` once installed.

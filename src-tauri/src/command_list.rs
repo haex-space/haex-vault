@@ -77,6 +77,7 @@ macro_rules! command_list_with {
         files::share::commands::file_share_save,
         files::share::commands::file_share_revoke,
         files::share::commands::file_share_delete,
+        files::share::commands::file_share_end,
         files::share::commands::file_shares_of_contact,
         files::share::commands::files_device_access_get,
         files::share::commands::files_device_access_set,

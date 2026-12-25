@@ -89,11 +89,12 @@ pub struct ChatAttachmentSize {
 /// what is too large; this only lets the window say so first.
 #[tauri::command]
 pub async fn chat_attachment_size(app: AppHandle, file: PickedFile) -> Result<ChatAttachmentSize> {
-    let size = tokio::task::spawn_blocking(move || picked::size(&app, &file))
-        .await
-        .map_err(|e| HaexError::InvalidInput {
-            reason: e.to_string(),
-        })??;
+    let size =
+        tokio::task::spawn_blocking(move || picked::size(&app, &file, MAX_MESSAGE_PLAINTEXT))
+            .await
+            .map_err(|e| HaexError::InvalidInput {
+                reason: e.to_string(),
+            })??;
     Ok(ChatAttachmentSize {
         size,
         limit: MAX_MESSAGE_PLAINTEXT,

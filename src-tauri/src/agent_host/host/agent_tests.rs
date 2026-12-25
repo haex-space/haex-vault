@@ -63,6 +63,22 @@ fn each_line_of_the_format_parses_to_its_output() {
 }
 
 #[test]
+fn what_the_person_did_at_the_machine_parses_to_its_lines() {
+    assert_eq!(
+        parse_line(r#"{"t":"answered","request":"r1"}"#),
+        Line::Answered {
+            request: "r1".into()
+        }
+    );
+    assert_eq!(
+        parse_line(r#"{"t":"input","text":"use the other branch"}"#),
+        Line::Input {
+            text: "use the other branch".into()
+        }
+    );
+}
+
+#[test]
 fn a_question_without_options_has_none_and_a_tool_result_without_a_size_has_its_own_length() {
     assert_eq!(
         parse_line(r#"{"t":"question","request":"r1","kind":"question","prompt":"Which branch?"}"#),
@@ -93,6 +109,9 @@ fn a_line_that_does_not_parse_becomes_raw_and_keeps_its_text() {
         r#"{"t":"text"}"#,
         r#"{"t":"question","request":"r1","kind":"riddle","prompt":"?"}"#,
         r#"["t","text"]"#,
+        r#"{"t":"answered"}"#,
+        r#"{"t":"answered","request":7}"#,
+        r#"{"t":"input"}"#,
     ] {
         assert_eq!(parse_line(line), Line::Raw(line.to_owned()), "{line:?}");
     }

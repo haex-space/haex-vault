@@ -2,3 +2,5 @@
 *.pdf binary
 # ONNX models (spec 066 test fixtures) are protobuf, not text.
 *.onnx binary
+# The self-test bundle signs these sources byte for byte, so every checkout keeps LF.
+extensions/selftest/** text eol=lf

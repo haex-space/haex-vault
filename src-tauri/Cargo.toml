@@ -1,7 +1,7 @@
 [package]
 name = "haex"
 default-run = "haex"
-version = "3.2.3"
+version = "3.3.0"
 description = "Portable personal-agent Tauri app with embedded encrypted store"
 authors = ["haexmas"]
 license = "AGPL-3.0-or-later"
@@ -235,10 +235,10 @@ haex-passgen = { git = "https://github.com/haex-space/vault-sdk", rev = "7e2ea0c
 # the vault's haex-crdt transactions (its R17). brain-kb is the facade the vault's port adapters and
 # chat tools serve (haex-brain T067, T068). The vault is the brain's only host. The four crates share
 # one revision of haexhub/haex-brain.
-brain-sources = { git = "https://github.com/haexhub/haex-brain", rev = "2790035093b0bc2b1addca06e0c9a6d909167acb" }
-brain-core = { git = "https://github.com/haexhub/haex-brain", rev = "2790035093b0bc2b1addca06e0c9a6d909167acb" }
-brain-store = { git = "https://github.com/haexhub/haex-brain", rev = "2790035093b0bc2b1addca06e0c9a6d909167acb" }
-brain-kb = { git = "https://github.com/haexhub/haex-brain", rev = "2790035093b0bc2b1addca06e0c9a6d909167acb" }
+brain-sources = { git = "https://github.com/haexhub/haex-brain", rev = "5b803ab4f5ebc725b79b3338987011b877d495af" }
+brain-core = { git = "https://github.com/haexhub/haex-brain", rev = "5b803ab4f5ebc725b79b3338987011b877d495af" }
+brain-store = { git = "https://github.com/haexhub/haex-brain", rev = "5b803ab4f5ebc725b79b3338987011b877d495af" }
+brain-kb = { git = "https://github.com/haexhub/haex-brain", rev = "5b803ab4f5ebc725b79b3338987011b877d495af" }
 # Versions of bundles, compared as the format parses them (effective bundle = highest, R11).
 semver = "1"
 
