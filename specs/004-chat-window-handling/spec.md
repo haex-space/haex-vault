@@ -296,6 +296,12 @@ sein.
 
 #### Modell-Load beim Vault-Open
 
+> **Geändert (2026-11-12, siehe Spec 002 FR-014)**: Der Preload beim Vault-Open ist entfallen
+> (Commit 61c530954). Ein Vault-Open lädt kein Modell; ein lokales Modell wird bei der ersten
+> Nutzung geladen. FR-006, FR-008, FR-009 und die Aussagen der FR-010 bis FR-014 über den
+> Hintergrund-Load beim Vault-Open sind damit abgelöst. Für FR-007 gilt die gekürzte Kette aus Spec
+> 002 (Modell der Session, sonst zuletzt gewähltes Modell, sonst keines).
+
 - **FR-006**: Nach jedem erfolgreichen Öffnen oder Wechseln einer Vault MUSS
   der Session-Resolver aus Spec 002 im Hintergrund gestartet werden, ohne dass
   der Nutzer zuerst den Chat öffnen muss. Nur ein lokaler Kandidat darf daraus

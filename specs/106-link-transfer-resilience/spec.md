@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-02
 
-**Status**: Draft (updated 2026-12-15: the cause of Story 4 was found on a real phone, see Clarifications)
+**Status**: Partly implemented (updated 2026-12-15: the cause of Story 4 was found on a real phone, see Clarifications). Not built: FR-021 to FR-024, the local network permission prompt (T089, T090, T093 to T098; the permission itself is declared, FR-020). Open: manual and closing checks (T013, T024, T043, T072, T079 to T082, T085 to T087, T099, T100) and T048
 
 **Input**: User description (operator, 2026-12-02), translated: linking two vaults needs another round of
 improvement. (1) The transfer takes very long, even when both devices are on the same network; the operator wants an

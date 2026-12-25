@@ -109,6 +109,8 @@ Wie 021 (`structuredContent.code`), zusätzlich:
 | `too_many_tabs`       | mehr als 5 Agenten-Tabs                                                                                                                 |
 | `no_download`         | `download`: der Klick löste in 30 s keinen Download aus                                                                                 |
 | `download_failed`     | `download`: Website oder Browser brachen ab, oder die Datei ließ sich nicht ablegen                                                     |
+| `view_changed`        | the element is another one, or the page another, after typing or asking; the action was not carried out                                 |
+| `file_chooser`        | the action would open a file chooser; files go in with `upload`                                                                         |
 | `file_not_allowed`    | `upload`: die Dateirechte (044) erreichen den Pfad nicht, oder dort liegt keine Datei (dieselbe Antwort)                                |
 | `blocked_address`     | `file:`, `javascript:`, `data:`, interne Seiten, Zugangsdaten in der Adresse                                                            |
 

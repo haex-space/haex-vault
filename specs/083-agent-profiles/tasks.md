@@ -355,7 +355,7 @@ reset is not applied twice. There is no migration code; this phase is the eviden
 
 **Independent Test**: quickstart M7.
 
-- [ ] T063 [US7] Add `src-tauri/tests/agent_profiles_reset.rs`: a vault with old rows in `haex_mcp_agent_grants` for an agent with
+- [x] T063 [US7] Add `src-tauri/tests/agent_profiles_reset.rs`: a vault with old rows in `haex_mcp_agent_grants` for an agent with
       browser, passwords and extensions and for an Abo-Agent, and the two old preferences of the local agent; after PR B and PR C:
       each agent has exactly the factory rights of "Standard", its registration (credential hash, mode, status) is unchanged, a
       profile the user made after the update is not touched by a second start, and the old preferences are gone.

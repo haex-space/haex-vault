@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-02
 
-**Status**: Draft
+**Status**: Implemented; the host library discovery (FR-002) is superseded by #1364 (`f74565468`), the devShell takes every library from Nix
 
 **Input**: Remove the global Android and CUDA build exports from the personal shell configuration and make the project's development environment sufficient to start the CUDA desktop application, including discovery of the installed host WebKit libraries.
 
@@ -52,6 +52,10 @@ A developer removes the personal Android and CUDA build configuration without lo
 
 - **FR-001**: The documented project environment MUST supply the build settings required for the CUDA desktop startup without personal shell build exports.
 - **FR-002**: Host library discovery MUST support both the existing Linux layout and the host's multiarch layout without embedding a developer-specific path.
+  _(Superseded by #1364, `f74565468`: there is no host library discovery any more. The devShell supplies WebKitGTK,
+  JavaScriptCore and every other library from Nix, and `scripts/with-nix-host-bridge.sh` and `check-nix-host-bridge.ts`
+  were removed. This also replaces acceptance scenarios 2 and 3 of US1, SC-002 and the assumption about host WebKit
+  libraries.)_
 - **FR-003**: Desktop compilation MUST use a compiler for the desktop target; Android compiler selection MUST remain confined to Android builds.
 - **FR-004**: The existing project-provided Android SDK, NDK, and Java configuration MUST remain available after personal shell cleanup.
 - **FR-005**: The temporary personal CUDA workaround and obsolete global build exports MUST be removed only after their project-scoped replacement is verified; unrelated personal shell configuration MUST be preserved.

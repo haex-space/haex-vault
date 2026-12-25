@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-04
 
-**Status**: Draft (amended 2026-12-12: the backend gets full parity with the frame, see Clarifications)
+**Status**: Implemented (amended 2026-12-12: the backend gets full parity with the frame, see Clarifications; open: T057 part 2 and the close-out T060 to T062)
 
 **Input**: User description (operator, 2026-12-04): phase 1 of the extension backend. A haextension may ship a
 backend as a WebAssembly component that haex-vault runs. In scope: the runtime (one engine per process, a fresh

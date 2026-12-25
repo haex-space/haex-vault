@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-05
 
-**Status**: Draft
+**Status**: Implemented (manual T047 open)
 
 **Input**: User description (operator, 2026-12-05): HaexVault keeps data that never goes to other devices, in the vault file
 (tables whose name ends in `_no_sync`) and in files next to the vault (logs, caches, downloaded models and similar). Today a

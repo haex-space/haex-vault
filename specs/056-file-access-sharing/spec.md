@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-21
 
-**Status**: Draft
+**Status**: Implemented (open: the manual checks T076 and T079 and the cleanup T080)
 
 **Input**: User description: "Spec 056: Dateizugriff zwischen eigenen Geräten und Freigaben an
 Kontakte. Grundlage ist das abgestimmte Design docs/plans/2026-10-21-file-access-and-sharing-design.md

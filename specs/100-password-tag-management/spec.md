@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-25
 
-**Status**: Draft
+**Status**: Implemented (phone check T023 open)
 
 **Input**: User description: "Improve the tag management in the password manager. I do not want to see every tag in a possibly huge list, just a dropdown: I pick the tag there and then edit it. I also need a way to merge two tags."
 

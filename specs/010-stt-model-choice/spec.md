@@ -2,7 +2,7 @@
 
 **Feature Branch**: `010-stt-model-choice`
 **Created**: 2026-09-17
-**Status**: Draft
+**Status**: Implemented (partly superseded by spec 104; open: the manual checks T015, T019 and T020)
 **Input**: User description: "Let users choose their local speech-to-text (STT) model, with the same workflow the app already uses for the local chat/agent model — a hardware-fit-annotated tier catalog picked once during first-run onboarding and changeable later in Settings. STT model storage must not be Whisper-specific, since the local transcription backend could change later. External/API-based transcription providers stay out of scope (that's the separate, still-unbuilt US3 of spec 008)."
 
 ## User Scenarios & Testing _(mandatory)_
@@ -51,7 +51,11 @@ A user who already completed onboarding (or skipped the STT step) opens Settings
 ### Functional Requirements
 
 - **FR-001**: The system MUST offer a small, curated set of local speech-to-text model tiers (not an open-ended search), each annotated with a hardware-fit recommendation for the current device, the same way the chat/agent model catalog already is.
+  - **Amended 2026-12-24**: the catalog holds a single Parakeet model (`parakeet-primeline`), not
+    tiers; Whisper was removed (spec 008, amendment of 2026-11-06).
 - **FR-002**: The onboarding wizard MUST present the speech-to-text model choice as a fixed step immediately after the chat/agent model choice, on every first run on a new device — this three-step order (device name → chat/agent model → speech-to-text model) is the standing onboarding sequence going forward.
+  - **Superseded by spec 104 (FR-005)**: the onboarding wizard, including this step, was removed.
+    FR-003 falls with it; the model is chosen in Settings.
 - **FR-003**: Users MUST be able to skip the speech-to-text model choice during onboarding and still get a fully working, offline dictation experience via a built-in default.
 - **FR-004**: The system MUST persist the chosen speech-to-text model as a per-device setting, independent of the chat/agent model choice.
 - **FR-005**: Users MUST be able to view and change the active local speech-to-text model from Settings at any time after onboarding, including switching to a tier not yet downloaded (triggering its download) or to one already installed.

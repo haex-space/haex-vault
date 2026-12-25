@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-16
 
-**Status**: Draft
+**Status**: Implemented (open: the checks and tests T073, T074, T076, T079, T081, T084, T087 and the haex-notes and SDK follow-ups T095, T098, T099)
 
 **Input**: User description: "Erweiterungen nutzen HaexVaults Modelle: Eine Erweiterung (zuerst haex-notes) darf mit ausdrücklicher Berechtigung Anfragen an die Sprach- und Bildmodelle von HaexVault stellen, statt eigene Zugänge mitzubringen. Der Nutzer legt pro Erweiterung fest, welche Modelle erlaubt sind und mit welchem Aufwand (Effort) gesprochen werden darf; ohne Freigabe geht nichts. Anfragen können Text und Bilder enthalten und liefern ein Ergebnis in einem vorab vereinbarten, geprüften Format; freier Modelltext gilt nicht als Erfolg. Ein Auftrag kann aus mehreren Schritten mit unterschiedlichen Modellen bestehen. Offensichtlich kaputte Modellausgabe wird technisch verworfen. Lokal zuerst; sonst ein anderes Gerät, ein Server oder die Cloud, mit sichtbarer Einwilligung vor dem ersten Versand. Qualität geht vor Offline. Das Handy nimmt nur das Foto auf. Dazu gehört ein allgemeiner OpenAI-kompatibler Anbieter, und lokale Modelle müssen Bilder annehmen können. Erstes Anwendungsbeispiel ist die Digitalisierung handschriftlicher Mitschriften und Arbeitsblätter in haex-notes (Spec 046); Spec 047 wird dadurch verallgemeinert."
 

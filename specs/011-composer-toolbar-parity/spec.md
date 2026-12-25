@@ -2,7 +2,7 @@
 
 **Feature Branch**: `011-composer-toolbar-parity`
 **Created**: 2026-09-19
-**Status**: Draft
+**Status**: Implemented (effort and response-length parts superseded by spec 012)
 **Input**: User description: "I want our input toolbar's design to move closer to Claude Code's own.
 
 1. The effort control should correspond to the model's actual effort. 2. When several (sub-)agents
@@ -162,6 +162,9 @@ response reflects it.
   internal default.
 - **FR-006**: The response-length limit (maximum output tokens) MUST be presented and controlled
   separately from reasoning effort; the system MUST NOT conflate the two under one "effort" label.
+  - **Superseded by spec 012**: there is no separate response-length control. The effort control of
+    this spec (`get_effort_levels`, `effortLevel`) was replaced by the cached model capabilities and
+    `reasoningOption`.
 
 **Sub-agent activity**
 

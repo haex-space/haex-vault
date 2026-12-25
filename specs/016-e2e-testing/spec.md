@@ -4,7 +4,7 @@
 
 **Created**: 2026-09-21
 
-**Status**: Draft
+**Status**: Implemented (open: T082, confirming the version check fallback on the runner, and T091, the remaining pull requests)
 
 **Input**: User description: "A developer can run automated tests that start the real, built HaexVault
 application with its embedded interface, drive it the way a user does and observe what it does, on a
@@ -237,6 +237,9 @@ failing scenario uploads its kept material.
   data MUST NOT be read or written.
 - **FR-007**: A scenario MUST NOT depend on the internet. It uses local stand-ins for every external
   service and needs no credentials, and it downloads nothing.
+  - **Amended by spec 070 (T040)**: the local-model scenarios download one pinned, hash-checked GGUF
+    from Hugging Face once into a cache (`scripts/e2e/lib/local-model.ts`). Nothing else is
+    downloaded.
 - **FR-008**: However a run ends (all passed, a failure, a time limit or an interrupt), no process the
   run started MAY remain. The suite MUST identify its processes exactly and MUST NOT stop or attach to
   any other process, including another HaexVault.
@@ -335,6 +338,9 @@ failing scenario uploads its kept material.
   stays something a maintainer runs before pushing.
 
 ## Assumptions
+
+> **Amended 2026-12-24**: the first two points are historical. The suite also runs on Android (spec
+> 043), and a release workflow exists (`.github/workflows/release.yml`).
 
 - The target is a Linux development machine with the web view library the application already needs
   to build and the project's Nix development shell. Windows, macOS and Android are out of scope. Scenarios

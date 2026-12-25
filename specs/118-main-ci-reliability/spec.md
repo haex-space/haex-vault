@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-10
 
-**Status**: Draft
+**Status**: Implemented (a recorded full run, T005, is open)
 
 **Input**: User description: "die letzten main merges sind immer alle gescheitert. bitte fixe die ursachen dafür"; clarification: all tests, including Android and platform checks, must still run after documentation-only merges.
 
@@ -58,9 +58,9 @@ As a maintainer, I want failing checks to retain useful diagnostics, so I can te
   converting a reproducible test failure into a warning. On a pull request, a heavy suite deferred by FR-009 or FR-011 may be
   skipped; its check MUST then say that the suite did not run. A suite that does run MUST NOT turn a reproducible failure
   into a warning.
-- **FR-009**: The Windows and macOS platform probes MUST run on every push to `main`, manual run and release run. A pull request MUST run them when it changes the files they exercise (files, extensions, agent browser, voice, platform layer, probe scripts, crate manifest and build inputs, this workflow) or a platform-specific `cfg`; otherwise they are skipped. Reason: they compile the crate in the release profile on slow runners and took one to three hours per pull request.
+- **FR-009**: The Windows and macOS platform probes MUST run on every push to `main`, manual run and release run. A pull request with the label `full-ci` (FR-011) runs them only when it changes the files they exercise (files, extensions, agent browser, voice, platform layer, probe scripts, crate manifest and build inputs, the probe workflow `platform-probes.yml`) or a platform-specific `cfg`; without the label, and otherwise, they are skipped. Reason: they compile the crate in the release profile on slow runners and took one to three hours per pull request.
 - **FR-010**: The drives and stream tests of a platform probe MUST compile the crate's tests once (one `cargo test` invocation), before clippy.
-- **FR-011**: A pull request MUST run the heavy suites (desktop end-to-end, Android end-to-end, every platform probe) only when it carries the label `full-ci`; without it, it runs the quick checks (documentation, frontend build, Rust checks, Android build and clippy) and the required check names `End-to-end suite` and `Android` still report. Pushes to `main`, manual runs and release runs MUST always run everything. Reason: the hosted runners are shared by all open pull requests (about five macOS jobs at once), so unconditional heavy suites left every pull request waiting for hours; the label lets the maintainer choose which pull request gets the runners.
+- **FR-011**: A pull request MUST run the heavy suites (desktop end-to-end, Android end-to-end, every platform probe) only when it carries the label `full-ci`; without it, it runs the quick checks (documentation, frontend build, Rust checks, Android build and clippy) and the required check names `End-to-end suite` and `Android` still report. Without the label, a pull request that changes code runs a smoke run of five end-to-end scenarios (`e2e-smoke`, issue #1336), which the required check `End-to-end suite` needs to pass. Pushes to `main`, manual runs and release runs MUST always run everything, and Dependabot's pull requests count as labelled. Reason: the hosted runners are shared by all open pull requests (about five macOS jobs at once), so unconditional heavy suites left every pull request waiting for hours; the label lets the maintainer choose which pull request gets the runners.
 - **FR-008**: Existing full-suite coverage and branch-protection check names MUST remain in place.
 
 ### Key Entities
@@ -73,7 +73,7 @@ As a maintainer, I want failing checks to retain useful diagnostics, so I can te
 
 ### Measurable Outcomes
 
-- **SC-001**: Every push to `main` executes the full current check set, documentation-only changes included. A pull request executes the quick checks and, with the label `full-ci` (FR-011), the heavy suites; even then the Windows and macOS platform probes run only when the pull request touches what they exercise (FR-009).
+- **SC-001**: Every push to `main` executes the full current check set, documentation-only changes included. A pull request executes the quick checks (with the end-to-end smoke run of FR-011) and, with the label `full-ci` (FR-011), the heavy suites; even then the Windows and macOS platform probes run only when the pull request touches what they exercise (FR-009).
 - **SC-002**: Before Android scenarios start, the emulator wall clock is within five seconds of the CI host clock.
 - **SC-003**: The Android scenarios that previously failed with expired Blossom authorization and storage authorization pass with synchronized clocks.
 - **SC-004**: The resulting full CI run completes with every required job successful.

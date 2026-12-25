@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-03
 
-**Status**: Draft
+**Status**: Implemented (manual T053 open)
 
 **Input**: User description (operator, 2026-12-03), translated: define a design system for haex-vault and the
 haextensions so that everything looks the same in the future. First step: the haex-ui layer

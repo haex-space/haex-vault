@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-13
 
-**Status**: Draft
+**Status**: Implemented except US7, the invitation from the address book (T086–T090, waits for specs 027/028); open also: the manual checks T093
 
 **Input**: User description: "Android-Telefonkontakte in der Vault: HaexVault auf Android übernimmt alle
 Kontakte aus dem Telefon-Adressbuch in die Vault-Datenbank und hält beide Seiten in beide Richtungen

@@ -4,7 +4,7 @@
 
 **Created**: 2026-09-20
 
-**Status**: Draft
+**Status**: Implemented (open: the manual checks T041, T055 and T060)
 
 **Input**: User description: "I want to implement our plan with spec-kit: replace the several
 independent, hand-maintained mechanisms that decide which reasoning-effort levels, adaptive-reasoning

@@ -4,7 +4,7 @@
 
 **Created**: 2026-09-29
 
-**Status**: Draft
+**Status**: Implemented (open: the full check run T006 and the manual walkthrough T009)
 
 **Input**: Nutzerbeobachtung: Aktuell lässt sich von jeder App (System-App oder
 künftig haextension) nur ein Fenster/Tab gleichzeitig öffnen. Standardmäßig

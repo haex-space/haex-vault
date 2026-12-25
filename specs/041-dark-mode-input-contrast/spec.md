@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-06
 
-**Status**: Ready for planning
+**Status**: Implemented
 
 **Input**: User description: "Im Dark Mode sind die Input-Felder, wenn sie nicht fokussiert sind, schwer zu erkennen; im Light Mode sieht das besser aus."
 

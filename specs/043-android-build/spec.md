@@ -2,7 +2,7 @@
 
 **Feature Branch**: `043-android-build`
 **Created**: 2026-10-07
-**Status**: Draft
+**Status**: Implemented (open: the real-phone checkpoints T052, T056, T062, T068, T072 and T081 and the close-out tasks T082–T085)
 **Input**: HaexVault läuft als Android-App auf einem echten Telefon. Die Lieferung erfolgt in
 einzeln lieferbaren Stufen: zuerst die App selbst mit Tresor, Passwortmanager und Window
 Manager (wm) im Kompaktmodus, dann der Sync mit dem Desktop, Erweiterungen, Chat mit
@@ -65,6 +65,8 @@ nicht Teil dieser Spec.
   nur Fälle, deren Funktion es auf Android nicht gibt, jeweils mit Begründung.
 - Q: Wann soll die Android-e2e-Suite in der CI laufen? → A: Bei jedem Pull Request, als
   Pflicht-Check vor dem Merge.
+  - **Geändert (Commits d13cb3335, 3e9dd6d9c)**: Die Suite läuft bei einem Pull Request nur mit dem
+    Label `full-ci`, außerdem in der Merge-Queue, auf `main` und beim Release.
 - Q: Soll HaexVault auf Android Bildschirmfotos und die Vorschau in der App-Übersicht verhindern?
   → A: Ja, standardmäßig an, solange ein Tresor offen ist; die Person kann es in den
   Einstellungen ausschalten.
@@ -445,6 +447,9 @@ Spracheingabe einen Satz diktieren und ihn im Eingabefeld sehen.
 - **FR-033a**: Die CI MUSS bei jedem Pull Request das APK auf einem Android-Emulator
   installieren und die vorhandene e2e-Suite des Desktops dort ausführen; schlägt ein Fall fehl,
   MUSS der Lauf rot werden. Dieser Lauf MUSS ein Pflicht-Check vor dem Merge sein.
+  - **Geändert (Commits d13cb3335, 3e9dd6d9c)**: Die e2e-Suite läuft bei einem Pull Request mit dem
+    Label `full-ci` (und bei Dependabot), in der Merge-Queue, auf `main` und beim Release, nicht bei
+    jedem Pull Request. Das APK wird weiterhin bei jedem Pull Request gebaut.
 - **FR-033b**: Ein e2e-Fall DARF auf Android nur ausgenommen werden, wenn seine Funktion es auf
   Android nicht gibt (FR-016) oder sein Ablauf dort anders festgelegt ist (FR-006: Schließen
   beendet die App); jede Ausnahme MUSS mit Begründung an einer Stelle aufgeführt

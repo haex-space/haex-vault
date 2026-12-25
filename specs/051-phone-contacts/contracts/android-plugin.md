@@ -27,8 +27,9 @@ Providers auf JSON ab; jede Regel liegt in Rust (`contacts/phone/`). Rust ruft �
 `lastUpdated` ist `Contacts.CONTACT_LAST_UPDATED_TIMESTAMP` (ms) des zusammengefassten Kontakts
 (Konfliktregel, research R6). Listen kommen als `{rows: […]}`, weil eine Antwort des Plugins ein Objekt
 ist. `contactsIndex` blättert nach ID (`_ID > afterId`, `LIMIT_PARAM_KEY`), damit eine Seite nicht von
-Löschungen zwischen zwei Aufrufen verschoben wird. Accounts kommen aus den Roh-Kontakten (dafür reicht
-`READ_CONTACTS`); `isDefault` liefert das Plugin noch nicht (immer `false`), Rust schlägt dann das erste
+Löschungen zwischen zwei Aufrufen verschoben wird. Accounts kommen aus den Roh-Kontakten (auch den als
+gelöscht markierten), den Gruppen und `ContactsContract.Settings` (dafür reicht `READ_CONTACTS`), damit
+ein Konto, dessen letzter Kontakt gelöscht wurde, gelistet bleibt; `isDefault` liefert das Plugin noch nicht (immer `false`), Rust schlägt dann das erste
 beschreibbare Konto eines Sync-Adapters vor. `readOnly` und `isReadOnly` sind immer `false`: Der Provider beantwortet
 `RAW_CONTACT_IS_READ_ONLY` und `IS_READ_ONLY` gegenüber Apps nicht (`Invalid column`); nur lesbar ist
 ein Roh-Kontakt in einem Konto, dessen Sync-Adapter nicht hochlädt.

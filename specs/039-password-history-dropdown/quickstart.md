@@ -16,6 +16,8 @@
 8. Im Eintragskopf „Löschen“ wählen, bestätigen und prüfen, dass der Eintrag im Papierkorb liegt.
 9. Ein langes Passwort mit der Maus gedrückt halten: es bleibt sichtbar, bis die Taste losgelassen
    wird.
+   **Geändert (Commit 22195d285)**: Geheimnisse werden per Klick ein- und ausgeblendet, nicht mehr
+   nur bei gehaltener Maustaste.
 10. Bei offenem Vault die Oberfläche neu laden (Strg+R): sie kehrt in den Arbeitsbereich zurück.
 
 ## Automatische Checks

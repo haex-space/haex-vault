@@ -2,7 +2,7 @@
 
 **Feature Branch**: `017-extension-host`
 **Created**: 2026-10-02
-**Status**: Draft
+**Status**: Implemented (open: T099 notification click spike, T111 and T112 acceptance checks, T115 manual quickstart)
 **Input**: HaexVault soll haextensions so einbinden können, wie haex-vault 2.x (Legacy) es heute tut, aber auf
 HaexVault angepasst: signierte Web-Bundles laufen in abgeschotteten iframes als Apps im Window
 Manager (wm), bekommen Berechtigungen, die der Nutzer bei der Installation bestätigt und zur
@@ -48,7 +48,8 @@ Schlüssel-Wert-Speicher). Die Entscheidungen von ADR-0004 gelten. Referenzen: h
   geschlossen wird. Eine gemerkte Berechtigung gilt entweder **vault-weit** (auf allen eigenen
   Geräten) oder **geräteeigen** (nur auf dem Gerät, auf dem sie erteilt wurde). Die Shell ist
   die einzige **gerätebezogene Art**: Eine gemerkte Shell-Berechtigung gilt immer geräteeigen,
-  jede andere immer vault-weit. Der Nutzer wählt das nicht.
+  jede andere immer vault-weit. Der Nutzer wählt das nicht. (Seit Spec 123 FR-017 sind auch
+  loopback- und LAN-Web-Berechtigungen geräteeigen.)
 - **Erweiterungsrahmen**: das abgeschottete iframe, in dem eine Erweiterung in einem Tab läuft,
   und der Kanal, über den es mit HaexVault spricht. HaexVault erzeugt beide und weiß daher, welcher
   Erweiterung ein Rahmen gehört.
@@ -103,7 +104,8 @@ Schlüssel-Wert-Speicher). Die Entscheidungen von ADR-0004 gelten. Referenzen: h
   bekommt oder schickt sie. [`056-file-access-sharing`](../056-file-access-sharing/spec.md) baut für
   Dateifreigaben auf denselben Speicherverbindungen auf (Review 2026-10-06).
 - [`032-model-operates-holzi`](../032-model-operates-holzi/spec.md): Kein Weg aus einer
-  Erweiterung erreicht den eingebauten Agenten oder ein Modell (ADR-0004, FR-009).
+  Erweiterung erreicht den eingebauten Agenten; ein Modell erreicht sie nur über die gewährten
+  Modell-Jobs der Spec 055 (ADR-0004, FR-009).
 - [`034-password-manager`](../034-password-manager/spec.md): Diese Spec erteilt, speichert,
   zeigt und widerruft die Freigaben für Passwörter, die 034 definiert (dort FR-030). Die
   Passwort-Funktionen einer Erweiterung gehen ausschließlich über die Zugriffsprüfung des
@@ -710,6 +712,9 @@ erscheint), Entwicklermodus ausschalten (Erweiterung verschwindet).
   HaexVault oder anderen Erweiterungen haben. Kein Weg aus einer Erweiterung DARF den Chat, den
   eingebauten Agenten oder ein Modell erreichen. Ein Vertragstest MUSS alle Host-Funktionen
   aufzählen und scheitern, wenn eine davon Chat- oder Modellcode erreicht (ADR-0004).
+  - **Geändert (Spec 055, ADR-0004)**: Das Verbot gilt für Chat und Agent-Laufzeit. Ein Modell darf
+    eine Erweiterung nur über die Modell-Jobs der Spec 055 (`extension_model_*`) auf einem Weg
+    erreichen, den der Nutzer eingerichtet und gewährt hat. SC-007 ist ebenso zu lesen.
 - **FR-010**: Ein Erweiterungsrahmen DARF keine Netzverbindung am Host vorbei aufbauen und
   keine Inhalte von außerhalb seines Bundles laden. Netzzugriff gibt es nur über FR-050.
 - **FR-011**: HaexVault MUSS die Erweiterung hinter einer Anfrage aus dem Rahmen bestimmen, über
@@ -739,6 +744,9 @@ erscheint), Entwicklermodus ausschalten (Erweiterung verschwindet).
   sagen, dass die Erweiterung in der ganzen Vault installiert wird, und bei der Shell, dass sie
   nur auf diesem Gerät gilt. Eine Berechtigung, die nicht erklärt war, MUSS
   zur Laufzeit erfragt und in der Anfrage als „nicht erklärt“ gekennzeichnet werden.
+  - **Geändert (Spec 123 FR-017)**: Gerätebezogen sind neben der Shell auch Web-Berechtigungen auf
+    Ziele dieses Rechners (loopback) und des lokalen Netzes (LAN); nur öffentliche Web-Ziele gelten
+    vault-weit. Das gilt auch für FR-018 und die Begriffsbestimmung unter „Clarifications“.
 - **FR-017**: Bei mehreren passenden Berechtigungen MUSS „verweigert“ vor „erteilt“ und
   „erteilt“ vor „fragen“ gelten. „Lesen und Schreiben“ deckt „Lesen“. Bei Passwörtern gilt das je
   Tag: Ein verweigertes Tag nimmt die Freigabe für dasselbe Tag und verbirgt seine Einträge vor
@@ -757,6 +765,8 @@ erscheint), Entwicklermodus ausschalten (Erweiterung verschwindet).
   Zeit vor der Klärung vom 2026-10-06), MUSS HaexVault sie durch eine Zeile im Geltungsbereich der Art
   ersetzen. Eine vault-weite „Erlauben“-Zeile der Shell aus dieser Zeit DARF nirgends gelten, jedes
   Gerät fragt neu; eine vault-weite „Verweigern“-Zeile gilt weiter.
+  - **Geändert (Spec 123 FR-017)**: „außer bei der Shell“ umfasst auch loopback- und LAN-Web-Ziele;
+    ihre gemerkte Berechtigung gilt nur auf diesem Gerät.
 - **FR-019**: Anfragen MÜSSEN in einer Warteschlange nacheinander erscheinen, gleiche
   Anfragen zusammengefasst. Die Erweiterung MUSS die Entscheidung erfahren, damit das
   vault-sdk die Anfrage wiederholen oder aufgeben kann. Eine Anfrage, auf die niemand mehr
@@ -916,6 +926,10 @@ erscheint), Entwicklermodus ausschalten (Erweiterung verschwindet).
   Berechtigung je Programm. Die Anfrage MUSS deutlich warnen.
 - **FR-058**: Shells und Mail-Beobachtungen MÜSSEN enden, wenn der letzte Tab der
   Erweiterung schließt, die Erweiterung deaktiviert wird oder die Vault schließt.
+  - **Geändert (Spec 110 FR-030/FR-031)**: Bei einer Erweiterung mit Backend kann der Nutzer die
+    Aktivität nach dem letzten Tab weiterlaufen lassen; Shells und Mail-Beobachtungen bleiben dann
+    bestehen. Deaktivieren, Aktualisieren, Entfernen und das Schließen der Vault beenden sie
+    weiterhin.
 - **FR-059**: Auf Plattformen ohne Shell MÜSSEN die Shell-Funktionen „nicht verfügbar“
   antworten.
 

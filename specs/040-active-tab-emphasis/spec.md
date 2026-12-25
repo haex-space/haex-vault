@@ -4,11 +4,12 @@
 
 **Created**: 2026-10-06
 
-**Status**: Ready for planning
+**Status**: Implemented, then superseded by spec 090 (FR-029)
 
 **Input**: User description: "Den aktiven Tab im Window besser hervorheben, damit sofort klar wird, welcher Tab gerade aktiv ist."
 
-> **Note (spec 090):** The tab strip is suspended by spec 090 until spec 091 (switching tabs) is done.
+> **Superseded by spec 090 (FR-029):** the tab strip and with it this emphasis were removed.
+> Spec 091 marks the active tab in its tile overview instead. The manual check T006 was not done.
 
 ## User Scenarios & Testing
 

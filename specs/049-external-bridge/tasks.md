@@ -527,7 +527,7 @@ Priorities: P1 US1, US2, US6; P2 US3, US4, US5.
   - `scripts/check-browser-bridge.ts` (`pnpm check:browser-bridge`, add it to `package.json` and to the check workflow next to `check:passwords`) decrypts that response with WebCrypto.
 - [x] T076 [P] `ponytail:` comments in place: raw ECDH secret (`envelope.rs`), `last_seen_at` on every handshake (`approvals.rs`), the `get-items` filter in the bridge (`methods/items.rs`).
 - [ ] T077 Run every quickstart row (M1–M11) with Chromium and Firefox, the extension built from PR H, and record the results and dates in `specs/049-external-bridge/quickstart.md`.
-- [ ] T078 Update the roadmap row in `plans/README.md` and set the spec status to Implemented.
+- [x] T078 Update the roadmap row in `plans/README.md` and set the spec status to Implemented.
 - [x] T079 Release the extension. In haextension `apps/haex-pass-browser`:
   1. `node scripts/bump-version.js minor` → 1.3.0.
   2. Commit, then push the tag `haex-pass-browser-v1.3.0`.

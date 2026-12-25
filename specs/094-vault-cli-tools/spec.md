@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-16
 
-**Status**: Draft
+**Status**: Implemented (open: the end-to-end run of T036, the trace measurement T043, the manual quickstart T070 and the follow-up issues T071)
 
 **Input**: User description: "Each vault gets its own installation of the CLI tools that the delegate backends run
 (Claude Code `claude`, Codex `codex`), inside the vault folder, and its own HOME inside the vault folder. The user installs

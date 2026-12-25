@@ -2,7 +2,7 @@
 
 **Feature Branch**: `009-autonomous-delegate-mode`
 **Created**: 2026-09-17
-**Status**: Draft
+**Status**: Implemented (open: T014, T024, T025, T030, T034, T037, T038 and the manual T041 in `tasks.md`)
 **Input**: User description: "Autonomous delegate mode: let a connected CLI delegate backend (Claude
 Code or Codex, from 007-cli-delegate) run with its own native tool autonomy instead of HaexVault's live
 per-tool-call approval gate, chosen explicitly per request rather than as a new global

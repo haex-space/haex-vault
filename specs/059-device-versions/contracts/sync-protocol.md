@@ -1,5 +1,9 @@
 # Contract: Änderung des Sync-Protokolls (`haex-sync/1`, Protokollversion 2)
 
+> **Stand seit Spec 118**: Die aktuelle Protokollversion ist 3, siehe [118
+> contracts/wire-change.md](../../118-adopt-haex-crdt-0.6/contracts/wire-change.md). Dieses Dokument
+> beschreibt die Änderung auf Version 2.
+
 Ändert [Spec 024 contracts/sync-protocol.md](../../024-own-device-sync/contracts/sync-protocol.md), Abschnitt
 „1. Handshake“. Alles, was hier nicht steht, bleibt.
 

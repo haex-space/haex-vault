@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-03
 
-**Status**: Draft
+**Status**: Implemented (US1–US5; US6 and US7 deferred; T036, the re-measurement, open)
 
 **Input**: User description: "I want an everyday agent people mostly talk to and give light commands: what time is it,
 put something on my shopping list, set an alarm in 15 minutes, add an appointment, read me the mail from X. Test only

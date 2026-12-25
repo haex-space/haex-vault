@@ -20,7 +20,7 @@ switch) with spec 013 FR-010. The supersession is recorded in an ADR (see the pl
 | `Closing`  | anything else           | rejected at once with `{ kind: "VaultClosed" }`; the command body never runs |
 
 **Allow-list (app-scoped commands, never touch the vault)**: `active_instance_name`,
-`close_instance`, `list_instances`, `get_hardware_info`, `list_catalog`,
+`close_instance`, `list_instances`, `list_catalog`,
 `catalog_recommend_tiers`, `list_stt_catalog`, `stt_recommend_tiers`. A command is app-scoped only
 if it never calls `active_database`; tasks verify each entry. A new command is gated by default.
 

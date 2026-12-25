@@ -358,7 +358,7 @@ every column applies, nothing is refused, no `haex-security` line.
       may still refuse its old `0x01` foreign-author signatures
 - [x] T054 [US4] Commit `fix(sync): sign a value of another device as an attestation` and open the provider PR; it fixes
       future signatures and clean snapshots, while affected existing vaults still need T055/T056 before linking all rows
-- [ ] T055 [US4] In haex-crdt (its spec 010), add `Database::resign_rejected_once(key)` with an explicit provider
+- [x] T055 [US4] In haex-crdt (its spec 010), add `Database::resign_rejected_once(key)` with an explicit provider
       predicate for repairable values: this device must be active on the effective list, and values must have a
       well-formed `0x01` signature by the local key that verifies under the old column domain and another known HLC
       author, whose removal limit is met if removed. Test that a removed local device, missing, malformed,

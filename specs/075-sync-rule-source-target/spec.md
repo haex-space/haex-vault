@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-01
 
-**Status**: Draft
+**Status**: Implemented (T029, the operator hand check, open)
 
 **Input**: User description (operator, 2026-11-01): "Wir haben 'Ort A' und 'Ort B' doch schon lange in Quelle und
 Ziel umbenannt. Ich möchte das auch im Code anpassen und source und target nennen."

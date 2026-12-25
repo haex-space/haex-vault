@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-16
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User request: „dann los“ — alle ADRs darauf prüfen, ob ihre Entscheidungen samt nötiger Begründung bereits in Specs festgehalten sind, und redundante ADR-Inhalte konsolidieren oder entfernen.
 
