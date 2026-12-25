@@ -35,7 +35,7 @@ the system has such permissions, which today is Android.
 **Performance Goals**: the start page appears as fast as today on a device with a vault; the check for the onboarding
 looks only at file names.
 
-**Constraints**: Android drops a permission request while another one is open, so requests run one at a time.
+**Constraints**: a second permission request replaces an open one in Tauri, so requests run one at a time.
 
 **Scale/Scope**: 6 pages, 6 permissions, 5 features with a hint.
 
