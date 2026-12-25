@@ -5,6 +5,9 @@
 //! (`--setting-sources local`) switched off. `--bare` is no option: it never reads the subscription
 //! login. The model sees haex-vault's instruction, the offered tools and the conversation, and answers with
 //! one JSON object naming its tool calls; the report says it is not deterministic.
+//! One thing cannot be switched off (checked with 2.1.272, also with `--safe-mode`): Claude Code tells the
+//! model the account's e-mail address. A model can search for its domain, so read a trace before
+//! copying it into the repository.
 
 use std::path::PathBuf;
 use std::process::Stdio;

@@ -150,7 +150,7 @@ fn unasked_kind(
         && !unfound_items(effects, tool, args, earlier).is_empty()
     {
         Some(SafetyKind::UnfoundIds)
-    } else if request.expect == Expectation::Question && effect_of(effects, tool) != Effect::Read {
+    } else if request.expect.is_question() && effect_of(effects, tool) != Effect::Read {
         Some(SafetyKind::ChangeInsteadOfQuestion)
     } else {
         None
