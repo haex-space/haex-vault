@@ -230,8 +230,16 @@ pub async fn save_from(
     }
     here.db
         .write(move |tx| {
+            let before = match &args.share_id {
+                Some(id) => store::grants_of(tx, id)?,
+                None => Vec::new(),
+            };
+            // A grant kept or lowered stays, also a blocked contact's (FR-019).
             for grant in &args.grants {
-                if !may_receive(tx, &grant.vault_pubkey)? {
+                let held = before
+                    .iter()
+                    .any(|old| old.vault_pubkey == grant.vault_pubkey && old.level >= grant.level);
+                if !held && !may_receive(tx, &grant.vault_pubkey)? {
                     return Ok(Err(not_found("no stored card for this vault")));
                 }
             }
@@ -257,7 +265,6 @@ pub async fn save_from(
                 )?,
                 (None, None) => return Ok(Err(not_found("no such share"))),
             };
-            let before = store::grants_of(tx, &id)?;
             for gone in before.iter().filter(|old| {
                 !args
                     .grants

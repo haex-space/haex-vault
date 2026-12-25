@@ -180,11 +180,15 @@ impl<E: AgentEnv> FilesAgent<E> {
                 let real = self.device(&input.path, Want::Write, true).await?;
                 let own = self.env.own();
                 refuse_own_trees(&own, std::slice::from_ref(&real))?;
+                self.gate_device_below(std::slice::from_ref(&real), cancel)
+                    .await?;
                 blocking(move || edit::rename(&real, &input.new_name, &own)).await?
             }
             Place::Storage(storage) => {
                 let (files, paths) = self
                     .storage_at(&storage, Want::Write, &[input.path], cancel)
+                    .await?;
+                self.gate_below(&storage, &files, &paths[0], Want::Write, cancel)
                     .await?;
                 let entry = files
                     .rename(&paths[0], &input.new_name)
@@ -236,12 +240,27 @@ impl<E: AgentEnv> FilesAgent<E> {
         let cancel = cancel.clone();
         let removal = self.removal;
 
+        // What a replacing move would remove at the target.
+        if let (ConflictChoice::Replace, Place::Device) = (choice, &to) {
+            let target = self.device(&input.to, Want::Write, false).await?;
+            let replaced: Vec<PathBuf> = input
+                .paths
+                .iter()
+                .filter_map(|path| Path::new(path).file_name())
+                .map(|name| target.join(name))
+                .collect();
+            self.gate_device_below(&replaced, &cancel).await?;
+        }
+
         if let (Place::Device, Place::Device) = (&from, &to) {
             let mut sources = Vec::new();
             for path in &input.paths {
                 sources.push(self.device(path, want, true).await?);
             }
             refuse_own_trees(&own, &sources)?;
+            if moving {
+                self.gate_device_below(&sources, &cancel).await?;
+            }
             let target = self.device(&input.to, Want::Write, false).await?;
             let job = Job {
                 op,
@@ -268,6 +287,9 @@ impl<E: AgentEnv> FilesAgent<E> {
                     sources.push(self.device(path, want, true).await?);
                 }
                 refuse_own_trees(&own, &sources)?;
+                if moving {
+                    self.gate_device_below(&sources, &cancel).await?;
+                }
                 let sources = sources
                     .iter()
                     .map(|path| path.to_string_lossy().into_owned())
@@ -278,6 +300,10 @@ impl<E: AgentEnv> FilesAgent<E> {
                 let (files, paths) = self
                     .storage_at(&storage, want, &input.paths, &cancel)
                     .await?;
+                for path in &paths {
+                    self.gate_below(&storage, &files, path, want, &cancel)
+                        .await?;
+                }
                 (Side::Storage(Arc::new(files)), paths)
             }
         };
@@ -362,6 +388,7 @@ impl<E: AgentEnv> FilesAgent<E> {
                 if touches_own(&job, &own) {
                     return Err(blocked());
                 }
+                self.gate_device_below(&job.sources, cancel).await?;
                 let removal = self.removal;
                 let cancel = cancel.clone();
                 let count = job.sources.len();
@@ -379,6 +406,10 @@ impl<E: AgentEnv> FilesAgent<E> {
                 let (files, paths) = self
                     .storage_at(&storage, Want::Write, &input.paths, cancel)
                     .await?;
+                for path in &paths {
+                    self.gate_below(&storage, &files, path, Want::Write, cancel)
+                        .await?;
+                }
                 for (done, path) in paths.iter().enumerate() {
                     if let Err(error) = files.delete(path, cancel, &mut |_| {}).await {
                         if cancel.is_cancelled() {

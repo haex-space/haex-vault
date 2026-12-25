@@ -9,7 +9,8 @@ use tokio_util::sync::CancellationToken;
 use super::encrypted::device::DeviceRoot;
 use super::encrypted::route::{located_at, located_entry};
 use super::search::{
-    matcher_for, search_storage, SearchEnd, SearchHit, SearchLimits, SearchOptions,
+    leaves_incomplete, matcher_for, search_storage, SearchEnd, SearchHit, SearchLimits,
+    SearchOptions,
 };
 use super::storage_source::{folder_prefix, StorageFiles};
 
@@ -27,6 +28,7 @@ pub async fn search_passed(
     emit: &mut (dyn FnMut(Vec<SearchHit>) + Send),
 ) -> SearchEnd {
     let query = query.trim();
+    let mut incomplete = false;
     for dir in passed {
         if cancel.is_cancelled() {
             return SearchEnd::Cancelled;
@@ -81,11 +83,17 @@ pub async fn search_passed(
         .await;
         found += counted;
         match end {
-            SearchEnd::Done { truncated: false } => {}
-            other => return other,
+            Ok(SearchEnd::Done { truncated: false }) => {}
+            Ok(SearchEnd::Incomplete) => incomplete = true,
+            Ok(other) => return other,
+            Err(error) => incomplete |= leaves_incomplete(&error),
         }
     }
-    SearchEnd::Done { truncated: false }
+    if incomplete {
+        SearchEnd::Incomplete
+    } else {
+        SearchEnd::Done { truncated: false }
+    }
 }
 
 #[cfg(test)]

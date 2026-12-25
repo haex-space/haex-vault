@@ -13,6 +13,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use tokio_util::sync::CancellationToken;
 
+use super::nested::holds_encrypted;
 use super::reach::{files_error, parse};
 use super::share_confirm::{FileShareConfirmGrant, FileShareConfirmRequest, ShareConfirm};
 use crate::agent_profiles::identity::Identity;
@@ -21,7 +22,6 @@ use crate::chat::tools::native_action::{NativeCall, NativeError, NativeExecutor,
 use crate::contacts::agent::grants_from;
 use crate::contacts::service::{ContactsService, VaultCard};
 use crate::files::access::{check, Target, Verdict, Want};
-use crate::files::encrypted::route::{route, Route};
 use crate::files::local::{resolve, OwnPlaces};
 use crate::files::peer::connect::key_of;
 use crate::files::peer::serve::storage::StorageOpener;
@@ -421,12 +421,12 @@ impl<E: SharesEnv> SharesAgent<E> {
             .storages()
             .ok_or_else(|| refused("storages cannot be shared here"))?;
         let files = opener(storage_id.to_owned()).await.map_err(files_error)?;
-        match route(&files, path).await.map_err(files_error)? {
-            Route::Plain => Ok(()),
-            Route::Encrypted(_) => Err(refused(
+        if holds_encrypted(&files, path).await.map_err(files_error)? {
+            return Err(refused(
                 "the contents of an encrypted folder are shared by the user only",
-            )),
+            ));
         }
+        Ok(())
     }
 
     /// The name of the contact that carries the card of `vault`, when the agent may read it.

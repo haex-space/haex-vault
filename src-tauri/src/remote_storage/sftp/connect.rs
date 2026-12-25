@@ -1,11 +1,12 @@
 //! One SSH connection to the server of an SFTP storage (spec 050 research R3, R5, R6): haex-vault
-//! resolves the host and checks its addresses as for every storage, opens TCP to one checked
-//! address, and compares the host key with the confirmed one before any login, so a server that
-//! shows another key never gets credentials (FR-012, SC-004). Then it signs in with a password or
-//! a key and opens two SFTP channels: one for files, one for the extensions russh-sftp does not
+//! resolves the host and checks its addresses as for every storage, opens TCP to the first checked
+//! address that answers, and compares the host key with the confirmed one before any login, so a
+//! server that shows another key never gets credentials (FR-012, SC-004). Then it signs in with a
+//! password or a key and opens two SFTP channels: one for files, one for the extensions russh-sftp does not
 //! speak (`posix-rename@openssh.com`, `statvfs@openssh.com`). Everything runs within the call's
 //! deadline; the log gets kinds of failures, never an address, a login or a key.
 
+use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -101,13 +102,34 @@ pub(super) async fn connect(
     access: &Access,
     deadline: Instant,
 ) -> Result<Session, Refused> {
-    match tokio::time::timeout_at(deadline, open(resolver, access)).await {
+    match tokio::time::timeout_at(deadline, open(resolver, access, deadline)).await {
         Ok(result) => result,
         Err(_) => Err(StorageError::TimedOut.into()),
     }
 }
 
-async fn open(resolver: &dyn Resolver, access: &Access) -> Result<Session, Refused> {
+/// A TCP connection to the first of `addrs` that takes one; each attempt gets an equal share of
+/// the time left, so one that never answers does not use it all up.
+async fn dial(addrs: &[SocketAddr], deadline: Instant) -> Result<TcpStream, StorageError> {
+    for (tried, addr) in addrs.iter().enumerate() {
+        let left = u32::try_from(addrs.len() - tried).unwrap_or(u32::MAX);
+        let share = deadline.saturating_duration_since(Instant::now()) / left;
+        match tokio::time::timeout(share, TcpStream::connect(*addr)).await {
+            Ok(Ok(stream)) => return Ok(stream),
+            Ok(Err(error)) => {
+                log::warn!("remote storage: SFTP connect failed: {}", error.kind());
+            }
+            Err(_) => log::warn!("remote storage: SFTP connect timed out"),
+        }
+    }
+    Err(StorageError::Network)
+}
+
+async fn open(
+    resolver: &dyn Resolver,
+    access: &Access,
+    deadline: Instant,
+) -> Result<Session, Refused> {
     let location = &access.location;
     let url = address::check_endpoint(&location.endpoint).map_err(|_| StorageError::Network)?;
     let pinned = address::pin(&url, location.endpoint_scope, resolver)
@@ -116,11 +138,7 @@ async fn open(resolver: &dyn Resolver, access: &Access) -> Result<Session, Refus
             log::warn!("remote storage: SFTP endpoint refused: {error}");
             StorageError::Network
         })?;
-    let target = *pinned.addrs.first().ok_or(StorageError::Network)?;
-    let stream = TcpStream::connect(target).await.map_err(|error| {
-        log::warn!("remote storage: SFTP connect failed: {}", error.kind());
-        StorageError::Network
-    })?;
+    let stream = dial(&pinned.addrs, deadline).await?;
     let _ = stream.set_nodelay(true);
     let confirmed = location.host_key.as_deref().and_then(keys::parse_host_key);
     let had_key = confirmed.is_some();

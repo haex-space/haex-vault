@@ -1,5 +1,6 @@
 //! The viewer, thumbnails and opening with the system's app (spec 044 US1, US2).
 
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use serde::Serialize;
@@ -17,6 +18,7 @@ use crate::files::encrypted::redacted::Redacted;
 use crate::files::encrypted::route::{plain_by_memory, route, Located, Route};
 use crate::files::encrypted::source::{EncryptedFile, EncryptedFileSource};
 use crate::files::kind::{streams, viewer_kind, ViewerKind};
+#[cfg(desktop)]
 use crate::files::local::ops;
 use crate::files::local::text::{read_text, text_from, TextContent, TEXT_LIMIT};
 use crate::files::media::MediaServer;
@@ -25,6 +27,8 @@ use crate::files::storage_source::StorageFiles;
 use crate::files::storage_source::{object_key, storage_error};
 use crate::files::streaming::{LocalFileSource, StorageFileSource, StreamingSource};
 use crate::files::{thumbnails, Entry, EntryKind, FilesError, FilesErrorCode, SourceRef};
+#[cfg(desktop)]
+use crate::passwords::attachment_view::copy_file_name;
 use crate::state::AppState;
 
 /// The text of a file for the viewer, at most 5 MB (FR-015).
@@ -112,7 +116,13 @@ pub async fn files_open(
             ))),
             Route::Plain => None,
         };
-        let url = source.map(|source| media.register(&tab_id, source));
+        // A source on this device is found when its drive is released (spec 064 research R9).
+        let url = source.map(|source| match &device {
+            Some(root) => {
+                media.register_file(&tab_id, PathBuf::from(root.device_of(&path)), source)
+            }
+            None => media.register(&tab_id, source),
+        });
         return Ok(Opened { kind, url, entry });
     }
     let real = device_path(&files, &source, &path, Want::Read)?;
@@ -408,7 +418,9 @@ async fn download_to_open(
         .unwrap_or(&files.thumbnails)
         .join("files-opened")
         .join(uuid::Uuid::new_v4().to_string());
-    let target = folder.join(&entry.name);
+    // A listing of another device or a shared bucket names it: on Windows such a name could be a
+    // path that leads out of the folder, so the copy gets a cleaned one.
+    let target = folder.join(copy_file_name(&entry.name));
     if let Err(error) = copy_object(storage, path, entry.size.unwrap_or(0), &target).await {
         let _ = tokio::fs::remove_dir_all(&folder).await;
         return Err(error);

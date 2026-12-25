@@ -17,9 +17,9 @@ use crate::files::encrypted::transfer::{ensure_folder, file_version, NewFile, Se
 use crate::files::encrypted::tree::{facts, Item};
 use crate::files::encrypted::OpenFolder;
 use crate::files::kind::mime_for;
-use crate::files::local::edit::check_name;
+use crate::files::local::edit::{check_name, check_stored_name};
 use crate::files::peer::wire::FailCode;
-use crate::files::storage_source::{object_key, StorageFiles};
+use crate::files::storage_source::{check_storage_name, object_key, StorageFiles};
 use crate::files::transfer::remote::PART;
 
 /// The bytes of one object at the provider, sent as they come.
@@ -129,11 +129,12 @@ impl StorageUpload {
         let files = Arc::clone(&target.files);
         match route(&files, &target.path()).await.map_err(fail_of)? {
             Route::Encrypted(at) => {
-                if at.rest.is_empty() {
+                let Some((name, dirs)) = at.rest.split_last() else {
                     return Err(FailCode::Refused);
-                }
-                for name in &at.rest {
-                    check_name(name).map_err(fail_of)?;
+                };
+                check_name(name).map_err(fail_of)?;
+                for dir in dirs {
+                    check_stored_name(dir).map_err(fail_of)?;
                 }
                 let folder = open(&files, &at).await.map_err(fail_of)?;
                 let oid = new_id();
@@ -151,14 +152,18 @@ impl StorageUpload {
                     last_result: None,
                 })
             }
-            Route::Plain => Ok(Self {
-                provider: Provider::new(object_key(&target.path()).map_err(fail_of)?),
-                sealing: None,
-                target,
-                next_number: 1,
-                last_number: None,
-                last_result: None,
-            }),
+            Route::Plain => {
+                let name = target.at.key.rsplit('/').next().unwrap_or_default();
+                check_storage_name(name).map_err(fail_of)?;
+                Ok(Self {
+                    provider: Provider::new(object_key(&target.path()).map_err(fail_of)?),
+                    sealing: None,
+                    target,
+                    next_number: 1,
+                    last_number: None,
+                    last_result: None,
+                })
+            }
         }
     }
 

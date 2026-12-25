@@ -27,6 +27,25 @@ impl StorageFiles {
 }
 
 impl StorageFiles {
+    /// [`StorageFiles::stat`] of an ordinary entry that is about to be renamed, moved, copied or
+    /// deleted. On an object store a file and a folder may share one path, which then does not say
+    /// which of the two was meant.
+    pub(crate) async fn stat_one(&self, path: &str) -> Result<Entry, FilesError> {
+        let entry = self.stat(path).await?;
+        if entry.kind == EntryKind::File
+            && !self.access.location.is_tree()
+            && self.has_prefix(&folder_prefix(path)?).await?
+        {
+            return Err(FilesError::new(
+                FilesErrorCode::Ambiguous,
+                "a file and a folder share this name",
+            ));
+        }
+        Ok(entry)
+    }
+}
+
+impl StorageFiles {
     /// Creates the folder `name` in `folder` (its marker object).
     pub async fn create_folder(&self, folder: &str, name: &str) -> Result<Entry, FilesError> {
         if let Route::Encrypted(at) = route(self, folder).await? {
@@ -82,7 +101,24 @@ impl StorageFiles {
             return manage::rename(self, &at, new_name).await;
         }
         check_storage_name(new_name)?;
-        let entry = self.stat(path).await?;
+        self.rename_plain(path, new_name).await
+    }
+
+    /// Gives the entry `path` the name it had before, unchecked: it may be older than the rule of
+    /// [`check_storage_name`].
+    pub(crate) async fn rename_back(
+        &self,
+        path: &str,
+        old_name: &str,
+    ) -> Result<Entry, FilesError> {
+        if let Route::Encrypted(at) = route(self, path).await? {
+            return manage::rename(self, &at, old_name).await;
+        }
+        self.rename_plain(path, old_name).await
+    }
+
+    async fn rename_plain(&self, path: &str, new_name: &str) -> Result<Entry, FilesError> {
+        let entry = self.stat_one(path).await?;
         let parent = match path.rfind('/') {
             Some(0) | None => "/",
             Some(slash) => &path[..slash],
@@ -145,7 +181,7 @@ impl StorageFiles {
         if let Route::Encrypted(at) = route(self, path).await? {
             return manage::delete(self, &at, cancel, progress).await;
         }
-        let kind = self.stat(path).await?.kind;
+        let kind = self.stat_one(path).await?.kind;
         if self.access.location.is_tree() {
             return self.tree_delete(path, kind, progress).await;
         }

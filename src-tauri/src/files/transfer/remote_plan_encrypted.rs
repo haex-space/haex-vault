@@ -21,7 +21,7 @@ use crate::files::encrypted::route::{located_at, open, view, Located};
 use crate::files::encrypted::tree::{facts, Item as TreeItem, Tree};
 use crate::files::encrypted::{FolderView, OpenFolder};
 use crate::files::storage_source::{folder_prefix, storage_error, StorageFiles};
-use crate::files::{FilesError, FilesErrorCode};
+use crate::files::{EntryKind, FilesError, FilesErrorCode};
 
 /// The most objects under one encrypted folder a transfer takes.
 const MAX_OBJECTS: usize = 250_000;
@@ -60,14 +60,17 @@ pub(super) async fn encrypted_items(
             TreeItem::Root => EncNode::Root,
             TreeItem::Recovered => EncNode::Recovered,
         };
-        let size = match &node {
-            EncNode::File(version) => facts(version).map_or(0, |facts| facts.size),
-            _ => 0,
+        let (size, modified_ms) = match &node {
+            EncNode::File(version) => facts(version).map_or((0, None), |facts| {
+                (facts.size, i64::try_from(facts.modified).ok())
+            }),
+            _ => (0, None),
         };
         items.push(Item {
             from: String::new(),
             rel,
             size,
+            modified_ms,
             folder: !matches!(node, EncNode::File(_)),
             encrypted: Some(EncSource {
                 folder: Arc::clone(&folder),
@@ -128,6 +131,7 @@ impl Inside<'_> {
                 from: String::new(),
                 rel: rel.clone(),
                 size: 0,
+                modified_ms: None,
                 folder: true,
                 encrypted: Some(EncSource {
                     folder: Arc::clone(self.folder),
@@ -152,6 +156,7 @@ impl Inside<'_> {
             from: String::new(),
             rel,
             size,
+            modified_ms: None,
             folder: is_dir,
             encrypted: Some(EncSource {
                 folder: Arc::clone(self.folder),
@@ -204,6 +209,7 @@ pub(super) async fn raw_items(
             from: object.key,
             rel,
             size: object.size,
+            modified_ms: None,
             folder: false,
             encrypted: None,
         });
@@ -222,6 +228,29 @@ pub(super) fn encrypted_prefix_of(prefix: &str, key: &str) -> Option<String> {
         }
     }
     None
+}
+
+/// The object prefixes of the encrypted folders anywhere below the folder `path`.
+pub async fn encrypted_below(files: &StorageFiles, path: &str) -> Result<Vec<String>, FilesError> {
+    let prefix = folder_prefix(path)?;
+    let objects = match files
+        .store()
+        .list(files.access(), &prefix, MAX_OBJECTS, soon())
+        .await
+    {
+        Ok(objects) => objects,
+        Err(crate::remote_storage::StorageError::NotFound) => Vec::new(),
+        // A tree storage cannot list a file, which holds nothing.
+        Err(error) => match files.stat(path).await {
+            Ok(entry) if entry.kind == EntryKind::File => Vec::new(),
+            _ => return Err(storage_error(error)),
+        },
+    };
+    let found: std::collections::BTreeSet<String> = objects
+        .iter()
+        .filter_map(|object| encrypted_prefix_of(&prefix, &object.key))
+        .collect();
+    Ok(found.into_iter().collect())
 }
 
 /// The items of the encrypted folders `prefixes` found in an ordinary folder whose items start

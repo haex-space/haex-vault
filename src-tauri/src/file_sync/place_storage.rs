@@ -13,10 +13,13 @@ use tokio::io::AsyncReadExt;
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
-use super::place::{split, trash_path, unreachable, Facts, Listing, Place, SkipReason, Trashed};
+use super::place::{
+    join, split, trash_path, unreachable, Facts, Listing, Place, SkipReason, Trashed,
+};
 use super::place_device::hex;
 use crate::files::encrypted::route::{route, Route};
 use crate::files::encrypted::{ops, tree};
+use crate::files::local::edit::check_copied_name;
 use crate::files::storage_source::{object_key, storage_error, StorageFiles};
 use crate::files::transfer::local::{Outcome, CHUNK};
 use crate::files::transfer::remote::Side;
@@ -153,11 +156,7 @@ impl Place for StoragePlace {
                 }
             })?;
             for entry in entries {
-                let rel = if folder.is_empty() {
-                    entry.name.clone()
-                } else {
-                    format!("{folder}/{}", entry.name)
-                };
+                let rel = join(&folder, &entry.name);
                 if entry.symlink {
                     listing.skipped.push((rel, SkipReason::Link));
                     continue;
@@ -269,18 +268,45 @@ impl Place for StoragePlace {
     async fn rename(&self, from: &str, to: &str) -> Result<(), FilesError> {
         let (from_folder, from_name) = split(from);
         let (to_folder, to_name) = split(to);
-        if from_folder != to_folder {
-            self.create_folder(to_folder).await?;
-            self.transfer(TransferOp::Move, self.at(from), self.at(to_folder))
-                .await?;
+        if from_folder == to_folder {
+            if from_name != to_name {
+                self.files.rename(&self.at(from), to_name).await?;
+            }
+            return Ok(());
         }
-        if from_name != to_name {
-            let moved = if to_folder.is_empty() {
-                from_name.to_owned()
-            } else {
-                format!("{to_folder}/{from_name}")
-            };
-            self.files.rename(&self.at(&moved), to_name).await?;
+        // Refused before anything moves.
+        check_copied_name(to_name)?;
+        self.create_folder(to_folder).await?;
+        if from_name == to_name {
+            return self
+                .transfer(TransferOp::Move, self.at(from), self.at(to_folder))
+                .await;
+        }
+        // The move keeps the name, which another file may have in `to_folder`: the file goes
+        // there under a name nothing has.
+        match self.files.stat(&self.at(to)).await {
+            Ok(_) => return Err(FilesError::new(FilesErrorCode::Exists, "the name is taken")),
+            Err(error) if is_not_found(&error) => {}
+            Err(error) => return Err(error),
+        }
+        let temp = format!(".haex-move-{}", uuid::Uuid::new_v4());
+        let waiting = join(from_folder, &temp);
+        self.files.rename(&self.at(from), &temp).await?;
+        if let Err(error) = self
+            .transfer(TransferOp::Move, self.at(&waiting), self.at(to_folder))
+            .await
+        {
+            if let Err(back) = self.files.rename_back(&self.at(&waiting), from_name).await {
+                log::warn!("file_sync: a file keeps a temporary name: {}", back.message);
+            }
+            return Err(error);
+        }
+        let moved = self.at(&join(to_folder, &temp));
+        if let Err(error) = self.files.rename(&moved, to_name).await {
+            if let Err(back) = self.files.rename_back(&moved, from_name).await {
+                log::warn!("file_sync: a file keeps a temporary name: {}", back.message);
+            }
+            return Err(error);
         }
         Ok(())
     }

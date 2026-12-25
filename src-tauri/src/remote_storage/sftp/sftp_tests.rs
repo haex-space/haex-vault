@@ -80,6 +80,27 @@ async fn a_file_replaces_one_of_its_name_with_and_without_posix_rename() {
 }
 
 #[tokio::test]
+async fn a_replace_whose_rename_fails_keeps_the_old_file() {
+    let mut options = Options::new(8);
+    options.posix_rename = false;
+    options.fail_part_rename = true;
+    let server = test_server::start(options).await;
+    std::fs::create_dir(server.path("Ablage")).expect("folder");
+    std::fs::write(server.path("Ablage/f.txt"), b"alt").expect("file");
+    let mut access = access(
+        &server.endpoint(),
+        Some(&server.host_key),
+        password("password"),
+    );
+    access.location.bucket = "Ablage".to_owned();
+    let store = SftpStore::new(resolver(&[]));
+    let written = store.put(&access, "f.txt", b"neu".to_vec(), soon()).await;
+    assert!(written.is_err());
+    assert_eq!(on_disk(&server, "Ablage/f.txt"), Some(b"alt".to_vec()));
+    assert_eq!(names_in(&server, "Ablage"), ["f.txt"]);
+}
+
+#[tokio::test]
 async fn heads_ranges_and_listings_read_as_on_s3() {
     let (server, store, access) = scene(true).await;
     let body: Vec<u8> = (0..=255u8).cycle().take(5000).collect();

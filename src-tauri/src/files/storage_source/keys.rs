@@ -1,7 +1,7 @@
 //! Maps window paths to object keys and prefixes of a storage and back, and builds the file and folder entries the window shows.
 
 use crate::files::kind::mime_for;
-use crate::files::local::edit::check_name;
+use crate::files::local::edit::{check_name, is_path_part};
 use crate::files::{Entry, EntryKind, FilesError, FilesErrorCode};
 
 /// Whether `name` may name an ordinary entry of a storage: the rules of [`check_name`], and not the
@@ -26,10 +26,7 @@ pub(crate) fn parts(path: &str) -> Result<Vec<&str>, FilesError> {
         return Ok(Vec::new());
     }
     let parts: Vec<&str> = rest.split('/').collect();
-    if parts
-        .iter()
-        .any(|part| part.is_empty() || *part == "." || *part == "..")
-    {
+    if !parts.iter().all(|part| is_path_part(part)) {
         return Err(FilesError::invalid_path(
             "the path holds an empty part, . or ..",
         ));

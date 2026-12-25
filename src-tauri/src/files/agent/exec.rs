@@ -324,7 +324,8 @@ impl<E: AgentEnv> FilesAgent<E> {
                     &mut |batch| hits.extend(batch),
                     &mut |_| {},
                 )
-                .await;
+                .await
+                .map_err(files_error)?;
                 hits = self.shown_hits(&storage, &files, hits).await?;
                 for hit in &mut hits {
                     hit.entry.path = self.named(&storage, &hit.entry.path);
@@ -334,6 +335,7 @@ impl<E: AgentEnv> FilesAgent<E> {
         };
         let truncated = match end {
             SearchEnd::Done { truncated } => truncated,
+            SearchEnd::Incomplete => true,
             SearchEnd::Cancelled => return Err(cancelled()),
         };
         hits.sort_by_key(|hit| std::cmp::Reverse(hit.score));

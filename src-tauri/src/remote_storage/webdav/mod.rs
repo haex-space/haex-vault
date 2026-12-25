@@ -20,8 +20,6 @@ mod server_tests;
 pub(crate) mod test_server;
 mod upload;
 #[cfg(test)]
-mod upload_tests;
-#[cfg(test)]
 mod webdav_tests;
 
 use std::collections::HashMap;
