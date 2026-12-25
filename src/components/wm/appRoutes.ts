@@ -153,6 +153,10 @@ const SETTINGS_VIEWS: Record<string, Component> = {
   'extensions.marketplaces.edit': defineAsyncComponent(
     () => import('~/components/settings/extensions/MarketplaceForm.vue'),
   ),
+  'extensions.background': defineAsyncComponent(
+    () =>
+      import('~/components/settings/extensions/ExtensionBackgroundActivityView.vue'),
+  ),
   'extensions.detail': defineAsyncComponent(
     () => import('~/components/settings/extensions/ExtensionDetailView.vue'),
   ),

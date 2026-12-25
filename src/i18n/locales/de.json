@@ -1241,6 +1241,11 @@
           "description": "haex-pass im Browser mit dieser Vault verbinden",
           "keywords": "Browser Erweiterung haex-pass Firefox Chrome Ausfüllen Passwörter Port Bridge"
         },
+        "background": {
+          "title": "Hintergrunddienste",
+          "description": "Was Erweiterungen ohne offenes Fenster laufen lassen",
+          "keywords": "Hintergrund Dienste läuft Aktivität beenden Überwachung Postfach Ordner Shell Lobby Modell"
+        },
         "marketplaces": {
           "title": "Marketplaces",
           "description": "Woher HaexVault Erweiterungen bezieht",
@@ -1668,7 +1673,10 @@
       "deleteData": "Daten löschen",
       "keptData": "Behaltene Daten",
       "background": {
-        "title": "Läuft im Hintergrund: {name}",
+        "running": "nichts läuft | 1 Aktivität läuft | {n} Aktivitäten laufen",
+        "none": "Gerade lässt keine Erweiterung etwas im Hintergrund laufen.",
+        "since": "Läuft seit {time}",
+        "endKind": "Alle beenden",
         "end": "Beenden",
         "endAll": "Alles beenden, was diese Erweiterung laufen lässt",
         "endAllButton": "Alles beenden"

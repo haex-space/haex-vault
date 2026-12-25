@@ -321,6 +321,11 @@ export const SETTINGS_LOCATIONS: readonly SettingsLocation[] = [
     icon: 'lucide:store',
     row: true,
   }),
+  // Spec 110 FR-031: what extensions keep running without a window, a row of its own in the list.
+  subView('extensions.background', 'extensions/background', 'extensions', {
+    icon: 'lucide:activity',
+    row: true,
+  }),
   subView(
     'extensions.marketplaces.edit',
     'extensions/marketplaces/:id',

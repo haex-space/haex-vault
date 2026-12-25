@@ -8,6 +8,7 @@ import {
   ActivityTracker,
   asksAtClose,
   closeGuardResult,
+  groupByKind,
   type ActivityEvent,
   type ActivityItem,
   type ActivityState,
@@ -175,4 +176,16 @@ test('closing a frame that is not the last still warns about unsaved changes, wi
   })
   assert.equal(guard?.reasonKey, 'extensions.frame.closeGuard')
   assert.equal(guard?.choices, undefined)
+})
+
+test('the list groups items by kind, the longest running first, without changing its input', () => {
+  const later: ActivityItem = { ...mail, id: 'home/INBOX', startedAt: 9 }
+  const sameTime: ActivityItem = { ...mail, id: 'a/INBOX' }
+  const items = [job, later, mail, sameTime]
+  assert.deepEqual(groupByKind(items), [
+    { kind: 'mailWatch', items: [sameTime, mail, later] },
+    { kind: 'modelJob', items: [job] },
+  ])
+  assert.deepEqual(items, [job, later, mail, sameTime])
+  assert.deepEqual(groupByKind([]), [])
 })

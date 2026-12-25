@@ -89,7 +89,8 @@ The same steps are the rig scene; its place and shape follow spec 108's end-to-e
 
 1. Use the variant that starts a shell session and a file watch, then close its tab: the question names the extension and
    "1 shell, 1 file watch". Choose "end": both are gone.
-2. Repeat and choose "keep": the tab closes, the background activity view lists both, ending one from the list ends it.
+2. Repeat and choose "keep": the tab closes, Settings > Extensions > Background services lists both under
+   the extension's name, ending one from the list ends it.
 3. Repeat and choose "stay": the tab stays and nothing ends. Reload the tab: no question.
 4. Close the tab of an extension without a backend that runs a shell: no question, the shell ends as before.
 
