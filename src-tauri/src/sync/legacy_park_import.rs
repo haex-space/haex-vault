@@ -87,9 +87,11 @@ pub fn import(db: &Database) -> haex_crdt::Result<Imported> {
     let mut groups = Vec::with_capacity(parked.len());
     let mut skipped_origins = BTreeSet::new();
     if !parked.is_empty() {
-        let signer = DeviceSigner::of(db).ok_or_else(|| {
-            haex_crdt::Error::consumer("sync: no signature provider to sign the parked groups")
-        })?;
+        let signer = DeviceSigner::of(db)
+            .map_err(|error| haex_crdt::Error::consumer(error.to_string()))?
+            .ok_or_else(|| {
+                haex_crdt::Error::consumer("sync: no signature provider to sign the parked groups")
+            })?;
         for row in parked {
             let origin = crate::sync::progress::origin_of(&row.hlc);
             match imported_group(&signer, row)? {

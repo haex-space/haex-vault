@@ -13,6 +13,7 @@ use tokio::sync::{mpsc, Notify};
 use crate::agent_host::host::agent::{
     AgentControl, AgentDriver, AgentError, AgentLauncher, AgentSession, StartError, StartSpec,
 };
+use crate::locks::lock_or_recover;
 
 /// A text of exactly `bytes` bytes, for results of the size the host has to cut.
 pub(crate) fn big_text(bytes: usize) -> String {
@@ -140,9 +141,7 @@ struct Inner {
 
 impl Inner {
     fn lock(&self) -> std::sync::MutexGuard<'_, Shared> {
-        self.state
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
+        lock_or_recover(&self.state)
     }
 
     /// Waits until `ready` is true of the shared state; wakes on every change.
@@ -376,17 +375,12 @@ impl FakeLauncher {
 
     /// Adds a script after those given, for a test that needs an id it learns on the way.
     pub(crate) fn push(&self, script: Script) {
-        self.scripts
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .push_back(script);
+        lock_or_recover(&self.scripts).push_back(script);
     }
 
     /// What each started agent was started with, in order.
     pub(crate) fn specs(&self) -> Vec<StartSpec> {
-        self.started
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
+        lock_or_recover(&self.started)
             .iter()
             .map(|(spec, _)| spec.clone())
             .collect()
@@ -394,21 +388,14 @@ impl FakeLauncher {
 
     /// The handle of the `index`-th agent that was started.
     pub(crate) fn agent(&self, index: usize) -> FakeAgentHandle {
-        self.started
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)[index]
-            .1
-            .clone()
+        lock_or_recover(&self.started)[index].1.clone()
     }
 }
 
 #[async_trait]
 impl AgentLauncher for FakeLauncher {
     async fn start(&self, spec: StartSpec) -> Result<AgentSession, StartError> {
-        let script = self
-            .scripts
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
+        let script = lock_or_recover(&self.scripts)
             .pop_front()
             .ok_or_else(|| StartError::Failed("the fake launcher has no script left".to_owned()))?;
         let inner = Arc::new(Inner {
@@ -417,15 +404,12 @@ impl AgentLauncher for FakeLauncher {
         });
         let (out, lines) = mpsc::unbounded_channel();
         tokio::spawn(run(script, Arc::clone(&inner), out));
-        self.started
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .push((
-                spec,
-                FakeAgentHandle {
-                    inner: Arc::clone(&inner),
-                },
-            ));
+        lock_or_recover(&self.started).push((
+            spec,
+            FakeAgentHandle {
+                inner: Arc::clone(&inner),
+            },
+        ));
         Ok(AgentSession {
             driver: Box::new(FakeDriver { lines }),
             control: Arc::new(FakeControl { inner }),

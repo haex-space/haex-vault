@@ -28,12 +28,13 @@ use crate::chat::events::{
     EVENT_TOOL_PERMISSION_REQUEST,
 };
 use crate::chat::reply_language::ReplyLanguage;
-use crate::chat::send::{start_turn, SendMessageResult, StartTurn};
+use crate::chat::send::{start_turn_with_cancel, SendMessageResult, StartTurn};
 use crate::chat::session::ChatState;
 use crate::error::{HaexError, Result};
 use crate::storage::chat_threads::ThreadOrigin;
 
 use super::approval::{self, ToolFacts};
+use super::choice::{self, Offer};
 use super::conversation::{Event, OpenQuestion, QuestionKind};
 use super::phrases;
 use super::speakable::{Clock, Speech};
@@ -78,15 +79,6 @@ struct Token {
 #[serde(rename_all = "camelCase")]
 struct Availability {
     state: String,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Choice {
-    request_id: Uuid,
-    question: Option<String>,
-    #[serde(default)]
-    value: String,
 }
 
 impl Bridge {
@@ -165,16 +157,20 @@ impl Bridge {
                             QuestionKind::Approval
                         },
                         text: approval::question(&self.language, &request, &facts),
+                        offer: None,
                     })));
                 }
             }
             EVENT_CHOICE_REQUEST => {
-                if let Some(choice) = parse::<Choice>(payload) {
-                    self.asked.push(choice.request_id.to_string());
+                if let Some(request) = parse::<choice::Request>(payload) {
+                    let id = request.request_id.to_string();
+                    let offer = Offer::from(request);
+                    self.asked.push(id.clone());
                     out.push(Output::Event(Event::Question(OpenQuestion {
-                        id: choice.request_id.to_string(),
+                        id,
                         kind: QuestionKind::Choice,
-                        text: choice.question.unwrap_or(choice.value),
+                        text: offer.text(&self.language),
+                        offer: Some(offer),
                     })));
                 }
             }
@@ -289,7 +285,8 @@ pub async fn start(app: &AppHandle, turn: VoiceTurn, sink: Sink) -> Result<Start
         }
         let _ = window.emit(name, payload);
     });
-    let result = start_turn(
+    let cancel = turn.cancel.clone();
+    let result = start_turn_with_cancel(
         app,
         StartTurn {
             thread_id: turn.thread_id,
@@ -304,10 +301,25 @@ pub async fn start(app: &AppHandle, turn: VoiceTurn, sink: Sink) -> Result<Start
             attachments: Vec::new(),
             emit,
         },
+        cancel.clone(),
     )
-    .await?;
-    sink(Output::Event(Event::ThreadStarted(result.thread_id)));
-    Ok(Started::Running(result))
+    .await;
+    match result {
+        // Chat may accept the turn just before Stop cancels the shared token. Return its identity
+        // anyway: the caller records the thread and aborts this exact turn by id.
+        Ok(result) => {
+            sink(Output::Event(Event::ThreadStarted(result.thread_id)));
+            Ok(Started::Running(result))
+        }
+        Err(error) if cancel.is_cancelled() => {
+            // Admission ended before Chat accepted a turn. Close the voice round so it does not
+            // remain stuck waiting for an identity that will never arrive.
+            log::warn!("assistant: admission ended during Stop: {error}");
+            sink(Output::Event(Event::TurnEnded));
+            Ok(Started::Cancelled)
+        }
+        Err(error) => Err(error),
+    }
 }
 
 /// Waits while a chat turn runs in a window: says once that haex is busy, gives up after

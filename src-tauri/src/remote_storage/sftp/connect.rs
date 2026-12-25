@@ -15,6 +15,8 @@ use russh_sftp::client::{RawSftpSession, SftpSession};
 use tokio::net::TcpStream;
 use tokio::time::Instant;
 
+use crate::locks::lock_or_recover;
+
 use super::super::address::{self, Resolver};
 use super::super::{Access, Credentials, StorageError};
 use super::keys;
@@ -85,7 +87,7 @@ impl client::Handler for Client {
             // A host certificate needs a trusted authority haex-vault does not keep.
             return Ok(false);
         };
-        *self.shown.lock().expect("shown key") = Some(key.clone());
+        *lock_or_recover(&self.shown) = Some(key.clone());
         Ok(self
             .confirmed
             .as_ref()

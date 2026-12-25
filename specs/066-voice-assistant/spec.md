@@ -807,7 +807,8 @@ Modus aus.
 - **FR-040**: Läuft eine Aufgabe des Gesprächs weiter, MUST haex sich von selbst melden, wenn sie
   fertig ist oder der Agent eine Rückfrage oder Freigabe braucht: mit Hinweiston und kurzer Ansage,
   bei Stummschaltung nur sichtbar. Solange haex stumm ist, MUST es nicht zuhören; nach dem Aufheben
-  der Stummschaltung MUST es wieder zuhören. Bleibt eine Frage
+  der Stummschaltung MUST es wieder zuhören und eine Frage, die noch nicht vorgelesen wurde, zuerst
+  stellen; vorher MUST NOT eine gesprochene Antwort für sie gelten. Bleibt eine Frage
   unbeantwortet, MUST sie offen bleiben, die Anzeige MUST „wartet auf Antwort“ zeigen, und beim
   nächsten Wake Word MUST haex sie zuerst stellen. Von selbst wiederholen MUST haex sie nicht.
 

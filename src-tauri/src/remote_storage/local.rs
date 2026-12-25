@@ -1,51 +1,30 @@
 //! A folder on this device behind the one storage seam (spec 048 US7, research R15): a key is a
 //! path below the root in `Location.bucket`, folders are real folders as on WebDAV and SFTP, and a
 //! file is written to a temporary file next to its name and moved onto it, so nothing half stays
-//! under the name (FR-047). It is chosen as [`Protocol::Local`], which no storage is ever saved
+//! under the name (FR-047). It is chosen as [`super::Protocol::Local`], which no storage is ever saved
 //! with; encrypted folders on the device are its only user.
 
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::SeekFrom;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Mutex;
 
 use async_trait::async_trait;
 use tokio::io::{AsyncReadExt, AsyncSeekExt};
 use tokio::time::Instant;
 use uuid::Uuid;
-use zeroize::Zeroizing;
+
+use crate::locks::lock_or_recover;
 
 use super::local_fs::{
-    append, error_of, etag_of, http_date_of, make_parent, part_of, read_entries, resolve,
-    resolve_below, settle, settle_if_absent, write_whole,
+    append, error_of, etag_of, http_date_of, make_parent, open_version, part_of, read_entries,
+    reader_of, resolve, resolve_below, settle, settle_if_absent, write_whole,
 };
 use super::tree;
-use super::{
-    Access, Addressing, Credentials, DirListing, EndpointScope, Location, ObjectHead, ObjectInfo,
-    ObjectStore, PasswordCredentials, Protocol, ProviderKind, StorageError,
-};
+use super::{Access, DirListing, ObjectHead, ObjectInfo, ObjectStore, StorageError, VersionedRead};
 
-/// What a call needs to reach the folder `root` (absolute) on this device; it needs no
-/// credentials, so they are empty.
-pub fn access_of(root: &Path) -> Access {
-    Access {
-        location: Location {
-            protocol: Protocol::Local,
-            provider_kind: ProviderKind::Other,
-            endpoint: String::new(),
-            endpoint_scope: EndpointScope::Local,
-            region: String::new(),
-            addressing: Addressing::Path,
-            bucket: root.to_string_lossy().into_owned(),
-            host_key: None,
-        },
-        credentials: Credentials::Password(PasswordCredentials {
-            username: String::new(),
-            password: Zeroizing::new(String::new()),
-        }),
-    }
-}
+pub use super::local_fs::access_of;
 
 /// The local implementation of [`ObjectStore`].
 #[derive(Default)]
@@ -69,10 +48,7 @@ impl LocalStore {
         upload_id: &str,
         deadline: Instant,
     ) -> Result<(), StorageError> {
-        let (part, _) = self
-            .uploads
-            .lock()
-            .expect("uploads")
+        let (part, _) = lock_or_recover(&self.uploads)
             .remove(upload_id)
             .ok_or(StorageError::NotFound)?;
         let (root, key) = (root(access), key.to_owned());
@@ -251,6 +227,31 @@ impl ObjectStore for LocalStore {
         Ok(Box::new(file.take(len)))
     }
 
+    async fn read_version(
+        &self,
+        access: &Access,
+        key: &str,
+        start: u64,
+        len: u64,
+        expected: Option<&str>,
+        deadline: Instant,
+    ) -> Result<VersionedRead, StorageError> {
+        let (root, key) = (root(access), key.to_owned());
+        let expected = expected.map(str::to_owned);
+        let bound = expected.clone();
+        let (file, size, etag) = blocking(deadline, move || {
+            open_version(&resolve(&root, &key)?, start, bound.as_deref())
+        })
+        .await?;
+        let len = len.min(size.saturating_sub(start));
+        Ok(VersionedRead {
+            size,
+            len,
+            etag,
+            reader: reader_of(file, len, expected).map_err(error_of)?,
+        })
+    }
+
     async fn list_dir(
         &self,
         access: &Access,
@@ -366,10 +367,7 @@ impl ObjectStore for LocalStore {
         })
         .await?;
         let id = Uuid::new_v4().to_string();
-        self.uploads
-            .lock()
-            .expect("uploads")
-            .insert(id.clone(), (part, HashSet::new()));
+        lock_or_recover(&self.uploads).insert(id.clone(), (part, HashSet::new()));
         Ok(id)
     }
 
@@ -384,7 +382,7 @@ impl ObjectStore for LocalStore {
         deadline: Instant,
     ) -> Result<String, StorageError> {
         let part = {
-            let mut uploads = self.uploads.lock().expect("uploads");
+            let mut uploads = lock_or_recover(&self.uploads);
             let (part, parts) = uploads.get_mut(upload_id).ok_or(StorageError::NotFound)?;
             if !parts.insert(number) {
                 return Ok(number.to_string());
@@ -393,7 +391,7 @@ impl ObjectStore for LocalStore {
         };
         if let Err(error) = blocking(deadline, move || append(&part, &body)).await {
             if !matches!(error, StorageError::TimedOut) {
-                if let Some((_, parts)) = self.uploads.lock().expect("uploads").get_mut(upload_id) {
+                if let Some((_, parts)) = lock_or_recover(&self.uploads).get_mut(upload_id) {
                     parts.remove(&number);
                 }
             }
@@ -410,10 +408,7 @@ impl ObjectStore for LocalStore {
         _marks: &[String],
         deadline: Instant,
     ) -> Result<(), StorageError> {
-        let (part, _) = self
-            .uploads
-            .lock()
-            .expect("uploads")
+        let (part, _) = lock_or_recover(&self.uploads)
             .remove(upload_id)
             .ok_or(StorageError::NotFound)?;
         let (root, key) = (root(access), key.to_owned());
@@ -466,10 +461,7 @@ impl ObjectStore for LocalStore {
         upload_id: &str,
         deadline: Instant,
     ) -> Result<(), StorageError> {
-        let part = self
-            .uploads
-            .lock()
-            .expect("uploads")
+        let part = lock_or_recover(&self.uploads)
             .remove(upload_id)
             .map(|(part, _)| part);
         match part {

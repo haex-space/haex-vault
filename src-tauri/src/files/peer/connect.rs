@@ -18,6 +18,7 @@ use crate::files::peer::serve::ServeContext;
 use crate::files::peer::wire::Mode;
 use crate::files::share::received::{self, ReceivedShare};
 use crate::files::share::{PEER_PREFIX, SHARE_PREFIX};
+use crate::locks::lock_or_recover;
 use crate::remote_storage::{LinkRoute, StorageError};
 use crate::sync::device_list;
 use crate::sync::endpoint::SyncNode;
@@ -48,12 +49,7 @@ impl Connections {
     /// Whether `target` turned this session away because its switch is off (FR-014), as its last
     /// handshake said; `false` for a target not tried yet or busy right now.
     pub fn access_off(&self, target: &str) -> bool {
-        let slot = self
-            .slots
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .get(target)
-            .cloned();
+        let slot = lock_or_recover(&self.slots).get(target).cloned();
         slot.and_then(|slot| {
             slot.try_lock().ok().and_then(|link| {
                 link.as_ref()
@@ -65,10 +61,7 @@ impl Connections {
 
     /// Whether a contact's device at `endpoint` (hex) is linked right now.
     pub fn reaches(&self, endpoint: &str) -> bool {
-        let slot = self
-            .slots
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
+        let slot = lock_or_recover(&self.slots)
             .get(&endpoint_key(endpoint))
             .cloned();
         slot.is_some_and(|slot| {
@@ -78,17 +71,12 @@ impl Connections {
     }
 
     fn slot(&self, key: &str) -> Slot {
-        let mut slots = self.slots.lock().unwrap_or_else(|e| e.into_inner());
+        let mut slots = lock_or_recover(&self.slots);
         Arc::clone(slots.entry(key.to_owned()).or_default())
     }
 
     fn route_in_slot(&self, key: &str) -> Option<LinkRoute> {
-        let slot = self
-            .slots
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .get(key)
-            .cloned()?;
+        let slot = lock_or_recover(&self.slots).get(key).cloned()?;
         let link = slot.try_lock().ok()?;
         link.as_ref()
             .filter(|link| link.is_reusable())

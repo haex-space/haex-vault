@@ -31,6 +31,8 @@ pub(crate) const EVENT_TOOL_PERMISSION_REQUEST: &str = "tool-permission-request"
 pub(crate) const EVENT_TOOL_PERMISSION_RESOLVED: &str = "tool-permission-resolved";
 /// A question the tool round asks the user (spec 046), answered via `respond_choice`.
 pub(crate) const EVENT_CHOICE_REQUEST: &str = "chat-choice-request";
+/// A question was answered, in a window or by voice (spec 066 US4).
+pub(crate) const EVENT_CHOICE_RESOLVED: &str = "chat-choice-resolved";
 pub(crate) const EVENT_CHAT_RETRY: &str = "chat-retry";
 /// Once per turn: whether the model got tools (spec 032 US4, `ToolAvailabilityEvent`).
 pub(crate) const EVENT_CHAT_TOOL_AVAILABILITY: &str = "chat-tool-availability";
@@ -231,6 +233,14 @@ pub(crate) struct ChoiceRequestEvent {
     pub(crate) tool_name: String,
     #[serde(flatten)]
     pub(crate) choice: crate::chat::tools::ChoiceRequest,
+}
+
+/// Payload for `chat-choice-resolved`.
+#[derive(Debug, Clone, Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ChoiceResolvedEvent {
+    pub(crate) request_id: Uuid,
+    pub(crate) declined: bool,
 }
 
 pub(crate) fn risk_class_str(risk: crate::chat::tools::RiskClass) -> &'static str {

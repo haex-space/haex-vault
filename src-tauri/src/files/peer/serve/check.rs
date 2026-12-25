@@ -37,6 +37,7 @@ fn on_file(op: &Op) -> Result<(), FailCode> {
         Op::ListDir { .. }
         | Op::Stat { .. }
         | Op::Read { .. }
+        | Op::ReadVersion { .. }
         | Op::BeginUpload {
             expected: Expected::Version { .. },
             ..

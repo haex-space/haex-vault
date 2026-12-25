@@ -9,10 +9,10 @@ use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 
-use super::lock;
 use super::test_support::setup;
 use crate::extensions::bridge::dispatch::call;
 use crate::extensions::error::BridgeError;
+use crate::locks::lock_or_recover;
 
 const RAW: &str = "abcdefghijklmnopqrstuvwxyz.hxef";
 
@@ -87,7 +87,7 @@ fn listings_and_watches_leave_the_raw_directory_out() {
     std::fs::write(folder.join("danach.txt"), "x").unwrap();
     let deadline = Instant::now() + Duration::from_secs(10);
     loop {
-        let events = lock(&s.recorded.0).clone();
+        let events = lock_or_recover(&s.recorded.0).clone();
         if events.iter().any(|e| e["data"]["path"] == "danach.txt") {
             assert!(
                 events

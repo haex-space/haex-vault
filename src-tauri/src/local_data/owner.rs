@@ -6,10 +6,17 @@
 use std::io;
 use std::path::PathBuf;
 
+use haex_crdt::rusqlite::{self, Connection};
+
 use crate::error::Result;
 
 /// The owner of one kind.
 pub trait Owner: Send + Sync {
+    /// Tables the registry does not give this kind whose rows go with it, in the same transaction.
+    fn extra_tables(&self, _conn: &Connection) -> rusqlite::Result<Vec<String>> {
+        Ok(Vec::new())
+    }
+
     /// Why the kind cannot be deleted now (a download is running), `None` when it can. It never waits.
     fn busy(&self) -> Option<String> {
         None

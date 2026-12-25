@@ -2,7 +2,7 @@
 //! queued, pings so a connection that is gone is noticed (FR-023), and puts the close frame on
 //! the wire when the connection ends.
 
-use std::sync::{Arc, PoisonError};
+use std::sync::Arc;
 
 use futures::stream::SplitSink;
 use futures::SinkExt;
@@ -13,6 +13,7 @@ use tokio_tungstenite::tungstenite::{Bytes, Message};
 
 use super::connection::{Run, Ws};
 use super::limits::CLOSE_WAIT;
+use crate::locks::lock_or_recover;
 
 /// The writer task: sends what the extension queued, then the close frame. Whatever way it ends,
 /// the reader is told.
@@ -37,6 +38,13 @@ async fn answered(sink: &mut SplitSink<Ws, Message>) -> bool {
     false
 }
 
+/// Whether this side ends the connection. An end also closes the queue and lets the reader
+/// finish, and it can come after the writer's loop looked at `closing` in the same pass: then the
+/// closed queue is not the peer's doing, and the next pass sends the close frame.
+fn ended_meanwhile(run: &Run) -> bool {
+    run.shared.closing.is_cancelled()
+}
+
 /// Sends the queued messages until the connection closes, then what is still queued and the
 /// close frame under one deadline. `true` when the close frame went out.
 async fn send_until_closed(
@@ -54,27 +62,36 @@ async fn send_until_closed(
             () = run.shared.discard_buffered.cancelled() => return false,
             () = run.shared.closing.cancelled() => {
                 let deadline = Some(
-                    *run.shared.close_deadline.lock().unwrap_or_else(PoisonError::into_inner)
+                    *lock_or_recover(&run.shared.close_deadline)
                         .get_or_insert_with(|| tokio::time::Instant::now() + CLOSE_WAIT)
                 );
                 break deadline;
             }
-            () = run.shared.done.cancelled() => return answered(sink).await,
+            () = run.shared.done.cancelled() => {
+                if ended_meanwhile(run) {
+                    continue;
+                }
+                return answered(sink).await;
+            }
             next = async {
                 tokio::select! {
                     _ = ping.tick() => Some(Message::Ping(Bytes::new())),
                     next = queued.recv() => next,
                 }
             } => {
-                let Some(message) = next else { return answered(sink).await };
+                let Some(message) = next else {
+                    if ended_meanwhile(run) {
+                        continue;
+                    }
+                    return answered(sink).await;
+                };
                 let mut sending = Box::pin(sink.send(message));
                 let sent = tokio::select! {
                     () = run.shared.discard_buffered.cancelled() => return false,
                     sent = &mut sending => sent,
                     // Keep the send future alive so a close cannot silently drop this message.
                     () = run.shared.closing.cancelled() => {
-                        let until = *run.shared.close_deadline.lock()
-                            .unwrap_or_else(PoisonError::into_inner)
+                        let until = *lock_or_recover(&run.shared.close_deadline)
                             .get_or_insert_with(|| tokio::time::Instant::now() + CLOSE_WAIT);
                         if !run.shared.is_live() {
                             break 'writer Some(until);
@@ -100,7 +117,7 @@ async fn send_until_closed(
                 }
                 if run.shared.closing.is_cancelled() {
                     let deadline = Some(
-                        *run.shared.close_deadline.lock().unwrap_or_else(PoisonError::into_inner)
+                        *lock_or_recover(&run.shared.close_deadline)
                             .get_or_insert_with(|| tokio::time::Instant::now() + CLOSE_WAIT)
                     );
                     break 'writer deadline;
@@ -109,10 +126,7 @@ async fn send_until_closed(
         }
     };
     let deadline = deadline.unwrap_or_else(|| {
-        run.shared
-            .close_deadline
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&run.shared.close_deadline)
             .unwrap_or_else(|| tokio::time::Instant::now() + CLOSE_WAIT)
     });
     // The socket's grant was withdrawn. Do not flush the sink: a cancelled send may already have

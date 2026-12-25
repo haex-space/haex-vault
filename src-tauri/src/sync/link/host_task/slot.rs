@@ -1,6 +1,7 @@
 //! Where the live code stands and the shared state that guards it and announces its changes.
 
 use super::{Emit, ANNOUNCE_BYTES};
+use crate::locks::lock_or_recover;
 use crate::sync::link::host::Decision;
 use crate::sync::link::status::{LinkProgress, LinkingStage, LinkingStatus};
 use std::sync::Mutex;
@@ -87,7 +88,7 @@ pub(super) struct Shared {
 impl Shared {
     /// Locks the live code slot, recovering its contents if the mutex is poisoned.
     pub(super) fn slot(&self) -> std::sync::MutexGuard<'_, Slot> {
-        self.slot.lock().unwrap_or_else(|e| e.into_inner())
+        lock_or_recover(&self.slot)
     }
 
     /// Puts `next` in the slot, cancelling the code it replaces.

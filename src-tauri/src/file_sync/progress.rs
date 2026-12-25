@@ -5,6 +5,7 @@
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use crate::locks::lock_or_recover;
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -103,7 +104,7 @@ impl Reporter {
     }
 
     fn inner(&self) -> std::sync::MutexGuard<'_, Inner> {
-        self.inner.lock().unwrap_or_else(|e| e.into_inner())
+        lock_or_recover(&self.inner)
     }
 
     /// The run starts listing the places.

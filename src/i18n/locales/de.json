@@ -2864,6 +2864,7 @@
     "vaultAlreadyOpenElsewhere": "Diese Vault ist in einer anderen HaexVault-Instanz geöffnet.",
     "vaultAlreadyActive": "In diesem Fenster ist bereits eine Vault geöffnet.",
     "vaultClosed": "Die Vault wurde geschlossen.",
+    "lockPoisoned": "Interner Fehler – bitte die App neu starten.",
     "publishedTestVault": "Diese veröffentlichte Test-Vault kann nicht synchronisieren, Geräte verknüpfen oder teilen.",
     "transactionTooLarge": "Die Änderung ist zu groß zum Speichern. Große Dateien gehören nicht in die Vault-Datenbank.",
     "unreadable": "Die gewählte Datei lässt sich nicht lesen.",
@@ -4424,7 +4425,11 @@
       "pause": "Pausieren",
       "resume": "Fortsetzen",
       "paused": "Pausiert",
-      "cancel": "Abbrechen"
+      "cancel": "Abbrechen",
+      "waiting": "Wartet auf {device}",
+      "waitingUnnamed": "Wartet auf das andere Gerät",
+      "restarted": "Von vorn begonnen",
+      "sourceChanged": "Die Datei wurde auf dem anderen Gerät geändert, während sie kopiert wurde. Starte erneut, um die neue Fassung zu holen."
     },
     "view": {
       "label": "Ansicht",
@@ -6020,6 +6025,7 @@
     },
     "outcome": {
       "approved": "bestätigt",
+      "answered": "beantwortet",
       "declined": "abgelehnt",
       "open": "offen",
       "cancelled": "abgebrochen"

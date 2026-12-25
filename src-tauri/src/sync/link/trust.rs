@@ -12,7 +12,7 @@ use std::sync::Arc;
 use tokio::io::{AsyncRead, AsyncWrite};
 
 use crate::storage::query;
-use crate::sync::column_signer::DeviceSigner;
+use crate::sync::column_signer::{DeviceSigner, TrustListError};
 use crate::sync::device_list::{self, StoredList};
 use crate::sync::keys;
 use crate::sync::link::error::LinkError;
@@ -219,10 +219,13 @@ where
 {
     let (vault, lists) = read_trust(recv, MAX_TRUST_HISTORY).await?;
     let signer = DeviceSigner::of(replica.db())
+        .map_err(|error| {
+            LinkError::List(format!("the local signer state is unavailable: {error}"))
+        })?
         .ok_or_else(|| LinkError::List("this vault has no signature provider".into()))?;
     match signer.trust_lists(&vault, &lists) {
         Ok(_) => {}
-        Err(_) => {
+        Err(TrustListError::NoValidList(_)) => {
             let abort = LinkMessage::Abort {
                 reason: AbortReason::Incompatible,
             };
@@ -232,6 +235,11 @@ where
             return Err(LinkError::List(
                 "the main device sent no device list its vault key signed".into(),
             ));
+        }
+        Err(TrustListError::LockPoisoned(error)) => {
+            return Err(LinkError::List(format!(
+                "the local signer state is unavailable: {error}"
+            )));
         }
     };
     let replica = Arc::clone(replica);

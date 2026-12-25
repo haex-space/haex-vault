@@ -2,9 +2,8 @@
 //! changing request of that tab go, and a new tab the action opens may take that grant for its
 //! first document instead.
 
-use std::sync::PoisonError;
-
 use super::Session;
+use crate::locks::lock_or_recover;
 
 #[derive(Default)]
 pub(super) struct SubmitGrants {
@@ -24,7 +23,7 @@ impl Session {
     /// The user allowed an action of tab `tab` that submits. A new tab opened by that action may
     /// reserve the grant until its first document decision completes.
     pub fn arm(&self, tab: &str) {
-        let mut armed = self.armed.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut armed = lock_or_recover(&self.armed);
         let id = armed.next_id;
         armed.next_id = armed.next_id.wrapping_add(1);
         armed.grants.push(SubmitGrant {
@@ -37,7 +36,7 @@ impl Session {
     }
 
     pub fn disarm(&self) {
-        let mut armed = self.armed.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut armed = lock_or_recover(&self.armed);
         if let Some(grant) = armed
             .grants
             .iter_mut()
@@ -50,7 +49,7 @@ impl Session {
     }
 
     pub(super) fn take_armed(&self, tab: &str) -> bool {
-        let mut armed = self.armed.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut armed = lock_or_recover(&self.armed);
         let Some(grant) = armed
             .grants
             .iter_mut()
@@ -66,7 +65,7 @@ impl Session {
 
     /// Reserves the active submit grant for the first new tab this opener creates.
     pub(in crate::agent_browser) fn reserve_submit_for_new_tab(&self, opener: &str) -> Option<u64> {
-        let mut armed = self.armed.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut armed = lock_or_recover(&self.armed);
         let grant = armed.grants.iter_mut().rev().find(|grant| {
             grant.tab == opener
                 && grant.available
@@ -78,7 +77,7 @@ impl Session {
     }
 
     pub(super) fn take_pending_armed(&self, id: u64) -> bool {
-        let mut armed = self.armed.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut armed = lock_or_recover(&self.armed);
         let Some(grant) = armed
             .grants
             .iter_mut()
@@ -95,7 +94,7 @@ impl Session {
         let Some(id) = id else {
             return;
         };
-        let mut armed = self.armed.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut armed = lock_or_recover(&self.armed);
         if let Some(grant) = armed.grants.iter_mut().find(|grant| grant.id == id) {
             grant.pending_new_tab = false;
         }
@@ -104,11 +103,7 @@ impl Session {
 
     /// Drops every grant: the user took over, and what the agent was allowed to send is past.
     pub(super) fn drop_grants(&self) {
-        self.armed
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .grants
-            .clear();
+        lock_or_recover(&self.armed).grants.clear();
     }
 
     fn clean_submit_grants(armed: &mut SubmitGrants) {

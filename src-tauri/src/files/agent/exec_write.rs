@@ -91,6 +91,7 @@ fn run_with(
         progress: &mut |now| progress = Some(now),
         removal,
         rename: &|from, to| std::fs::rename(from, to),
+        waiting: None,
     });
     Report {
         outcome,

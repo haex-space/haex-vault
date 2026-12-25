@@ -74,6 +74,7 @@ pub fn transfer_one(
         progress,
         removal: Removal::Permanent,
         rename: &|from, to| std::fs::rename(from, to),
+        waiting: None,
     };
     let outcome = match (from, to) {
         (Side::Device, Side::Device) => {

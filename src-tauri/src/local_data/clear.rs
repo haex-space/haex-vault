@@ -244,7 +244,11 @@ pub fn clear_kind_held(
         .collect();
     let declarations = declarations_for(env.db, &target.kind)?;
     let tables = raw(env.db, |conn| {
-        tables_of_with(conn, &target.kind, &declarations)
+        let mut tables = tables_of_with(conn, &target.kind, &declarations)?;
+        if let Some(owner) = owner {
+            tables.extend(owner.extra_tables(conn)?);
+        }
+        Ok(tables)
     })?;
     guard_extension(env.db, target, &tables)?;
     let before_folders = folder_total(&accounted_folders(&folders))?;

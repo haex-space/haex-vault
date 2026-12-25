@@ -12,6 +12,7 @@ use super::TurnRunner;
 use crate::chat::choices::ChoiceAnswer;
 use crate::chat::events::{ChoiceRequestEvent, EVENT_CHOICE_REQUEST};
 use crate::chat::tools::{ChoiceRequest, ToolResult};
+use crate::locks::lock_or_recover;
 
 /// The result of a question the user declined; the chat words it like `denied_by_user`.
 pub(crate) const DECLINED_BY_USER: &str = "declined_by_user";
@@ -36,12 +37,7 @@ impl TurnRunner<'_> {
                     break;
                 };
                 set_field(&mut input, &field, &value);
-                let tool = self
-                    .chat_state
-                    .tool_registry
-                    .lock()
-                    .unwrap_or_else(|e| e.into_inner())
-                    .get(&call.name);
+                let tool = lock_or_recover(&self.chat_state.tool_registry).get(&call.name);
                 let Some(tool) = tool else {
                     *result = ToolResult::error(format!("unknown tool: {}", call.name));
                     break;

@@ -7,7 +7,7 @@
 //! second GGUF would fight over VRAM/RAM.
 
 use std::collections::{HashMap, HashSet};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Weak};
 
 use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
@@ -22,6 +22,7 @@ use crate::chat::tools::mcp::{self, McpServerConfig};
 use crate::chat::tools::native_action::NativeExecutors;
 use crate::chat::tools::{ApprovalDecision, Tool, ToolRegistry};
 use crate::chat::turn_slots::TurnSlots;
+use crate::locks::lock_or_recover;
 use crate::storage::providers::ProviderKind;
 use crate::vault_gate::ChildRegistry;
 
@@ -100,6 +101,8 @@ pub struct ChatState {
     /// The running turns, one slot each.
     pub turns: Arc<TurnSlots>,
     pub session: Arc<Mutex<Option<ActiveSession>>>,
+    /// Serializes edits to one API-key provider through its session reload.
+    provider_connection_update_locks: Arc<Mutex<HashMap<Uuid, Weak<tokio::sync::Mutex<()>>>>>,
     /// The active local model: loaded in memory until the person unloads it in the settings, and
     /// whatever the chat chooses. A chat session on that model shares its engine, see
     /// [`ChatState::session_for_local_model`].
@@ -131,6 +134,7 @@ impl Clone for ChatState {
             operation: Arc::clone(&self.operation),
             turns: Arc::clone(&self.turns),
             session: Arc::clone(&self.session),
+            provider_connection_update_locks: Arc::clone(&self.provider_connection_update_locks),
             local_model: Arc::clone(&self.local_model),
             tool_registry: Arc::clone(&self.tool_registry),
             action_bridge: self.action_bridge.clone(),
@@ -148,6 +152,21 @@ impl Clone for ChatState {
 }
 
 impl ChatState {
+    /// Gets the lock that keeps updates to one provider and its open adapter in order.
+    pub(crate) fn provider_connection_update_lock(
+        &self,
+        provider_id: Uuid,
+    ) -> Arc<tokio::sync::Mutex<()>> {
+        let mut locks = lock_or_recover(&self.provider_connection_update_locks);
+        locks.retain(|_, lock| lock.strong_count() > 0);
+        if let Some(lock) = locks.get(&provider_id).and_then(Weak::upgrade) {
+            return lock;
+        }
+        let lock = Arc::new(tokio::sync::Mutex::new(()));
+        locks.insert(provider_id, Arc::downgrade(&lock));
+        lock
+    }
+
     /// The host-CLI tool is registered unconditionally and immediately —
     /// unlike MCP tools it is never connection-dependent (T019).
     pub fn new() -> Self {
@@ -162,6 +181,7 @@ impl ChatState {
             operation: Arc::new(tokio::sync::RwLock::new(())),
             turns: Arc::new(TurnSlots::default()),
             session: Arc::new(Mutex::new(None)),
+            provider_connection_update_locks: Arc::new(Mutex::new(HashMap::new())),
             local_model: Arc::new(Mutex::new(None)),
             tool_registry: Arc::new(Mutex::new(registry)),
             action_bridge: ActionBridge::default(),
@@ -185,10 +205,23 @@ impl ChatState {
 
     /// The active local model, if one is loaded.
     pub fn local_model(&self) -> Option<ActiveSession> {
-        self.local_model
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .clone()
+        lock_or_recover(&self.local_model).clone()
+    }
+
+    /// Drops an open provider session after the provider is deleted.
+    pub(crate) fn clear_provider_session(&self, provider_id: Uuid) {
+        let retired = {
+            let mut session = lock_or_recover(&self.session);
+            if session
+                .as_ref()
+                .is_some_and(|session| session.provider_id == Some(provider_id))
+            {
+                session.take()
+            } else {
+                None
+            }
+        };
+        drop(retired);
     }
 
     /// A chat session on the active local model `model_id`, sharing its engine; `None` when that
@@ -201,14 +234,19 @@ impl ChatState {
     /// engine ends with it, even one of the same model id: its adapter would keep the old engine
     /// in memory. A session on a provider's model, and one on the new active engine, stay.
     pub fn replace_local_model(&self, model: Option<ActiveSession>) {
+        drop(self.replace_local_model_deferred(model));
+    }
+
+    /// Like [`Self::replace_local_model`], returning sessions to drop after any caller's outer lock
+    /// is released.
+    pub(super) fn replace_local_model_deferred(
+        &self,
+        model: Option<ActiveSession>,
+    ) -> (Option<ActiveSession>, Option<ActiveSession>) {
         let new_adapter = model.as_ref().map(|m| Arc::clone(&m.adapter));
-        let previous = std::mem::replace(
-            &mut *self.local_model.lock().unwrap_or_else(|e| e.into_inner()),
-            model,
-        );
-        // Dropped after the guards are gone, so no drop of an adapter runs while a lock is held.
+        let previous = std::mem::replace(&mut *lock_or_recover(&self.local_model), model);
         let ended = {
-            let mut session = self.session.lock().unwrap_or_else(|e| e.into_inner());
+            let mut session = lock_or_recover(&self.session);
             let ends = session.as_ref().is_some_and(|s| {
                 s.provider_id.is_none()
                     && !new_adapter
@@ -221,18 +259,14 @@ impl ChatState {
                 None
             }
         };
-        drop((previous, ended));
+        (previous, ended)
     }
 
     /// Starts the check of a model's tool use: ends the one still running and hands out the
     /// token that ends this one when the model changes, a message is sent or the vault closes.
     pub fn begin_tool_check(&self) -> CancellationToken {
         let token = CancellationToken::new();
-        let previous = self
-            .tool_check
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .replace(token.clone());
+        let previous = lock_or_recover(&self.tool_check).replace(token.clone());
         if let Some(previous) = previous {
             previous.cancel();
         }
@@ -241,11 +275,7 @@ impl ChatState {
 
     /// Ends the running check of a model's tool use, if any. Idempotent.
     pub fn cancel_tool_check(&self) {
-        let token = self
-            .tool_check
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .take();
+        let token = lock_or_recover(&self.tool_check).take();
         if let Some(token) = token {
             token.cancel();
         }
@@ -263,36 +293,29 @@ impl ChatState {
     /// [`ChatState::new`]. Dropping the session is what releases the database handle a delegate
     /// adapter holds, so the close calls this before it waits for the drain. Idempotent.
     pub fn reset_for_close(&self) {
-        self.cancel_tool_check();
         // Take each value out under its lock and drop it after the guard is gone, so no drop of
         // an adapter or tool ever runs while a lock is held.
-        let session = self
-            .session
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .take();
-        let local_model = self
-            .local_model
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .take();
+        let (session, local_model) = {
+            // Serialize close with final model publication. Invalidate first while holding the
+            // lifecycle lock, then clear both session references before a load can publish again.
+            let mut runtime = lock_or_recover(&self.model_load);
+            self.cancel_tool_check();
+            runtime.vault_generation = runtime.vault_generation.saturating_add(1);
+            runtime.next_load_id = runtime.next_load_id.saturating_add(1);
+            runtime.status = ModelLoadStatus::Idle {
+                vault_generation: runtime.vault_generation,
+            };
+            (
+                lock_or_recover(&self.session).take(),
+                lock_or_recover(&self.local_model).take(),
+            )
+        };
         let generations = self.turns.clear();
-        let pending = std::mem::take(
-            &mut *self
-                .pending_tool_approvals
-                .lock()
-                .unwrap_or_else(|e| e.into_inner()),
-        );
-        self.cancelled_tool_approvals
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .clear();
+        let pending = std::mem::take(&mut *lock_or_recover(&self.pending_tool_approvals));
+        lock_or_recover(&self.cancelled_tool_approvals).clear();
         self.pending_choices.reset();
         let host_only = host_tools(&self.children, crate::platform::capabilities().command_tool);
-        let tools = std::mem::replace(
-            &mut *self.tool_registry.lock().unwrap_or_else(|e| e.into_inner()),
-            host_only,
-        );
+        let tools = std::mem::replace(&mut *lock_or_recover(&self.tool_registry), host_only);
         let extension_tools = self.extension_tools.snapshot();
         self.extension_tools.replace(Vec::new());
         // The registry above already dropped the action tools; open calls end as cancelled. The
@@ -336,7 +359,7 @@ impl ChatState {
         )
         .await;
 
-        let mut registry = self.tool_registry.lock().unwrap_or_else(|e| e.into_inner());
+        let mut registry = lock_or_recover(&self.tool_registry);
         // Only the MCP tools are rebuilt; the actions of the app (spec 032) stay registered.
         registry.remove_source("mcp");
         registry.register(Arc::new(CliTool::new(self.children.clone())));

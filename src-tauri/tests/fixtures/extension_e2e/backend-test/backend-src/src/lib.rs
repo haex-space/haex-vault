@@ -88,7 +88,9 @@ fn activity(payload: &Value) -> Result<Value, String> {
 }
 
 fn foreign(payload: &Value) -> Result<Value, String> {
-    let table = payload["table"].as_str().ok_or("the payload needs a table")?;
+    let table = payload["table"]
+        .as_str()
+        .ok_or("the payload needs a table")?;
     let rows = host::call(
         host::names::DATABASE_QUERY,
         &json!({ "sql": format!("SELECT * FROM \"{table}\""), "params": [] }),

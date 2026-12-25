@@ -17,6 +17,11 @@ pub const STREAM_CANCELLED: u32 = 1;
 pub const HEAD_LIMIT: usize = 64 * 1024;
 /// The most entries of one listing (`MAX_ENTRIES` of the file browser).
 pub const MAX_LIST: u32 = 100_000;
+/// The bit of [`Op::ReadVersion`] in the features a serving device sends after its [`Welcome`]; an
+/// older one sends none and closes the stream (spec 125 research R6).
+pub const READ_VERSION: u32 = 1;
+/// The features of this build.
+pub const FEATURES: u32 = READ_VERSION;
 /// The largest part of an upload.
 pub const MAX_PART: u64 = 64 * 1024 * 1024;
 
@@ -107,6 +112,15 @@ pub enum Op {
     Delete { share: Option<String>, path: String },
     /// Reports changes in the folder `path` until the stream ends (research R16).
     Watch { share: Option<String>, path: String },
+    /// As [`Op::Read`], bound to one version of the file: with `expected` only while the file opened
+    /// here still carries that mark (spec 125 research R7). Only for a device with [`READ_VERSION`].
+    ReadVersion {
+        share: Option<String>,
+        path: String,
+        start: u64,
+        len: u64,
+        expected: Option<String>,
+    },
 }
 
 /// What a file must still be when an upload finishes (FR-036).
@@ -130,7 +144,8 @@ impl Op {
             | Op::CreateFolder { share, .. }
             | Op::Move { share, .. }
             | Op::Delete { share, .. }
-            | Op::Watch { share, .. } => share.as_deref(),
+            | Op::Watch { share, .. }
+            | Op::ReadVersion { share, .. } => share.as_deref(),
             // A part belongs to an upload, which knows its root.
             Op::UploadPart { .. } | Op::FinishUpload { .. } | Op::AbortUpload { .. } => None,
         }
@@ -143,7 +158,8 @@ impl Op {
             | Op::ListDir { .. }
             | Op::Stat { .. }
             | Op::Read { .. }
-            | Op::Watch { .. } => false,
+            | Op::Watch { .. }
+            | Op::ReadVersion { .. } => false,
             Op::BeginUpload { .. }
             | Op::UploadPart { .. }
             | Op::FinishUpload { .. }
@@ -245,6 +261,13 @@ pub enum Reply {
     /// Something changed in the watched folder.
     Changed,
     Failed(FailCode),
+    /// As [`Reply::Reading`], with the mark of the opened file; `None` when the source has none that
+    /// surely changes with the content.
+    ReadingVersion {
+        size: u64,
+        len: u64,
+        etag: Option<String>,
+    },
 }
 
 /// Writes `value` as one head.

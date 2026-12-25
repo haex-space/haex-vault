@@ -22,13 +22,14 @@
 //! Every refusal is the same to the other side: the connection ends without a reason.
 
 use std::collections::HashMap;
-use std::sync::{Mutex, PoisonError};
+use std::sync::Mutex;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncRead, AsyncWrite};
 
 use crate::contacts::service::{Caller, ContactsService, VaultCard};
+use crate::locks::lock_or_recover;
 use crate::sync::device_list::{self, SignedList};
 use crate::sync::keys::{self, DeviceKeys};
 use crate::sync::signing::{self, lp, Domain};
@@ -109,7 +110,7 @@ pub struct SeenGenerations(Mutex<HashMap<[u8; 32], u64>>);
 impl SeenGenerations {
     /// Notes `generation` for `vault`; `false` when a higher one was seen before.
     pub fn note(&self, vault: [u8; 32], generation: u64) -> bool {
-        let mut seen = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut seen = lock_or_recover(&self.0);
         match seen.get_mut(&vault) {
             Some(highest) if *highest > generation => false,
             Some(highest) => {
@@ -127,10 +128,7 @@ impl SeenGenerations {
 
     /// Forgets everything, at the end of the vault session.
     pub fn clear(&self) {
-        self.0
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clear();
+        lock_or_recover(&self.0).clear();
     }
 }
 
