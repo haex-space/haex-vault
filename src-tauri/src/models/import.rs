@@ -6,7 +6,7 @@
 //! break when the user moves or deletes the source, and would tie the
 //! model into a location outside the app's sandbox on mobile.
 
-use std::fs;
+use std::fs::{self, File, OpenOptions, TryLockError};
 use std::path::{Path, PathBuf};
 
 use crate::error::{HaexError, Result};
@@ -39,7 +39,9 @@ pub async fn copy_into_managed(
 /// Removes model-import staging files left behind by cancellation or a
 /// process crash. Only direct children of managed model slug directories are
 /// considered, so unrelated files elsewhere under the app data directory
-/// are never touched.
+/// are never touched. A slug whose publication lock (`.locks/<slug>.lock`) another app process
+/// holds is skipped: its staging and backup files belong to a download or import still running
+/// there (#1336 CHAT-2). The lock is held while the slug's files are removed.
 pub fn cleanup_staging_in_dir(models_root: &Path) -> Result<usize> {
     if !models_root.exists() {
         return Ok(0);
@@ -60,6 +62,10 @@ pub fn cleanup_staging_in_dir(models_root: &Path) -> Result<usize> {
         {
             continue;
         }
+        let Some(_publication_lock) = try_publication_lock(models_root, &slug_entry.file_name())?
+        else {
+            continue;
+        };
         // Collected first so the `.backup` decision below can see whether a
         // finalized `.gguf` is present in this slug directory.
         let mut files: Vec<(String, std::path::PathBuf)> = Vec::new();
@@ -94,4 +100,28 @@ pub fn cleanup_staging_in_dir(models_root: &Path) -> Result<usize> {
         }
     }
     Ok(removed)
+}
+
+/// Takes the slug's cross-process publication lock without waiting (the file
+/// [`super::paths::acquire_model_publication_lock`] locks), or `None` when another process holds
+/// it. Creates the lock file when missing, so a process starting a download meanwhile waits for
+/// this cleanup instead of losing its first staging file to it.
+fn try_publication_lock(models_root: &Path, slug: &std::ffi::OsStr) -> Result<Option<File>> {
+    let locks_dir = models_root.join(super::paths::MODEL_LOCKS_DIRECTORY);
+    fs::create_dir_all(&locks_dir).map_err(HaexError::from)?;
+    let mut lock_name = slug.to_os_string();
+    lock_name.push(".lock");
+    // Read and write: Windows refuses a lock on an append-only handle (as in `paths.rs`).
+    let file = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(locks_dir.join(lock_name))
+        .map_err(HaexError::from)?;
+    match file.try_lock() {
+        Ok(()) => Ok(Some(file)),
+        Err(TryLockError::WouldBlock) => Ok(None),
+        Err(TryLockError::Error(e)) => Err(HaexError::from(e)),
+    }
 }
