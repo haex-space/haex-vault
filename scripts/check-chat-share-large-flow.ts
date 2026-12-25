@@ -40,10 +40,10 @@ function attachments(
         nameOfAsync: async (path: string) => path.slice(1),
       }),
       useConversationCommands: () => ({
-        sizeAsync: async (path: string) => ({
-          size: picked[path],
-          limit: LIMIT,
-        }),
+        sizeAsync: async (path: string) => {
+          if (Number.isNaN(picked[path])) throw new Error(`unreadable ${path}`)
+          return { size: picked[path], limit: LIMIT }
+        },
       }),
     },
   )
@@ -73,6 +73,17 @@ test('files above the limit go to one dialog, the others stay beside the message
   assert.deepEqual(state.offered(), ['film', 'film2'])
   assert.deepEqual(state.attached(), ['foto'])
   assert.deepEqual(state.toasts, [])
+})
+
+test('a file that cannot be read keeps none of the others back', async () => {
+  const state = attachments({ '/film': 500, '/kaputt': NaN, '/foto': 10 })
+  await state.attach()
+  assert.deepEqual(state.offered(), ['film'])
+  assert.deepEqual(state.attached(), ['foto'])
+  assert.deepEqual(
+    state.toasts.map((toast) => toast.text),
+    ['Error: unreadable /kaputt'],
+  )
 })
 
 test('without a Blossom-Server every file for a contact is shared', async () => {

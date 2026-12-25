@@ -58,16 +58,19 @@ watch(picked, async (place) => {
   const current = step.value
   if (place?.kind !== 'file' || current.kind !== 'pick') return
   const replaced = files.value[current.index]
+  /** Another file was picked while this one was read: only that one counts. */
+  const outdated = () => picked.value !== place
   try {
     // The commands for the system's dialog refuse a path outside the app's folders and "Download".
     const { name, size } = await statAsync({ kind: 'device' }, place.path)
+    if (outdated()) return
     files.value = files.value.map((file) =>
       file === replaced ? { path: place.path, name, size: size ?? 0 } : file,
     )
   } catch (error) {
     toast.error(errString(error))
   } finally {
-    picked.value = null
+    if (!outdated()) picked.value = null
   }
 })
 

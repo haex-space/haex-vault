@@ -49,26 +49,32 @@ export function usePeerAttachments(options: {
       const toShare: PeerFile[] = []
       for (const path of picked) {
         if (known.has(path)) continue
-        const name = await nameOfAsync(path)
-        if (left()) return
-        const { size, limit } = await sizeAsync(path)
-        if (left()) return
-        if (
-          options.direct.value &&
-          (size > limit || !options.hasServer.value)
-        ) {
-          toShare.push({ path, name, size, atLeast: size === limit + 1 })
-          continue
+        // A file that cannot be read keeps none of the others back.
+        try {
+          const name = await nameOfAsync(path)
+          if (left()) return
+          const { size, limit } = await sizeAsync(path)
+          if (left()) return
+          if (
+            options.direct.value &&
+            (size > limit || !options.hasServer.value)
+          ) {
+            toShare.push({ path, name, size, atLeast: size === limit + 1 })
+            continue
+          }
+          const taken = files.value.reduce((sum, file) => sum + file.size, 0)
+          if (taken + size > limit) {
+            refuseLarge(
+              { path, name, size, atLeast: size === limit + 1 },
+              size > limit,
+            )
+            continue
+          }
+          files.value.push({ path, name, size })
+        } catch (error: unknown) {
+          toast.error(errString(error))
+          if (left()) return
         }
-        const taken = files.value.reduce((sum, file) => sum + file.size, 0)
-        if (taken + size > limit) {
-          refuseLarge(
-            { path, name, size, atLeast: size === limit + 1 },
-            size > limit,
-          )
-          continue
-        }
-        files.value.push({ path, name, size })
       }
       large.value = toShare
     } catch (error: unknown) {
