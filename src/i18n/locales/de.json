@@ -196,7 +196,7 @@
   "permissions": {
     "localNetwork": {
       "title": "Andere Geräte im selben Netzwerk finden",
-      "text": "HaexVault möchte deine anderen Geräte im selben Netzwerk finden und direkt mit ihnen sprechen. Ohne diese Erlaubnis funktioniert alles genauso, nur langsamer, weil die Daten über ein iroh-Relay laufen.",
+      "text": "HaexVault möchte deine anderen Geräte im selben Netzwerk finden und direkt mit ihnen sprechen. Ohne diese Erlaubnis funktioniert alles genauso, nur langsamer, weil die Daten über ein iroh-Relay laufen. Android fragt gleich nach „Geräten in der Nähe“ und ihrer Position; deine Position bestimmt HaexVault nicht.",
       "allow": "Erlauben",
       "later": "Später"
     }

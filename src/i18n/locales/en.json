@@ -196,7 +196,7 @@
   "permissions": {
     "localNetwork": {
       "title": "Find other devices on the same network",
-      "text": "HaexVault would like to find your other devices on the same network and talk to them directly. Without this permission everything still works, only slower, because the data goes through an iroh-Relay.",
+      "text": "HaexVault would like to find your other devices on the same network and talk to them directly. Without this permission everything still works, only slower, because the data goes through an iroh-Relay. Android will ask about “nearby devices” and their position; HaexVault does not determine your position.",
       "allow": "Allow",
       "later": "Not now"
     }

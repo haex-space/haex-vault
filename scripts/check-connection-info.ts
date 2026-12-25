@@ -71,6 +71,13 @@ test('a blocked local network is named at a relay path only', () => {
   )
 })
 
+test('the host of an iroh-Relay is shown without the dot of the DNS root', () => {
+  const [block] = connectionBlocks([
+    entry('link', { kind: 'relay', host: 'relay.example.org.' }),
+  ])
+  assert.equal(block?.host, 'relay.example.org')
+})
+
 test('without a connection nothing is said about the local network', () => {
   assert.deepEqual(connectionBlocks([], true), [
     { purpose: null, kind: 'none' },

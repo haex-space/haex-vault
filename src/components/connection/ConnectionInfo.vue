@@ -26,9 +26,20 @@ const blocks = computed(() =>
   connectionBlocks(entries.value, localNetworkBlocked.value),
 )
 
-/** Read at every opening: the person may have changed the permission in the system's settings. */
-async function onOpenChange(open: boolean) {
-  if (!open) return
+const shown = ref(false)
+
+function onOpenChange(open: boolean) {
+  shown.value = open
+  if (open) void refreshAsync()
+}
+
+// The person comes back from the system's settings, where "open settings" led them.
+useEventListener(document, 'visibilitychange', () => {
+  if (shown.value && document.visibilityState === 'visible') void refreshAsync()
+})
+
+/** Read anew every time: the person may have changed the permission in the system's settings. */
+async function refreshAsync() {
   void readAsync()
   try {
     const state = await stateAsync()
