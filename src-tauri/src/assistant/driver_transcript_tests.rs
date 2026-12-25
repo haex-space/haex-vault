@@ -150,6 +150,7 @@ fn a_spoken_question_and_its_answer_are_noted_with_their_id() {
             id: "q1".to_owned(),
             kind: QuestionKind::Approval,
             text: "mail.send".to_owned(),
+            offer: None,
         })),
     );
     rig.on(Input::Played(1));
@@ -183,6 +184,7 @@ fn a_question_decided_before_the_thread_exists_is_noted_with_its_outcome() {
             id: "q1".to_owned(),
             kind: QuestionKind::Approval,
             text: "mail.send".to_owned(),
+            offer: None,
         })),
     );
     rig.on(Input::ApprovalDecided {
@@ -207,6 +209,7 @@ fn only_the_sentences_of_an_answer_go_to_the_speed_measurement() {
             id: "q1".to_owned(),
             kind: QuestionKind::Approval,
             text: "mail.send".to_owned(),
+            offer: None,
         })),
     );
     assert!(
