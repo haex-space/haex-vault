@@ -181,7 +181,7 @@ Erreichbarkeit, größter Umfang, und der Vorteil des Schweigens entfällt trotz
 **Decision**: Drei synchronisierte Tabellen und eine lokale (data-model.md). Jede Änderung an einer
 Dateifreigabe oder ihren Zugriffsrechten setzt `haex_file_shares.changed_at`; das bedienende Gerät
 setzt `served_at = changed_at`, sobald es die Änderung über `AppState::vault_changes()`
-(`vault_events.rs:42`) gesehen hat. „Änderung wartet auf ‹Gerät›“ heißt `changed_at > served_at`
+(`vault_events.rs:42`) gesehen hat. „Änderung wartet auf ‹Gerät›“ heißt `served_at` ≠ `changed_at`
 (FR-026). Das bedienende Gerät prüft Zugriffsrechte bei jeder Anfrage gegen die Datenbank (FR-005),
 nicht gegen einen Zwischenspeicher; ein Entzug bricht laufende Streams über ein Cancel-Token je
 (Freigabe, Vault) ab (FR-024).

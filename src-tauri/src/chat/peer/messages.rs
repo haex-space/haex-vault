@@ -329,7 +329,7 @@ fn shares(
            EXISTS (SELECT 1 FROM haex_file_share_grants g \
              WHERE g.share_id = a.share_id AND g.vault_pubkey = t.peer_vault), \
            EXISTS (SELECT 1 FROM haex_file_shares s WHERE s.id = a.share_id \
-             AND (s.served_at IS NULL OR s.served_at < s.changed_at)) \
+             AND s.served_at IS NOT s.changed_at) \
          FROM chat_attachments a \
          JOIN chat_peer_messages m ON m.id = a.message_id \
          JOIN chat_threads t ON t.id = m.thread_id \
