@@ -7,7 +7,7 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use serde_json::{json, Value};
 use uuid::Uuid;
@@ -18,6 +18,7 @@ use crate::extensions::bridge::dispatch::CallContext;
 use crate::extensions::error::{BridgeError, ExtensionErrorCode};
 use crate::extensions::mime;
 use crate::files::streaming_open::OpenFileSource;
+use crate::locks::lock_or_recover;
 
 pub const MODULE: &str = module_path!();
 
@@ -43,7 +44,7 @@ pub struct FileStreams {
 
 impl FileStreams {
     fn records(&self) -> MutexGuard<'_, HashMap<String, Stream>> {
-        self.records.lock().unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.records)
     }
 
     /// Forgets the stream `token` of `frame`; false when there is none of that frame.
@@ -61,7 +62,7 @@ impl FileStreams {
 
     /// Forgets the streams of a closed frame; the server ends their addresses (`release_tab`).
     pub fn end_frame(&self, frame: &str) {
-        let _opening = self.opening.lock().unwrap_or_else(PoisonError::into_inner);
+        let _opening = lock_or_recover(&self.opening);
         self.records().retain(|_, stream| stream.frame != frame);
     }
 
@@ -69,7 +70,7 @@ impl FileStreams {
     /// extension; returns their tokens, so the caller ends their addresses. A stream a dialog
     /// choice allowed ends with its frame instead.
     pub fn end_unless(&self, allowed: impl Fn(Uuid, &Path) -> bool) -> Vec<String> {
-        let _opening = self.opening.lock().unwrap_or_else(PoisonError::into_inner);
+        let _opening = lock_or_recover(&self.opening);
         let mut ended = Vec::new();
         self.records().retain(|token, stream| {
             let keep =
@@ -183,10 +184,7 @@ pub fn open_stream(ctx: &CallContext, params: &Value) -> Result<Value, BridgeErr
     }
     let frame = &ctx.session.frame;
     let streams = &ctx.host.fs.streams;
-    let _opening = streams
-        .opening
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner);
+    let _opening = lock_or_recover(&streams.opening);
     // An accepted bridge task can outlive frame close. Serialize this check and publication with
     // frame cleanup so a task cannot leave an address behind for a frame that has ended.
     if ctx.host.frames.get(frame).is_none() {

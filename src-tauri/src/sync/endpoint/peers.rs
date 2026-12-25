@@ -2,6 +2,7 @@
 
 use super::devices::{flag, notify_devices_changed};
 use super::{SyncNode, MAX_CANDIDATES};
+use crate::locks::lock_or_recover;
 use crate::sync::problems::Problem;
 use crate::sync::wire::ErrorCode;
 use iroh::EndpointAddr;
@@ -10,11 +11,7 @@ use std::sync::Arc;
 impl SyncNode {
     /// Sets what runs when a device's problem appears or goes away.
     pub fn on_devices_changed(&self, hook: Arc<dyn Fn() + Send + Sync>) {
-        let mut slot = self
-            .inner
-            .devices_changed
-            .lock()
-            .unwrap_or_else(|e| e.into_inner());
+        let mut slot = lock_or_recover(&self.inner.devices_changed);
         *slot = Some(hook);
     }
 
@@ -22,11 +19,7 @@ impl SyncNode {
     /// duplicate until this side notices the old session is gone (the connection's idle time);
     /// dialing right then, instead of on the next reconnect tick, brings it back at once.
     pub fn on_session_ended(&self, hook: Arc<dyn Fn() + Send + Sync>) {
-        let mut slot = self
-            .inner
-            .session_ended
-            .lock()
-            .unwrap_or_else(|e| e.into_inner());
+        let mut slot = lock_or_recover(&self.inner.session_ended);
         *slot = Some(hook);
     }
 
@@ -41,12 +34,7 @@ impl SyncNode {
     /// its live session and forgets where it could be reached, so nothing
     /// dials it again. A connection it opens later fails the handshake.
     pub fn forget(&self, device: [u8; 32], endpoint_id: [u8; 32]) {
-        let live = self
-            .inner
-            .peers
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .remove(&device);
+        let live = lock_or_recover(&self.inner.peers).remove(&device);
         if let Some(live) = live {
             live.close(ErrorCode::Rejected.as_u32().into(), b"removed");
         }
@@ -63,7 +51,7 @@ impl SyncNode {
 
     /// Devices with a live session.
     pub fn connected(&self) -> Vec<[u8; 32]> {
-        let peers = self.inner.peers.lock().unwrap_or_else(|e| e.into_inner());
+        let peers = lock_or_recover(&self.inner.peers);
         peers
             .iter()
             .filter(|(_, connection)| connection.close_reason().is_none())
@@ -82,11 +70,7 @@ impl SyncNode {
     /// announced a newer list (a copy of a main device enrolled itself, FR-007),
     /// for one dial that fetches the list. `false` when too many wait already.
     pub fn note_candidate(&self, device: [u8; 32], addr: EndpointAddr) -> bool {
-        let mut candidates = self
-            .inner
-            .candidates
-            .lock()
-            .unwrap_or_else(|e| e.into_inner());
+        let mut candidates = lock_or_recover(&self.inner.candidates);
         if candidates.len() >= MAX_CANDIDATES && !candidates.contains_key(&device) {
             return false;
         }
@@ -97,11 +81,7 @@ impl SyncNode {
 
     /// The candidates to dial now; each is dialed once per announcement.
     pub fn take_candidates(&self) -> Vec<EndpointAddr> {
-        let mut candidates = self
-            .inner
-            .candidates
-            .lock()
-            .unwrap_or_else(|e| e.into_inner());
+        let mut candidates = lock_or_recover(&self.inner.candidates);
         candidates.drain().map(|(_, addr)| addr).collect()
     }
 }

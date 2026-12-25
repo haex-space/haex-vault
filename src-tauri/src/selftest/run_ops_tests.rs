@@ -6,7 +6,9 @@ use std::time::Duration;
 
 use super::guard::RunGuard;
 use super::report::Environment;
-use super::run_ops::{begin_run, delete_run, read_report, save_report, select, suite_infos};
+use super::run_ops::{
+    begin_run, delete_run, read_report, save_report, select, suite_infos, Chosen,
+};
 use super::runner::RunHost;
 use super::runner_tests::{check, suite, FakeHost, Told};
 use super::store::{insert_result, insert_run, list_runs, read_results, NewRun, ResultRow};
@@ -70,7 +72,19 @@ async fn a_refused_start_returns_the_reason_at_once_and_writes_no_row() {
         super::eligibility::Eligibility::Refused(super::eligibility::Refusal::DeveloperModeOff);
     let host: Arc<dyn RunHost> = Arc::new(host);
 
-    let refused = begin_run(host, &GUARD, "run-1", "custom", false, two_suites(), || {}).await;
+    let refused = begin_run(
+        host,
+        &GUARD,
+        "run-1",
+        "custom",
+        false,
+        Chosen {
+            suites: two_suites(),
+            extensions: Vec::new(),
+        },
+        || {},
+    )
+    .await;
 
     assert!(refused.is_err());
     assert!(GUARD.active().is_none(), "a refusal holds no guard");
@@ -90,7 +104,10 @@ async fn a_vault_that_cannot_be_scanned_refuses_the_start_through_the_command_pa
         "run-1",
         "custom",
         false,
-        two_suites(),
+        Chosen {
+            suites: two_suites(),
+            extensions: Vec::new(),
+        },
         || panic!("no run was started"),
     )
     .await;
@@ -115,7 +132,10 @@ async fn an_admitted_start_returns_before_the_run_ends_and_the_run_goes_on_in_th
         "run-1",
         "custom",
         false,
-        two_suites(),
+        Chosen {
+            suites: two_suites(),
+            extensions: Vec::new(),
+        },
         move || {
             let _ = done.send(());
         },

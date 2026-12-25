@@ -53,6 +53,7 @@ export const LABELLED_KINDS: readonly string[] = [
 /** Outcomes of approvals and choices that have a text. */
 export const OUTCOMES: readonly string[] = [
   'approved',
+  'answered',
   'declined',
   'open',
   'cancelled',

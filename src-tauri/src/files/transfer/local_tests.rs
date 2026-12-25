@@ -53,6 +53,7 @@ fn run_answering(job: &Job, answers: &[(ConflictChoice, bool)]) -> (Outcome, Vec
             progress: &mut |_| {},
             removal: Removal::Permanent,
             rename: &|from, to| std::fs::rename(from, to),
+            waiting: None,
         },
     );
     (outcome, asked.into_inner())
@@ -84,6 +85,7 @@ fn a_copy_writes_a_part_file_and_names_it_at_the_end() {
             progress: &mut |_| seen.borrow_mut().push(names(&real.join("nach"))),
             removal: Removal::Permanent,
             rename: &|from, to| std::fs::rename(from, to),
+            waiting: None,
         },
     );
     assert_eq!(outcome, Outcome::Done);
@@ -118,6 +120,7 @@ fn a_cancelled_copy_leaves_no_part_file() {
             progress: &mut |_| cancel.cancel(),
             removal: Removal::Permanent,
             rename: &|from, to| std::fs::rename(from, to),
+            waiting: None,
         },
     );
     assert_eq!(outcome, Outcome::Cancelled);
@@ -147,6 +150,7 @@ fn closing_the_vault_during_a_copy_leaves_no_part_file() {
             progress: &mut |_| gate.cancel(),
             removal: Removal::Permanent,
             rename: &|from, to| std::fs::rename(from, to),
+            waiting: None,
         },
     );
     assert_eq!(outcome, Outcome::Cancelled);
@@ -367,6 +371,7 @@ fn a_move_across_file_systems_copies_and_deletes() {
                     Err(std::io::Error::from(std::io::ErrorKind::CrossesDevices))
                 }
             },
+            waiting: None,
         },
     );
     assert_eq!(outcome, Outcome::Done);

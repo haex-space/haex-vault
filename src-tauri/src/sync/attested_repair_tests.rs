@@ -201,6 +201,7 @@ fn a_damaged_foreign_claim_is_not_repaired_as_an_attestation() {
     );
     assert_eq!(
         DeviceSigner::of(member.device.db())
+            .expect("registry lock")
             .expect("the device signer")
             .verify_column(
                 &preimage,

@@ -4,7 +4,7 @@
 //! without the leading `/`; a folder is a key ending in `/`, as on WebDAV and SFTP.
 //!
 //! Writing goes through uploads that finish only while the target is as it was when they began
-//! (FR-036); a copy streams through haex-vault, as the serving device copies nothing on its own.
+//! (FR-036); a copy streams through haex-vault, as the serving device copies nothing.
 
 use std::sync::Arc;
 
@@ -22,6 +22,7 @@ use crate::passwords::clock::format_millis;
 use crate::remote_storage::{
     Access, Addressing, Credentials, DirListing, EndpointScope, LinkRoute, Location, ObjectHead,
     ObjectInfo, ObjectStore, PasswordCredentials, Protocol, ProviderKind, StorageError,
+    VersionedRead,
 };
 
 /// What a call needs to reach `target` (`peer:<device>` or `share:<id>`) and, for a share, the
@@ -317,6 +318,29 @@ impl ObjectStore for PeerStore {
         };
         // No deadline from here on: a film plays for hours (FR-012).
         Ok(Box::new(ExactBytes::new(recv.take(len), len)))
+    }
+
+    async fn read_version(
+        &self,
+        access: &Access,
+        key: &str,
+        start: u64,
+        len: u64,
+        expected: Option<&str>,
+        deadline: Instant,
+    ) -> Result<VersionedRead, StorageError> {
+        let op = Op::ReadVersion {
+            share: share_of(access),
+            path: path_of(key),
+            start,
+            len,
+            expected: expected.map(str::to_owned),
+        };
+        let link = self.links.link(&access.location.endpoint);
+        let read = async { link.await?.read_version(self.caller, op).await };
+        tokio::time::timeout_at(deadline, read)
+            .await
+            .map_err(|_| StorageError::TimedOut)?
     }
 
     async fn list_dir(

@@ -4,13 +4,14 @@
 //! agent as its cause.
 
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex};
 
 use futures::channel::mpsc::{unbounded, UnboundedSender};
 use rmcp::service::{Peer, RoleClient};
 use serde_json::Value;
 
 use super::link::{connect, Link};
+use crate::locks::lock_or_recover;
 
 /// An open connection and the tools the extension reported in `tools/list`.
 pub struct McpLink {
@@ -60,14 +61,10 @@ pub struct McpSlot {
     in_flight: AtomicUsize,
 }
 
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
 impl McpSlot {
     /// A message of the extension (`extension_mcp_send`); dropped while no connection is open.
     pub fn deliver(&self, message: Value) {
-        match lock(&self.inbound).as_ref() {
+        match lock_or_recover(&self.inbound).as_ref() {
             Some(inbound) => {
                 let _ = inbound.unbounded_send(message);
             }
@@ -87,16 +84,16 @@ impl McpSlot {
         let _opening = self.opening.lock().await;
         let (inbound, receive) = unbounded();
         let generation = {
-            let _state = lock(&self.state);
+            let _state = lock_or_recover(&self.state);
             if self.closed.load(Ordering::SeqCst) {
                 return Err(LinkError::Closed);
             }
-            if let Some(link) = lock(&self.current).clone() {
+            if let Some(link) = lock_or_recover(&self.current).clone() {
                 if !link.link.is_closed() {
                     return Ok(link);
                 }
             }
-            *lock(&self.inbound) = Some(inbound);
+            *lock_or_recover(&self.inbound) = Some(inbound);
             self.generation.load(Ordering::SeqCst)
         };
         let opened = async {
@@ -117,28 +114,28 @@ impl McpSlot {
         let link = match opened {
             Ok(link) => link,
             Err(error) => {
-                lock(&self.inbound).take();
+                lock_or_recover(&self.inbound).take();
                 return Err(error);
             }
         };
-        let _state = lock(&self.state);
+        let _state = lock_or_recover(&self.state);
         if self.closed.load(Ordering::SeqCst)
             || self.generation.load(Ordering::SeqCst) != generation
         {
             link.cancel();
             return Err(LinkError::Closed);
         }
-        *lock(&self.current) = Some(Arc::clone(&link));
+        *lock_or_recover(&self.current) = Some(Arc::clone(&link));
         Ok(link)
     }
 
     /// Ends the connection; calls waiting for the extension fail. The next call opens a new one,
     /// as after the frame loaded a new page.
     pub fn reset(&self) {
-        let _state = lock(&self.state);
+        let _state = lock_or_recover(&self.state);
         self.generation.fetch_add(1, Ordering::SeqCst);
-        lock(&self.inbound).take();
-        if let Some(link) = lock(&self.current).take() {
+        lock_or_recover(&self.inbound).take();
+        if let Some(link) = lock_or_recover(&self.current).take() {
             link.cancel();
         }
     }
@@ -163,7 +160,7 @@ impl McpSlot {
 impl std::fmt::Debug for McpSlot {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("McpSlot")
-            .field("open", &lock(&self.current).is_some())
+            .field("open", &lock_or_recover(&self.current).is_some())
             .field("closed", &self.closed.load(Ordering::SeqCst))
             .field("in_flight", &self.calls_in_flight())
             .finish()

@@ -1,6 +1,7 @@
 //! What a run that was cut off leaves behind, put right at the start of the next vault session
 //! (spec 111 R9, FR-018): runs still marked `running` become `interrupted`, the scratch folder of
-//! earlier runs is emptied, and the diagnostic log level goes back to what it was before the run.
+//! earlier runs is emptied, what runs left in the tables of extensions goes, and the diagnostic log
+//! level goes back to what it was before the run.
 //!
 //! A run changes no row that syncs, so there is nothing to reset in the vault itself.
 
@@ -8,6 +9,7 @@ use std::io;
 use std::path::Path;
 
 use super::declaration;
+use super::extension_buffers;
 use super::run_log::{DiagnosticLevel, LogLevelControl, TARGET};
 use super::store;
 use crate::diagnostic_log::level::LogLevel;
@@ -22,6 +24,8 @@ pub struct Cleaned {
     pub runs_interrupted: usize,
     /// Entries (files and folders) removed from the scratch folder.
     pub scratch_removed: usize,
+    /// Rows removed from the tables of results of extensions.
+    pub buffered_removed: usize,
     pub level_restored: bool,
 }
 
@@ -68,6 +72,14 @@ pub async fn at_start(
             })
         });
 
+    let vault = db.clone();
+    let buffered_result = tokio::task::spawn_blocking(move || extension_buffers::empty_all(&vault))
+        .await
+        .map_err(|error| HaexError::InvalidInput {
+            reason: format!("the tables of extensions could not be emptied: {error}"),
+        })
+        .and_then(|result| result.map_err(HaexError::from));
+
     let state = db.read(|q| declaration::read_state(q)).await?;
     let mut level_restored = false;
     if state.level_before.as_deref().and_then(LogLevel::parse) == Some(LogLevel::Standard)
@@ -80,9 +92,11 @@ pub async fn at_start(
         db.write(declaration::clear_active_run).await?;
     }
     let scratch_removed = scratch_result?;
+    let buffered_removed = buffered_result?;
     Ok(Cleaned {
         runs_interrupted,
         scratch_removed,
+        buffered_removed,
         level_restored,
     })
 }

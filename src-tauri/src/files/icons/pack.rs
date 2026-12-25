@@ -21,6 +21,7 @@ use super::manifest::{IconTheme, ManifestError, MANIFEST_NAME, MAX_MANIFEST_BYTE
 use super::raster::{check_raster, RasterError};
 use super::svg::{sanitize_svg, SvgError};
 use super::ImageMime;
+use crate::locks::lock_or_recover;
 use crate::sync::keys::hex;
 
 /// The limits of a pack (data-model.md); they hold for a bundled pack too.
@@ -219,12 +220,7 @@ impl Pack {
     /// The bytes of an image, ready for the window: an SVG sanitized, a PNG or WebP checked. The
     /// result is kept, so each image is made once per opened pack.
     pub fn image(&self, path: &str) -> Result<Arc<ServedImage>, PackError> {
-        if let Some(served) = self
-            .served
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .get(path)
-        {
+        if let Some(served) = lock_or_recover(&self.served).get(path) {
             return Ok(Arc::clone(served));
         }
         let bytes = self
@@ -250,10 +246,7 @@ impl Pack {
             }
         };
         let served = Arc::new(served);
-        self.served
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .insert(path.to_owned(), Arc::clone(&served));
+        lock_or_recover(&self.served).insert(path.to_owned(), Arc::clone(&served));
         Ok(served)
     }
 }

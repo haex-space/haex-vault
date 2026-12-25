@@ -20,6 +20,7 @@ use super::tools::find_actions::{FindActionsTool, FIND_ACTIONS_TOOL_NAME};
 use super::tools::native_action::NativeActionTool;
 use super::tools::{Tool, ToolRegistry};
 use crate::error::{HaexError, Result};
+use crate::locks::lock_or_recover;
 
 /// The scope no agent may ever call (spec 020 FR-032).
 pub const GUARDRAILS_SCOPE: &str = "guardrails";
@@ -107,10 +108,7 @@ pub fn register_agent_actions(chat: &ChatState, actions: Vec<AgentActionDef>) ->
             reason: format!("native executor without definition: {id}"),
         });
     }
-    let mut registry = chat
-        .tool_registry
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut registry = lock_or_recover(&chat.tool_registry);
     registry.remove_source(ACTION_SOURCE);
     let count = register_action_tools(
         &mut registry,
@@ -187,10 +185,7 @@ pub async fn set_agent_actions(
 ) -> Result<SetAgentActionsResult> {
     validate_domains(&args.domains)?;
     let registered = register_agent_actions(&chat, args.actions)?;
-    chat.tool_registry
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
-        .set_domains(args.domains);
+    lock_or_recover(&chat.tool_registry).set_domains(args.domains);
     Ok(SetAgentActionsResult { registered })
 }
 

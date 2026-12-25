@@ -1,9 +1,9 @@
 //! The work a started transfer runs: the hooks for progress, pause and cancel, the local blocking part, deleting on a storage, the question about files leaving an encrypted folder, and the platform's way of removing.
 
 use super::local;
-use super::local::{Hooks, Job, Outcome, Removal, Totals};
+use super::local::{Hooks, Job, Outcome, Removal, Totals, WaitNews, Waiting};
 use super::pause::Pause;
-use super::remote::Plan;
+use super::remote::{Plan, WAITS};
 use super::{
     LeaveChoice, Leaving, TransferAnswer, TransferEvent, TransferProgress, ANSWER_POLL,
     PROGRESS_EVERY,
@@ -124,12 +124,23 @@ pub(super) fn with_hooks(
             }
         }
     };
+    let mut tell = |news| {
+        let _ = channel.send(match news {
+            WaitNews::Waiting => TransferEvent::Waiting { waiting: true },
+            WaitNews::Running => TransferEvent::Waiting { waiting: false },
+            WaitNews::Restarted => TransferEvent::Restarted,
+        });
+    };
     work(Hooks {
         cancel,
         ask: &mut ask,
         progress: &mut progress,
         removal,
         rename: &|from, to| std::fs::rename(from, to),
+        waiting: Some(Waiting {
+            tell: &mut tell,
+            waits: &WAITS,
+        }),
     })
 }
 

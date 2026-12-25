@@ -10,7 +10,7 @@ use std::collections::{HashMap, HashSet};
 use std::fs::OpenOptions;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, PoisonError};
+use std::sync::Mutex;
 
 use serde_json::Value;
 
@@ -366,7 +366,7 @@ impl ClaimsInner {
 
 impl Claims {
     fn inner(&self) -> std::sync::MutexGuard<'_, ClaimsInner> {
-        self.inner.lock().unwrap_or_else(PoisonError::into_inner)
+        crate::locks::lock_or_recover(&self.inner)
     }
 
     /// A `browser.download` call begins: the downloads that begin in `frames` from now on may be

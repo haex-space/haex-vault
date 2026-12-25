@@ -7,7 +7,7 @@ use std::io::ErrorKind;
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use tokio::task::JoinHandle;
@@ -28,6 +28,7 @@ use crate::chat::tools::action_bridge::ActionBridge;
 use crate::chat::tools::action_catalog::{ActionCatalog, ExtensionToolCatalog};
 use crate::chat::tools::native_action::NativeExecutors;
 use crate::chat::tools::Tool;
+use crate::locks::lock_or_recover;
 use crate::vault_events::VaultChanges;
 use crate::vault_gate::VaultDb;
 
@@ -152,34 +153,25 @@ impl Core {
     }
 
     pub fn declined(&self, slug: &str, transport: Transport) -> bool {
-        self.declined
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .contains(&(transport, slug.to_owned()))
+        lock_or_recover(&self.declined).contains(&(transport, slug.to_owned()))
     }
 
     pub fn decline(&self, slug: &str, transport: Transport) {
-        self.declined
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert((transport, slug.to_owned()));
+        lock_or_recover(&self.declined).insert((transport, slug.to_owned()));
     }
 
     /// Allows an agent the user unblocked to ask again during this vault session.
     pub fn undecline(&self, slug: &str, transport: Transport) {
-        self.declined
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .remove(&(transport, slug.to_owned()));
+        lock_or_recover(&self.declined).remove(&(transport, slug.to_owned()));
     }
 
     /// Why the connections end once [`Self::token`] fired.
     pub fn closing_reason(&self) -> CloseReason {
-        *self.closing.lock().unwrap_or_else(PoisonError::into_inner)
+        *lock_or_recover(&self.closing)
     }
 
     fn close(&self, reason: CloseReason) {
-        *self.closing.lock().unwrap_or_else(PoisonError::into_inner) = reason;
+        *lock_or_recover(&self.closing) = reason;
         self.token.cancel();
     }
 }

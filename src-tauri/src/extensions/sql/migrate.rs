@@ -4,7 +4,7 @@
 //! all (FR-034). The journal (`extension_migrations_applied_no_sync`) belongs to this device.
 
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use haex_crdt::db::error::DatabaseError;
@@ -20,6 +20,7 @@ use super::parse::violation;
 use crate::extensions::default_limits::MIGRATION_TIMEOUT_MS;
 use crate::extensions::error::BridgeError;
 use crate::extensions::ids::TablePrefix;
+use crate::locks::lock_or_recover;
 use crate::storage::query::Query;
 use crate::sync::keys::hex;
 use crate::vault_gate::VaultDb;
@@ -279,7 +280,7 @@ pub fn apply_pending(
     migrations: &[(String, String)],
     now_ms: i64,
 ) -> Result<Vec<String>, MigrationError> {
-    let applying = APPLYING.lock().unwrap_or_else(PoisonError::into_inner);
+    let applying = lock_or_recover(&APPLYING);
     apply_pending_locked(&applying, db, extension_id, own, migrations, now_ms)
 }
 

@@ -81,3 +81,10 @@ pub(super) fn journal_label(j: MigrationJournal) -> &'static str {
         MigrationJournal::ConsumerOwned => "haex_app_migrations_no_sync",
     }
 }
+
+impl From<crate::locks::LockPoisoned> for HaexError {
+    /// A lock of ADR 0033's list was poisoned; the window asks to restart the app.
+    fn from(_: crate::locks::LockPoisoned) -> Self {
+        HaexError::LockPoisoned
+    }
+}

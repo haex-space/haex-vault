@@ -21,10 +21,14 @@ use super::delegate_context::delegate_chat_context;
 use super::model_loading::load_api_key_model;
 use super::session::{ActiveSession, ChatState};
 use crate::error::{HaexError, Result};
+use crate::locks::lock_or_recover;
 use crate::state::AppState;
 use crate::state_utils::active_database;
 use crate::storage::chat_threads as thread_store;
+use crate::storage::models as models_store;
 use crate::storage::providers as providers_store;
+use tokio::sync::OwnedMutexGuard;
+use tokio_util::sync::CancellationToken;
 
 /// Where a turn takes its session from.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -81,20 +85,29 @@ async fn refuse_if_unusable(
     Ok(())
 }
 
+async fn hold_provider_update(
+    chat: &ChatState,
+    provider_id: Uuid,
+    cancel: &CancellationToken,
+) -> Result<OwnedMutexGuard<()>> {
+    let update = chat.provider_connection_update_lock(provider_id);
+    tokio::select! {
+        biased;
+        _ = cancel.cancelled() => Err(HaexError::InvalidInput {
+            reason: "turn cancelled".to_owned(),
+        }),
+        guard = update.lock_owned() => Ok(guard),
+    }
+}
+
 /// The session a turn in `thread_id` (`None`: a new conversation) runs with.
 pub(crate) async fn session_for_turn(
     app: &AppHandle,
     state: &State<'_, AppState>,
     chat: &ChatState,
     thread_id: Option<Uuid>,
+    cancel: &CancellationToken,
 ) -> Result<ActiveSession> {
-    let open = chat
-        .session
-        .lock()
-        .map_err(|e| HaexError::CrdtInit {
-            reason: format!("chat.session mutex poisoned: {e}"),
-        })?
-        .clone();
     let thread_model = match thread_id {
         Some(id) => {
             let db = active_database(state)?;
@@ -103,35 +116,129 @@ pub(crate) async fn session_for_turn(
         }
         None => None,
     };
+    // Lock only the provider this conversation selects. A turn for a conversation with its own
+    // provider model must not wait behind an unrelated model selected in the open window.
+    // Re-read the open session after a lock wait, since model publication can change it meanwhile.
+    let mut held_provider_id = None;
+    let mut _provider_update = None;
+    let open = loop {
+        let open = lock_or_recover(&chat.session).clone();
+        let decision = decide(
+            thread_model.as_deref(),
+            open.as_ref().map(|session| session.model_id.as_str()),
+        );
+        let needed = match decision {
+            TurnModel::Open => open.as_ref().and_then(|session| session.provider_id),
+            TurnModel::Provider(id) => provider_of(&id),
+            TurnModel::Local(_) => None,
+        };
+        if needed == held_provider_id {
+            break open;
+        }
+        _provider_update = None;
+        held_provider_id = needed;
+        if let Some(provider_id) = needed {
+            _provider_update = Some(hold_provider_update(chat, provider_id, cancel).await?);
+        }
+    };
+
     // The switch is read when the turn starts: a thread whose model sits behind a switched-off
     // provider must not fall back to the open model, and the open model itself must not be reused.
     if let Some(model_id) = thread_model.as_deref().filter(|id| !id.is_empty()) {
         refuse_if_unusable(state, model_id, provider_of(model_id)).await?;
     }
-    let own = match decide(
+    let decision = decide(
         thread_model.as_deref(),
         open.as_ref().map(|s| s.model_id.as_str()),
-    ) {
+    );
+    let is_open_decision = matches!(&decision, TurnModel::Open);
+    let own = match decision {
         TurnModel::Open => None,
         TurnModel::Local(id) => chat.session_for_local_model(&id),
         TurnModel::Provider(id) => match id.split_once(':') {
             Some((provider, _)) => {
+                let provider_id =
+                    Uuid::parse_str(provider).map_err(|_| HaexError::InvalidInput {
+                        reason: format!("bad composite model id: {id}"),
+                    })?;
                 let context = delegate_chat_context(app, state, chat)?;
-                load_api_key_model(state, &id, provider, Some(context))
-                    .await
-                    .inspect_err(|error| {
-                        log::warn!(
-                            "turn model {id} cannot be built, using the open model: {error}"
-                        );
-                    })
-                    .ok()
+                match load_api_key_model(state, &id, provider, Some(context)).await {
+                    Ok(session) => Some(session),
+                    // The saved model can disappear from the catalog while opening has resolved
+                    // the conversation to a usable last-picked model. A second database check
+                    // distinguishes that stale selection from a transient load error.
+                    Err(error @ HaexError::ModelNotFound { .. }) => {
+                        let db = active_database(state)?;
+                        let lookup_id = id.clone();
+                        let still_cataloged = db
+                            .read(move |r| Ok(models_store::get_model(r, &lookup_id)?.is_some()))
+                            .await?;
+                        if still_cataloged {
+                            return Err(error);
+                        }
+                        None
+                    }
+                    // An enabled provider can still fail adapter construction (for example, its
+                    // saved connection is malformed). Opening may already have loaded the
+                    // conversation's usable fallback model; keep it for this turn as before.
+                    Err(HaexError::InvalidInput { .. }) => {
+                        refuse_if_unusable(state, &id, Some(provider_id)).await?;
+                        None
+                    }
+                    Err(error) => return Err(error),
+                }
             }
-            None => None,
+            None => {
+                return Err(HaexError::InvalidInput {
+                    reason: format!("invalid provider model id: {id}"),
+                });
+            }
         },
     };
-    let session = own.or(open).ok_or_else(|| HaexError::InvalidInput {
+    let session = if own.is_none() && !is_open_decision {
+        // A missing conversation model may use the open session observed before its lookup, but it
+        // must not inherit a different conversation's model if the window changed while the lookup
+        // was pending. Re-read only to get a reloaded adapter for the same model after a connection
+        // edit; the provider update lock serializes that edit.
+        let Some(expected) = open.as_ref() else {
+            return Err(HaexError::InvalidInput {
+                reason: "no model loaded".into(),
+            });
+        };
+        let needed = expected.provider_id;
+        if needed != held_provider_id {
+            _provider_update = None;
+            if let Some(provider_id) = needed {
+                _provider_update = Some(hold_provider_update(chat, provider_id, cancel).await?);
+            }
+        }
+        let current = lock_or_recover(&chat.session).clone();
+        match current {
+            Some(current)
+                if expected.model_id == current.model_id
+                    && expected.provider_id == current.provider_id =>
+            {
+                Some(current)
+            }
+            // A captured local adapter has no replaceable address or credential. Keep this send on
+            // that valid snapshot if another conversation changed the window while lookup waited.
+            _ if expected.provider_id.is_none() => Some(expected.clone()),
+            _ => {
+                return Err(HaexError::InvalidInput {
+                    reason: "the open model changed while the conversation was starting; try again"
+                        .into(),
+                });
+            }
+        }
+    } else {
+        own.or(open)
+    }
+    .ok_or_else(|| HaexError::InvalidInput {
         reason: "no model loaded".into(),
     })?;
     refuse_if_unusable(state, &session.model_id, session.provider_id).await?;
+    // Keep the adapter already loaded in the open session. Local connection edits reload it while
+    // holding the provider update lock; a synced address change must not silently redirect an
+    // existing conversation or its credentials to a new endpoint during turn admission.
     Ok(session)
 }

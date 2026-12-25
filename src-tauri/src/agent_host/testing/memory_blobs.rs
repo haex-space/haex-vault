@@ -4,13 +4,14 @@
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use tokio::sync::Semaphore;
 
 use crate::agent_host::host::blobs::{BlobError, BlobStore};
 use crate::agent_host::host::hxcf::sha256_hex;
+use crate::locks::lock_or_recover;
 
 const URL_BASE: &str = "https://blobs.test/";
 
@@ -28,46 +29,42 @@ pub(crate) struct InMemoryBlobStore {
     hold: Mutex<Option<Arc<Semaphore>>>,
 }
 
-fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
 impl InMemoryBlobStore {
     pub(crate) fn new() -> Arc<Self> {
         let store = Self::default();
-        *lock(&store.place) = "server-a".to_owned();
-        *lock(&store.url_base) = URL_BASE.to_owned();
+        *lock_or_recover(&store.place) = "server-a".to_owned();
+        *lock_or_recover(&store.url_base) = URL_BASE.to_owned();
         Arc::new(store)
     }
 
     pub(crate) fn set_url_base(&self, url_base: &str) {
-        *lock(&self.url_base) = url_base.to_owned();
+        *lock_or_recover(&self.url_base) = url_base.to_owned();
     }
 
     /// Where the next file goes.
     pub(crate) fn set_place(&self, place: &str) {
-        *lock(&self.place) = place.to_owned();
+        *lock_or_recover(&self.place) = place.to_owned();
     }
 
     /// The hash of every `put` so far, in order, also of those that failed or wait.
     pub(crate) fn puts(&self) -> Vec<String> {
-        lock(&self.puts).clone()
+        lock_or_recover(&self.puts).clone()
     }
 
     /// The hash of every `delete` so far, in order.
     pub(crate) fn deletes(&self) -> Vec<String> {
-        lock(&self.deletes).clone()
+        lock_or_recover(&self.deletes).clone()
     }
 
     /// The files on the server.
     pub(crate) fn stored(&self) -> usize {
-        lock(&self.files).len()
+        lock_or_recover(&self.files).len()
     }
 
     /// The bytes behind a url the server gave, if the file is still there.
     pub(crate) fn download(&self, url: &str) -> Option<Vec<u8>> {
         let sha256 = url.rsplit('/').next()?;
-        lock(&self.files)
+        lock_or_recover(&self.files)
             .iter()
             .find(|((_, hash), _)| hash == sha256)
             .map(|(_, bytes)| bytes.clone())
@@ -85,12 +82,12 @@ impl InMemoryBlobStore {
 
     /// Every `put` from now on waits until [`Self::release_puts`].
     pub(crate) fn hold_puts(&self) {
-        *lock(&self.hold) = Some(Arc::new(Semaphore::new(0)));
+        *lock_or_recover(&self.hold) = Some(Arc::new(Semaphore::new(0)));
     }
 
     /// Lets every waiting and later `put` go on.
     pub(crate) fn release_puts(&self) {
-        if let Some(hold) = lock(&self.hold).take() {
+        if let Some(hold) = lock_or_recover(&self.hold).take() {
             hold.add_permits(Semaphore::MAX_PERMITS / 2);
         }
     }
@@ -105,7 +102,7 @@ impl InMemoryBlobStore {
 #[async_trait]
 impl BlobStore for InMemoryBlobStore {
     fn place(&self) -> String {
-        lock(&self.place).clone()
+        lock_or_recover(&self.place).clone()
     }
 
     async fn put(
@@ -114,8 +111,8 @@ impl BlobStore for InMemoryBlobStore {
         sha256: &str,
         ciphertext: Vec<u8>,
     ) -> Result<String, BlobError> {
-        lock(&self.puts).push(sha256.to_owned());
-        let hold = lock(&self.hold).clone();
+        lock_or_recover(&self.puts).push(sha256.to_owned());
+        let hold = lock_or_recover(&self.hold).clone();
         if let Some(hold) = hold {
             let _permit = hold.acquire().await.map_err(|_| BlobError::Unavailable)?;
         }
@@ -125,18 +122,18 @@ impl BlobStore for InMemoryBlobStore {
         if sha256_hex(&ciphertext) != sha256 {
             return Err(BlobError::Refused("the hash does not match".to_owned()));
         }
-        lock(&self.files).insert((place.to_owned(), sha256.to_owned()), ciphertext);
-        let base = lock(&self.url_base);
+        lock_or_recover(&self.files).insert((place.to_owned(), sha256.to_owned()), ciphertext);
+        let base = lock_or_recover(&self.url_base);
         let separator = if base.ends_with('/') { "" } else { "/" };
         Ok(format!("{base}{separator}{sha256}"))
     }
 
     async fn delete(&self, place: &str, sha256: &str) -> Result<(), BlobError> {
-        lock(&self.deletes).push(sha256.to_owned());
+        lock_or_recover(&self.deletes).push(sha256.to_owned());
         if Self::take_failure(&self.failing_deletes) {
             return Err(BlobError::Unavailable);
         }
-        lock(&self.files).remove(&(place.to_owned(), sha256.to_owned()));
+        lock_or_recover(&self.files).remove(&(place.to_owned(), sha256.to_owned()));
         Ok(())
     }
 }

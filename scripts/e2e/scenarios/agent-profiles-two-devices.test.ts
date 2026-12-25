@@ -34,7 +34,8 @@ async function membersOf(
 // put it into different profiles the later write wins on both, with no second membership left. A
 // profile made on one device shows on the other; the laptop puts the provider into the first, the
 // phone into the second, the laptop into the first again, each time the other device follows. A
-// device that was stopped while the other moved the provider catches up on it.
+// device that was stopped while the other moved the provider catches up on it, and choosing the profile
+// it is in already counts as a write.
 scenario('agent-profiles-two-devices', { timeoutMs: 420_000 }, async (ctx) => {
   const g = await ctx.group({ users: { anna: ['laptop', 'phone'] } })
   const laptop = g.device('anna/laptop')
@@ -100,4 +101,26 @@ scenario('agent-profiles-two-devices', { timeoutMs: 420_000 }, async (ctx) => {
   await follows(phone, second)
   await inOnlyOne(phone, second)
   ctx.step('a device that was stopped catches up on the later write')
+
+  // Choosing the profile the provider is in already is a write too: the laptop is stopped while the
+  // phone moves the provider to the first profile, the phone stops, and the laptop, which still
+  // sees the second, picks the second again. That choice is the later one, so it wins when the
+  // phone's older write reaches it; a choice that is not recorded because the value did not change
+  // would lose against that write.
+  await laptop.stop()
+  await assignProvider(phone.page, PROVIDER, first)
+  await phone.stop()
+  await laptop.start()
+  assert.equal(
+    await profileOf(laptop.page),
+    second,
+    'the laptop did not see the move of the phone while it was stopped',
+  )
+  await assignProvider(laptop.page, PROVIDER, second)
+  await phone.start()
+  await follows(phone, second)
+  await follows(laptop, second)
+  await inOnlyOne(laptop, second)
+  await inOnlyOne(phone, second)
+  ctx.step('choosing the profile it is in already is a later write too')
 })

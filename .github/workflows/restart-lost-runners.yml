@@ -1,0 +1,66 @@
+name: Restart lost runners
+
+# Presses "Re-run failed jobs" when a run is red only because GitHub had no runner for a job, or lost
+# it (scripts/ci/restart_lost_runners.py says which runs qualify and how often). macOS runners are
+# scarce, and a release otherwise waits until somebody notices.
+#
+# It starts when a covered workflow ends. GitHub does not document whether a run restarted with this
+# workflow's token starts it again, so the schedule looks at the runs of the last hours as well.
+on:
+  workflow_run:
+    workflows:
+      - Android release
+      - CI
+      - Desktop release
+      - Install tests
+      - Model suites
+      - Platform probes
+      - Release
+      - llama.cpp platforms
+    types: [completed]
+  schedule:
+    - cron: '17,47 * * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Only say what would be restarted'
+        type: boolean
+        default: true
+
+permissions: {}
+
+jobs:
+  restart:
+    name: Restart runs without a runner
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.conclusion != 'skipped')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # One job per run. The schedule can still meet it; the script then sees that the run was restarted.
+    concurrency:
+      group: restart-lost-runners-${{ github.event.workflow_run.id || 'recent' }}
+    permissions:
+      actions: write
+      checks: read
+      contents: read
+    steps:
+      # The default branch: this job never runs code from the run it looks at.
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: scripts/ci
+
+      - name: Restart the runs that qualify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: |
+          if [ -n "$RUN_ID" ]; then
+            python3 scripts/ci/restart_lost_runners.py run "$RUN_ID"
+          else
+            python3 scripts/ci/restart_lost_runners.py recent ${DRY_RUN:+"$DRY_RUN"}
+          fi

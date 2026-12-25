@@ -361,6 +361,27 @@ async fn the_proof_that_nothing_synced_covers_the_extension_suites_too() {
 }
 
 #[tokio::test]
+async fn a_result_that_names_another_suite_than_the_one_called_is_dropped() {
+    let host = FakeHost::new();
+    let backend = FakeExtension::writing(vec![
+        vec![raw(1, "media", "passed")],
+        vec![raw(2, "media", "passed")],
+    ]);
+    let extensions = [extension_plan(Arc::new(backend), &["files", "media"])];
+
+    start(&host, &RunGuard::new(), with(plan(&[]), &extensions))
+        .await
+        .expect("run");
+
+    // The first call is for `files` and the row names `media`: dropped. The second call is for
+    // `media`: kept.
+    assert_eq!(host.results().len(), 1);
+    let dropped = summary_of(&host).dropped.expect("dropped rows");
+    assert_eq!(dropped[0].reason, "unknown suite");
+    assert_eq!(dropped[0].count, 1);
+}
+
+#[tokio::test]
 async fn a_buffer_that_could_not_be_read_stays_for_the_next_suite() {
     let host = FakeHost::new();
     let backend = FakeExtension::new(vec![raw(1, "files", "passed")]);

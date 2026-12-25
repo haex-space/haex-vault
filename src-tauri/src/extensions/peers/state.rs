@@ -8,7 +8,7 @@
 //! [`ExtensionHost`]: crate::extensions::host::ExtensionHost
 
 use std::collections::{BTreeSet, HashMap};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
+use std::sync::{Arc, Mutex, MutexGuard, Weak};
 use std::time::Duration;
 
 use serde_json::{json, Value};
@@ -26,6 +26,7 @@ use super::pending::{Hold, PendingOpens};
 use super::PeerError;
 use crate::extensions::background::{Activity, Changed};
 use crate::extensions::notifications::CLICKED;
+use crate::locks::lock_or_recover;
 use crate::sync::endpoint::SyncNode;
 use crate::sync::foreign_auth::{SeenGenerations, Verified};
 
@@ -77,37 +78,35 @@ pub struct Session {
 
 impl PeerState {
     fn channels(&self) -> MutexGuard<'_, HashMap<Uuid, Arc<Channel>>> {
-        self.channels.lock().unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.channels)
     }
 
     pub(super) fn lobbies(&self) -> MutexGuard<'_, Lobbies> {
-        self.lobbies.lock().unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.lobbies)
     }
 
     pub(super) fn outgoing(&self) -> MutexGuard<'_, OutgoingInvites> {
-        self.outgoing.lock().unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.outgoing)
     }
 
     pub(super) fn invitations(&self) -> MutexGuard<'_, Invitations> {
-        self.incoming.lock().unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.incoming)
     }
 
     fn pending(&self) -> MutexGuard<'_, PendingOpens> {
-        self.pending.lock().unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.pending)
     }
 
     fn ready_frames(&self) -> MutexGuard<'_, HashMap<Uuid, BTreeSet<String>>> {
-        self.ready_frames
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.ready_frames)
     }
 
     pub fn timing(&self) -> Timing {
-        *self.timing.lock().unwrap_or_else(PoisonError::into_inner)
+        *lock_or_recover(&self.timing)
     }
 
     fn session_slot(&self) -> MutexGuard<'_, Option<(Arc<PeerContext>, Weak<SyncNode>)>> {
-        self.session.lock().unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.session)
     }
 
     /// Makes `node` the endpoint channels of this vault session dial from; the sync service

@@ -1,0 +1,22 @@
+[package]
+name = "backend-test"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "The backend of the e2e scene extension-backend (spec 110, T057): a component of haex:backend@0.1.0"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+# Exact, because the generated bindings must match the interface file in `wit/`.
+wit-bindgen = "=0.64.0"
+serde_json = "1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true
+
+# Not part of haex-vault's workspace: built for wasm32 by build.sh.
+[workspace]
