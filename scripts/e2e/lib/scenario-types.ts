@@ -103,6 +103,8 @@ export interface StartInstanceRequest {
   phoneScreen?: boolean
   /** Without "Zugriff auf alle Dateien" from the start (spec 044); only a phone lacks it. */
   withoutAllFiles?: boolean
+  /** Aborted when the scenario ends; a start still running then stops what it started. */
+  signal?: AbortSignal
 }
 
 export interface FailureInfo {
@@ -122,7 +124,11 @@ export interface RunDeps {
   env: E2EEnv
   startInstance: (request: StartInstanceRequest) => Promise<Instance>
   /** The driver layer for groups; a run without one cannot make a group. */
-  createHost?: (request: { scenario: string; env: E2EEnv }) => DeviceHost
+  createHost?: (request: {
+    scenario: string
+    env: E2EEnv
+    signal?: AbortSignal
+  }) => DeviceHost
   /** The phone of an Android run, for one device of each group (spec 043). */
   createPhoneHost?: (request: { scenario: string; env: E2EEnv }) => DeviceHost
   /** Called before teardown for body failures and after teardown for teardown failures. */
