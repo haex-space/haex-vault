@@ -45,6 +45,8 @@ and used for the next one (R15).
    waits for the last, and a crash lets go.
 2. **Stop** (FR-011, SC-002): `stop` and `pause` are checked before every single input event, also between two characters.
    Held keys and buttons are released, also when the session is dropped, and when its caller has gone silent for 5 s.
+   **No reading either**: while a session is paused or held, `look` and `elements` fail with `paused`. The gate is open
+   then and the user may look at what the agent must not see.
 3. **Positions** belong to a picture. Without its id a step with a position fails with `picture_required`; with one that is not
    the last, or whose place looks different, with `picture_outdated` (R12).
 4. **A click needs a confirmed pointer** (R12), else `pointer_not_there`, and nothing is pressed.

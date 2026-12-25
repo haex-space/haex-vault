@@ -55,6 +55,7 @@ Never a picture, never the typed text: a typed step is logged by its length.
 - The session has two reasons to pause, kept apart, and it runs only when neither holds. **Questions**: each open question holds
   the device (`DeviceHold`), also one of another vault's process, and it lets go when it is answered. **The user**: own movement
   or the pause button, which ends only when the user says so.
+- While paused for either reason the agent can neither operate nor look.
 - An ended session does not start again; the next one asks.
 
 ### Gate state (Rust, one per process)

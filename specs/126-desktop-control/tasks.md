@@ -28,7 +28,7 @@ description: 'Task list for desktop control'
 - [ ] T002 Types and errors of `contracts/library.md` in `lib/src/types.rs` and `lib/src/error.rs`. `Debug` of a picture shows its size only, of a typed step its length only; a test for each.
 - [ ] T003 The trait `Backend` and the stand-in in `lib/src/stand_in.rs` (feature `stand-in`): a screen in memory with windows, fields, a password field, a pointer that can lose moves, a user who moves it, and a script for what the system does (ends the sharing, locks).
 - [ ] T004 [P] One session per device in `lib/src/lock.rs`: a lock file in the user's runtime directory. Tests: a second process gets `busy`; a killed process frees it; `device_state()` tells a second process running and paused; `DeviceHold` of a second process holds the session.
-- [ ] T005 `Session` in `lib/src/session.rs`: start, pause, resume, stop, release on stop, on drop and after 5 s without the caller. Tests: a stop between two characters of a long text; a held key is released in each case.
+- [ ] T005 `Session` in `lib/src/session.rs`: start, pause, resume, stop, release on stop, on drop and after 5 s without the caller. Tests: `look` and `elements` fail while paused and while held; a stop between two characters of a long text; a held key is released in each case.
 - [ ] T006 Series of steps in `lib/src/series.rs`: stops at the first failure and names it; positions need the last picture; a click needs a confirmed pointer; a place that looks different is refused (research R12). Tests with the stand-in: a lost first move is repeated, three lost moves press nothing.
 - [ ] T007 [P] `lib/examples/minimal.rs`: a program without Tauri, model or HaexVault that starts a session with the stand-in and with the system (SC-005), and `lib/README.md`.
 
@@ -48,7 +48,7 @@ description: 'Task list for desktop control'
 - [ ] T013 The user's own movement in `lib/src/own_movement.rs`: a reported position that is none of those sent in the last 500 ms pauses. Measure on COSMIC how often and how late it is noticed while the agent moves at the same time, which R5 left open, and write the result there.
 - [ ] T014 [P] `SharingEnded` from the portal and `ScreenLocked` from the login service, in `wl/ends.rs`.
 - [ ] T015 [P] Open a program by its name from the installed desktop entries, in `lib/src/programs.rs`; several matches are an error that names them.
-- [ ] T016 `lib/examples/device_check.rs`: the throwaway test of R5 as a program that operates only its own fullscreen window and stores no picture: 100 clicks, text, own movement, 100 stops with their delay (SC-002), two screens with different scaling. Run it on COSMIC, measure the threshold for "looks different", write both into `research.md` here.
+- [ ] T016 `lib/examples/device_check.rs`: the throwaway test of R5 as a program that operates only its own fullscreen window and stores no picture: 100 clicks, text, own movement, 100 stops with their delay (SC-002), the delay until the last input arrives in a busy window (it has to stay below the gate's 500 ms), two screens with different scaling. Run it on COSMIC, measure the threshold for "looks different", write both into `research.md` here.
 - [ ] T017 Tag a version for haex-vault to pin by revision.
 
 **Checkpoint**: the library operates a COSMIC desktop. haex-vault is unchanged.
@@ -63,9 +63,9 @@ description: 'Task list for desktop control'
 
 - [ ] T018 [US6] `rs/consent/mod.rs`: the register of `data-model.md` with open, first answer counts, close, "is one open", and an event for changes. Tests in `rs/consent/tests.rs`: two answers at once; a question whose asker is gone is closed.
 - [ ] T019 [US6] `PromptPark` (`rs/prompt_park.rs`) takes only questions that implement the trait with their facts, and registers them. A question ends with its asker, no longer after a fixed time (FR-032, research R14). Implement it for the questions in `rs/agent_browser/prompts.rs`, `rs/browser_bridge/prompts.rs`, `rs/mcp_server/prompts.rs`, `rs/files/agent/prompt.rs`, `rs/files/agent/share_confirm.rs`, `rs/contacts/agent_share_confirm.rs`, `rs/file_sync/agent_confirm.rs`. The action calls of `rs/chat/tools/action_bridge.rs` are no question and say so in their type.
-- [ ] T020 [US6] Register the questions that do not use `PromptPark`: chat approvals (`rs/chat/approvals.rs`), extensions (`rs/extensions/commands/permissions.rs`, `peers.rs`, `dev.rs`), devices (`rs/sync/commands/membership.rs`, `link.rs`), host keys (`rs/remote_storage/commands.rs`), replacing a model (`rs/model_jobs/replacement.rs`). Go through `rs/command_list.rs` once more and list in the pull request what was left out and why.
+- [ ] T020 [US6] Register the questions that do not use `PromptPark`: chat approvals (`rs/chat/approvals.rs`), extensions (`rs/extensions/commands/permissions.rs`, `peers.rs`, `dev.rs`), devices (`rs/sync/commands/membership.rs`, `link.rs`), host keys (`rs/remote_storage/commands.rs`), replacing a model (`rs/model_jobs/replacement.rs`), a contact's message request (`rs/chat/peer/commands/requests.rs`). Go through `rs/command_list.rs` once more and list in the pull request what was left out and why.
 - [ ] T021 [US6] The voice conversation speaks every registered question with HaexVault's own words and decides by the fixed rules that exist (`rs/assistant/approval.rs`): claims are marked as claims, twice unclear is a no, silence leaves it open (FR-029 to FR-031). Wording for each kind in the six languages of `rs/assistant/phrases.rs`. Tests in `rs/assistant/approval_tests.rs` go over every kind.
-- [ ] T065 [US6] Sound the computer plays answers no question (FR-035, research R14), together with T021 and not after it: the changing word in `rs/assistant/speaker_proof.rs`, asked while another program plays sound, or for a yes for good where the system does not tell. Test: HaexVault's own voice and a played recording say "ja" and decide nothing.
+- [ ] T065 [US6] Sound the computer plays answers no question (FR-035, research R14), together with T021 and not after it: the changing word in `rs/assistant/speaker_proof.rs`, asked while another program plays sound, or for a yes for good where the system does not tell. The word is in no transcript, chat or log. Test: HaexVault's own voice and a played recording say "ja" and decide nothing.
 - [ ] T022 [US6] The right `voice` in `rs/mcp_server/grants.rs` and `grant_rows.rs`, its row in `src/components/agents/RightsFields.vue`, and the refusal that says where to switch it on (FR-033). Until it is given, only approvals of the agent's own steps are decided by voice, as today.
 - [ ] T023 [P] [US6] Dialogs of consent questions pulse and ask the system for attention (FR-032): `src/composables/useConsentAttention.ts` and one style in the shared dialog, with its line in `DESIGN.md`; at most one pulse per second; an outline without movement for reduced motion. Test in `scripts/check-consent-attention.ts`.
 - [ ] T024 [P] [US6] Log answers by voice with question, answer and time, no recording (FR-036), in the agent log.
@@ -96,7 +96,7 @@ description: 'Task list for desktop control'
 **Independent test**: quickstart, steps 3 to 7. Needs phases 2 and 4.
 
 - [ ] T031 [US1] Pin the library in `src-tauri/Cargo.toml` behind the feature `desktop-control` (default, desktop systems only). `libpipewire` and `gtk-layer-shell` into `flake.nix`, the Linux packages (`src-tauri/tauri.conf.json`, `packaging/`) and `.github/workflows/ci.yml`. `--no-default-features` builds without them.
-- [ ] T032 [US2] `rs/desktop/session.rs`: agent, profile, state of `data-model.md`; every open question of the register holds the device with `DeviceHold` (FR-016a), apart from a pause by the user, ends as in FR-015, tells the gate. Tests with the stand-in for every arrow of the diagram, two questions of which one is answered, and a question of a second process.
+- [ ] T032 [US2] `rs/desktop/session.rs`: agent, profile, state of `data-model.md`; every open question of the register holds the device with `DeviceHold` (FR-016a), apart from a pause by the user, ends as in FR-015, tells the gate. A token the system gives for the access is kept in `haex_desktop_access_no_sync` (a migration, listed in `rs/local_data/registry.rs`). Tests with the stand-in for every arrow of the diagram, two questions of which one is answered, and a question of a second process.
 - [ ] T033 [US1] `rs/desktop/prompts.rs` (start, series, final step) on `PromptPark`, and `src/components/agents/DesktopQuestionDialog.vue` with its line in `DESIGN.md`. The start question names model and receiver of the pictures (FR-009). Test the table "Who asks when" of `contracts/desktop-tools.md`.
 - [ ] T034 [P] [US1] `src/lib/actions/desktopActions.ts` with the six tools, their titles in all languages, and the generated names.
 - [ ] T035 [US1] `rs/desktop/executor.rs`, a `NativeExecutor` with `serves_external_agents`: rights read again on every call, screen content under `untrusted_screen_content`, errors of the contract in `native_next` (`rs/chat/tools/native_action.rs`). Tests with the stand-in: story 1, scenarios 1 to 4; a second agent gets `session_taken`.
@@ -179,10 +179,11 @@ Each needs a machine of its kind; the tests with the stand-in run there in CI be
 - T008 decides whether phase 2 goes as planned. Do it as soon as T003 exists.
 - Phase 3 needs nothing. Phase 4 needs T018 to T020. Phase 5 needs phases 2 and 4.
 - Phases 6 to 9 need phase 5, except: phase 7 needs only phase 3; phase 8 needs nothing; T057 needs nothing.
-- T035 may not be merged before T029: no pointer without the gate.
+- T035 may not be merged before T029: no pointer without the gate. Nor before T057: it serves external agents, which
+  would otherwise get a success without a picture.
 
 **Beside each other**: phases 1 and 2 (own repository), phase 3 and phase 8.
 
 ## The shortest way to something usable
 
-Phases 1 to 5: COSMIC, typed and spoken, models that take pictures. 65 tasks in all, 44 up to there.
+Phases 1 to 5: COSMIC, typed and spoken, models that take pictures. 65 tasks in all, 45 up to there.

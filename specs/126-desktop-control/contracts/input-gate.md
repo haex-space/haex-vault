@@ -17,7 +17,9 @@ otherwise                                      → refused: agent_has_input
   pause of the desktop session, and `close_instance`.
 - `BY_RIGHT`: commands of an area with a right, named with the scope of the action catalog (`files.write`, `chat.write`,
   `passwords.read`, …). `covers_scope` decides, and the right must hold without limits: a window command runs as the user and
-  reaches everything in its area. A profile that may read only the entries of one tag, or one folder, or one group of
+  reaches everything in its area. That alone is not enough: for the password manager `covers_scope` only asks whether
+  there is a right at all, so each entry also says whether its command reads or writes, and one that writes needs the
+  level that writes. A profile that may read only the entries of one tag, or one folder, or one group of
   contacts, therefore gets that area refused and covered, and uses the tools, which check each entry.
 - `set_pref`: `ALWAYS` for keys the window writes by itself, `BY_RIGHT` for keys with a scope, else refused.
 - `extension_bridge_call` is in `ALWAYS`: extensions work in the background and must not break. Their own permissions hold as ever,
@@ -32,8 +34,9 @@ The gate opens when all of these hold:
 1. There is no session, or it is paused, by the user or by an open question.
 2. 500 ms have passed since the system took the agent's last input. `device_state()` of the library gives that time after a
    pause and after an end; `DeviceHold::held_for()` gives it while this process holds the device for a question.
-3. The window has answered a round trip that began after that. Input is waiting in the window's queue only as long as its main thread
-   is busy, and then the answer waits too. This covers what a fixed time cannot.
+3. The window has answered a round trip that began after that. Input already in the window's queue is handled before the answer,
+   also when the window is busy and takes it late. Input that is still on its way through the system is covered by the
+   500 ms only; T016 measures that way.
 
 It closes at once.
 
@@ -42,7 +45,11 @@ It closes at once.
 - The refusal reaches the window as `HaexError::AgentHasInput`. It shows a toast: "Das kannst nur du entscheiden. Der Agent hat
   gerade die Maus." with the action to take over, which pauses the session. The log gets command and agent (FR-016b).
 - An area without its right shows "Der Agent darf das nicht sehen" instead of its content while the gate is closed (FR-017).
-  Content already on the screen is covered the moment the gate closes.
+  Content already on the screen is covered the moment the gate closes. The content leaves the page and is not only
+  painted over, so that the element list does not hold it either. The agent gets a picture or an element list only after
+  the window has confirmed the cover, at the start and after every pause.
+- Each process watches the state of the session, so a second vault covers its areas when the session starts, not only at
+  its next command.
 
 ## Checks that fail the build
 

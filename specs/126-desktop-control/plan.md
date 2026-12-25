@@ -26,7 +26,8 @@ The first system is Linux with Wayland on COSMIC, where the feasibility test of 
 `enigo` 0.6.1, `uiautomation` 0.26.0. New in haex-vault: the library, `gtk-layer-shell` 0.8.2 on Linux, later
 `tauri-plugin-global-shortcut`. New system libraries on Linux: `libpipewire`, `libgtk-layer-shell`.
 
-**Storage**: rows in the existing table of rights and device preferences; no migration. See [data-model.md](data-model.md).
+**Storage**: rows in the existing table of rights and device preferences; one migration, for the table of the system's
+token. See [data-model.md](data-model.md).
 
 **Testing**: `cargo test` with the stand-in, `node --test scripts/check-*.ts`, a device check that operates only its own window,
 Xvfb in CI for X11, the tool evaluation for models.
@@ -40,7 +41,7 @@ after 18 ms in the median.
 
 **Constraints**: pictures only in memory; the library knows no model and no provider; nothing without the user's yes.
 
-**Scale/Scope**: one session per device; at most 20 steps per call; about 250 window commands behind the gate.
+**Scale/Scope**: one session per device; at most 20 steps per call; more than 500 window commands behind the gate.
 
 ## Constitution Check
 
@@ -187,7 +188,8 @@ has shown what an app needs.
 | L4, L5, H | both       | Windows and macOS                                            | 1, 2    |
 
 L1 and L2 go beside A. B needs A; C needs L2 and B. E, F and the pictures of G do not wait for C. Each pull request goes against
-`main` after the one it needs has landed. A pull request that would pass 500 changed lines is split along its tasks.
+`main` after the one it needs has landed. T057 goes with C or before it: C already serves external agents. A pull request that would
+pass 500 changed lines is split along its tasks.
 
 The specification has the phone before the library in its "Order of work". Neither needs the other, so this plan puts the
 first usable version on the computer first.
@@ -195,6 +197,16 @@ first usable version on the computer first.
 ## Open for the operator
 
 1. **Subscription agents with a computer use of their own** (research R18). Proposal: switch it off and give them HaexVault's tools
-   instead. It changes decision 3 of spec 102. Needed for phase 9 only.
+   instead. It changes decision 3 of spec 102. Built in phase 9; until then FR-016c is not met,
+   also after PR C: a subscription agent's own clicks pass the gate.
 2. **Keeping access to the screen while the vault is open** (research R15). Proposal: a setting, off by default. Without it COSMIC
    asks before every session, which cannot be answered by voice. PR C works without it: every session asks the system.
+3. **Ways into the password manager beside the gate** (FR-017). The browser extension in the user's own browser (spec 049)
+   and a HaexVault extension with a password permission reach entries whatever the profile of the session says, and an
+   agent that operates can click in both. Also, the password right "read" shows an agent titles only, while the window it
+   opens for clicks shows usernames and addresses too. Needed before PR C.
+4. **Delayed input from a terminal** (research R7). An agent that operates can start a script that clicks later, while a
+   question pauses it and clicks count as the user's (FR-016a, SC-003). The gate cannot tell them apart. Accept it as part
+   of what "Bedienen" reaches, or ask for the proof of FR-035 for every question while a session is open. Needed before PR C.
+5. **Writes to the agent memory** are approved in a window only (spec 097 FR-021, the user has to see the whole text),
+   which FR-029 ("every kind of consent question by voice") does not except. Needed for PR A.
