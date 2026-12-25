@@ -12,6 +12,8 @@ use crate::storage::query::Query;
 
 use std::sync::Mutex;
 
+use crate::locks::lock_or_recover;
+
 /// The model of the latest turn that ran tool calls: what a background task of the agent browser
 /// (a page request, a new tab) falls back to, because a spawned task does not inherit the task of
 /// its turn. `None` before any turn.
@@ -31,9 +33,7 @@ pub fn subject_of_session(session: &ActiveSession) -> Option<Subject> {
 /// Remembers `subject` as the model of the latest turn (see [`LATEST`]).
 pub(crate) fn note_turn(subject: Option<&Subject>) {
     if let Some(subject) = subject {
-        *LATEST
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(subject.clone());
+        *lock_or_recover(&LATEST) = Some(subject.clone());
     }
 }
 
@@ -42,10 +42,7 @@ pub(crate) fn note_turn(subject: Option<&Subject>) {
 pub fn builtin_subject() -> Option<Subject> {
     match agent_task::current() {
         Some(task) => task.subject,
-        None => LATEST
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .clone(),
+        None => lock_or_recover(&LATEST).clone(),
     }
 }
 

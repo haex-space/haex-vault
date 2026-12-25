@@ -8,13 +8,14 @@
 //! session work that ends with the close, so a vault that stays open and quiet does not keep a toast
 //! past its 30 days (data-model "Bounds").
 
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
 use tauri::{AppHandle, Emitter, Runtime};
 use uuid::Uuid;
 
 use super::store;
+use crate::locks::lock_or_recover;
 use crate::state::AppState;
 use crate::vault_gate::{VaultDb, VaultGate};
 
@@ -57,7 +58,7 @@ impl Sessions {
     }
 
     fn lock(&self) -> MutexGuard<'_, Option<Current>> {
-        self.current.lock().unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.current)
     }
 
     /// The token of the open session.

@@ -36,6 +36,7 @@ mod script {
     use super::{Read, Sink, Source};
     use crate::audio::resample::resample_linear;
     use crate::audio::AudioError;
+    use crate::locks::lock_or_recover;
     use crate::stt::SAMPLE_RATE_HZ;
 
     /// 100 ms per read, like a microphone callback.
@@ -121,19 +122,13 @@ mod script {
     impl RecordingSink {
         /// A copy of what was recorded so far.
         pub fn recorded(&self) -> Vec<f32> {
-            self.recorded
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .clone()
+            lock_or_recover(&self.recorded).clone()
         }
     }
 
     impl Sink for RecordingSink {
         fn write(&mut self, samples: &[f32]) {
-            self.recorded
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .extend_from_slice(samples);
+            lock_or_recover(&self.recorded).extend_from_slice(samples);
         }
     }
 }

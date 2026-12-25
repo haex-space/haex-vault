@@ -9,6 +9,8 @@ use uuid::Uuid;
 
 use super::pkpass::ParsedPass;
 
+use crate::locks::lock_or_recover;
+
 /// How many files may wait at once: a dialog handles several files one by one.
 const CAPACITY: usize = 16;
 
@@ -25,18 +27,17 @@ impl PassImportPreviews {
     /// Keeps a pass and returns the id the dialog uses for it.
     pub fn put(&self, pass: ParsedPass) -> String {
         let id = Uuid::new_v4().to_string();
-        if let Ok(mut slots) = self.slots.lock() {
-            if slots.len() >= CAPACITY {
-                slots.pop_front();
-            }
-            slots.push_back((id.clone(), pass));
+        let mut slots = lock_or_recover(&self.slots);
+        if slots.len() >= CAPACITY {
+            slots.pop_front();
         }
+        slots.push_back((id.clone(), pass));
         id
     }
 
     /// The pass behind an id, kept.
     pub fn get(&self, id: &str) -> Option<ParsedPass> {
-        let slots = self.slots.lock().ok()?;
+        let slots = lock_or_recover(&self.slots);
         slots
             .iter()
             .find(|(key, _)| key == id)
@@ -46,30 +47,27 @@ impl PassImportPreviews {
     /// Takes the pass behind an id out, so that one save has it and a second one at the same time
     /// finds nothing. A save that fails gives it back with [`Self::release`].
     pub fn take(&self, id: &str) -> Option<ParsedPass> {
-        let mut slots = self.slots.lock().ok()?;
+        let mut slots = lock_or_recover(&self.slots);
         let at = slots.iter().position(|(key, _)| key == id)?;
         slots.remove(at).map(|(_, pass)| pass)
     }
 
     /// Gives a pass taken with [`Self::take`] back under its id.
     pub fn release(&self, id: &str, pass: ParsedPass) {
-        if let Ok(mut slots) = self.slots.lock() {
-            if slots.len() >= CAPACITY {
-                slots.pop_front();
-            }
-            slots.push_back((id.to_owned(), pass));
+        let mut slots = lock_or_recover(&self.slots);
+        if slots.len() >= CAPACITY {
+            slots.pop_front();
         }
+        slots.push_back((id.to_owned(), pass));
     }
 
     /// Drops the pass behind an id.
     pub fn remove(&self, id: &str) {
-        if let Ok(mut slots) = self.slots.lock() {
-            slots.retain(|(key, _)| key != id);
-        }
+        lock_or_recover(&self.slots).retain(|(key, _)| key != id);
     }
 
     pub fn len(&self) -> usize {
-        self.slots.lock().map_or(0, |slots| slots.len())
+        lock_or_recover(&self.slots).len()
     }
 
     pub fn is_empty(&self) -> bool {

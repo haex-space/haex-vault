@@ -3,10 +3,11 @@
 use super::super::speaker::{speak_sentence, Voices};
 use super::{hold_ratio, may_start, Played, Sentence, SpeechOut, PLAYOUT, POLL};
 use crate::audio::resample::resample_linear;
+use crate::locks::{lock_or_recover, value_or_recover};
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tokio_util::sync::CancellationToken;
 
@@ -135,12 +136,7 @@ impl Worker {
             // sentence is not heard either.
             let mut flushed = false;
             let spoken_parts = Mutex::new(Vec::new());
-            let record_part = |part| {
-                spoken_parts
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .push(part)
-            };
+            let record_part = |part| lock_or_recover(&spoken_parts).push(part);
             let notice = sentence.reserve_notice.as_deref();
             // A passage in another language speaks with that language's voice (FR-022d).
             let other = sentence
@@ -218,9 +214,7 @@ impl Worker {
                 Err(error) => {
                     log::warn!("speech synthesis failed: {error}");
                     super::super::speed::SentenceSpeed {
-                        parts: spoken_parts
-                            .into_inner()
-                            .unwrap_or_else(PoisonError::into_inner),
+                        parts: value_or_recover(spoken_parts.into_inner()),
                     }
                 }
             };

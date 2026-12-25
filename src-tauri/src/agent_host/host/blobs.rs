@@ -112,6 +112,8 @@ impl Blobs {
         })
     }
 
+    // Not `crate::locks`: agent_host/host imports nothing of the app (ADR 0033).
+    #[allow(clippy::disallowed_methods)]
     fn running(&self) -> std::sync::MutexGuard<'_, HashMap<Key, Vec<Waiter>>> {
         self.running.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -163,6 +165,8 @@ impl Blobs {
         }
     }
 
+    // Not `crate::locks`: agent_host/host imports nothing of the app (ADR 0033).
+    #[allow(clippy::disallowed_methods)]
     fn held(&self) -> std::sync::MutexGuard<'_, Vec<HeldAnswer>> {
         self.held.lock().unwrap_or_else(PoisonError::into_inner)
     }

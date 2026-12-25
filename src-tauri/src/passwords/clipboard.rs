@@ -14,6 +14,7 @@ use tokio::task::JoinHandle;
 use zeroize::Zeroizing;
 
 use crate::error::{HaexError, Result};
+use crate::locks::lock_or_recover;
 
 /// The clipboard as the clearer needs it.
 pub trait ClipboardPort: Send + Sync + 'static {
@@ -92,20 +93,18 @@ impl ClipboardClearer {
                 clear_if_unchanged(port.as_ref(), &copied);
             })
         };
-        if let Ok(mut slot) = self.pending.lock() {
-            *slot = Some(Pending {
-                task,
-                value: copied,
-                port,
-            });
-        }
+        *lock_or_recover(&self.pending) = Some(Pending {
+            task,
+            value: copied,
+            port,
+        });
         Ok(())
     }
 
     /// Clears now what a pending timer would clear later (the vault is closing): cancels the timer
     /// and clears the clipboard if it still holds the copied value.
     pub fn clear_now(&self) {
-        let pending = self.pending.lock().ok().and_then(|mut slot| slot.take());
+        let pending = lock_or_recover(&self.pending).take();
         if let Some(pending) = pending {
             pending.task.abort();
             clear_if_unchanged(pending.port.as_ref(), &pending.value);
@@ -113,7 +112,7 @@ impl ClipboardClearer {
     }
 
     fn cancel(&self) {
-        if let Some(pending) = self.pending.lock().ok().and_then(|mut slot| slot.take()) {
+        if let Some(pending) = lock_or_recover(&self.pending).take() {
             pending.task.abort();
         }
     }

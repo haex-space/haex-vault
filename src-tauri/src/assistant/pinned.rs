@@ -10,6 +10,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use tauri::{AppHandle, Emitter};
 
 use crate::error::{HaexError, Result};
+use crate::locks::lock_or_recover;
 use crate::models::download::download_to_file;
 use crate::models::hash::sha256_file;
 
@@ -17,10 +18,7 @@ use crate::models::hash::sha256_file;
 /// retry would truncate what the other had already checked.
 fn lock_of(path: &Path) -> Arc<tokio::sync::Mutex<()>> {
     static LOCKS: OnceLock<Mutex<HashMap<PathBuf, Arc<tokio::sync::Mutex<()>>>>> = OnceLock::new();
-    let mut locks = LOCKS
-        .get_or_init(Default::default)
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut locks = lock_or_recover(LOCKS.get_or_init(Default::default));
     Arc::clone(locks.entry(path.to_path_buf()).or_default())
 }
 

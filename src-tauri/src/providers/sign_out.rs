@@ -19,6 +19,7 @@ use crate::chat::session::ChatState;
 use crate::cli_tools::install::InstallError;
 use crate::cli_tools::uses;
 use crate::error::{HaexError, Result};
+use crate::locks::lock_or_recover;
 use crate::state::AppState;
 use crate::state_utils::active_database;
 use crate::storage::providers as storage;
@@ -46,9 +47,7 @@ pub async fn sign_out_cli_delegate(
     let cleared = sign_out_in(&db, &vendor, busy).await?;
     // A session loaded before the sign-out holds its own copy of the credentials: it goes too, so
     // that the next send in a thread that used it must connect again.
-    let mut session = chat.session.lock().map_err(|e| HaexError::CrdtInit {
-        reason: format!("chat.session mutex poisoned: {e}"),
-    })?;
+    let mut session = lock_or_recover(&chat.session);
     if session
         .as_ref()
         .and_then(|open| open.provider_id)

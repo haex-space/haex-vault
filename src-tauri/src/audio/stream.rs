@@ -26,6 +26,7 @@ use super::resample::StreamResampler;
 use super::ring::{RingBuffer, CAPACITY_SECS};
 use super::source::{Read, Sink, Source};
 use super::AudioError;
+use crate::locks::lock_or_recover;
 use crate::stt::SAMPLE_RATE_HZ;
 use crate::vault_gate::VaultGate;
 
@@ -171,7 +172,7 @@ impl AudioStream {
     pub fn subscribe(&self, preroll_secs: f32) -> (Vec<f32>, Receiver<SharedBlock>) {
         let (sender, receiver) = channel();
         let mut preroll = Vec::new();
-        let mut taps = self.taps.lock().unwrap_or_else(|e| e.into_inner());
+        let mut taps = lock_or_recover(&self.taps);
         taps.ring.copy_latest(
             (preroll_secs.max(0.0) * SAMPLE_RATE_HZ as f32) as usize,
             &mut preroll,
@@ -185,14 +186,8 @@ impl AudioStream {
     /// Stops the stream: releases the devices now and ends the worker within a few milliseconds.
     pub fn stop(&self) {
         self.stop.store(true, Ordering::Release);
-        self.input_device
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .take();
-        self.output_device
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .take();
+        lock_or_recover(&self.input_device).take();
+        lock_or_recover(&self.output_device).take();
     }
 }
 
@@ -208,15 +203,12 @@ pub struct StreamSlot(Mutex<Option<Arc<AudioStream>>>);
 
 impl StreamSlot {
     pub fn current(&self) -> Option<Arc<AudioStream>> {
-        self.0.lock().unwrap_or_else(|e| e.into_inner()).clone()
+        lock_or_recover(&self.0).clone()
     }
 
     /// Puts `stream` in place of the running one, which stops.
     pub fn replace(&self, stream: Option<Arc<AudioStream>>) {
-        let previous = std::mem::replace(
-            &mut *self.0.lock().unwrap_or_else(|e| e.into_inner()),
-            stream,
-        );
+        let previous = std::mem::replace(&mut *lock_or_recover(&self.0), stream);
         if let Some(previous) = previous {
             previous.stop();
         }
@@ -265,14 +257,14 @@ impl Worker {
                 Read::Ended => break,
             }
         }
-        let mut taps = self.taps.lock().unwrap_or_else(|e| e.into_inner());
+        let mut taps = lock_or_recover(&self.taps);
         taps.ended = true;
         taps.listeners.clear();
         taps.ring.clear();
     }
 
     fn publish(&self, block: &[f32]) {
-        let mut taps = self.taps.lock().unwrap_or_else(|e| e.into_inner());
+        let mut taps = lock_or_recover(&self.taps);
         taps.ring.push(block);
         if taps.listeners.is_empty() {
             return;

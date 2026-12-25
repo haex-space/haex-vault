@@ -14,6 +14,7 @@ use super::CameraProblem;
 #[cfg(target_os = "linux")]
 use super::{CODES_EVENT, ERROR_EVENT, TEXT_EVENT};
 use crate::error::{HaexError, Result};
+use crate::locks::lock_or_recover;
 
 /// The capture that runs, if one does.
 #[derive(Default)]
@@ -41,17 +42,11 @@ impl Running {
 
 impl LinkCamera {
     fn take(&self) -> Option<Running> {
-        self.running
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .take()
+        lock_or_recover(&self.running).take()
     }
 
     fn set(&self, running: Running) {
-        *self
-            .running
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(running);
+        *lock_or_recover(&self.running) = Some(running);
     }
 }
 

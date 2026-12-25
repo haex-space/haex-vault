@@ -7,8 +7,10 @@
 use std::collections::HashSet;
 use std::future::Future;
 use std::pin::Pin;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
+
+use crate::locks::lock_or_recover;
 
 /// What a running check returns.
 pub type CheckFuture = Pin<Box<dyn Future<Output = Outcome> + Send>>;
@@ -24,15 +26,12 @@ pub struct Progress(Arc<Mutex<Option<String>>>);
 impl Progress {
     /// Notes the step the check is starting.
     pub fn step(&self, text: impl Into<String>) {
-        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(text.into());
+        *lock_or_recover(&self.0) = Some(text.into());
     }
 
     /// The last step noted, `None` before the first.
     pub fn last(&self) -> Option<String> {
-        self.0
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+        lock_or_recover(&self.0).clone()
     }
 }
 

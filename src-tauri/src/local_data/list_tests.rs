@@ -21,6 +21,7 @@ use crate::identity::{
     haex_migration_source, installation_id_path, HaexBootstrap, HAEX_TRIGGER_VERSION,
 };
 use crate::instances::vault_paths::VaultPaths;
+use crate::locks::lock_or_recover;
 
 pub(super) const VAULT: &str = "list-test";
 const EXTENSION_KEY: &str = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
@@ -142,7 +143,7 @@ pub(super) struct Fixture {
 static SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 pub(super) fn fixture() -> Fixture {
-    let serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let serial = lock_or_recover(&SERIAL);
     let dir = tempfile::tempdir().expect("dir");
     let paths = VaultPaths::new(dir.path().join("data"));
     let cache = dir.path().join("cache");

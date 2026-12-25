@@ -8,10 +8,12 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, PoisonError};
+use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
+
+use crate::locks::lock_or_recover;
 
 /// The file next to a model's files.
 pub const FILE_NAME: &str = "speed.json";
@@ -182,15 +184,12 @@ impl Meter {
         if sentence.parts.is_empty() {
             return;
         }
-        self.answer
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .push(sentence);
+        lock_or_recover(&self.answer).push(sentence);
     }
 
     /// Takes the sentences noted since the last answer ended; the answer they belong to is over.
     pub fn take_answer(&self) -> Vec<SentenceSpeed> {
-        std::mem::take(&mut *self.answer.lock().unwrap_or_else(PoisonError::into_inner))
+        std::mem::take(&mut *lock_or_recover(&self.answer))
     }
 
     /// Stores the sentences of one answer, one write per answer. Returns `true` when the answer
@@ -199,7 +198,7 @@ impl Meter {
         if sentences.is_empty() {
             return false;
         }
-        let _persisting = PERSIST.lock().unwrap_or_else(PoisonError::into_inner);
+        let _persisting = lock_or_recover(&PERSIST);
         let mut file = read(&self.path);
         let run = file.runs.entry(self.acceleration.to_owned()).or_default();
         let reached = run.add_answer(sentences, now_ms());
