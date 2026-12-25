@@ -129,6 +129,8 @@ export function usePeerShares(
     copying.value = null
     ending.value = null
   }
+  // The conversation also goes without another one in its place, for an agent's.
+  onScopeDispose(reset)
 
   return {
     asking,
