@@ -10,6 +10,8 @@ export interface PeerFile {
   name: string
   /** The bytes the files of one message add up with (FR-034). */
   size: number
+  /** The system named no size and the bytes were counted up to the limit only: it is larger than that. */
+  atLeast?: boolean
 }
 
 defineProps<{

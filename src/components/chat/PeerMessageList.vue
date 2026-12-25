@@ -5,10 +5,12 @@
  * its reason and can be sent again. _Read_ only appears while read receipts are on (Rust leaves
  * it out otherwise, FR-024). _Sent_ means a Nostr-Relay accepted it, _delivered_ that a device of
  * the recipient confirmed it; a message no relay accepted for a day is still tried, and its reason
- * says so (spec 095 US4 scenario 3, T033).
+ * says so (spec 095 US4 scenario 3, T033). A message with share cards shows them in place of its text,
+ * which says the same for versions that do not know cards (spec 125).
  */
 import type { ChatPeerAttachment } from '@bindings/ChatPeerAttachment'
 import type { ChatPeerMessage } from '@bindings/ChatPeerMessage'
+import type { ChatPeerShare } from '@bindings/ChatPeerShare'
 import { textFile } from '~/lib/chat/longText'
 import {
   dayLabel,
@@ -21,6 +23,8 @@ const props = defineProps<{
   messages: ChatPeerMessage[]
   peerName: string
   peerPhoto: string | null
+  /** The share card whose device is being asked. */
+  askingShare: string | null
 }>()
 
 const emit = defineEmits<{
@@ -31,6 +35,9 @@ const emit = defineEmits<{
   view: [file: ChatPeerAttachment]
   save: [file: ChatPeerAttachment]
   openSystem: [attachmentId: string]
+  shareOpen: [share: ChatPeerShare]
+  shareCopy: [share: ChatPeerShare]
+  shareEnd: [share: ChatPeerShare]
 }>()
 
 const { t, d, locale } = useI18n()
@@ -103,10 +110,24 @@ function reason(code: string | null) {
           "
         >
           <ChatPeerMessageText
-            v-if="message.text || textFile(message.attachments)"
+            v-if="
+              message.shares.length === 0 &&
+              (message.text || textFile(message.attachments))
+            "
             :text="message.text ?? ''"
             :file="textFile(message.attachments)"
             @download="emit('download', $event)"
+          />
+          <ChatShareCard
+            v-for="share in message.shares"
+            :key="share.id"
+            :share="share"
+            :own="message.own"
+            :peer-name="peerName"
+            :busy="askingShare !== null"
+            @open="emit('shareOpen', share)"
+            @copy="emit('shareCopy', share)"
+            @end="emit('shareEnd', share)"
           />
           <ChatAttachmentBubble
             v-for="file in message.attachments.filter((a) => !a.inline)"

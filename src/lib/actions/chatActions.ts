@@ -233,6 +233,24 @@ export const CHAT_ACTIONS: readonly ActionDefinition[] = [
     effect: 'write',
     agentCallable: false,
   }),
+  // Agents end file shares through `files.shares.revoke` and `files.shares.delete`.
+  inChat({
+    id: 'chat.peer.endShare',
+    description:
+      'Take the contact’s access to a file shared in a conversation away, and delete the share when nobody else has access.',
+    input: {
+      type: 'object',
+      properties: {
+        shareId: { type: 'string', description: 'The file share.' },
+        vaultPubkey: { type: 'string', description: 'The contact’s vault.' },
+      },
+      required: ['shareId', 'vaultPubkey'],
+    },
+    result: { type: 'object' },
+    scope: 'guardrails',
+    effect: 'write',
+    agentCallable: false,
+  }),
   inChat({
     id: 'chat.peer.resend',
     description: 'Send a message again whose delivery failed.',

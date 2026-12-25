@@ -16,9 +16,10 @@ use crate::error::Result;
 use crate::files::local::OwnPlaces;
 use crate::files::peer::contact_tests::links_of;
 use crate::files::peer::test_support::{store_card, Device};
-use crate::files::share::store::all_shares;
+use crate::files::share::store::{all_shares, delete_grant, set_served};
 use crate::files::share::{FileShareItemKind, FileShareLevel};
 use crate::storage::query::Query;
+use crate::sync::keys::hex;
 use crate::sync::test_support::Member;
 
 const EVENT: &str = "00000000000000000000000000000001";
@@ -340,4 +341,32 @@ fn sizes_read_as_the_language_writes_them() {
     assert_eq!(size_text("de-DE", 8 * 1024 * MB), "8,0 GB");
     assert_eq!(size_text("en", 1536 * MB), "1.5 GB");
     assert_eq!(size_text("en", 250 * MB), "250.0 MB");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_card_says_that_the_serving_device_does_not_know_of_the_end_yet() {
+    let (anna, ben, thread) = two_vaults().await;
+    anna.write("Filme/Urlaub.mp4", b"mp4");
+    share(&anna, thread, EVENT, &["Filme/Urlaub.mp4"])
+        .await
+        .expect("share");
+    let card = || {
+        let card = listed(&anna, thread).remove(0).shares.remove(0);
+        (card.active, card.ending)
+    };
+    assert_eq!(card(), (Some(true), false));
+
+    // As another own device writes it: ahead of what the serving device confirmed.
+    const LATER: &str = "2099-01-01T00:00:00.000Z";
+    let id = listed(&anna, thread)[0].shares[0].share_id.clone();
+    let (share, vault) = (id.clone(), hex(&ben.member.vault));
+    anna.db
+        .write_blocking(move |tx| Ok(delete_grant(tx, &share, &vault, LATER)?))
+        .expect("end");
+    assert_eq!(card(), (Some(false), true));
+
+    anna.db
+        .write_blocking(move |tx| Ok(set_served(tx, &id, LATER)?))
+        .expect("confirm");
+    assert_eq!(card(), (Some(false), false));
 }

@@ -183,3 +183,17 @@ Dateifreigaben". The conversation reloads on changes of `haex_file_share_grants`
 
 **Why**: access-right revocation is valid immediately on the serving device; deleting an empty share is part of that
 same write, so concurrent grants are preserved.
+
+**On another own device** the revocation only counts once the serving device has seen it. Deleting the share there
+would also delete `changed_at` and `served_at`, the only sign that it has not. So only the serving device deletes an
+empty share; elsewhere it stays, and the card says `ending` until the serving device confirmed the change. The empty
+share is then left in "Meine Dateifreigaben".
+
+**What stays open**: the serving device deletes the empty share while another own device, not yet synced, gives
+someone else access to it. The deletion wins and that access is lost, as when a share is deleted in "Meine
+Dateifreigaben" at the same moment. Nobody gains access by it, and the file can be shared again.
+
+The confirmation covers the share, not the single access right (spec 056 R10). If the serving device changes the same
+share while another own device ends the access, and its change wins, the card can say "Freigabe beendet" before the
+serving device has received the end. The access ends there with its next sync. A confirmation per access right would
+need its own synced record of the removal.

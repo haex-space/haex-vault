@@ -173,6 +173,9 @@ app, which they do not do today, and can follow later.
 
 - **FR-001**: When the user attaches a file above the chat limit in a direct conversation, HaexVault MUST offer to
   share it with this contact in a dialog, without asking for the file or the contact again.
+- **FR-001a**: Without a chosen Blossom-Server no copy of a file can be sent. A direct conversation MUST then still offer
+  to attach files and lead every one of them, whatever its size, into this dialog, which names the missing server as the
+  reason. Group conversations and notes keep offering no files (spec 072 FR-038). _Added 2026-12-24._
 - **FR-002**: The dialog MUST name the file, the contact and the level "Lesen", and MUST say that the file is
   transferred directly and that both vaults must be online at the same time for it. Nothing is shared before the user
   confirms.
@@ -195,7 +198,9 @@ app, which they do not do today, and can follow later.
 - **FR-009**: When the serving device is not reachable or the file is no longer shared, using the card MUST say which
   of the two it is, as far as spec 056 FR-009 lets the recipient know.
 - **FR-010**: On the sender's side the card MUST offer "Freigabe beenden", which revokes this contact's access right,
-  and removes the file share when no access right is left. The card MUST show when the access has ended.
+  and removes the file share when no access right is left. The card MUST show when the access has ended. Ended on
+  another own device than the serving one, the file share stays, and the card MUST say that the access ends only once
+  the serving device is online (spec 056 FR-026).
 - **FR-011**: A recipient whose HaexVault does not know share cards MUST see a readable text instead.
 
 **Continue a copy**
