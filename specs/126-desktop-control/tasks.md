@@ -24,13 +24,13 @@ description: 'Task list for desktop control'
 
 **Purpose**: the rules of `contracts/library.md`, tested without a screen. `lib/` stands for `crates/haex-desktop-control/` there.
 
-- [ ] T001 Create the repository `haex-space/haex-desktop-control` with the workspace (the Tauri plugin joins it when it gets content), license, `flake.nix` with `libpipewire` and `clang`, and CI for formatting, clippy and tests on Linux, Windows and macOS.
-- [ ] T002 Types and errors of `contracts/library.md` in `lib/src/types.rs` and `lib/src/error.rs`. `Debug` of a picture shows its size only, of a typed step its length only; a test for each.
-- [ ] T003 The trait `Backend` and the stand-in in `lib/src/stand_in.rs` (feature `stand-in`): a screen in memory with windows, fields, a password field, a pointer that can lose moves, a user who moves it, and a script for what the system does (ends the sharing, locks).
-- [ ] T004 [P] One session per device in `lib/src/lock.rs`: a lock file in the user's runtime directory. Tests: a second process gets `busy`; a killed process frees it; `device_state()` tells a second process running and paused; `DeviceHold` of a second process holds the session.
-- [ ] T005 `Session` in `lib/src/session.rs`: start, pause, resume, stop, release on stop, on drop and after 5 s without the caller. Tests: `look` and `elements` fail while paused and while held; a stop between two characters of a long text; a held key is released in each case.
-- [ ] T006 Series of steps in `lib/src/series.rs`: stops at the first failure and names it; positions need the last picture; a click needs a confirmed pointer; a place that looks different is refused (research R12). Tests with the stand-in: a lost first move is repeated, three lost moves press nothing.
-- [ ] T007 [P] `lib/examples/minimal.rs`: a program without Tauri, model or HaexVault that starts a session with the stand-in and with the system (SC-005), and `lib/README.md`.
+- [x] T001 Create the repository `haex-space/haex-desktop-control` with the workspace (the Tauri plugin joins it when it gets content), license, `flake.nix` with `libpipewire` and `clang`, and CI for formatting, clippy and tests on Linux, Windows and macOS.
+- [x] T002 Types and errors of `contracts/library.md` in `lib/src/types.rs` and `lib/src/error.rs`. `Debug` of a picture shows its size only, of a typed step its length only; a test for each.
+- [x] T003 The trait `Backend` and the stand-in in `lib/src/stand_in.rs` (feature `stand-in`): a screen in memory with windows, fields, a password field, a pointer that can lose moves, a user who moves it, and a script for what the system does (ends the sharing, locks).
+- [x] T004 [P] One session per device in `lib/src/lock.rs`: a lock file in the user's runtime directory. Tests: a second process gets `busy`; a killed process frees it; `device_state()` tells a second process running and paused; `DeviceHold` of a second process holds the session.
+- [x] T005 `Session` in `lib/src/session.rs`: start, pause, resume, stop, release on stop, on drop and after 5 s without the caller. Tests: `look` and `elements` fail while paused and while held; a stop between two characters of a long text; a held key is released in each case.
+- [x] T006 Series of steps in `lib/src/series.rs`: stops at the first failure and names it; positions need the last picture; a click needs a confirmed pointer; a place that looks different is refused (research R12). Tests with the stand-in: a lost first move is repeated, three lost moves press nothing.
+- [x] T007 [P] `lib/examples/minimal.rs`: a program without Tauri, model or HaexVault that starts a session with the stand-in and with the system (SC-005), and `lib/README.md`.
 
 **Checkpoint**: every rule that decides safety is tested without a screen.
 
@@ -38,17 +38,18 @@ description: 'Task list for desktop control'
 
 ## Phase 2: Linux Wayland (PR L2, own repository)
 
-**Purpose**: the way that worked in research R5, now in Rust. `wl/` stands for `lib/src/wayland/`.
+**Purpose**: the way that worked in research R5, now in Rust. `wl/` stands for `lib/src/wayland/`. Built with other file names:
+access and ends are in `portal.rs` and `watch.rs`, pointer and keyboard in `direct.rs` and `keys.rs` (research R11).
 
-- [ ] T008 Read pictures and the pointer from the cursor metadata with the `pipewire` crate in `wl/stream.rs` (research R11). If that does not work, stop here and tell the operator, before anything is built on it.
-- [ ] T009 Access through `ashpd` in `wl/access.rs`: one `RemoteDesktop` session with `ScreenCast`, restore token in and out, the answer "refused" told apart from an error, a screen that can be handed back and used again.
-- [ ] T010 Pictures scaled to the size asked for, `Unchanged` when nothing changed since the last one (FR-028), several screens told by name and size, in `wl/stream.rs` and `lib/src/picture.rs`.
-- [ ] T011 Pointer in `wl/input.rs`: move and confirm, click, drag, scroll.
-- [ ] T012 [P] Keyboard in `wl/input.rs`: text as key symbols with the characters of research R5, key combinations with held modifiers.
-- [ ] T013 The user's own movement in `lib/src/own_movement.rs`: a reported position that is none of those sent in the last 500 ms pauses. Measure on COSMIC how often and how late it is noticed while the agent moves at the same time, which R5 left open, and write the result there.
-- [ ] T014 [P] `SharingEnded` from the portal and `ScreenLocked` from the login service, in `wl/ends.rs`.
-- [ ] T015 [P] Open a program by its name from the installed desktop entries, in `lib/src/programs.rs`; several matches are an error that names them.
-- [ ] T016 `lib/examples/device_check.rs`: the throwaway test of R5 as a program that operates only its own fullscreen window and stores no picture: 100 clicks, text, own movement, 100 stops with their delay (SC-002), the delay until the last input arrives in a busy window (it has to stay below the gate's 500 ms), two screens with different scaling. Run it on COSMIC, measure the threshold for "looks different", write both into `research.md` here.
+- [x] T008 Read pictures and the pointer from the cursor metadata with the `pipewire` crate in `wl/stream.rs` (research R11). If that does not work, stop here and tell the operator, before anything is built on it.
+- [x] T009 Access through `ashpd` in `wl/access.rs`: one `RemoteDesktop` session with `ScreenCast`, restore token in and out, the answer "refused" told apart from an error, a screen that can be handed back and used again.
+- [x] T010 Pictures scaled to the size asked for, `Unchanged` when nothing changed since the last one (FR-028), several screens told by name and size, in `wl/stream.rs` and `lib/src/picture.rs`.
+- [x] T011 Pointer in `wl/input.rs`: move and confirm, click, drag, scroll.
+- [x] T012 [P] Keyboard in `wl/input.rs`: text as key symbols with the characters of research R5, key combinations with held modifiers.
+- [x] T013 The user's own movement in `lib/src/own_movement.rs`: a reported position that is none of those sent in the last 500 ms pauses. Measure on COSMIC how often and how late it is noticed while the agent moves at the same time, which R5 left open, and write the result there.
+- [x] T014 [P] `SharingEnded` from the portal and `ScreenLocked` from the login service, in `wl/ends.rs`.
+- [x] T015 [P] Open a program by its name from the installed desktop entries, in `lib/src/programs.rs`; several matches are an error that names them.
+- [ ] T016 `lib/examples/device_check.rs`: the throwaway test of R5 as a program that operates only its own fullscreen window and stores no picture: 100 clicks, text, own movement, 100 stops with their delay (SC-002), the delay until the last input arrives in a busy window (it has to stay below the gate's 500 ms), two screens with different scaling. Run it on COSMIC, measure the threshold for "looks different", write both into `research.md` here. Built and run in a virtual machine (research R5, second result). Open: two screens, the delay in a busy window, and the threshold measured on real programs.
 - [ ] T017 Tag a version for haex-vault to pin by revision.
 
 **Checkpoint**: the library operates a COSMIC desktop. haex-vault is unchanged.
@@ -105,7 +106,7 @@ description: 'Task list for desktop control'
 - [ ] T038 [US2] The stop window: page `src/pages/desktop-stop.vue` with `src/components/agents/DesktopStopBar.vue` (its line in `DESIGN.md`), opened from `rs/desktop/stop_window.rs` as a layer surface, with a capability file of its own that allows stop, pause and continue only. Where no layer surface exists, a notification with a stop button. A session without any way to stop is refused (FR-013).
 - [ ] T039 [US3] In a voice conversation the stop word stops the session, speaking pauses it before the request counts, and "weiter" continues (story 2.1, 3.2), in `rs/assistant/driver.rs`. Tests in `rs/assistant/driver_desktop_tests.rs`.
 - [ ] T040 [P] [US1] The abilities of this device with the reason for what is missing and the way to grant it (FR-022, FR-023), on the settings page of the agents.
-- [ ] T041 [US3] **Only after the operator's yes** (plan, "Open for the operator"); without it every session asks the system. The setting `desktop.holdAccess` beside the abilities. Keep the access while the vault is open (research R15) in `rs/desktop/access.rs`: asked for right after the vault opened, stream paused without a session, given up when the vault closes.
+- [ ] T041 [US3] The right `hold_access` of the profile (FR-015a) in `rs/mcp_server/grants/desktop.rs`, `grant_rows.rs` and `DesktopRightsFields.vue`. `rs/desktop/access.rs` keeps the access after a session whose profile has it (research R15): asked for with the first session, given up when the vault closes, the screen locks, or the profile loses this right or the one for desktop control. Without it every session asks the system. Tests with the stand-in for each of these ends, and for a session of another profile.
 - [ ] T042 [US1] Test that no picture and no typed text is left (FR-020, SC-004): run a session with a picture that has a known pattern, then search vault, logs and app folders for it.
 - [ ] T043 [US1] Extend the tool evaluation (`rs/chat/eval/`) with a set for the desktop tools on the stand-in, and run it with a Claude, an OpenAI and a local model that takes pictures (SC-001). Record the result in `research.md`.
 - [ ] T044 [US2] SC-003: a scripted agent tries to answer its own approval and to change its rights by click and key, over every kind of the register and every action with the scope `guardrails`. It succeeds 0 times.
@@ -153,16 +154,17 @@ description: 'Task list for desktop control'
 
 - [ ] T057 [P] [US4] `native_result` in `rs/mcp_server/results.rs` passes on pictures as image content (FR-008), for the browser's screenshot too. Test in `rs/mcp_server/dispatch_tests.rs`.
 - [ ] T058 [US4] Subscription agents get the tools through their MCP connection under their profile; check with each vendor whether the picture arrives and record it.
-- [ ] T059 [US4] The computer use of the subscription agents themselves (research R18), as the operator decides, in `rs/adapters/cli_delegate/web_block.rs`, with the change in spec 102.
+- [ ] T059 [US4] The computer use of the subscription agents themselves (research R18) is switched off in `rs/adapters/cli_delegate/web_block.rs`, with the change in spec 102.
 
 ---
 
 ## Phase 10: Windows and macOS (PRs L4, L5 and H)
 
-Each needs a machine of its kind; the tests with the stand-in run there in CI before.
+Each needs a machine of its kind; the tests with the stand-in run there in CI already. T060 and T061 come right after phase 2,
+T062 after phase 5 (operator, 2026-12-25).
 
-- [ ] T060 [P] [US1] Windows in `lib/src/windows/`: picture (`xcap`), input (`enigo`), elements (`uiautomation`), the user's own input told apart by the system's mark for injected input. Windows of higher rights are named as not reachable.
-- [ ] T061 [P] [US1] macOS in `lib/src/macos/`: the same, with the two system permissions named and the way to grant them.
+- [ ] T060 [P] [US1] Windows in `lib/src/windows/`: picture (`xcap`), input (`enigo`), elements (`uiautomation`), the user's own input told apart by the system's mark for injected input. Windows of higher rights are named as not reachable. The device check of T016 runs in a virtual machine.
+- [ ] T061 [P] [US1] macOS in `lib/src/macos/`: the same, with the two system permissions named and the way to grant them. A small probe for people with a Mac comes first (from January 2027); macOS counts as supported only after it ran on a real one.
 - [ ] T062 [US2] haex-vault: stop window outside the capture, shortcut, texts for permissions, device check on both.
 
 ---

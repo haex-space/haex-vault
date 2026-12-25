@@ -107,6 +107,27 @@ What follows for the plan:
 - Detecting the user during the agent's own movement needs a further measurement.
 - `pipewire` and a layer-shell library are needed on Linux.
 
+### Second result: the library (2026-12-25)
+
+COSMIC 1.12 in a virtual machine, one screen of 1280 × 800, `device_check` with its stress part, on the last state of the
+library's second pull request.
+
+- **Clicks**: 100 of 100 on the mark, at most 1 px off, about 100 ms each. Right and double click, drag and scroll arrived.
+- **Text**: 1000 and 15,000 characters arrived complete and in order.
+- **Stop**: in 100 stops during a long text the last key reached the window at most 52 ms later (58 and 78 ms in earlier runs),
+  well below the 500 ms of the gate (R13).
+- **The user's own movement**: noticed 13 to 50 ms after the window got it while the agent rests, and in 3 of 3 rounds while the
+  agent moved the pointer at the same time. In no run was the agent's movement taken for the user's.
+- **Lock**: locking the screen ends the session. COSMIC tells it by the signal of `login1` only; `LockedHint` stays "no". While
+  the screen is locked, the system's question cannot be answered.
+- **Typing can bring a desktop down.** The first check sent every character as a portal call and crashed the operator's desktop:
+  open files piled up between its programs until the limit of the user was reached. The direct way (R11) avoids that for the
+  portal, but every piece of text still makes Xwayland load two keyboard tables. With 50 ms between the pieces up to 300 files
+  waited, and more came; with 100 characters every 250 ms at most 2.
+- **Not tested**: two screens, other desktops than COSMIC, and a lock while a session is kept over a long time.
+
+**Rule from it**: a check that types much runs in a virtual machine only. The program refuses it elsewhere.
+
 ## R6: Phones
 
 Operating other apps is out of scope (operator, 2026-12-22). For the record: Google Play prohibits any use of the
@@ -166,15 +187,22 @@ Linux. A bare "yes, it was the finger" does not open a vault: its key has to be 
 
 ## R11: Picture and input on Wayland
 
-**Decision**: `ashpd` for the portal session, `pipewire` 0.10.1 (MIT) for the stream, keys as key symbols
-(`NotifyKeyboardKeysym`), positions as `NotifyPointerMotionAbsolute` in picture pixels, the pointer from the stream's cursor
-metadata (`cursor_mode` metadata). R5 proved this path.
+**Decision**: `ashpd` for the portal session, `pipewire` 0.10.1 (MIT) for the stream, input through the
+direct way the portal opens (`ConnectToEIS`, crate `reis`): one connection in which everything keeps its order. The pointer from the stream's cursor
+metadata (`cursor_mode` metadata).
+
+The portal's single calls (`NotifyKeyboardKeysym`, `NotifyPointerMotionAbsolute`), which the throwaway test used, are not
+taken: COSMIC works on them at the same time, so keys overtake each other; it only taps every key, so no shortcut can be
+held; and each character leaves open files waiting. Text goes as `ei_text` in pieces of 100 characters with 250 ms after each,
+at most 150 pieces per series (R5, second result). Keys for shortcuts are found in the user's own keyboard table.
+
+A system without `ConnectToEIS`, without the pointer's position or without `login1` gives no access. Without `ei_text` it offers no
+keyboard.
 
 **Rejected**: GStreamer, which the throwaway test used: a much larger runtime dependency for one element of a pipeline.
 `xcap` and `enigo` on Wayland: R2.
 
-**Risk**: the test read the cursor metadata through GStreamer. Reading it with the `pipewire` crate is the first task of the
-Wayland part; if it needs `unsafe` code, that stays in one small module with its own tests.
+The `pipewire` crate reads the cursor metadata without `unsafe` code in the library.
 
 ## R12: Clicks reach what the picture showed
 
@@ -244,10 +272,14 @@ every yes with an effect for good.
 COSMIC forgets the permission (R5), and the dialog cannot be answered by voice.
 
 **Decision**: access to the screen and the desktop session are two things. The access is the portal's session; the desktop
-session is the user's yes to an agent (FR-009). HaexVault can keep the access while the vault is open, by a device setting
-that is off by default. Then the system's dialog comes once, right after the vault was opened by hand, and every later start
-is a spoken yes. While no desktop session runs, the stream is paused and no picture is read. The system shows its own
-sign for sharing all that time; the setting's text says so.
+session is the user's yes to an agent (FR-009). HaexVault can keep the access while the vault is open, by a right of the
+agent profile that is off by default (FR-015a). Then the system's dialog comes once, with the first session, and every later
+start is a spoken yes. Whether the access is kept is decided at the end of each session by the profile it ran with. While no
+desktop session runs, no picture is read. The system shows its own sign for sharing all that time; the text of the right says
+so. The right has no effect where the system does not ask each time (Windows, macOS, X11).
+
+**Rejected**: a device setting beside the profile (first proposal). What an agent may do is decided in its profile, and a second
+place for it would only be harder to find (operator, 2026-12-25).
 
 Where a system returns a restore token, it is stored in the vault for this device and used.
 
@@ -279,6 +311,5 @@ HaexVault sees only its own input. Clicks of Codex' `computer_use` look like the
 Three ways: switch it off; keep its input apart (no system offers that); decide by a proof no click can give while such an
 agent runs.
 
-**Proposal**: switch it off (`computer_use` joins the features `src-tauri/src/adapters/cli_delegate/web_block.rs` turns off) and
-offer HaexVault's own tools instead, which have a right, a stop and a log. This changes operator decision 3 of spec 102, so it
-waits for the operator (plan, "Open for the operator").
+**Decision** (operator, 2026-12-25): switch it off (`computer_use` joins the features `src-tauri/src/adapters/cli_delegate/web_block.rs` turns off) and
+offer HaexVault's own tools instead, which have a right, a stop and a log. This changes operator decision 3 of spec 102.
