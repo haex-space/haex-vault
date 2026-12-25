@@ -344,7 +344,9 @@ choose each answer in turn.
   file is missing or not a valid component, or whose interface version it does not support, and the refusal MUST say
   which of these it is.
 - **FR-004**: The bundle signature MUST cover the component the same way it covers every other file. The component
-  MUST be verified before install and before every start, and a changed component MUST be refused.
+  MUST be verified before install and before every start, and a changed component MUST be refused. A start is the
+  first use of the component in a process: after a process start, an update, or a disable and enable. A component
+  that is compiled in the running process stays what it was verified as; a call after that need not verify it again.
 - **FR-005**: The frame of an extension MUST be able to call its own backend by name with a JSON payload, and receive
   a JSON result or a typed error. The target MUST be the calling extension, never something the payload selects.
 - **FR-006**: Every invocation MUST start from a fresh instance of the component. Nothing in the component's memory
@@ -486,7 +488,7 @@ choose each answer in turn.
 - **SC-005**: Two consecutive calls to the same backend show no data kept in memory between them, in every test.
 - **SC-006**: An extension without a `backend` block installs, starts and runs with no observable difference from
   before this feature.
-- **SC-007**: A bundle with a changed component is refused 100 % of the time, at install and at start.
+- **SC-007**: A bundle with a changed component is refused 100 % of the time, at install and at start (FR-004).
 - **SC-008**: The same bundle runs on every platform the vault supports for extensions, without a per-platform
   build of the backend. Phase 1 is accepted on desktop; running it on Android is a task of this phase and is checked
   before the phase is closed.
