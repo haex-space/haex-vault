@@ -102,7 +102,7 @@ pub struct Here<'a> {
     pub published_vault_restricted: bool,
 }
 
-fn failed(error: crate::error::HaexError) -> FilesError {
+pub(super) fn failed(error: crate::error::HaexError) -> FilesError {
     log::warn!("files: a share could not be read or written: {error}");
     FilesError::new(FilesErrorCode::Unsupported, "the share could not be saved")
 }

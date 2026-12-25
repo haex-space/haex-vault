@@ -2,6 +2,7 @@
 //! They are guardrails: no agent calls them, so no catalog action exists for any of them, and
 //! nothing outside the app can start a run (FR-010). The work is in [`super::run_ops`].
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use serde::Serialize;
@@ -12,6 +13,7 @@ use uuid::Uuid;
 use super::cleanup::scratch_of;
 use super::declaration;
 use super::extension_discovery::find;
+use super::extension_files;
 use super::guard::RUN;
 use super::host::{HostEvent, VaultHost};
 use super::report::{result_of, Environment, ReportResult};
@@ -267,6 +269,27 @@ pub async fn selftest_start(
         environment,
     ));
 
+    let chosen = select_all(suites::all(&env), &found, &suites)?;
+    // The test files of the extensions' suites, outside haex-vault's own places (research A5).
+    let test_files = extension_files::folder(&std::env::temp_dir(), &run_id);
+    let files = if chosen.extensions.is_empty() {
+        BTreeMap::new()
+    } else {
+        // Without them the extensions' suites say so and the app's suites still run (FR-011).
+        extension_files::write(&test_files).unwrap_or_else(|error| {
+            log::warn!(target: super::run_log::TARGET, "no test files: {error}");
+            BTreeMap::new()
+        })
+    };
+    let remove_test_files = {
+        let test_files = test_files.clone();
+        move || {
+            if let Err(error) = extension_files::remove(&test_files) {
+                log::warn!(target: super::run_log::TARGET, "the test files stayed: {error}");
+            }
+        }
+    };
+
     let ended = media.clone();
     let media_tab = run_id.clone();
     let cleanup = move || {
@@ -276,10 +299,10 @@ pub async fn selftest_start(
                 log::warn!(target: super::run_log::TARGET, "the scratch folder stayed: {error}");
             }
         }
+        remove_test_files();
     };
-    let chosen = select_all(suites::all(&env), &found, &suites)?;
     let links: Arc<dyn Links> = Arc::new(WindowLinks(app.clone()));
-    let extensions = extension_plans(&db, &links, chosen.extensions);
+    let extensions = extension_plans(&db, &links, &files, chosen.extensions);
     let kind = if published { "published" } else { "custom" };
     if let Err(refused) = begin_run(
         host,
@@ -296,6 +319,9 @@ pub async fn selftest_start(
     .await
     {
         media.release_tab(&run_id);
+        if let Err(error) = extension_files::remove(&test_files) {
+            log::warn!(target: super::run_log::TARGET, "the test files stayed: {error}");
+        }
         return Err(refused);
     }
     Ok(StartedRun { run_id })

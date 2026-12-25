@@ -32,6 +32,7 @@ export const LOCATION_PATHS: Record<string, string> = {
   'storage.remove': '/storage/remove/connection/c1',
   chat: '/chat',
   extensions: '/extensions',
+  'extensions.background': '/extensions/background',
   'extensions.browserBridge': '/extensions/browser-bridge',
   'extensions.marketplaces': '/extensions/marketplaces',
   'extensions.marketplaces.edit': '/extensions/marketplaces/new',

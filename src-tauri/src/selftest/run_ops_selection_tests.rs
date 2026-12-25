@@ -115,7 +115,7 @@ fn the_plan_of_a_chosen_extension_names_it_by_id_and_title_and_gives_each_suite_
     let chosen = select_all(app_suites(), std::slice::from_ref(&ext), &choice).expect("chosen");
     let links: Arc<dyn Links> = Arc::new(NoFrame);
 
-    let plans = extension_plans(&db, &links, chosen.extensions);
+    let plans = extension_plans(&db, &links, &Default::default(), chosen.extensions);
 
     assert_eq!(plans.len(), 1);
     assert_eq!(plans[0].extension.id, ext.id.to_string());

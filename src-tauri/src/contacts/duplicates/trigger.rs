@@ -10,6 +10,7 @@ use tauri::{AppHandle, Manager, Runtime};
 use crate::contacts::access::Caller;
 use crate::contacts::phone::trigger::PhoneRuns;
 use crate::state::AppState;
+use crate::vault_events::follow_changes;
 
 /// How long changes are collected: a sync arrives in bursts, and a person edits in several steps.
 const SETTLE: Duration = Duration::from_secs(5);
@@ -23,49 +24,19 @@ fn concerns_duplicates(table: &str) -> bool {
 /// Runs the pass once after the vault opened and again after changes of contacts, until it closes.
 pub fn watch<R: Runtime>(app: &AppHandle<R>) {
     let state = app.state::<AppState>();
-    let mut changes = state.vault_changes().subscribe();
+    let changes = state.vault_changes().subscribe();
     let gate = state.gate().clone();
-    let token = gate.token();
     let app = app.clone();
-    let follow = async move {
-        let mut first = true;
-        loop {
-            if !first {
-                let received = tokio::select! {
-                    () = token.cancelled() => return,
-                    received = changes.recv() => received,
-                };
-                let relevant = match received {
-                    Ok(tables) => tables.iter().any(|table| concerns_duplicates(table)),
-                    Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => true,
-                    Err(tokio::sync::broadcast::error::RecvError::Closed) => return,
-                };
-                if !relevant {
-                    continue;
-                }
-            }
-            first = false;
-            let settle = tokio::time::sleep(SETTLE);
-            tokio::pin!(settle);
-            loop {
-                tokio::select! {
-                    () = token.cancelled() => return,
-                    () = &mut settle => break,
-                    received = changes.recv() => {
-                        let relevant = match received {
-                            Ok(tables) => tables.iter().any(|table| concerns_duplicates(table)),
-                            Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => true,
-                            Err(tokio::sync::broadcast::error::RecvError::Closed) => return,
-                        };
-                        if relevant {
-                            settle.as_mut().reset(tokio::time::Instant::now() + SETTLE);
-                        }
-                    }
-                }
-            }
-            pass(&app).await;
-        }
-    };
+    let follow = follow_changes(
+        changes,
+        gate.token(),
+        SETTLE,
+        concerns_duplicates,
+        move || {
+            let app = app.clone();
+            async move { pass(&app).await }
+        },
+    );
     if let Err(error) = gate.spawn(follow) {
         log::warn!("contacts: duplicates will not be merged on their own: {error}");
     }

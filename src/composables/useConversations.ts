@@ -63,6 +63,8 @@ export function useConversationCommands() {
       invoke<{ messageId: string }>('chat_peer_share_files', {
         args: { threadId, paths, idempotencyKey },
       }),
+    endShareAsync: (shareId: string, vaultPubkey: string) =>
+      invoke<null>('file_share_end', { shareId, vaultPubkey }),
     resendAsync: (messageId: string) =>
       invoke<null>('chat_peer_resend', { args: { messageId } }),
     // Spec 072 FR-012a: the full text of a long message, from this device's copy of its file.

@@ -51,6 +51,8 @@ pub async fn start(app: &AppHandle, state: &AppState, chat: &ChatState) {
     crate::contacts::duplicates::trigger::watch(app);
     // Spec 060 (research R9): links other haex-vault processes got for this vault.
     crate::deep_link::start_for_active_instance(app);
+    // haex-brain FR-061: permanent removals reach this device's files and the rows a sync brings.
+    crate::brain::removals::watch(app);
 }
 
 /// The sweep of `cli_tools::open_sweep` for the vault that just opened. It runs off the async

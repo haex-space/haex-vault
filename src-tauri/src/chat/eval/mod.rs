@@ -5,6 +5,8 @@
 
 #[cfg(any(test, feature = "everyday-eval"))]
 pub mod everyday;
+#[cfg(any(test, feature = "everyday-eval"))]
+mod fixture_test_support;
 pub mod runner;
 pub mod scoring;
 
@@ -69,18 +71,6 @@ pub(crate) struct FixtureExtension {
     name: String,
     title: String,
     tools: Vec<FixtureTool>,
-}
-
-#[cfg(any(test, feature = "everyday-eval"))]
-impl FixtureExtension {
-    /// The same tools in an extension called `name` with the title `title`.
-    pub(crate) fn renamed(self, name: &str, title: &str) -> Self {
-        Self {
-            name: name.to_owned(),
-            title: title.to_owned(),
-            ..self
-        }
-    }
 }
 
 #[derive(Deserialize)]

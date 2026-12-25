@@ -159,6 +159,29 @@ fn every_grant_change_moves_changed_at_and_pends_until_served() {
 }
 
 #[test]
+fn a_change_by_a_device_whose_clock_is_behind_pends_too() {
+    let (_dir, db) = vault();
+    with_devices(&db);
+    let id = share(
+        &db,
+        SourceRef::Device,
+        "/data",
+        "Daten",
+        "2026-10-23T10:00:00.000Z",
+    );
+    let share = id.clone();
+    let row = db
+        .write_blocking(move |tx| {
+            set_served(tx, &share, "2026-10-23T10:00:00.000Z")?;
+            delete_grant(tx, &share, BEN, "2026-10-23T09:59:00.000Z")?;
+            Ok(get_share(tx, &share)?)
+        })
+        .expect("revoke")
+        .expect("share");
+    assert!(row.is_pending(), "the serving device confirmed another one");
+}
+
+#[test]
 fn grants_are_one_per_vault_and_read_on_every_request() {
     let (_dir, db) = vault();
     with_devices(&db);

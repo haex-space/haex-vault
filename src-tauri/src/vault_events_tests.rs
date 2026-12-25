@@ -202,3 +202,42 @@ async fn a_subscriber_of_the_broadcast_receives_local_and_remote_commits() {
     token.cancel();
     feed.await.expect("feed ends");
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_followed_pass_runs_once_at_first_and_once_after_each_burst_of_its_tables() {
+    const SETTLE: Duration = Duration::from_secs(5);
+    let changes = changes_channel();
+    let token = CancellationToken::new();
+    let runs = Arc::new(Mutex::new(0));
+    let counted = Arc::clone(&runs);
+    let follow = tokio::spawn(follow_changes(
+        changes.subscribe(),
+        token.clone(),
+        SETTLE,
+        |table| table == "quote",
+        move || {
+            *counted.lock().unwrap() += 1;
+            async {}
+        },
+    ));
+    let announce = |table: &str| publish(&changes, &[table.to_owned()]);
+    let after = |wait: Duration| {
+        let runs = Arc::clone(&runs);
+        async move {
+            tokio::time::sleep(wait).await;
+            *runs.lock().unwrap()
+        }
+    };
+
+    assert_eq!(after(SETTLE * 2).await, 1, "once without a change");
+    announce("preferences");
+    assert_eq!(after(SETTLE * 2).await, 1, "another table");
+    announce("quote");
+    assert_eq!(after(SETTLE / 2).await, 1, "changes are still collected");
+    announce("quote");
+    assert_eq!(after(SETTLE * 3 / 4).await, 1, "the burst goes on");
+    assert_eq!(after(SETTLE).await, 2);
+
+    token.cancel();
+    follow.await.expect("ends with the session");
+}

@@ -552,6 +552,7 @@
       "removeFile": "Remove {name}",
       "sendingFile": "Sending …",
       "noFileServer": "Files can only be sent once a Blossom-Server is set.",
+      "noFileServerShare": "No Blossom-Server is set: files can only be shared here, directly from this device.",
       "openChatSettings": "Open the chat settings",
       "protection": {
         "state": {
@@ -636,7 +637,29 @@
       "noCard": "No confirmed vault address of this contact is stored. Without one no file can be shared with them.",
       "tooMany": "At most 10 files at a time.",
       "notAFile": "Only files can be shared here, not folders.",
-      "ownData": "HaexVault’s own data cannot be shared."
+      "ownData": "HaexVault’s own data cannot be shared.",
+      "dialogTitle": "Send as a file share",
+      "dialogText": "{name} gets access with the level “Read” and loads the data directly from this device.",
+      "dialogOnline": "Both vaults must be open and online at the same time for the transfer.",
+      "moreThan": "more than {size}",
+      "dialogSend": "Share and send",
+      "pickAgain": "Android gives HaexVault only temporary access to “{file}”. To share it, HaexVault must be able to read the file later, too. So please pick it here once more.",
+      "open": "Open",
+      "copy": "Copy to …",
+      "copyTitle": "Copy “{file}”",
+      "copyHere": "Copy here",
+      "onlineHint": "Only reachable while the vault of {name} is open and online.",
+      "active": "Shared",
+      "ended": "File share ended",
+      "ending": "Ends once the device that shares it is online",
+      "end": "End file share",
+      "endConfirm": "{name} can no longer open or copy “{file}” after this. Files already copied stay.",
+      "unreachable": "{name} cannot be reached right now. To open or copy the file, the vault there must be open and online.",
+      "notShared": "The file is no longer shared or no longer exists.",
+      "noContact": "No confirmed vault address of {name} is stored. You need it in the address book to open the file.",
+      "openContacts": "Open address book",
+      "dialogTooLarge": "Too large for a copy in the message.",
+      "dialogNoServer": "Without a Blossom-Server no copy can be sent."
     },
     "error": {
       "tooLong": "The text is too long (at most 1,000,000 characters).",
@@ -1223,6 +1246,11 @@
           "description": "Connect haex-pass in the browser to this vault",
           "keywords": "browser extension haex-pass Firefox Chrome autofill passwords port bridge"
         },
+        "background": {
+          "title": "Background services",
+          "description": "What extensions keep running without an open window",
+          "keywords": "background services running activity end stop watch mailbox folder shell lobby model"
+        },
         "marketplaces": {
           "title": "Marketplaces",
           "description": "Where HaexVault finds extensions",
@@ -1650,7 +1678,10 @@
       "deleteData": "Delete data",
       "keptData": "Kept data",
       "background": {
-        "title": "Running in the background: {name}",
+        "running": "nothing running | 1 activity running | {n} activities running",
+        "none": "No extension is running anything in the background right now.",
+        "since": "Running since {time}",
+        "endKind": "End all",
         "end": "End",
         "endAll": "End everything this extension keeps running",
         "endAllButton": "End all"
@@ -3019,7 +3050,8 @@
       "peer": {
         "send": "Send message to contact",
         "shareFiles": "Share files in the chat",
-        "resend": "Send message again"
+        "resend": "Send message again",
+        "endShare": "End a file share of the chat"
       },
       "request": {
         "accept": "Accept a request",

@@ -40,7 +40,9 @@ operator task." (operator, 2026-11-27)
 - **Decisions of the operator (2026-11-27).** (1) A delegate's own web tools and own browser are blocked always, in every
   autonomy mode. (2) A delegate with a shell can still reach the network with ordinary commands (`curl`, `wget`, a script).
   Tool names cannot block that; it is named here as a residual for the later OS sandbox. Under "Standard" every shell call
-  is already put to the person. (3) Computer use stays: a person must be able to ask a delegate to find, tidy or do
+  is already put to the person. (3) Computer use stays (changed on 2026-12-25: spec 126
+  research R18 switches it off once HaexVault's own desktop tools reach a delegate; until that is built, what follows
+  holds): a person must be able to ask a delegate to find, tidy or do
   something on their computer. HaexVault's isolation means HaexVault itself leaves as few traces on the system as
   possible; it does not keep a delegate away from the person's computer. (4) Abacus runs its web search and page fetch on
   its own server, where no rule of the program reaches them (measured, research R4). They stay, named as a residual;

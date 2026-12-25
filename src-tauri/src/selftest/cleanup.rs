@@ -8,8 +8,11 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
+use uuid::Uuid;
+
 use super::declaration;
 use super::extension_buffers;
+use super::extension_files;
 use super::run_log::{DiagnosticLevel, LogLevelControl, TARGET};
 use super::store;
 use crate::diagnostic_log::level::LogLevel;
@@ -53,6 +56,25 @@ fn empty_folder(scratch: &Path) -> io::Result<usize> {
 /// process of the app, so each vault empties only its own.
 pub fn scratch_of(root: &Path, vault: &str) -> PathBuf {
     root.join(vault)
+}
+
+/// Removes the test files of the run this vault was cut off in (research A5). They lie in the
+/// system's temporary directory, which other instances use too, so only that run's folder goes.
+/// Call it before [`at_start`], which forgets the run.
+pub async fn reclaim_test_files(db: &VaultDb, temp: &Path) -> Result<()> {
+    let state = db.read(|q| declaration::read_state(q)).await?;
+    let Some(Ok(run_id)) = state.active_run.map(|id| Uuid::parse_str(&id)) else {
+        return Ok(());
+    };
+    let folder = extension_files::folder(temp, &run_id.to_string());
+    tokio::task::spawn_blocking(move || extension_files::remove(&folder))
+        .await
+        .map_err(|error| HaexError::Io {
+            reason: error.to_string(),
+        })?
+        .map_err(|error| HaexError::Io {
+            reason: error.to_string(),
+        })
 }
 
 /// Cleans up after a run that did not end. Call it when the vault session starts, before a run can.
@@ -136,6 +158,9 @@ pub async fn run_at_start(app: &tauri::AppHandle, state: &crate::state::AppState
         state.gate().clone(),
         crate::diagnostic_log::emitter(app),
     );
+    if let Err(error) = reclaim_test_files(&db, &std::env::temp_dir()).await {
+        log::warn!(target: TARGET, "self-test cleanup: the test files stayed: {error}");
+    }
     match at_start(&db, &scratch, &level, now_ms()).await {
         Ok(cleaned) if cleaned != Cleaned::default() => {
             log::info!(target: TARGET, "self-test cleanup: {cleaned:?}");

@@ -11,4 +11,9 @@ shareId: string, name: string | null, mime: string | null, size: number,
 /**
  * Own messages only: whether the conversation's vault still has access to the file.
  */
-active: boolean | null, };
+active: boolean | null,
+/**
+ * The access was ended on another own device and the one that serves the file does not know yet,
+ * so the other vault can still read it.
+ */
+ending: boolean, };
