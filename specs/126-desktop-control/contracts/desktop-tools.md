@@ -1,7 +1,7 @@
 # Contract: the tools `desktop.*`
 
 Entries of the action catalog with `runner: 'native'`, `confirmsItself`, bound to no window (ADR 0011). Scope `desktop.look`
-for the first three, `desktop.operate` for the others.
+for `desktop.session.start`, `desktop.look`, `desktop.elements` and `desktop.session.end`, `desktop.operate` for the others.
 
 | Tool                    | Input                                              | Result                                                  |
 | ----------------------- | -------------------------------------------------- | ------------------------------------------------------- |

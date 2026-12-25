@@ -2,8 +2,8 @@
 
 **Plan**: [plan.md](plan.md) | **Spec**: [spec.md](spec.md)
 
-Nothing here needs a migration: rights are rows of the existing table of rights, the rest is a device preference or lives in
-memory.
+Rights are rows of the existing table of rights, and one setting is a device preference. Only the system's token needs a table
+of its own. The rest lives in memory.
 
 ## Stored
 
@@ -17,12 +17,15 @@ memory.
 In `Rights`: `desktop: DesktopLevel { Off, Look, Operate }` and `voice: VoiceDecisions { OwnSteps, EveryQuestion,
 EveryQuestionAndSettings }`, both left out when they have the default. An older version ignores the rows.
 
-### Device preferences (never synced)
+### Access to the screen
 
-| Key                    | Value           | Meaning                                                              |
-| ---------------------- | --------------- | -------------------------------------------------------------------- |
-| `desktop.holdAccess`   | `true`, `false` | Keep the system's access to the screen while the vault is open (R15) |
-| `desktop.restoreToken` | text            | The system's token, where it gives one; never shown, never logged    |
+| Where                                          | Value           | Meaning                                                              |
+| ---------------------------------------------- | --------------- | -------------------------------------------------------------------- |
+| Preference `desktop.holdAccess` of this device | `true`, `false` | Keep the system's access to the screen while the vault is open (R15) |
+| Table `haex_desktop_access_no_sync`, one row   | text            | The system's token, where it gives one; never shown, never logged    |
+
+The rows of device preferences reach the other devices, which does no harm to a setting. The token opens the screen of this
+device, so it stays here (ADR 0001) and is listed in `src-tauri/src/local_data/registry.rs`.
 
 ### Log
 
@@ -49,13 +52,15 @@ Never a picture, never the typed text: a typed step is logged by its length.
         stop · vault closes · screen locks · right taken away · system ends the sharing
 ```
 
-- A pause by a question ends with the answer. A pause by the user's own movement ends only when the user says so.
+- The session has two reasons to pause, kept apart, and it runs only when neither holds. **Questions**: each open question holds
+  the device (`DeviceHold`), also one of another vault's process, and it lets go when it is answered. **The user**: own movement
+  or the pause button, which ends only when the user says so.
 - An ended session does not start again; the next one asks.
 
 ### Gate state (Rust, one per process)
 
-`open` when no session runs or the session is paused and 500 ms have passed since the agent's last input; else `closed`
-with the rights of the session's profile.
+`open` or `closed` with the rights of the session's profile. `contracts/input-gate.md` says when it opens, after an end as
+after a pause.
 
 ### Open consent question
 
@@ -72,7 +77,7 @@ with the rights of the session's profile.
 | Type        | Fields                                                                                        |
 | ----------- | --------------------------------------------------------------------------------------------- |
 | `Abilities` | picture, elements, element positions, pointer, keyboard, open program, pointer reports        |
-| `Picture`   | id, size, pixels, scale to the source; the last three are remembered for R12                  |
+| `Picture`   | id, size, pixels, scale to the source; only the last one is remembered for R12                |
 | `Element`   | number, role, name, value (never of a password field), actions, position if true              |
 | `Step`      | move, click, drag, scroll, type, keys, press element, set text of element, open program, wait |
 | `Report`    | steps done, the one that failed with its reason, whether the screen changed                   |

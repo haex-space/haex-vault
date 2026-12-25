@@ -200,8 +200,11 @@ secret (always allowed), and commands of an area with a right (allowed if the pr
   harmless command shows as a refusal in the log, never as a hole.
 - `set_pref` is one command for many settings, so it is decided by key, with the same default.
 - The user's voice does not pass the gate: the assistant answers in Rust, not through a command.
-- Input sent just before a pause can arrive after it. The gate therefore opens 500 ms after the last input of the agent, as the
-  agent browser does with its own input (`OWN_INPUT_ECHO` in `agent_browser/session_pause.rs`).
+- Input sent just before a pause or a stop can arrive after it. A fixed time alone is no guarantee, because a busy window takes its
+  input late. The gate therefore opens 500 ms after the system took the last input, and only when the window has answered
+  a round trip begun after that (`contracts/input-gate.md`).
+- The window's commands run as the user (`Caller::User` in `passwords/commands/`) and know no tags. A right with limits therefore
+  does not open an area for clicks.
 
 Commands of Tauri plugins (`plugin:…`) do not pass this place. Today they answer no question and change no setting; T029
 has a test that fails when `src/` calls one that is not on its list.
@@ -223,6 +226,15 @@ Voice and pause would otherwise need code in each.
 that takes the yes or no. `PromptPark` gets the facts through a trait its question type has to implement, so a new
 question without a wording does not compile. Questions outside `PromptPark` (chat approvals, extensions, devices) register themselves. `PromptPark` ends a question after a fixed time today (5 minutes for the browser's). FR-032 wants it to stay, so
 a question ends with its asker instead: when the turn, the call or the connection that waits for it is over. The assistant reads the register and speaks; the desktop session pauses while it is not empty.
+
+**Several vaults**: the register is per process, but the agent of vault A must also wait for a question of vault B. So every
+open question takes the library's `DeviceHold`, a shared lock on a file. The session, whoever owns it, looks at it before
+each input. The gate of vault B then opens by its own hold and need not know anything of vault A.
+
+**Sound the computer plays** must not answer a question (FR-035), so the protection comes with the voice answers themselves
+and not later. HaexVault's own voice is told apart already (`assistant/listen.rs`). While another program plays sound, an answer
+counts only with the changing word. Where the system does not tell whether something plays, the changing word is asked for
+every yes with an effect for good.
 
 ## R15: The system's dialog on Wayland
 

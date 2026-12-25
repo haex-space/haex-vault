@@ -71,7 +71,7 @@ the design, with the same result._
   `src-tauri/src/assistant/approval.rs`
 - Enrolled voices: `src-tauri/src/assistant/speakers.rs`
 - The agent log: `src-tauri/src/mcp_server/agent_log.rs`
-- `set_pref`, `get_pref` for the two device preferences
+- `set_pref`, `get_pref` for `desktop.holdAccess`
 
 **Extended**
 
@@ -176,7 +176,7 @@ has shown what an app needs.
 | --------- | ---------- | ------------------------------------------------------------ | ------- |
 | L1        | library    | Rules and stand-in                                           | none    |
 | L2        | library    | Linux Wayland                                                | none    |
-| A         | haex-vault | Register of consent questions, all answered by voice         | 6       |
+| A         | haex-vault | Register, answers by voice, safe from played sound           | 6       |
 | B         | haex-vault | Right and gate                                               | 1, 2, 5 |
 | C         | haex-vault | Tools, session, stop window, voice: **first usable version** | 1, 2, 3 |
 | L3        | library    | Element list, X11                                            | 1       |
@@ -197,4 +197,4 @@ first usable version on the computer first.
 1. **Subscription agents with a computer use of their own** (research R18). Proposal: switch it off and give them HaexVault's tools
    instead. It changes decision 3 of spec 102. Needed for phase 9 only.
 2. **Keeping access to the screen while the vault is open** (research R15). Proposal: a setting, off by default. Without it COSMIC
-   asks before every session, which cannot be answered by voice.
+   asks before every session, which cannot be answered by voice. PR C works without it: every session asks the system.

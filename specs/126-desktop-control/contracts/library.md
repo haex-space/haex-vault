@@ -7,6 +7,7 @@ rights and no approvals (FR-025, FR-026). License as the other public crates of 
 ## Entrance
 
 ```rust
+#[async_trait] // so that `dyn Backend` is possible; the same for `Screen`
 pub trait Backend: Send + Sync {
     async fn abilities(&self) -> Abilities;
     /// Asks the system for access; may show the system's dialog.
@@ -17,15 +18,19 @@ pub fn system() -> Result<Arc<dyn Backend>, Unsupported>; // names the reason (F
 pub mod stand_in; // feature "stand-in": a screen in memory for tests
 
 impl Session {
-    pub async fn start(screen: Box<dyn Screen>, options: SessionOptions) -> Result<Self, Error>;
+    pub async fn start(screen: Box<dyn Screen>, options: SessionOptions) -> Result<Self, NotStarted>; // gives the screen back
     pub async fn look(&self, options: Look) -> Result<LookResult, Error>; // Picture or Unchanged
     pub async fn elements(&self, window: Option<WindowId>) -> Result<Vec<Element>, Error>;
     pub async fn run(&self, steps: &[Step], picture: Option<PictureId>) -> Report;
     pub fn pause(&self);
-    pub fn resume(&self);
+    pub fn resume(&self) -> Result<(), Error>; // stays paused if other programs cannot be told
     pub fn stop(&self); // from any thread, never waits
     pub fn events(&self) -> Receiver<Event>;
+    pub async fn end(self) -> Option<Box<dyn Screen>>; // stops, and gives the screen back unless the system took it
 }
+
+pub fn device_state() -> Result<DeviceState, Error>; // Free { since }, Running, Paused { since }
+impl DeviceHold { pub fn take() -> Result<Self, Error>; pub fn held_for(&self) -> Duration; }
 ```
 
 `AccessOptions` holds an optional restore token; the answer may bring a new one. `Screen` can be given back by an ended session
@@ -34,8 +39,10 @@ and used for the next one (R15).
 ## Rules the library keeps
 
 1. **One session per device** (FR-014): a lock file in the user's runtime directory, because two programs, or two HaexVault
-   windows, are two processes. A crash frees it. The file also says whether the session runs or is paused, and
-   `device_state()` reads it for programs that do not own the session.
+   windows, are two processes. A crash frees it. A file beside it says whether the session runs, is paused or has ended, and
+   since when nothing is on its way to the system any more. `device_state()` reads it for programs that do not own the session.
+   **Holding**: while any process has a `DeviceHold`, no session gets anything through. Several can hold at once, the session
+   waits for the last, and a crash lets go.
 2. **Stop** (FR-011, SC-002): `stop` and `pause` are checked before every single input event, also between two characters.
    Held keys and buttons are released, also when the session is dropped, and when its caller has gone silent for 5 s.
 3. **Positions** belong to a picture. Without its id a step with a position fails with `picture_required`; with one that is not
@@ -52,4 +59,5 @@ and used for the next one (R15).
 ## Errors
 
 `unsupported`, `permission_missing { what, how }`, `refused` (by the user in the system's dialog), `busy`, `paused`, `stopped`,
-`picture_required`, `picture_outdated`, `pointer_not_there`, `element_gone`, `program_not_found`, `system`.
+`picture_required`, `picture_outdated`, `pointer_not_there`, `element_gone`, `program_not_found`, `invalid_step { what }`,
+`system`.
