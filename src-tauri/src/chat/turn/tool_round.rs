@@ -398,6 +398,7 @@ impl TurnRunner<'_> {
                 call.name == crate::chat::tools::offer::FIND_ACTIONS_TOOL_NAME && !result.is_error
             })
             .and_then(|(_, result, _)| found_tools(&result.content));
+        let appended = self.request.messages.len();
         for (call, _, _) in executed {
             self.request.messages.push(LlmMessage {
                 role: ChatRole::ToolCall {
@@ -422,6 +423,7 @@ impl TurnRunner<'_> {
                 content: String::new(),
             });
         }
+        self.seen.extend(&self.request.messages[appended..]);
         self.kept_tools
             .extend(executed.iter().map(|(call, _, _)| call.name.clone()));
         let registry = lock_or_recover(&self.chat_state.tool_registry);

@@ -14,7 +14,7 @@
 use haex_crdt::rusqlite::params;
 use haex_crdt::CrdtTransaction;
 
-use super::groups::is_in_trash;
+use super::groups::{is_in_trash, path_contains};
 use super::model::{Target, TargetKind};
 use super::{binaries, clock, TRASH_GROUP_ID, WALLET_GROUP_ID};
 use crate::error::{HaexError, Result};
@@ -111,12 +111,47 @@ fn check_target(tx: &mut CrdtTransaction<'_>, target: &Target) -> Result<()> {
     Ok(())
 }
 
+/// The targets without repeats and without what lies inside a folder that is a target as well:
+/// whatever is done to the folder takes its content along. Decided before anything moves.
+pub(super) fn outermost(tx: &mut CrdtTransaction<'_>, targets: &[Target]) -> Result<Vec<Target>> {
+    let mut kept: Vec<Target> = Vec::new();
+    'targets: for target in targets {
+        if kept.contains(target) {
+            continue;
+        }
+        let above = match target.kind {
+            TargetKind::Item => group_of_item(tx, &target.id)?,
+            TargetKind::Group => tx
+                .query_row(
+                    "SELECT parent_id FROM haex_passwords_groups WHERE id = ?1",
+                    params![target.id],
+                    |r| r.get::<_, Option<String>>(0),
+                )?
+                .flatten(),
+        };
+        if let Some(above) = above {
+            for other in targets {
+                if other.kind == TargetKind::Group
+                    && other != target
+                    && path_contains(tx, &above, &other.id)?
+                {
+                    continue 'targets;
+                }
+            }
+        }
+        kept.push(target.clone());
+    }
+    Ok(kept)
+}
+
 /// Moves entries and folders into the trash and remembers where they were; what is in the trash
 /// already is deleted for good. Returns the number of entries and folders affected.
 pub fn trash(tx: &mut CrdtTransaction<'_>, targets: &[Target]) -> Result<u32> {
     let mut affected = 0;
     for target in targets {
         check_target(tx, target)?;
+    }
+    for target in &outermost(tx, targets)? {
         if target_in_trash(tx, target)? {
             affected += purge(tx, target)?;
             continue;
@@ -181,6 +216,8 @@ pub fn restore(tx: &mut CrdtTransaction<'_>, targets: &[Target]) -> Result<u32> 
     let mut affected = 0;
     for target in targets {
         check_target(tx, target)?;
+    }
+    for target in &outermost(tx, targets)? {
         if !target_in_trash(tx, target)? {
             continue;
         }

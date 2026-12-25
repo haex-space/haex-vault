@@ -130,6 +130,19 @@ fn an_empty_name_becomes_file_and_a_long_one_is_cut() {
     );
 }
 
+#[test]
+fn a_long_name_outside_ascii_is_cut_by_bytes_and_keeps_its_extension() {
+    for long in [
+        "漢".repeat(90),
+        "ü".repeat(200),
+        format!("CON.{}", "ü".repeat(200)),
+    ] {
+        let copy = copy_file_name(&format!("{long}.pdf"));
+        assert!(copy.len() <= 255, "{}", copy.len());
+        assert!(copy.ends_with(".pdf"), "{copy}");
+    }
+}
+
 #[tokio::test]
 async fn a_copy_lies_in_a_folder_of_its_own_with_the_exact_bytes() {
     let root = tempfile::tempdir().unwrap();

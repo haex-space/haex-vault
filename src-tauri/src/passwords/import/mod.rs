@@ -14,6 +14,7 @@ pub mod icons;
 pub mod keepass;
 pub mod lastpass;
 pub mod legacy_haex_vault;
+mod long_tags;
 pub mod passkey;
 pub mod references;
 #[cfg(test)]

@@ -255,3 +255,38 @@ async fn the_close_forgets_every_slot_and_nothing_is_left_open() {
         HashSet::new()
     );
 }
+
+#[tokio::test]
+async fn deleting_a_conversation_stops_its_turn_and_waits_for_it() {
+    let chat = ChatState::new();
+    let thread = Uuid::new_v4();
+    let (turn_id, cancel, permit) = begin(&chat, thread);
+    tokio::spawn(async move {
+        cancel.cancelled().await;
+        drop(permit);
+    });
+
+    let _reserved = chat
+        .stop_and_reserve_thread(thread, Duration::from_secs(5))
+        .await
+        .expect("the turn unwinds");
+
+    assert!(!chat.turns.running().iter().any(|t| t.turn_id == turn_id));
+    assert!(chat
+        .begin_turn(Uuid::new_v4(), Some(thread), CancellationToken::new())
+        .is_err());
+}
+
+#[tokio::test]
+async fn a_turn_that_does_not_unwind_keeps_its_conversation() {
+    let chat = ChatState::new();
+    let thread = Uuid::new_v4();
+    let (_, cancel, _permit) = begin(&chat, thread);
+
+    let refused = chat
+        .stop_and_reserve_thread(thread, Duration::from_millis(100))
+        .await;
+
+    assert!(refused.is_err());
+    assert!(cancel.is_cancelled());
+}

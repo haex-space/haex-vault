@@ -296,7 +296,9 @@ pub(crate) fn receive_one(
             "INSERT INTO chat_relay_cursors_no_sync (relay, newest_created_at) \
              VALUES (?1, ?2) ON CONFLICT (relay) DO UPDATE SET newest_created_at = \
              MAX(newest_created_at, excluded.newest_created_at)",
-            params![relay, prepared.created_at],
+            // Never ahead of this clock: the next catch-up asks from here, and a future date
+            // would hide what the relay stored meanwhile.
+            params![relay, prepared.created_at.min(now / 1000)],
         )?;
     }
     match prepared.what {
@@ -405,3 +407,7 @@ fn dropped(
     }
     Ok(Received::Nothing)
 }
+
+#[cfg(test)]
+#[path = "delivery_receive_tests.rs"]
+mod tests;

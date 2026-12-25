@@ -12,7 +12,7 @@ use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use super::session::ChatState;
-use super::turn_slots::{Taken, TurnSlotGuard};
+use super::turn_slots::{ModelPickGuard, Taken, TurnSlotGuard};
 use crate::error::{HaexError, Result};
 use crate::locks::lock_or_recover;
 
@@ -111,6 +111,28 @@ impl ChatState {
                 true
             }
             None => false,
+        }
+    }
+
+    /// Stops the turn of `thread_id`, waits at most `max` until it has unwound, and keeps the
+    /// conversation reserved so that no turn starts while the guard lives (spec 006 FR-020).
+    pub async fn stop_and_reserve_thread(
+        &self,
+        thread_id: Uuid,
+        max: Duration,
+    ) -> Result<ModelPickGuard> {
+        const POLL: Duration = Duration::from_millis(50);
+        let mut waited = Duration::ZERO;
+        loop {
+            self.abort_turn_of_thread(thread_id);
+            match self.turns.reserve_model_pick(thread_id) {
+                Ok(reserved) => return Ok(reserved),
+                Err(_) if waited < max => {
+                    tokio::time::sleep(POLL).await;
+                    waited += POLL;
+                }
+                Err(_) => return Err(in_progress()),
+            }
         }
     }
 

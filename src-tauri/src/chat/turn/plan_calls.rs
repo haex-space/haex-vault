@@ -18,7 +18,7 @@ use crate::chat::tools::{ApprovalDecision, Tool};
 use crate::locks::lock_or_recover;
 
 use super::arg_forms::as_meant;
-use super::guard::{closest_tools, next_step, seen_text, turn_away, Failure};
+use super::guard::{closest_tools, next_step, turn_away, Failure};
 use super::TurnRunner;
 
 /// The answer to a call the user declined in the dialog; a fixed marker the frontend translates.
@@ -98,7 +98,7 @@ impl TurnRunner<'_> {
     ) -> Vec<(LlmToolCall, ToolPlan)> {
         let mut plans: Vec<(LlmToolCall, ToolPlan)> = Vec::with_capacity(tool_calls.len());
         // What the model saw before this round; a call cannot take an id from a sibling call.
-        let seen = seen_text(&self.request.messages);
+        let seen = self.seen.clone();
         // Spec 083 US5: what the agent profile of the model gives, read once for the round.
         let rights = profile_gate::rights_of_session(self.db, self.session).await;
         // Spec 088: only a turn that routes (a local model) checks a final call before the dialog.
