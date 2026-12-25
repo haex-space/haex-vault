@@ -1,0 +1,278 @@
+//! What is left of a copy from another device when the vault closes in the middle of it (spec 125
+//! US4, research R8): one row of `haex_files_interrupted_no_sync` per copy, written before its first
+//! byte and removed when it is done, cancelled or has failed. A row whose copy does not run is what
+//! the window lists with "Fortsetzen" and "Verwerfen".
+//!
+//! A row belongs to the device that wrote it: in a vault file copied to another device it is neither
+//! listed nor cleaned up.
+
+use std::path::{Path, PathBuf};
+
+use haex_crdt::rusqlite::{params, types::Type, Row};
+use haex_crdt::CrdtTransaction;
+use uuid::Uuid;
+
+use super::remote_plan::Item;
+use crate::error::Result;
+use crate::storage::query::Query;
+use crate::vault_gate::VaultDb;
+
+/// How long partial data that is not continued stays (FR-016).
+pub const MAX_AGE_MS: i64 = 30 * 24 * 60 * 60 * 1000;
+
+const COLUMNS: &str = "id, source_id, target, items, items_done, place, part, mark_etag, \
+                       checkpoint, finalizing_path, final_size, final_sha256";
+
+/// A copy as its row holds it.
+#[derive(Debug, Clone)]
+pub struct Interrupted {
+    /// The transfer's id.
+    pub id: String,
+    /// `peer:<device>` or `share:<id>`.
+    pub source_id: String,
+    /// The folder of this device it copies into.
+    pub target: String,
+    pub(super) items: Vec<Item>,
+    pub(super) state: State,
+}
+
+/// How far a copy is.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(super) struct State {
+    /// How many of the items are finished.
+    pub(super) items_done: usize,
+    /// The file after them, once it was begun.
+    pub(super) current: Option<Current>,
+}
+
+/// The file a copy is at.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Current {
+    /// Its final path, after an answered name conflict.
+    pub(super) place: PathBuf,
+    pub(super) part: PathBuf,
+    /// The version its bytes are of; `None` while the source cannot name one.
+    pub(super) etag: Option<String>,
+    /// How many bytes of `part` are safely on the disk.
+    pub(super) checkpoint: u64,
+    pub(super) last_step: Option<LastStep>,
+}
+
+/// Written before a complete part file gets its name: tells after a crash whether it got it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct LastStep {
+    pub(super) path: PathBuf,
+    pub(super) size: u64,
+    pub(super) sha256: String,
+}
+
+impl Interrupted {
+    /// The name of the file or folder it copies; of several, the first.
+    pub fn name(&self) -> String {
+        self.items
+            .first()
+            .and_then(|item| item.rel.first())
+            .cloned()
+            .unwrap_or_default()
+    }
+
+    pub fn bytes_total(&self) -> u64 {
+        self.items.iter().map(|item| item.size).sum()
+    }
+
+    /// The bytes that need not be read again.
+    pub fn bytes_done(&self) -> u64 {
+        let finished: u64 = self.items[..self.state.items_done.min(self.items.len())]
+            .iter()
+            .map(|item| item.size)
+            .sum();
+        finished
+            + self
+                .state
+                .current
+                .as_ref()
+                .map_or(0, |file| file.checkpoint)
+    }
+
+    /// Deletes the part file; one that is gone already is fine.
+    pub fn remove_part(&self) -> std::io::Result<()> {
+        let Some(current) = &self.state.current else {
+            return Ok(());
+        };
+        if !is_part(&current.part, Path::new(&self.target)) {
+            log::warn!("files: an interrupted copy names a file that is not its own; it stays");
+            return Ok(());
+        }
+        match std::fs::remove_file(&current.part) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error),
+            _ => Ok(()),
+        }
+    }
+}
+
+/// Whether `path` is named as a transfer names its part files, below `target`.
+fn is_part(path: &Path, target: &Path) -> bool {
+    let named = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .filter(|name| name.starts_with('.'))
+        .and_then(|name| name.rsplit_once(".haex-part-"))
+        .is_some_and(|(_, id)| Uuid::parse_str(id).is_ok());
+    let climbs = path
+        .components()
+        .any(|part| matches!(part, std::path::Component::ParentDir));
+    named && !climbs && path.starts_with(target)
+}
+
+fn text(path: &Path) -> String {
+    path.to_string_lossy().into_owned()
+}
+
+pub(super) fn insert(
+    tx: &mut CrdtTransaction<'_>,
+    device: Uuid,
+    copy: &Interrupted,
+    now: i64,
+) -> haex_crdt::Result<()> {
+    let items = serde_json::to_string(&copy.items).unwrap_or_default();
+    tx.execute(
+        "INSERT INTO haex_files_interrupted_no_sync \
+         (id, vault_device_uuid, source_id, target, items, items_done, checkpoint, updated_at) \
+         VALUES (?1, ?2, ?3, ?4, ?5, 0, 0, ?6)",
+        params![
+            copy.id,
+            device.to_string(),
+            copy.source_id,
+            copy.target,
+            items,
+            now
+        ],
+    )?;
+    Ok(())
+}
+
+pub(super) fn save(
+    tx: &mut CrdtTransaction<'_>,
+    id: &str,
+    state: &State,
+    now: i64,
+) -> haex_crdt::Result<()> {
+    let current = state.current.as_ref();
+    let last = current.and_then(|file| file.last_step.as_ref());
+    tx.execute(
+        "UPDATE haex_files_interrupted_no_sync SET items_done = ?2, place = ?3, part = ?4, \
+         mark_etag = ?5, checkpoint = ?6, finalizing_path = ?7, final_size = ?8, \
+         final_sha256 = ?9, updated_at = ?10 WHERE id = ?1",
+        params![
+            id,
+            state.items_done as i64,
+            current.map(|file| text(&file.place)),
+            current.map(|file| text(&file.part)),
+            current.and_then(|file| file.etag.as_deref()),
+            current.map_or(0, |file| file.checkpoint) as i64,
+            last.map(|step| text(&step.path)),
+            last.map(|step| step.size as i64),
+            last.map(|step| step.sha256.as_str()),
+            now,
+        ],
+    )?;
+    Ok(())
+}
+
+pub fn remove(tx: &mut CrdtTransaction<'_>, id: &str) -> haex_crdt::Result<()> {
+    tx.execute(
+        "DELETE FROM haex_files_interrupted_no_sync WHERE id = ?1",
+        params![id],
+    )?;
+    Ok(())
+}
+
+pub fn load(q: &mut impl Query, device: Uuid, id: &str) -> haex_crdt::Result<Option<Interrupted>> {
+    q.query_row(
+        &format!(
+            "SELECT {COLUMNS} FROM haex_files_interrupted_no_sync \
+             WHERE vault_device_uuid = ?1 AND id = ?2"
+        ),
+        &[&device.to_string(), &id],
+        from_row,
+    )
+}
+
+/// The copies of `device` last written before `before` (Unix milliseconds), oldest first.
+pub fn list(q: &mut impl Query, device: Uuid, before: i64) -> haex_crdt::Result<Vec<Interrupted>> {
+    q.query_map(
+        &format!(
+            "SELECT {COLUMNS} FROM haex_files_interrupted_no_sync \
+             WHERE vault_device_uuid = ?1 AND updated_at < ?2 ORDER BY updated_at, id"
+        ),
+        &[&device.to_string(), &before],
+        from_row,
+    )
+}
+
+fn from_row(row: &Row<'_>) -> haex_crdt::rusqlite::Result<Interrupted> {
+    let items: String = row.get(3)?;
+    let items = serde_json::from_str(&items).map_err(|error| {
+        haex_crdt::rusqlite::Error::FromSqlConversionFailure(3, Type::Text, Box::new(error))
+    })?;
+    let path = |column| {
+        row.get::<_, Option<String>>(column)
+            .map(|path| path.map(PathBuf::from))
+    };
+    let last_step = match (path(9)?, row.get::<_, Option<i64>>(10)?, row.get(11)?) {
+        (Some(path), Some(size), Some(sha256)) => Some(LastStep {
+            path,
+            size: size as u64,
+            sha256,
+        }),
+        _ => None,
+    };
+    let current = match (path(5)?, path(6)?) {
+        (Some(place), Some(part)) => Some(Current {
+            place,
+            part,
+            etag: row.get(7)?,
+            checkpoint: row.get::<_, i64>(8)? as u64,
+            last_step,
+        }),
+        _ => None,
+    };
+    Ok(Interrupted {
+        id: row.get(0)?,
+        source_id: row.get(1)?,
+        target: row.get(2)?,
+        items,
+        state: State {
+            items_done: row.get::<_, i64>(4)? as usize,
+            current,
+        },
+    })
+}
+
+/// Deletes the partial data and the row of `copy`. The row stays when the part file cannot go, so
+/// it can be tried again.
+pub fn discard(db: &VaultDb, copy: &Interrupted) -> Result<()> {
+    copy.remove_part()?;
+    db.write_blocking(|tx| remove(tx, &copy.id))
+}
+
+/// Discards the copies of `device` that were not continued within 30 days, when the vault opens
+/// (FR-016). Never fails the opening; what is left is tried at the next one.
+pub fn discard_expired(db: &VaultDb, device: Uuid, now: i64) {
+    let expired = match db.read_blocking(|q| list(q, device, now - MAX_AGE_MS)) {
+        Ok(expired) => expired,
+        Err(error) => {
+            log::warn!("files: could not read the interrupted copies: {error}");
+            return;
+        }
+    };
+    for copy in expired {
+        if let Err(error) = discard(db, &copy) {
+            log::warn!("files: an expired copy could not be removed: {error}");
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "interrupted_tests.rs"]
+mod tests;

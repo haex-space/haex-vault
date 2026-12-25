@@ -58,6 +58,7 @@ New: `{ kind: 'restarted' }`. The source cannot continue safely, so the file sta
 ```ts
 type InterruptedCopy = {
   id: string
+  sourceId: string
   name: string
   bytesDone: number
   bytesTotal: number

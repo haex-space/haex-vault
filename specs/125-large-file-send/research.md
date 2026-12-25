@@ -155,6 +155,10 @@ the disk. 8 MiB between two checkpoints is what FR-015 allows.
 SHA-256 means the atomic rename succeeded; the app marks that item done. A missing destination retries the rename. A
 destination that does not match is treated as a real name conflict and is never silently skipped or overwritten.
 
+The part file is hashed while it is written; a continued copy hashes what is there once before it goes on. A name that
+is taken when the copy goes on asks again: the earlier answer was for what was there then. A part file without a usable
+checkpoint starts again from zero, and the transfer says so (FR-013).
+
 **Why the stored list**: listing the folder again could give another order, and finished files would ask about taken
 names.
 

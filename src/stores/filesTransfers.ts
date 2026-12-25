@@ -1,6 +1,7 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import type { FilesError } from '@bindings/FilesError'
+import type { InterruptedCopy } from '@bindings/InterruptedCopy'
 import type { SourceRef } from '@bindings/SourceRef'
 import type { TransferAnswer } from '@bindings/TransferAnswer'
 import type { TransferEvent } from '@bindings/TransferEvent'
@@ -41,13 +42,18 @@ export type TransferView = {
 /**
  * haex-vault's clipboard of files and the running transfers (spec 044 FR-018, FR-019, T050). All file
  * browser tabs share them (one webview); a transfer runs on in Rust when its tab closes, and the
- * vault's close ends it (FR-026). Neither is restored with the session.
+ * vault's close ends it (FR-026). Neither is restored with the session, but a copy from another device
+ * is listed as interrupted (spec 125 US4).
  */
 export const useFilesTransfersStore = defineStore('filesTransfers', () => {
   const clipboard = ref<FilesClipboard | null>(null)
   const transfers = ref<TransferView[]>([])
+  /** Copies an earlier session left in the middle (spec 125 FR-016). */
+  const interrupted = ref<InterruptedCopy[]>([])
   const running = computed(() => transfers.value.length > 0)
   let nextKey = 0
+  /** The interrupted copies are asked for once: a session only makes new ones when it ends. */
+  let listed = false
   /** Resolves a view's id once the command answered. */
   const ids = new Map<number, Promise<string | null>>()
 
@@ -242,9 +248,49 @@ export const useFilesTransfersStore = defineStore('filesTransfers', () => {
     }
   }
 
+  /** Lists what an earlier session left in the middle; a failure is asked again the next time. */
+  async function loadInterruptedAsync(): Promise<void> {
+    if (listed) return
+    listed = true
+    try {
+      interrupted.value = await files.interruptedAsync()
+    } catch (error) {
+      listed = false
+      throw error
+    }
+  }
+
+  /** Goes on with an interrupted copy as a transfer of `tabId`; a refusal rejects and it stays. */
+  async function continueAsync(
+    copy: InterruptedCopy,
+    tabId: string,
+  ): Promise<void> {
+    const others = () => interrupted.value.filter(({ id }) => id !== copy.id)
+    interrupted.value = others()
+    try {
+      await track(
+        'copy',
+        tabId,
+        (onEvent) => files.interruptedContinueAsync(copy.id, onEvent),
+        undefined,
+        { kind: 'storage', storageId: copy.sourceId },
+      )
+    } catch (error) {
+      interrupted.value = [copy, ...others()]
+      throw error
+    }
+  }
+
+  /** Deletes the partial data of an interrupted copy and forgets it. */
+  async function discardAsync(copy: InterruptedCopy): Promise<void> {
+    await files.interruptedDiscardAsync(copy.id)
+    interrupted.value = interrupted.value.filter(({ id }) => id !== copy.id)
+  }
+
   return {
     clipboard,
     transfers,
+    interrupted,
     running,
     startAsync,
     importAsync,
@@ -252,5 +298,8 @@ export const useFilesTransfersStore = defineStore('filesTransfers', () => {
     cancelAsync,
     pauseAsync,
     retryAsync,
+    loadInterruptedAsync,
+    continueAsync,
+    discardAsync,
   }
 })

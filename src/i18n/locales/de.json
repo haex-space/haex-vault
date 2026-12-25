@@ -899,6 +899,11 @@
           "purpose": "Die Regeln, die Dateien zwischen Orten kopieren.",
           "reason": "Das sind deine eigenen Regeln zum Kopieren von Dateien; beim Löschen verschwindet jede Regel und du müsstest sie neu einrichten."
         },
+        "interrupted-copies": {
+          "name": "Unterbrochene Kopien",
+          "purpose": "Kopien von anderen Geräten, die beim Schließen des Vaults noch liefen und sich fortsetzen lassen.",
+          "reason": "Ohne diese Einträge blieben halb kopierte Dateien liegen; verwirf eine Kopie stattdessen in der App Dateien."
+        },
         "device-settings": {
           "name": "Einstellungen dieses Geräts",
           "purpose": "Einstellungen, die nur für dieses Gerät gelten.",
@@ -4429,6 +4434,8 @@
       "waiting": "Wartet auf {device}",
       "waitingUnnamed": "Wartet auf das andere Gerät",
       "restarted": "Von vorn begonnen",
+      "interrupted": "Unterbrochen",
+      "discard": "Verwerfen",
       "sourceChanged": "Die Datei wurde auf dem anderen Gerät geändert, während sie kopiert wurde. Starte erneut, um die neue Fassung zu holen."
     },
     "view": {

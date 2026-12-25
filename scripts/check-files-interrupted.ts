@@ -1,0 +1,130 @@
+// Part of `pnpm check:files` (spec 125 US4, T031): the copies an earlier session left in the middle,
+// as the window's transfer store holds them. The real store runs; only the commands are doubles.
+import assert from 'node:assert/strict'
+import { fileURLToPath } from 'node:url'
+import { test } from 'node:test'
+import * as vue from 'vue'
+import { createPinia, defineStore, setActivePinia } from 'pinia'
+
+import * as registry from '../src/lib/files/registry.ts'
+import type { InterruptedCopy } from '../src/types/bindings/InterruptedCopy.ts'
+import { runComposable } from './lib/composable-sandbox.ts'
+
+/** The events these cases send; the generated `TransferEvent` cannot be imported outside the app. */
+type TransferEvent = { kind: 'waiting'; waiting: boolean } | { kind: 'done' }
+
+const film: InterruptedCopy = {
+  id: 'film',
+  sourceId: 'peer:a',
+  name: 'film.mp4',
+  bytesDone: 5,
+  bytesTotal: 10,
+}
+const photos: InterruptedCopy = { ...film, id: 'fotos', name: 'Fotos' }
+
+function storeWith(overrides: Record<string, unknown> = {}) {
+  const calls: string[] = []
+  let hear: (event: TransferEvent) => void = () => assert.fail('not started')
+  const files = {
+    interruptedAsync: async () => {
+      calls.push('list')
+      return [film, photos]
+    },
+    interruptedContinueAsync: async (
+      id: string,
+      onEvent: (event: TransferEvent) => void,
+    ) => {
+      calls.push(`continue ${id}`)
+      hear = onEvent
+      return id
+    },
+    interruptedDiscardAsync: async (id: string) => {
+      calls.push(`discard ${id}`)
+    },
+    sourcesAsync: async () => ({
+      devices: [{ id: 'peer:a', name: 'Laptop' }],
+      contacts: [],
+    }),
+    ...overrides,
+  }
+  const modules: Record<string, unknown> = {
+    vue,
+    pinia: { defineStore },
+    '~/lib/files/registry': registry,
+    '~/composables/useFiles': { asFilesError: () => null },
+  }
+  setActivePinia(createPinia())
+  const { useFilesTransfersStore } = runComposable(
+    fileURLToPath(new URL('../src/stores/filesTransfers.ts', import.meta.url)),
+    (name) => {
+      assert.ok(Object.hasOwn(modules, name), `unexpected import: ${name}`)
+      return modules[name]
+    },
+    { useFiles: () => files },
+  )
+  const store = useFilesTransfersStore()
+  const listed = () => store.interrupted.map((copy: InterruptedCopy) => copy.id)
+  return { store, calls, listed, tell: (e: TransferEvent) => hear(e) }
+}
+
+test('the interrupted copies are asked for once, and again after a failure', async () => {
+  let fails = true
+  const { store, listed } = storeWith({
+    interruptedAsync: async () => {
+      if (fails) throw new Error('no vault')
+      return [film]
+    },
+  })
+  await assert.rejects(store.loadInterruptedAsync())
+  fails = false
+  await store.loadInterruptedAsync()
+  assert.deepEqual(listed(), ['film'])
+  fails = true
+  await store.loadInterruptedAsync()
+})
+
+test('a continued copy is a transfer of the tab and names the device it waits for', async () => {
+  const { store, calls, listed, tell } = storeWith()
+  await store.loadInterruptedAsync()
+  await store.continueAsync(film, 'tab')
+  assert.deepEqual(listed(), ['fotos'])
+  const [transfer] = store.transfers
+  assert.deepEqual(
+    [transfer.id, transfer.op, transfer.tabId, transfer.state],
+    ['film', 'copy', 'tab', 'running'],
+  )
+  tell({ kind: 'waiting', waiting: true })
+  await vue.nextTick()
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(transfer.waitsFor, 'Laptop')
+  tell({ kind: 'done' })
+  assert.equal(store.transfers.length, 0)
+  assert.deepEqual(calls, ['list', 'continue film'])
+})
+
+test('a copy that cannot go on stays in the list', async () => {
+  const { store, listed } = storeWith({
+    interruptedContinueAsync: async () => {
+      throw new Error('noSpace')
+    },
+  })
+  await store.loadInterruptedAsync()
+  await assert.rejects(store.continueAsync(film, 'tab'), /noSpace/)
+  assert.deepEqual(listed(), ['film', 'fotos'])
+  assert.equal(store.transfers.length, 0)
+})
+
+test('a discarded copy goes only once its data is gone', async () => {
+  let fails = true
+  const { store, listed } = storeWith({
+    interruptedDiscardAsync: async () => {
+      if (fails) throw new Error('noAccess')
+    },
+  })
+  await store.loadInterruptedAsync()
+  await assert.rejects(store.discardAsync(film))
+  assert.deepEqual(listed(), ['film', 'fotos'])
+  fails = false
+  await store.discardAsync(film)
+  assert.deepEqual(listed(), ['fotos'])
+})

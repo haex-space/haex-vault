@@ -1,0 +1,397 @@
+//! Keeping a copy for the time after the vault was closed (spec 125 US4, research R8). While a copy
+//! from another device into a folder of this one runs, its row says how far it is; a copy whose row is
+//! there already goes on where that row ends.
+//!
+//! Only the closing of the vault leaves the partial data and the row. When the copy is done, cancelled
+//! or failed, both go. A write of the row that fails never stops the copy: then less is kept.
+
+use std::fs::File;
+use std::io::{Read, Seek, SeekFrom};
+use std::path::{Path, PathBuf};
+
+use sha2::{Digest, Sha256};
+use tokio_util::sync::CancellationToken;
+use uuid::Uuid;
+
+use super::super::interrupted::{self, Current, Interrupted, LastStep, State};
+use super::super::local::WaitNews;
+use super::super::remote_plan::{Item, Plan, RemoteJob, Side};
+use super::super::{ConflictChoice, TransferOp};
+use super::{resume, Place, Run, Stop, PART};
+use crate::diagnostic_log::now_ms;
+use crate::file_sync::place_device::hex;
+use crate::files::local::ops::io_error;
+use crate::files::transfer::entries::{entry_name, free_name};
+use crate::files::transfer::local::CHUNK;
+use crate::remote_storage::Protocol;
+use crate::vault_gate::VaultDb;
+
+/// What a transfer needs to be kept.
+pub struct Keep {
+    pub db: VaultDb,
+    pub device: Uuid,
+    /// The transfer's id.
+    pub id: String,
+    /// Cancelled when the vault closes, unlike the token of a transfer the user cancels.
+    pub closing: CancellationToken,
+}
+
+/// The row of a running copy.
+pub(super) struct Keeper {
+    keep: Keep,
+    state: State,
+}
+
+/// How far a part file of an earlier session is of use.
+pub(super) struct Kept {
+    pub(super) file: File,
+    pub(super) offset: u64,
+    pub(super) etag: Option<String>,
+    pub(super) hasher: Sha256,
+}
+
+/// Whether a job is kept: a copy of another device into an ordinary folder of this one.
+fn keepable(job: &RemoteJob, plan: &Plan) -> Option<String> {
+    let (TransferOp::Copy, Side::Storage(from), Side::Device) = (job.op, &job.from, &job.to) else {
+        return None;
+    };
+    let location = &from.access().location;
+    let plain = plan.items.iter().all(|item| item.encrypted.is_none());
+    (location.protocol == Protocol::Peer && plain).then(|| location.endpoint.clone())
+}
+
+impl Keeper {
+    /// The row of the job: the one an earlier session left, or a new one.
+    pub(super) fn begin(keep: Keep, job: &RemoteJob, plan: &Plan) -> Option<Self> {
+        let source_id = keepable(job, plan)?;
+        let found = keep
+            .db
+            .read_blocking(|q| interrupted::load(q, keep.device, &keep.id));
+        let state = match found {
+            Ok(Some(copy)) => Some(copy.state),
+            Ok(None) => None,
+            Err(error) => {
+                log::warn!("files: could not read an interrupted copy: {error}");
+                return None;
+            }
+        };
+        if state.is_none() {
+            let copy = Interrupted {
+                id: keep.id.clone(),
+                source_id,
+                target: job.target.clone(),
+                items: plan.items.clone(),
+                state: State::default(),
+            };
+            let written = keep
+                .db
+                .write_blocking(|tx| interrupted::insert(tx, keep.device, &copy, now_ms()));
+            if let Err(error) = written {
+                log::warn!("files: a copy cannot be kept for later: {error}");
+                return None;
+            }
+        }
+        Some(Self {
+            keep,
+            state: state.unwrap_or_default(),
+        })
+    }
+
+    /// How many items an earlier session finished.
+    pub(super) fn items_done(&self) -> usize {
+        self.state.items_done
+    }
+
+    pub(super) fn closing(&self) -> bool {
+        self.keep.closing.is_cancelled()
+    }
+
+    fn save(&self) {
+        let written = self
+            .keep
+            .db
+            .write_blocking(|tx| interrupted::save(tx, &self.keep.id, &self.state, now_ms()));
+        if let Err(error) = written {
+            log::warn!("files: could not note how far a copy is: {error}");
+        }
+    }
+
+    /// `items` are finished; written with the next file, or at the end.
+    pub(super) fn finished(&mut self, items: usize) {
+        self.state = State {
+            items_done: items,
+            current: None,
+        };
+    }
+
+    /// The file that was begun and is not finished; before a file begins, only one an earlier session
+    /// was at.
+    pub(super) fn current(&self) -> Option<&Current> {
+        self.state.current.as_ref()
+    }
+
+    /// The copy writes `part` for `place`.
+    fn begin_file(&mut self, place: &Path, part: &Path) {
+        self.state.current = Some(Current {
+            place: place.to_path_buf(),
+            part: part.to_path_buf(),
+            etag: None,
+            checkpoint: 0,
+            last_step: None,
+        });
+        self.save();
+    }
+
+    /// The first `bytes` of the part file, of the version `etag`, are safely on the disk.
+    fn checkpoint(&mut self, etag: Option<&str>, bytes: u64) {
+        if let Some(current) = &mut self.state.current {
+            current.etag = etag.map(str::to_owned);
+            current.checkpoint = bytes;
+            current.last_step = None;
+            self.save();
+        }
+    }
+
+    /// The complete part file gets the name `path` next.
+    fn last_step(&mut self, path: &Path, size: u64, sha256: &str) {
+        if let Some(current) = &mut self.state.current {
+            current.last_step = Some(LastStep {
+                path: path.to_path_buf(),
+                size,
+                sha256: sha256.to_owned(),
+            });
+            self.save();
+        }
+    }
+
+    /// The end of the copy: only a closed vault leaves the row.
+    pub(super) fn end(self, complete: bool) {
+        if !complete && self.closing() {
+            self.save();
+            return;
+        }
+        let removed = self
+            .keep
+            .db
+            .write_blocking(|tx| interrupted::remove(tx, &self.keep.id));
+        if let Err(error) = removed {
+            log::warn!("files: could not forget an ended copy: {error}");
+        }
+    }
+}
+
+/// The bytes a download wrote, for the row.
+pub(super) struct Progress {
+    hasher: Sha256,
+    written: u64,
+    /// What the last checkpoint covers.
+    safe: u64,
+}
+
+impl Run<'_, '_> {
+    /// The part file for `place`: the one an earlier session began, or `new`, which is noted.
+    pub(super) fn part_for(&mut self, place: &Path, new: PathBuf) -> PathBuf {
+        let Some(keeper) = &mut self.keeper else {
+            return new;
+        };
+        if let Some(current) = keeper.current() {
+            return current.part.clone();
+        }
+        keeper.begin_file(place, &new);
+        new
+    }
+
+    /// Whether what is there of a file stays although its copy stopped.
+    pub(super) fn keeps_part(&self) -> bool {
+        self.keeper.as_ref().is_some_and(Keeper::closing)
+    }
+
+    /// What an earlier session noted of `part`, if it had read all of it.
+    pub(super) fn complete_part(&self, part: &Path) -> Option<Complete> {
+        let step = self.keeper.as_ref()?.current()?.last_step.as_ref()?;
+        let whole = std::fs::symlink_metadata(part)
+            .is_ok_and(|meta| meta.is_file() && meta.len() == step.size);
+        whole.then(|| Complete {
+            size: step.size,
+            sha256: step.sha256.clone(),
+        })
+    }
+
+    /// Opens the part file of an earlier session, cut to its checkpoint. `None` when the copy has to
+    /// start this file again: the part file is gone or too short, or its version is not known.
+    pub(super) fn reopen(&mut self, part: &Path) -> Result<Option<Kept>, Stop> {
+        let Some(current) = self.keeper.as_ref().and_then(Keeper::current).cloned() else {
+            return Ok(None);
+        };
+        let size = std::fs::symlink_metadata(part)
+            .ok()
+            .filter(std::fs::Metadata::is_file)
+            .map(|meta| meta.len());
+        let usable = current.checkpoint > 0
+            && current.etag.is_some()
+            && size.is_some_and(|size| size >= current.checkpoint);
+        if !usable {
+            if current.checkpoint > 0 || size.is_some_and(|size| size > 0) {
+                resume::tell(self, WaitNews::Restarted);
+            }
+            return Ok(None);
+        }
+        let failed = |error| Stop::Failed(io_error(error, part));
+        let mut file = File::options()
+            .read(true)
+            .write(true)
+            .open(part)
+            .map_err(failed)?;
+        file.set_len(current.checkpoint).map_err(failed)?;
+        let hasher = self.hash(&mut file, part)?;
+        file.seek(SeekFrom::End(0)).map_err(failed)?;
+        Ok(Some(Kept {
+            file,
+            offset: current.checkpoint,
+            etag: current.etag,
+            hasher,
+        }))
+    }
+
+    /// Goes on with the file an earlier session was at, at the place it had. A name that is taken there
+    /// asks again: the answer of the earlier session was for what was there then.
+    pub(super) fn go_on(&mut self, item: &Item, current: &Current) -> Result<(), Stop> {
+        if self.already_placed(current)? {
+            self.done.bytes += item.size;
+            return Ok(());
+        }
+        let (mut path, mut replace) = (current.place.clone(), false);
+        if std::fs::symlink_metadata(&path).is_ok() {
+            let name = entry_name(&path)?.to_string_lossy().into_owned();
+            match self.choose(&name)? {
+                ConflictChoice::Skip => {
+                    let _ = std::fs::remove_file(&current.part);
+                    return Err(Stop::Skipped);
+                }
+                ConflictChoice::Replace => replace = true,
+                ConflictChoice::KeepBoth => {
+                    path = free_name(path.parent().unwrap_or(&path), &name);
+                }
+            }
+        }
+        self.send(item, &Place::Device { path, replace })
+    }
+
+    /// The hash of `file` from where it stands; a cancel ends it.
+    fn hash(&self, file: &mut File, path: &Path) -> Result<Sha256, Stop> {
+        let mut hasher = Sha256::new();
+        let mut buf = vec![0u8; CHUNK];
+        loop {
+            self.check()?;
+            let read = file
+                .read(&mut buf)
+                .map_err(|error| Stop::Failed(io_error(error, path)))?;
+            if read == 0 {
+                return Ok(hasher);
+            }
+            hasher.update(&buf[..read]);
+        }
+    }
+
+    /// Whether the file already has its name: the app ended between the two last steps. A leftover
+    /// part file then goes.
+    fn already_placed(&mut self, current: &Current) -> Result<bool, Stop> {
+        let Some(step) = &current.last_step else {
+            return Ok(false);
+        };
+        let same_size = std::fs::symlink_metadata(&step.path)
+            .is_ok_and(|meta| meta.is_file() && meta.len() == step.size);
+        if !same_size {
+            return Ok(false);
+        }
+        let Ok(mut file) = File::open(&step.path) else {
+            return Ok(false);
+        };
+        if hex(&self.hash(&mut file, &step.path)?.finalize()) != step.sha256 {
+            return Ok(false);
+        }
+        let _ = std::fs::remove_file(&current.part);
+        Ok(true)
+    }
+}
+
+impl Progress {
+    /// A download that goes on after `written` bytes with the hash `hasher`; `None` when nothing is
+    /// noted.
+    pub(super) fn new(run: &Run<'_, '_>, written: u64, hasher: Option<Sha256>) -> Option<Self> {
+        run.keeper.as_ref()?;
+        Some(Self {
+            hasher: hasher.unwrap_or_default(),
+            written,
+            safe: written,
+        })
+    }
+
+    /// The source starts the file again.
+    pub(super) fn restart(&mut self, run: &mut Run<'_, '_>) {
+        (self.hasher, self.written, self.safe) = (Sha256::new(), 0, 0);
+        if let Some(keeper) = &mut run.keeper {
+            keeper.checkpoint(None, 0);
+        }
+    }
+
+    /// `bytes` were written to `out`; every [`PART`] they are made safe and noted (FR-015). Bytes of
+    /// a version the source cannot name are of no use later.
+    pub(super) fn wrote(
+        &mut self,
+        run: &mut Run<'_, '_>,
+        out: &File,
+        bytes: &[u8],
+        etag: Option<&str>,
+    ) -> std::io::Result<()> {
+        self.hasher.update(bytes);
+        self.written += bytes.len() as u64;
+        if self.written - self.safe >= PART as u64 {
+            self.make_safe(run, out, etag)?;
+        }
+        Ok(())
+    }
+
+    /// Makes what was written safe and notes it, also when the vault closes.
+    pub(super) fn make_safe(
+        &mut self,
+        run: &mut Run<'_, '_>,
+        out: &File,
+        etag: Option<&str>,
+    ) -> std::io::Result<()> {
+        self.safe = self.written;
+        let Some(keeper) = run.keeper.as_mut().filter(|_| etag.is_some()) else {
+            return Ok(());
+        };
+        out.sync_data()?;
+        keeper.checkpoint(etag, self.written);
+        Ok(())
+    }
+
+    /// The size and hash of the complete file.
+    pub(super) fn complete(self) -> Complete {
+        Complete {
+            size: self.written,
+            sha256: hex(&self.hasher.finalize()),
+        }
+    }
+}
+
+/// A complete part file.
+pub(super) struct Complete {
+    size: u64,
+    sha256: String,
+}
+
+impl Complete {
+    /// Notes that the part file gets the name `path` next.
+    pub(super) fn before_name(&self, run: &mut Run<'_, '_>, path: &Path) {
+        if let Some(keeper) = &mut run.keeper {
+            keeper.last_step(path, self.size, &self.sha256);
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "remote_keep_tests.rs"]
+mod tests;

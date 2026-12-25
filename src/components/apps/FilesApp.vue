@@ -290,6 +290,7 @@ watch(tabActive, (active) => {
         <div ref="viewerHost" class="contents" />
       </div>
     </div>
+    <FilesInterruptedCopies :tab-id="tabId" />
     <FilesTransferBar :tab-id="tabId" />
     <FilesDriveReleaseDialog
       v-model:open="releaseOpen"

@@ -899,6 +899,11 @@
           "purpose": "The rules that copy files between places.",
           "reason": "These are your own rules for copying files; deleting them removes every rule and you would have to set them up again."
         },
+        "interrupted-copies": {
+          "name": "Interrupted copies",
+          "purpose": "Copies from other devices that were running when the vault was closed and can go on.",
+          "reason": "Without these entries, half-copied files would be left behind; discard a copy in the Files app instead."
+        },
         "device-settings": {
           "name": "Settings of this device",
           "purpose": "Settings that apply to this device only.",
@@ -4429,6 +4434,8 @@
       "waiting": "Waiting for {device}",
       "waitingUnnamed": "Waiting for the other device",
       "restarted": "Started over",
+      "interrupted": "Interrupted",
+      "discard": "Discard",
       "sourceChanged": "The file changed on the other device while it was being copied. Try again to get the new version."
     },
     "view": {

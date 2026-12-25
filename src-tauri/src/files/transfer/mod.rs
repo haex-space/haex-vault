@@ -4,6 +4,7 @@
 //! a transfer through a [`Channel`] and answers a name conflict with [`TransferManager::answer`].
 
 pub(crate) mod entries;
+pub mod interrupted;
 pub mod local;
 mod pause;
 pub mod remote;
@@ -11,6 +12,7 @@ mod remote_plan;
 mod remote_plan_encrypted;
 pub mod sync_copy;
 
+use std::collections::hash_map::Entry;
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::mpsc::{self, Sender};
@@ -25,10 +27,11 @@ use ts_rs::TS;
 use crate::files::storage_source::StorageFiles;
 use crate::files::{FilesError, FilesErrorCode};
 use crate::locks::lock_or_recover;
-use crate::vault_gate::VaultGate;
+use crate::vault_gate::{VaultDb, VaultGate};
+use interrupted::Interrupted;
 use local::{Job, Outcome, Removal, Totals};
 use pause::Pause;
-use remote::{Plan, RemoteJob};
+use remote::{Keep, Plan, RemoteJob, Side};
 
 mod execution;
 mod work;
@@ -156,6 +159,13 @@ struct Known {
     done: tokio::sync::watch::Receiver<bool>,
 }
 
+/// Where a copy from another device is noted, so it can go on after the vault was closed (spec 125
+/// US4). It lives only as long as the worker: the manager must not hold the vault's database.
+pub struct KeptIn {
+    pub db: VaultDb,
+    pub device: uuid::Uuid,
+}
+
 /// The transfers of this session; a Tauri managed state.
 #[derive(Clone, Default)]
 pub struct TransferManager {
@@ -182,7 +192,7 @@ impl TransferManager {
             totals,
             removal,
         };
-        self.launch(gate, &id, work, channel)?;
+        self.launch(gate, &id, work, channel, None)?;
         Ok(id)
     }
 
@@ -199,16 +209,18 @@ impl TransferManager {
             files: Arc::new(files),
             paths,
         };
-        self.launch(gate, &id, work, channel)?;
+        self.launch(gate, &id, work, channel, None)?;
         Ok(id)
     }
 
-    /// Starts a prepared transfer across sources; returns its id.
+    /// Starts a prepared transfer across sources; returns its id. With `kept`, a copy from another
+    /// device into a folder of this one can go on after the vault was closed.
     pub fn start_remote(
         &self,
         gate: &VaultGate,
         job: RemoteJob,
         plan: Plan,
+        kept: Option<KeptIn>,
         channel: Channel<TransferEvent>,
     ) -> Result<String, FilesError> {
         let id = uuid::Uuid::new_v4().to_string();
@@ -216,8 +228,39 @@ impl TransferManager {
             job,
             plan: Arc::new(plan),
         };
-        self.launch(gate, &id, work, channel)?;
+        self.launch(gate, &id, work, channel, kept)?;
         Ok(id)
+    }
+
+    /// Goes on with a copy an earlier session began, under its id; `from` reaches its source and
+    /// `target` is its folder, checked again.
+    pub fn go_on(
+        &self,
+        gate: &VaultGate,
+        copy: Interrupted,
+        from: StorageFiles,
+        target: String,
+        kept: KeptIn,
+        channel: Channel<TransferEvent>,
+    ) -> Result<String, FilesError> {
+        let work = Work::Remote {
+            job: RemoteJob {
+                op: TransferOp::Copy,
+                from: Side::Storage(Arc::new(from)),
+                sources: Vec::new(),
+                to: Side::Device,
+                target,
+                known_free: false,
+            },
+            plan: Arc::new(Plan::of_items(copy.items)),
+        };
+        self.launch(gate, &copy.id, work, channel, Some(kept))?;
+        Ok(copy.id)
+    }
+
+    /// Whether the transfer `id` is one of this session.
+    pub fn knows(&self, id: &str) -> bool {
+        self.known().contains_key(id)
     }
 
     fn launch(
@@ -226,22 +269,37 @@ impl TransferManager {
         id: &str,
         work: Work,
         channel: Channel<TransferEvent>,
+        kept: Option<KeptIn>,
     ) -> Result<(), FilesError> {
         let cancel = gate.token().child_token();
         let pause = Pause::default();
         let (answers, answered) = mpsc::channel();
         let (ended, done) = tokio::sync::watch::channel(false);
-        self.known().insert(
-            id.to_owned(),
-            Known {
-                work: work.clone(),
-                channel: channel.clone(),
-                cancel: cancel.clone(),
-                pause: pause.clone(),
-                answers,
-                done,
-            },
-        );
+        match self.known().entry(id.to_owned()) {
+            // "Fortsetzen" twice must not write one part file from two workers.
+            Entry::Occupied(_) => {
+                return Err(FilesError::new(
+                    FilesErrorCode::Unsupported,
+                    "the transfer is running already",
+                ));
+            }
+            Entry::Vacant(free) => {
+                free.insert(Known {
+                    work: work.clone(),
+                    channel: channel.clone(),
+                    cancel: cancel.clone(),
+                    pause: pause.clone(),
+                    answers,
+                    done,
+                });
+            }
+        }
+        let keep = kept.map(|kept| Keep {
+            db: kept.db,
+            device: kept.device,
+            id: id.to_owned(),
+            closing: gate.token(),
+        });
         let manager = self.clone();
         let owned_id = id.to_owned();
         let spawned = match work {
@@ -271,7 +329,8 @@ impl TransferManager {
                             &channel,
                             &answered,
                             |hooks| {
-                                remote::run_remote(&job, &plan, &handle, &remote::RETRIES, hooks)
+                                let retries = &remote::RETRIES;
+                                remote::run_kept(&job, &plan, &handle, retries, hooks, keep)
                             },
                         )
                     } else {
@@ -378,14 +437,19 @@ impl TransferManager {
     }
 
     /// Starts a failed transfer again with the same job and channel.
-    pub fn retry(&self, gate: &VaultGate, id: &str) -> Result<(), FilesError> {
+    pub fn retry(
+        &self,
+        gate: &VaultGate,
+        id: &str,
+        kept: Option<KeptIn>,
+    ) -> Result<(), FilesError> {
         let Some(known) = self.known().remove(id) else {
             return Err(FilesError::new(
                 FilesErrorCode::NotFound,
                 "no such transfer",
             ));
         };
-        self.launch(gate, id, known.work, known.channel)
+        self.launch(gate, id, known.work, known.channel, kept)
     }
 }
 

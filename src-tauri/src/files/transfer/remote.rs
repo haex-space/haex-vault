@@ -11,6 +11,7 @@
 //! - A network error is tried again after 1, 2 and 4 seconds, then the transfer fails and can be
 //!   started again (FR-025).
 //! - A copy from another device into a folder of this one waits for it instead (spec 125 FR-012).
+//! - Such a copy can go on after the vault was closed ([`keep`], spec 125 FR-016).
 //! - A folder onto a folder merges; only files ask about a taken name.
 
 use std::io::Read;
@@ -42,6 +43,8 @@ pub const RETRIES: [Duration; 3] = [
 /// How long one call may take; a part of 8 MiB on a slow line needs a while.
 pub(super) const CALL: Duration = Duration::from_secs(5 * 60);
 
+pub(super) use keep::Keep;
+use keep::Keeper;
 use place::Place;
 pub use resume::WAITS;
 
@@ -79,6 +82,8 @@ struct Run<'h, 'a> {
     for_all: Option<ConflictChoice>,
     /// Folders a move out of encrypted folders leaves, for the end.
     emptied: Vec<EncSource>,
+    /// Notes how far a copy is, for the time after the vault was closed (spec 125 US4).
+    keeper: Option<Keeper>,
 }
 
 /// Runs a prepared job to its end; `retries` are the waits before trying a call again.
@@ -87,7 +92,20 @@ pub fn run_remote(
     plan: &Plan,
     handle: &Handle,
     retries: &[Duration],
+    hooks: Hooks<'_>,
+) -> Outcome {
+    run_kept(job, plan, handle, retries, hooks, None)
+}
+
+/// [`run_remote`]; with `keep` a copy from another device goes on where an earlier session left it,
+/// and can go on once more after the vault was closed.
+pub(super) fn run_kept(
+    job: &RemoteJob,
+    plan: &Plan,
+    handle: &Handle,
+    retries: &[Duration],
     mut hooks: Hooks<'_>,
+    keep: Option<Keep>,
 ) -> Outcome {
     let mut run = Run {
         job,
@@ -99,8 +117,9 @@ pub fn run_remote(
         done: Totals::default(),
         for_all: None,
         emptied: Vec::new(),
+        keeper: keep.and_then(|keep| Keeper::begin(keep, job, plan)),
     };
-    let mut result = plan.items.iter().try_for_each(|item| run.item(item));
+    let mut result = run.items(&plan.items);
     // A move leaves the device folders it emptied behind; they go too.
     if result.is_ok() && job.op == TransferOp::Move && matches!(job.from, Side::Device) {
         for folder in &plan.folders {
@@ -109,6 +128,9 @@ pub fn run_remote(
     }
     if result.is_ok() && !run.emptied.is_empty() {
         result = run.finish_move();
+    }
+    if let Some(keeper) = run.keeper.take() {
+        keeper.end(result.is_ok());
     }
     match result {
         Ok(()) | Err(Stop::Skipped) => Outcome::Done,
@@ -157,6 +179,22 @@ impl Run<'_, '_> {
         }
     }
 
+    fn items(&mut self, items: &[Item]) -> Result<(), Stop> {
+        let finished = self.keeper.as_ref().map_or(0, Keeper::items_done);
+        for (index, item) in items.iter().enumerate() {
+            if index < finished {
+                self.done.items += u64::from(!item.folder);
+                self.done.bytes += item.size;
+                continue;
+            }
+            self.item(item)?;
+            if let Some(keeper) = &mut self.keeper {
+                keeper.finished(index + 1);
+            }
+        }
+        Ok(())
+    }
+
     fn item(&mut self, item: &Item) -> Result<(), Stop> {
         self.check()?;
         if let Some(source) = item.encrypted.as_ref().filter(|source| source.relink) {
@@ -165,11 +203,26 @@ impl Run<'_, '_> {
         if item.folder {
             self.make_folder(item)?;
         } else {
+            let before = self.done.bytes;
+            let begun = self.keeper.as_ref().and_then(Keeper::current).cloned();
+            if let Some(begun) = begun {
+                match self.go_on(item, &begun) {
+                    Err(Stop::Skipped) => {
+                        self.done.bytes = before;
+                        self.skipped(item);
+                    }
+                    went_on => {
+                        went_on?;
+                        self.done.items += 1;
+                        self.report();
+                    }
+                }
+                return Ok(());
+            }
             let Some(place) = self.resolve(&item.rel)? else {
                 self.skipped(item);
                 return Ok(());
             };
-            let before = self.done.bytes;
             match self.send(item, &place) {
                 // On this device only the source can have changed, which no choice of a name solves.
                 Err(Stop::Failed(error))
@@ -327,6 +380,8 @@ mod download;
 mod encrypted;
 #[path = "remote_encrypted_move.rs"]
 mod encrypted_move;
+#[path = "remote_keep.rs"]
+mod keep;
 #[path = "remote_place.rs"]
 mod place;
 #[path = "remote_resume.rs"]
