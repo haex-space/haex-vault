@@ -24,6 +24,7 @@ use haex_lib::chat::tools::action_bridge::{
     ActionBridge, ActionOutcomeWire, ActionReply, ACTION_FAILED_MESSAGE, EVENT_ACTION_CALL_REQUEST,
 };
 use haex_lib::chat::tools::offer::core_offer;
+use haex_lib::locks::lock_or_recover;
 use haex_lib::storage::chat_messages::{self as msg_store, ChatMessage, MessageRole};
 use haex_lib::storage::query;
 use serde_json::{json, Value};
@@ -87,12 +88,7 @@ async fn start_turn_with_steps(
     let (adapter, requests) = StubAdapter::recording(steps);
     let session = session_with(adapter).await;
     let mut request = base_request();
-    request.tools = core_offer(
-        &chat_state
-            .tool_registry
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner()),
-    );
+    request.tools = core_offer(&lock_or_recover(&chat_state.tool_registry));
     let stream = session.adapter.stream_chat(request.clone()).await.unwrap();
     let (handle, _events) = spawn_turn(
         db.clone(),

@@ -132,11 +132,15 @@ struct Shared {
     fail_next: bool,
     /// Control calls that have started and not yet returned.
     in_call: u32,
+    /// Questions the person answered at the machine: an `answer` to one fails `AlreadyAnswered`.
+    machine_answers: HashSet<String>,
 }
 
 struct Inner {
     state: Mutex<Shared>,
     wake: Notify,
+    /// Where lines the test writes as the person at the machine go; gone once the script ended.
+    lines: Mutex<Option<mpsc::UnboundedSender<String>>>,
 }
 
 impl Inner {
@@ -194,6 +198,35 @@ impl FakeAgentHandle {
     /// How many control calls are running now (held ones included).
     pub(crate) fn calls_in_flight(&self) -> u32 {
         self.inner.lock().in_call
+    }
+
+    /// The person answers `request` at the machine: the agent says `answered`, its question is
+    /// over, and a later `answer` to it fails `AlreadyAnswered`.
+    pub(crate) fn answered_at_machine(&self, request: &str) {
+        self.answer_at_machine(request);
+        self.send(json!({"t": "answered", "request": request}));
+    }
+
+    /// The same without the `answered` line, as an adapter whose line has not come yet: only the
+    /// control answers `AlreadyAnswered`.
+    pub(crate) fn answered_at_machine_unseen(&self, request: &str) {
+        self.answer_at_machine(request);
+    }
+
+    /// The person types `text` at the machine: the agent says `input`.
+    pub(crate) fn typed_at_machine(&self, text: &str) {
+        self.send(json!({"t": "input", "text": text}));
+    }
+
+    fn answer_at_machine(&self, request: &str) {
+        self.inner.lock().machine_answers.insert(request.to_owned());
+        self.inner.wake.notify_waiters();
+    }
+
+    fn send(&self, line: serde_json::Value) {
+        if let Some(lines) = lock_or_recover(&self.inner.lines).as_ref() {
+            let _ = lines.send(line.to_string());
+        }
     }
 }
 
@@ -282,6 +315,9 @@ impl AgentControl for FakeControl {
 impl FakeControl {
     fn take_answer(&self, request_id: &str, text: &str) -> Result<(), AgentError> {
         let mut state = self.inner.lock();
+        if state.machine_answers.contains(request_id) {
+            return Err(AgentError::AlreadyAnswered);
+        }
         if state.stopped
             || !state.asked.contains(request_id)
             || state.answers.contains_key(request_id)
@@ -334,7 +370,10 @@ async fn run(script: Script, inner: Arc<Inner>, out: mpsc::UnboundedSender<Strin
                 // An interrupt drops the question, as a real agent drops its turn.
                 inner
                     .wait_for(|s| {
-                        s.answers.contains_key(&request) || s.stopped || s.interrupts > interrupts
+                        s.answers.contains_key(&request)
+                            || s.machine_answers.contains(&request)
+                            || s.stopped
+                            || s.interrupts > interrupts
                     })
                     .await;
             }
@@ -398,12 +437,18 @@ impl AgentLauncher for FakeLauncher {
         let script = lock_or_recover(&self.scripts)
             .pop_front()
             .ok_or_else(|| StartError::Failed("the fake launcher has no script left".to_owned()))?;
+        let (out, lines) = mpsc::unbounded_channel();
         let inner = Arc::new(Inner {
             state: Mutex::new(Shared::default()),
             wake: Notify::new(),
+            lines: Mutex::new(Some(out.clone())),
         });
-        let (out, lines) = mpsc::unbounded_channel();
-        tokio::spawn(run(script, Arc::clone(&inner), out));
+        let running = Arc::clone(&inner);
+        tokio::spawn(async move {
+            run(script, Arc::clone(&running), out).await;
+            // The output ends with the script, as a real agent's does.
+            lock_or_recover(&running.lines).take();
+        });
         lock_or_recover(&self.started).push((
             spec,
             FakeAgentHandle {

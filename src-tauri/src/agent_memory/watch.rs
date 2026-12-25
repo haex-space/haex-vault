@@ -8,7 +8,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Mutex, PoisonError};
+use std::sync::Mutex;
 use std::time::Duration;
 
 use tokio::io::{AsyncBufRead, Lines};
@@ -16,6 +16,7 @@ use tokio::sync::{mpsc, oneshot};
 use tokio::time::Instant;
 use uuid::Uuid;
 
+use crate::locks::lock_or_recover;
 use crate::storage::chat_threads;
 use crate::vault_gate::VaultDb;
 
@@ -44,27 +45,19 @@ static UNRECORDED_FOREIGN: Mutex<Option<HashSet<Uuid>>> = Mutex::new(None);
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 
 fn mark_unrecorded(thread: Uuid) {
-    UNRECORDED_FOREIGN
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
+    lock_or_recover(&UNRECORDED_FOREIGN)
         .get_or_insert_with(HashSet::new)
         .insert(thread);
 }
 
 fn clear_unrecorded(thread: Uuid) {
-    if let Some(threads) = UNRECORDED_FOREIGN
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .as_mut()
-    {
+    if let Some(threads) = lock_or_recover(&UNRECORDED_FOREIGN).as_mut() {
         threads.remove(&thread);
     }
 }
 
 fn is_unrecorded(thread: Uuid) -> bool {
-    UNRECORDED_FOREIGN
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
+    lock_or_recover(&UNRECORDED_FOREIGN)
         .as_ref()
         .is_some_and(|threads| threads.contains(&thread))
 }
@@ -123,9 +116,7 @@ impl Watch {
         let fences = match (thread, &db) {
             (Some(thread), Some(_)) => {
                 let (sender, receiver) = mpsc::unbounded_channel();
-                READERS
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner)
+                lock_or_recover(&READERS)
                     .get_or_insert_with(HashMap::new)
                     .insert(thread, Reader { id, fences: sender });
                 Some(receiver)
@@ -207,7 +198,7 @@ impl Watch {
         let Some(thread) = self.thread else {
             return;
         };
-        let mut readers = READERS.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut readers = lock_or_recover(&READERS);
         if let Some(readers) = readers.as_mut() {
             if readers
                 .get(&thread)
@@ -232,9 +223,7 @@ pub async fn fence(thread: Uuid, wait: Duration) -> bool {
         return false;
     }
     let (sender, receiver) = oneshot::channel();
-    let sent = READERS
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
+    let sent = lock_or_recover(&READERS)
         .as_ref()
         .and_then(|readers| readers.get(&thread))
         .is_some_and(|reader| reader.fences.send(sender).is_ok());

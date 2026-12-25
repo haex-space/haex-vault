@@ -20,7 +20,7 @@
 
 use std::collections::HashMap;
 use std::fmt;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use serde_json::Value;
 
@@ -108,11 +108,13 @@ pub enum Reply {
     /// and settles the log row, which stays `accepted-pending` with the nonce until then.
     Deferred(AfterCommit),
     Refused(Reason),
+    /// Refused, with `data` in the result (`outdated` names `since`).
+    RefusedWith(Reason, Value),
 }
 
 impl Reply {
     fn is_accepted(&self) -> bool {
-        !matches!(self, Self::Refused(_))
+        !matches!(self, Self::Refused(_) | Self::RefusedWith(..))
     }
 }
 
@@ -164,9 +166,6 @@ pub struct Intake {
     config: HostConfig,
     skew_tolerance_ms: i64,
     handlers: HashMap<MessageType, Arc<dyn Handler>>,
-    /// Held from the transaction of a command until its after-commit work was handed on, so that
-    /// this work runs in the order of the commits.
-    order: Mutex<()>,
     held: Held,
 }
 
@@ -185,7 +184,6 @@ impl Intake {
             config,
             skew_tolerance_ms,
             handlers: HashMap::new(),
-            order: Mutex::new(()),
             held: Held::default(),
         })
     }
@@ -265,10 +263,7 @@ impl Intake {
         envelope: &Envelope,
         kind: MessageType,
     ) -> Result<Received, StoreError> {
-        let _order = self
-            .order
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let _order = self.store.command_order();
         if !self.config.is_accepted(&sender) {
             return self.unlisted(sender, envelope, Some(kind));
         }
@@ -338,6 +333,9 @@ impl Intake {
                 Reply::Pending(data, after) => (Some((Outcome::Accepted, None, data)), Some(after)),
                 Reply::Deferred(after) => (None, Some(after)),
                 Reply::Refused(reason) => (Some((Outcome::Refused, Some(reason), None)), None),
+                Reply::RefusedWith(reason, data) => {
+                    (Some((Outcome::Refused, Some(reason), Some(data))), None)
+                }
             };
             let received = match answer {
                 None => Received::Deferred,

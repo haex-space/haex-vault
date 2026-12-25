@@ -25,7 +25,7 @@ Tabelle mit nur einer verfolgten Spalte kein `INSERT … ON CONFLICT DO UPDATE` 
 
 Zustand für „Meine Dateifreigaben“ (FR-020), in dieser Reihenfolge:
 
-- `Änderung wartet auf ‹Gerät›`: `served_at IS NULL OR changed_at > served_at`.
+- `Änderung wartet auf ‹Gerät›`: `served_at IS NOT changed_at`.
 - `Quelle fehlt`: `source_state = 'missing'` (FR-022; die Freigabe bleibt, keine Umlenkung).
 - `Quelle nicht verfügbar`: `source_state = 'unavailable'`.
 - sonst `aktiv`.

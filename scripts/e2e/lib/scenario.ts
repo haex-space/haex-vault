@@ -245,7 +245,13 @@ export async function runScenario(
           framebufferDir: instanceOptions.framebufferDir,
           phoneScreen: instanceOptions.phoneScreen,
           withoutAllFiles: instanceOptions.withoutAllFiles,
+          signal: controller.signal,
         })
+        // Reached when the start ignored the signal (the Android one does): no teardown sees it, so stop it here.
+        if (controller.signal.aborted) {
+          await instance.stop()
+          throw new Error('the scenario ended while the instance started')
+        }
         instances.push(instance)
         // The root is removed with the scenario, not when the instance stops, so a fresh instance can reuse it.
         teardowns.push(async () => {
@@ -294,7 +300,11 @@ export async function runScenario(
       }
       return createGroup(
         {
-          host: deps.createHost({ scenario: name, env }),
+          host: deps.createHost({
+            scenario: name,
+            env,
+            signal: controller.signal,
+          }),
           phoneHost,
           irohRelay,
           irohRelays: irohRelay === undefined ? undefined : [irohRelay.url],

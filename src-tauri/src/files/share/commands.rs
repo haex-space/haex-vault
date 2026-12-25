@@ -4,6 +4,7 @@
 use tauri::{AppHandle, State};
 
 use super::device_access;
+use super::grant;
 use super::manage::{self, FileShare, FileShareSaveArgs, Here};
 use crate::device::commands::resolve_vault_device_uuid;
 use crate::files::state::FilesState;
@@ -97,6 +98,25 @@ pub async fn file_share_revoke(
         published_vault_restricted: state.published_vault_is_restricted(),
     };
     manage::revoke(&here, share_id, vault_pubkey).await
+}
+
+/// Takes a contact's access away and the share with it when nobody else has access (spec 125 FR-010).
+#[tauri::command]
+pub async fn file_share_end(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    files: State<'_, FilesState>,
+    share_id: String,
+    vault_pubkey: String,
+) -> Result<(), FilesError> {
+    let (db, device) = here(&app, &state).await?;
+    let here = Here {
+        db: &db,
+        device: &device,
+        own: &files.own,
+        published_vault_restricted: state.published_vault_is_restricted(),
+    };
+    grant::end_access(&here, share_id, vault_pubkey).await
 }
 
 #[tauri::command]

@@ -54,6 +54,7 @@ use super::migrations_contacts::{CONTACTS_0033, CONTACTS_PHONE_KNOWN_0034};
 use super::migrations_contacts_cards::CONTACTS_CARDS_0043;
 use super::migrations_contacts_kept_apart::CONTACTS_KEPT_APART_0079;
 use super::migrations_contacts_self::CONTACTS_SELF_0042;
+use super::migrations_crdt09;
 use super::migrations_default_model::DEFAULT_MODEL_0062;
 use super::migrations_diagnostic_log::DIAGNOSTIC_LOG_0068;
 use super::migrations_drop_agent_files::DROP_AGENT_FILES_0059;
@@ -189,7 +190,10 @@ use super::migrations_voice::VOICE_0050;
 ///   CRDT-tracked `providers`.
 /// - 52: `0082_chat_attachment_share` (spec 125) added `share_id` and `share_device` to the
 ///   CRDT-tracked `chat_attachments`.
-pub const HAEX_TRIGGER_VERSION: i32 = 52;
+/// - 53: `brain_0008_triggers_allow_sync` and `brain_0009_free_text_position` (haex-brain) let
+///   brain's rows from other devices past its own triggers and added `position` to the
+///   CRDT-tracked `claim_revision`.
+pub const HAEX_TRIGGER_VERSION: i32 = 53;
 
 /// Returns the frozen haex-vault migration set at the pinned haex-crdt revision.
 pub fn haex_migration_source() -> Arc<StaticMigrationSource> {
@@ -485,6 +489,7 @@ pub fn haex_migration_source() -> Arc<StaticMigrationSource> {
         PROVIDERS_DISPLAY_NAME_0081.to_owned(),
     );
     super::migrations_large_files::register(&mut m);
+    migrations_crdt09::register(&mut m);
     // haex-brain T066: the brain's numbered schema files, named `brain_*` so they follow every
     // vault migration in brain's order.
     crate::brain::migration::register(&mut m);

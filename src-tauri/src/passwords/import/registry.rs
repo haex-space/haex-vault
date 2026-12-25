@@ -5,6 +5,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use crate::error::{HaexError, Result};
+use crate::locks::lock_or_recover;
 
 #[derive(Default)]
 pub struct ImportRegistry {
@@ -25,9 +26,7 @@ impl RunGuard {
 
 impl Drop for RunGuard {
     fn drop(&mut self) {
-        if let Ok(mut slot) = self.registry.current.lock() {
-            *slot = None;
-        }
+        *lock_or_recover(&self.registry.current) = None;
     }
 }
 
@@ -38,9 +37,7 @@ impl ImportRegistry {
 
     /// Takes the slot; a second import while one runs is refused.
     pub fn begin(self: &Arc<Self>) -> Result<RunGuard> {
-        let mut slot = self.current.lock().map_err(|_| HaexError::CrdtInit {
-            reason: "import registry poisoned".to_string(),
-        })?;
+        let mut slot = lock_or_recover(&self.current);
         if slot.is_some() {
             return Err(HaexError::InvalidInput {
                 reason: "import_running".to_string(),
@@ -56,10 +53,8 @@ impl ImportRegistry {
 
     /// Asks the running import to stop and undo what it wrote; nothing happens if none runs.
     pub fn cancel(&self) {
-        if let Ok(slot) = self.current.lock() {
-            if let Some(flag) = slot.as_ref() {
-                flag.store(true, Ordering::SeqCst);
-            }
+        if let Some(flag) = lock_or_recover(&self.current).as_ref() {
+            flag.store(true, Ordering::SeqCst);
         }
     }
 }

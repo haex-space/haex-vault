@@ -7,12 +7,21 @@ use wasmtime::ResourceLimiter;
 
 use super::clock::InvocationClock;
 use super::limits::RunBounds;
+use crate::extensions::error::Asks;
 
 /// Where a `host.call` of the guest goes: the dispatch of the frame's own session
 /// (`host_call.rs`). A trait so the runtime does not need a session to be tested.
 pub trait HostBridge: Send {
     /// `Ok` is the result as JSON text, `Err` the bridge error as JSON text.
     fn call(&mut self, method: &str, params: &str) -> Result<String, String>;
+
+    /// What the question of the first refusal, when that was a prompt, names instead of its
+    /// `details.target` ([`Asks`]). The error text above leaves it out on purpose: the guest must
+    /// not learn where a program lies or whether a name is on `PATH`. The invocation hands it to
+    /// the prompt it ends with, so the user is asked what a frame's own call would have asked.
+    fn take_prompt_asks(&mut self) -> Option<Box<Asks>> {
+        None
+    }
 }
 
 /// Keeps the memory of the instance under `max_memory`. A refused growth is remembered, because

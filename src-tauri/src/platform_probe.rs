@@ -48,6 +48,7 @@ use tauri::{AppHandle, Runtime};
 
 use crate::files::media::MediaServer;
 use crate::files::streaming::BytesSource;
+use crate::locks::lock_or_recover;
 
 /// Every result line starts with this, so the CI finds it in stdout or in logcat.
 pub const RESULT_MARKER: &str = "HAEX_PROBE_RESULT";
@@ -87,18 +88,15 @@ static REPORTED: AtomicBool = AtomicBool::new(false);
 static SEEN: std::sync::Mutex<VecDeque<String>> = std::sync::Mutex::new(VecDeque::new());
 
 fn note_seen(line: String) {
-    if let Ok(mut lines) = SEEN.lock() {
-        if lines.len() == MAX_SEEN {
-            lines.pop_front();
-        }
-        lines.push_back(line);
+    let mut lines = lock_or_recover(&SEEN);
+    if lines.len() == MAX_SEEN {
+        lines.pop_front();
     }
+    lines.push_back(line);
 }
 
 fn seen() -> Vec<String> {
-    SEEN.lock()
-        .map(|lines| lines.iter().cloned().collect())
-        .unwrap_or_default()
+    lock_or_recover(&SEEN).iter().cloned().collect()
 }
 
 /// Whether this run was asked to probe.

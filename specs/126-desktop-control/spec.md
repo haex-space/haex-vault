@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-22
 
-**Status**: Draft (docs only; the feasibility test of research R5 comes before the plan)
+**Status**: Planned (feasibility test of research R5 done; nothing is built yet)
 
 **Input**: User description (operator, 2026-12-22): "ich möchte gerne skydive (von openai) bzw das konzept dahinter in
 haex-vault implementieren. gerne auch als eigenständige crate". Then: "wir brauchen eine lösung, die plattform und
@@ -238,6 +238,10 @@ without desktop control, and on the phone.
 - **FR-014**: At most one desktop session MUST run per device.
 - **FR-015**: A session MUST end when the vault closes, the screen locks, the profile loses the right or the system ends the
   sharing.
+- **FR-015a**: Where the system asks the user before every access to the screen, an agent profile MUST offer a right to keep
+  that access while the vault is open. It MUST be off until the user gives it, and the access MUST be given up when the vault
+  closes, the screen locks or the profile loses this right or the one for desktop control. It MUST NOT replace the user's yes
+  to a session (FR-009). There is no setting for it beside the profile (operator, 2026-12-25).
 
 **Limits that keep the rights meaningful**
 
@@ -349,7 +353,8 @@ without desktop control, and on the phone.
 5. Windows and macOS.
 6. Pictures over MCP (story 4).
 
-1 and 2 are independent of each other.
+1 and 2 are independent of each other. The plan builds the first usable version on COSMIC before the phone and before the rest of
+story 6, since none needs the other (`plan.md`, "Delivery").
 
 ## Changes to other specs
 
@@ -357,7 +362,8 @@ without desktop control, and on the phone.
 - **021 FR-016** (guardrails are locked for every agent): stays for tool calls and clicks; added is the way over the user's
   own answer.
 - **066 FR-024**: covers approvals of the running conversation; FR-029 extends it to every kind of consent question.
-- **102**: a subscription agent keeps its own computer use today, unnoticed by HaexVault (research R7). FR-016c limits it.
+- **102**: a subscription agent keeps its own computer use today, unnoticed by HaexVault (research R7). FR-016c limits it: it is
+  switched off, and the agent gets HaexVault's tools instead (research R18; operator, 2026-12-25).
 
 ## Clarifications
 

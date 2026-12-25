@@ -80,3 +80,30 @@ test('a list of contact conversations that cannot be read shows a toast', async 
   assert.equal(peers.error.value, 'vault closed')
   assert.deepEqual(toasts, ['vault closed'])
 })
+
+test('a cause the chat names by a language key is shown as its text', () => {
+  const texts: Record<string, string> = {
+    'chat.error.a': 'A',
+    'chat.file.b': 'B',
+    'chat.share.noCard': 'No confirmed address',
+  }
+  const { errString } = runComposable(
+    composablePath('useErrorString'),
+    sandbox({
+      '~/lib/agents/profiles': { profileErrorCode: () => null },
+      '~/lib/cli-tools': {
+        cliToolErrorCode: () => null,
+        unavailableTool: () => null,
+      },
+      '~/lib/marketplace/errors': { reasonKey: () => null },
+    }),
+    {
+      useI18n: () => ({
+        t: (key: string) => texts[key] ?? key,
+        te: (key: string) => key in texts,
+      }),
+    },
+  ).useErrorString()
+  for (const [reason, text] of Object.entries(texts))
+    assert.equal(errString({ kind: 'InvalidInput', reason }), text)
+})

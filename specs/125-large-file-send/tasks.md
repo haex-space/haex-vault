@@ -54,15 +54,15 @@ No setup: the feature adds no dependency and no project structure.
 
 ### PR B: window
 
-- [ ] T009 [US1] Split `src/components/chat/PeerConversation.vue` (541 lines) without a change in behaviour, as its split plan says: `src/components/chat/PeerConversationHeader.vue`, `src/components/chat/PeerConversationConfirm.vue`, `src/composables/usePeerAttachments.ts`. A commit of its own.
-- [ ] T010 [P] [US1] Draw the icon by media type out of `src/components/chat/AttachmentBubble.vue` into `src/lib/files/mimeIcon.ts`.
-- [ ] T011 [P] [US1] `src/components/chat/ShareLargeDialog.vue` on `UiDrawerModal`, with its line in `DESIGN.md`: names files, contact, the level "Lesen", and that the transfer is direct and both vaults must be online (FR-002). Texts in `src/i18n/locales/de.json` and `en.json`.
-- [ ] T012 [US1] `src/components/chat/ShareCard.vue` with its line in `DESIGN.md` (needs T010): name, size, the standing hint that the sender must be online, "Öffnen", "Kopieren nach…". It asks nothing until it is used (FR-008).
-- [ ] T013 [US1] Lead a file above the chat limit from `usePeerAttachments` into the dialog in a direct conversation (needs T009, T011). Groups and notes keep today's message. Files below the limit stay in the composer. A failure is a toast and leaves the message field as it was.
-- [ ] T014 [US1] Android (needs T013): for a `content://` address the dialog explains why the file is picked again and opens `FilesFolderPicker` with `allowFiles`, or `FilesAllAccess` when the access is missing. Test the choice as a pure function in `scripts/check-chat-share-large.ts` and add the file to the `check:chat-state` group in `package.json`.
-- [ ] T015 [US1] Show the cards in `src/components/chat/PeerMessageList.vue` without the fallback text (needs T012). "Öffnen" resolves and opens `FilesViewer`; "Kopieren nach…" resolves, picks a folder and calls `startAsync('copy', …)`. The other three answers are toasts with a text each (FR-009).
-- [ ] T016 [US1] Give `src/components/files/TransferBar.vue` an option for the transfers of its own tab and show it in the conversation.
-- [ ] T017 [US1] `scripts/e2e/scenarios/chat-share-large-file.test.ts`, on the pattern of `file-shares.test.ts`: share a sparse file above the limit, card on both sides, copy, compare checksums, stop the sender and see "not reachable".
+- [x] T009 [US1] Split `src/components/chat/PeerConversation.vue` (541 lines) without a change in behaviour, as its split plan says: `src/components/chat/PeerConversationHeader.vue`, `src/components/chat/PeerConversationConfirm.vue`, `src/composables/usePeerAttachments.ts`. A commit of its own.
+- [x] T010 [P] [US1] Draw the icon by media type out of `src/components/chat/AttachmentBubble.vue` into `src/lib/files/mimeIcon.ts`.
+- [x] T011 [P] [US1] `src/components/chat/ShareLargeDialog.vue` on `UiDrawerModal`, with its line in `DESIGN.md`: names files, contact, the level "Lesen", and that the transfer is direct and both vaults must be online (FR-002). Texts in `src/i18n/locales/de.json` and `en.json`.
+- [x] T012 [US1] `src/components/chat/ShareCard.vue` with its line in `DESIGN.md` (needs T010): name, size, the standing hint that the sender must be online, "Öffnen", "Kopieren nach…". It asks nothing until it is used (FR-008).
+- [x] T013 [US1] Lead a file above the chat limit from `usePeerAttachments` into the dialog in a direct conversation (needs T009, T011). Groups and notes keep today's message. Files below the limit stay in the composer. A failure is a toast and leaves the message field as it was.
+- [x] T014 [US1] Android (needs T013): for a `content://` address the dialog explains why the file is picked again and opens `FilesFolderPicker` with `allowFiles`, or `FilesAllAccess` when the access is missing. Test the choice as a pure function in `scripts/check-chat-share-large.ts` and add the file to the `check:chat-state` group in `package.json`.
+- [x] T015 [US1] Show the cards in `src/components/chat/PeerMessageList.vue` without the fallback text (needs T012). "Öffnen" resolves and opens `FilesViewer`; "Kopieren nach…" resolves, picks a folder and calls `startAsync('copy', …)`. The other three answers are toasts with a text each (FR-009).
+- [x] T016 [US1] Give `src/components/files/TransferBar.vue` an option for the transfers of its own tab and show it in the conversation.
+- [x] T017 [US1] `scripts/e2e/scenarios/chat-share-large-file.test.ts`, on the pattern of `file-shares.test.ts`: share a sparse file above the limit, card on both sides, copy, compare checksums, stop the sender and see "not reachable".
 
 **Checkpoint**: large files can be handed over from the chat. This is the MVP.
 
@@ -74,9 +74,9 @@ No setup: the feature adds no dependency and no project structure.
 
 **Independent test**: quickstart, step 6.
 
-- [ ] T018 [US2] Sender's side of `src/components/chat/ShareCard.vue`: "Freigabe beenden" with a confirmation in `PeerConversationConfirm.vue`, then atomically revoke this contact's right and delete the share only if no rights remain in the same transaction. The card shows "beendet" as a standing state from `active`. Test concurrent grant and revoke/delete so a newly added right cannot be deleted with the share.
-- [ ] T019 [US2] Reload the conversation on changes of `haex_file_share_grants` through `onVaultTablesChanged`, so a change in "Meine Dateifreigaben" shows on the card. Extend `scripts/check-chat-live-data.ts`.
-- [ ] T020 [US2] Extend `scripts/e2e/scenarios/chat-share-large-file.test.ts`: end the access, the recipient's card says that the file is no longer shared, and another contact's right on the same file stays.
+- [x] T018 [US2] Sender's side of `src/components/chat/ShareCard.vue`: "Freigabe beenden" with a confirmation in `PeerConversationConfirm.vue`, then atomically revoke this contact's right and delete the share only if no rights remain in the same transaction. The card shows "beendet" as a standing state from `active`. Test concurrent grant and revoke/delete so a newly added right cannot be deleted with the share.
+- [x] T019 [US2] Reload the conversation on changes of `haex_file_share_grants` through `onVaultTablesChanged`, so a change in "Meine Dateifreigaben" shows on the card. Extend `scripts/check-chat-live-data.ts`.
+- [x] T020 [US2] Extend `scripts/e2e/scenarios/chat-share-large-file.test.ts`: end the access, the recipient's card says that the file is no longer shared, and another contact's right on the same file stays.
 
 ---
 

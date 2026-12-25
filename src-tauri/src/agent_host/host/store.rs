@@ -6,7 +6,7 @@
 //! The store is synchronous. Callers on an async runtime run it on a blocking thread (T015).
 
 use std::path::Path;
-use std::sync::Mutex;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use haex_crdt::rusqlite::{Connection, ErrorCode, TransactionBehavior};
 use serde_json::Value;
@@ -143,6 +143,8 @@ pub struct Pruned {
 pub struct Store {
     /// `None` once the store was closed.
     conn: Mutex<Option<Connection>>,
+    /// See [`Self::command_order`].
+    order: Mutex<()>,
 }
 
 impl Store {
@@ -185,7 +187,17 @@ impl Store {
         tx.commit()?;
         Ok(Self {
             conn: Mutex::new(Some(conn)),
+            order: Mutex::new(()),
         })
+    }
+
+    /// Held from the transaction of a command until its after-commit work was handed on, so that
+    /// this work runs in the order of the commits, and by whoever must not see a command
+    /// committed but not yet in its queue. Never taken while a transaction runs.
+    // Not `crate::locks`: agent_host/host imports nothing of the app (ADR 0033).
+    #[allow(clippy::disallowed_methods)]
+    pub(crate) fn command_order(&self) -> MutexGuard<'_, ()> {
+        self.order.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Runs `work` in one transaction that takes the write lock at its start, and commits when it
@@ -194,6 +206,8 @@ impl Store {
         &self,
         work: impl FnOnce(&Tx<'_>) -> Result<R, StoreError>,
     ) -> Result<R, StoreError> {
+        // Not `crate::locks`: agent_host/host imports nothing of the app (ADR 0033).
+        #[allow(clippy::disallowed_methods)]
         let mut conn = self
             .conn
             .lock()
@@ -209,6 +223,8 @@ impl Store {
     /// Closes the connection when the host shuts down: every later transaction fails with
     /// [`StoreError::Closed`], so nothing of this process writes after it.
     pub fn close(&self) {
+        // Not `crate::locks`: agent_host/host imports nothing of the app (ADR 0033).
+        #[allow(clippy::disallowed_methods)]
         self.conn
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)

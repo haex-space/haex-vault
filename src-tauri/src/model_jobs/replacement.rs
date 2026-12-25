@@ -14,7 +14,7 @@
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -39,6 +39,7 @@ use crate::extensions::permissions::store::{self, NewPermission};
 use crate::extensions::permissions::{
     default_model, evaluate, Decision, PermissionKind, PermissionStatus,
 };
+use crate::locks::lock_or_recover;
 use crate::passwords::clock::unix_millis;
 use crate::storage::query::Query;
 use crate::vault_gate::VaultDb;
@@ -134,7 +135,7 @@ impl ModelReplacements {
     }
 
     fn pending(&self) -> MutexGuard<'_, Pending> {
-        self.pending.lock().unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.pending)
     }
 
     /// Asks the window and waits; `None` for a refusal, no answer in time or a cancelled job.

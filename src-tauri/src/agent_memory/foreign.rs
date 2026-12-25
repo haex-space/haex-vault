@@ -12,6 +12,7 @@ use uuid::Uuid;
 use crate::chat::tools::ask_user::ASK_USER_TOOL_NAME;
 use crate::chat::tools::find_actions::FIND_ACTIONS_TOOL_NAME;
 use crate::chat::tools::ToolRegistry;
+use crate::locks::lock_or_recover;
 use crate::storage::chat_messages::{ChatMessage, MessageRole};
 use crate::storage::chat_threads;
 use crate::vault_gate::VaultDb;
@@ -101,7 +102,7 @@ pub(crate) async fn recover_mark(
             .filter(|row| row.role == MessageRole::ToolResult && row.tool_is_error != Some(true))
             .filter_map(|row| Some((row.parent_id?, row.content.as_str())))
             .collect();
-        let registry = registry.lock().unwrap_or_else(|e| e.into_inner());
+        let registry = lock_or_recover(registry);
         history
             .iter()
             .filter(|row| row.role == MessageRole::ToolCall)

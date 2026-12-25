@@ -155,13 +155,15 @@ pub fn open_read(opener: &(impl Opener + ?Sized), file: &PickedFile) -> Result<F
     opener.open(path, false).map_err(unreadable)
 }
 
-/// The size of the chosen file as its provider reports it; for a check before anything is read,
-/// not a bound (a provider may report 0 for a stream).
-pub fn size(opener: &(impl Opener + ?Sized), file: &PickedFile) -> Result<u64> {
-    open_read(opener, file)?
-        .metadata()
-        .map(|meta| meta.len())
-        .map_err(unreadable)
+/// The size of the chosen file as its provider reports it; for a check before anything is sent, not
+/// a bound. A provider may report 0 for a stream: its bytes are counted, up to `limit + 1`.
+pub fn size(opener: &(impl Opener + ?Sized), file: &PickedFile, limit: u64) -> Result<u64> {
+    let opened = open_read(opener, file)?;
+    let reported = opened.metadata().map_err(unreadable)?.len();
+    if reported > 0 {
+        return Ok(reported);
+    }
+    io::copy(&mut opened.take(limit.saturating_add(1)), &mut io::sink()).map_err(unreadable)
 }
 
 /// Reads at most `limit + 1` bytes, so the caller sees whether the file is larger than its limit

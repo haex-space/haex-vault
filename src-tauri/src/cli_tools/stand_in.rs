@@ -7,6 +7,7 @@ use std::sync::RwLock;
 
 use super::catalog::Catalog;
 use crate::error::{HaexError, Result};
+use crate::locks::{read_or_recover, write_or_recover};
 
 static STAND_IN: RwLock<Option<&'static Catalog>> = RwLock::new(None);
 
@@ -28,7 +29,7 @@ fn install(catalog_json: &str, allowed: bool) -> Result<()> {
             reason: error.to_string(),
         })?;
     // A scenario sets its stand-in once, so the few bytes a call leaks do not add up.
-    *STAND_IN.write().unwrap_or_else(|e| e.into_inner()) = Some(Box::leak(Box::new(catalog)));
+    *write_or_recover(&STAND_IN) = Some(Box::leak(Box::new(catalog)));
     Ok(())
 }
 
@@ -60,7 +61,7 @@ pub fn e2e_confirm_cli_tool(
 
 /// The stand-in catalog; none outside an e2e run.
 pub fn active() -> Option<&'static Catalog> {
-    *STAND_IN.read().unwrap_or_else(|e| e.into_inner())
+    *read_or_recover(&STAND_IN)
 }
 
 #[cfg(test)]

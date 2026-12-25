@@ -15,6 +15,7 @@ use uuid::Uuid;
 use super::commands::refused;
 use super::kinds;
 use crate::error::Result;
+use crate::locks::lock_or_recover;
 
 /// A downloaded and checked bundle and where it came from.
 #[derive(Debug, PartialEq, Eq)]
@@ -51,9 +52,7 @@ impl PendingSlot {
     fn lock(&self) -> std::sync::MutexGuard<'_, Option<Entry>> {
         // A poisoned lock only means another thread panicked while holding it; the slot itself
         // is always in a usable state.
-        self.entry
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
+        lock_or_recover(&self.entry)
     }
 
     /// Drops the bundle that was ready before a new download began.

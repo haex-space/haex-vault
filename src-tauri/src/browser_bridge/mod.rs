@@ -31,7 +31,7 @@ mod protocol_tests;
 #[cfg(test)]
 mod settings_tests;
 
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, Runtime};
@@ -44,6 +44,7 @@ use self::prompts::{
 use self::runtime::{now_millis, BridgeCore, Limits, Notice, Notifier};
 use self::server::{Running, StartArgs, StartError};
 use self::settings::BridgeSettings;
+use crate::locks::lock_or_recover;
 use crate::state::AppState;
 
 /// Event the settings reload on: a client was decided, connected or left, or the state changed.
@@ -104,20 +105,19 @@ impl BrowserBridge {
             handle.emit(EVENT_PROMPT, event).is_ok()
         }));
         let handle = app.clone();
-        *self.notify.lock().unwrap_or_else(PoisonError::into_inner) =
-            Some(Arc::new(move |notice| {
-                let sent = match notice {
-                    Notice::PromptCancelled(prompt_id) => {
-                        handle.emit(EVENT_PROMPT_CANCELLED, BridgePromptCancelled { prompt_id })
-                    }
-                    Notice::Changed => handle.emit(EVENT_CHANGED, ()),
-                    Notice::WrongPassphrase => handle.emit(EVENT_WRONG_PASSPHRASE, ()),
-                    Notice::OutdatedClient => handle.emit(EVENT_OUTDATED_CLIENT, ()),
-                };
-                if let Err(error) = sent {
-                    log::warn!("browser bridge: could not tell the window: {error}");
+        *lock_or_recover(&self.notify) = Some(Arc::new(move |notice| {
+            let sent = match notice {
+                Notice::PromptCancelled(prompt_id) => {
+                    handle.emit(EVENT_PROMPT_CANCELLED, BridgePromptCancelled { prompt_id })
                 }
-            }));
+                Notice::Changed => handle.emit(EVENT_CHANGED, ()),
+                Notice::WrongPassphrase => handle.emit(EVENT_WRONG_PASSPHRASE, ()),
+                Notice::OutdatedClient => handle.emit(EVENT_OUTDATED_CLIENT, ()),
+            };
+            if let Err(error) = sent {
+                log::warn!("browser bridge: could not tell the window: {error}");
+            }
+        }));
     }
 
     pub fn prompts(&self) -> &BridgePrompts {
@@ -125,9 +125,7 @@ impl BrowserBridge {
     }
 
     fn notifier(&self) -> Notifier {
-        self.notify
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.notify)
             .clone()
             .unwrap_or_else(|| Arc::new(|_| {}))
     }

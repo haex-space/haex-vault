@@ -40,6 +40,8 @@ use ops::{path_of, read_dir, space_of, stamp};
 use pool::Pool;
 use upload::Uploads;
 
+use crate::locks::lock_or_recover;
+
 /// The current time in milliseconds since 1970, to tell the age of temporary files.
 fn now_ms() -> i64 {
     crate::passwords::clock::unix_millis(std::time::SystemTime::now())
@@ -103,10 +105,7 @@ impl SftpStore {
             .await;
         opened.map_err(|refused| {
             if let Some(key) = refused.shown_key {
-                self.shown
-                    .lock()
-                    .expect("shown keys")
-                    .insert(access.location.endpoint.clone(), key);
+                lock_or_recover(&self.shown).insert(access.location.endpoint.clone(), key);
             }
             refused.error
         })
@@ -342,9 +341,7 @@ impl ObjectStore for SftpStore {
     }
 
     fn shown_host_key(&self, location: &Location) -> Option<String> {
-        self.shown
-            .lock()
-            .expect("shown keys")
+        lock_or_recover(&self.shown)
             .get(&location.endpoint)
             .cloned()
     }

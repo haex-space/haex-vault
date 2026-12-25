@@ -139,6 +139,14 @@ export const EXCLUSIONS: PlatformExclusion[] = [
     counterCase: 'files-basic',
   },
   {
+    scenario: 'extension-backend-close',
+    platform: 'android',
+    kind: 'excluded',
+    reason:
+      'the scene starts a folder watch and a shell from the backend, which a phone does not offer (FR-016, spec 043 FR-016); the close question itself is the same',
+    counterCase: 'android-not-available',
+  },
+  {
     scenario: 'cli-tools-install',
     platform: 'android',
     kind: 'excluded',

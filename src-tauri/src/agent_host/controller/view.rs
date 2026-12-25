@@ -134,6 +134,22 @@ impl View {
             .map_or(0, StreamView::last_applied)
     }
 
+    /// The `basis` of an instruction written now (contracts/protocol.md, "Outdated
+    /// instructions"): the last event of the session applied without a gap, 0 for one not seen.
+    pub fn basis(&self, session: &str) -> u64 {
+        self.last_applied(session)
+    }
+
+    /// Who answered a request, by its last `answered` event: a controller key, or `machine`. A
+    /// later `answered` supersedes an earlier one (an answer at the machine overtook it).
+    pub fn answered_by(&self, session: &str, request_id: &str) -> Option<&str> {
+        self.events(session)
+            .iter()
+            .rev()
+            .find(|event| event.kind == "answered" && event.body["requestId"] == request_id)
+            .and_then(|event| event.body["by"].as_str())
+    }
+
     /// The number of the last result applied without a gap before it.
     pub fn last_result(&self) -> u64 {
         self.control.last_applied()

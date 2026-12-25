@@ -9,6 +9,8 @@
 use std::sync::{RwLock, RwLockReadGuard, RwLockWriteGuard, TryLockError};
 use std::time::Duration;
 
+use crate::locks::{read_or_recover, value_or_recover};
+
 /// Where a local model computes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Unit {
@@ -56,7 +58,7 @@ impl ComputeUse {
         units.dedup();
         let guards = units
             .into_iter()
-            .map(|unit| self.lock(unit).read().unwrap_or_else(|e| e.into_inner()))
+            .map(|unit| read_or_recover(self.lock(unit)))
             .map(|_guard| ClaimGuard::Chat { _guard })
             .collect();
         Claim { _guards: guards }
@@ -85,8 +87,8 @@ impl ComputeUse {
                     })
                 }
                 Err(TryLockError::WouldBlock) => std::thread::sleep(POLL),
-                Err(TryLockError::Poisoned(error)) => {
-                    let guard = error.into_inner();
+                Err(TryLockError::Poisoned(poison)) => {
+                    let guard = value_or_recover(Err(poison));
                     if cancelled() {
                         drop(guard);
                         return None;

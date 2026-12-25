@@ -8,7 +8,7 @@
 //! page, a failed marketplace or a marketplace that did not know a name erases nothing else.
 
 use std::collections::BTreeMap;
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Mutex, MutexGuard};
 
 use futures::future::join_all;
 use semver::Version;
@@ -17,6 +17,7 @@ use tokio::sync::Semaphore;
 use super::catalog::{search, InstalledExtension, Source};
 use super::client::Http;
 use super::model::{CatalogEntry, CheckUpdatesResult, KnownUpdate, KnownUpdatesView, SourceError};
+use crate::locks::lock_or_recover;
 
 /// The most update searches in flight at once, over all names and marketplaces.
 pub const MAX_PARALLEL: usize = 4;
@@ -53,7 +54,7 @@ pub struct KnownUpdates {
 
 impl KnownUpdates {
     fn lock(&self) -> MutexGuard<'_, BTreeMap<Key, KnownUpdate>> {
-        self.found.lock().unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.found)
     }
 
     /// A catalog page was answered: for each installed entry on it the candidate is set when a

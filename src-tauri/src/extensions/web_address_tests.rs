@@ -15,6 +15,7 @@ use super::{cache, AddressResolver, Gate, Vetted};
 use crate::extensions::error::BridgeError;
 use crate::extensions::permissions::{Action, Permission, WebRequest, VAULT_WIDE};
 use crate::host_listeners::bind_tcp;
+use crate::locks::lock_or_recover;
 
 /// Answers from a table and counts the lookups; a host with several answers gives them one per
 /// lookup, the last one again afterwards.
@@ -59,9 +60,7 @@ impl AddressResolver for Table {
 
 /// How many clients are cached for `host`.
 fn cached_clients_of(host: &str) -> usize {
-    cache()
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
+    lock_or_recover(cache())
         .keys()
         .filter(|(cached, _)| cached == host)
         .count()

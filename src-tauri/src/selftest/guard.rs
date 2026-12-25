@@ -2,9 +2,10 @@
 //! the reason. The guard also tells the owner of the kind `self-test` that a deletion has to wait.
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, PoisonError};
+use std::sync::Mutex;
 
 use crate::error::HaexError;
+use crate::locks::lock_or_recover;
 
 /// The run in progress, if any.
 pub struct RunGuard {
@@ -49,7 +50,7 @@ impl RunGuard {
     }
 
     fn take(&self, id: &str, is_run: bool) -> Result<Running<'_>, HaexError> {
-        let mut active = self.active.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut active = lock_or_recover(&self.active);
         if let Some(Holder { id: other, .. }) = active.as_ref() {
             return Err(HaexError::InvalidInput {
                 reason: format!("a self-test run is already active ({other})"),
@@ -65,7 +66,7 @@ impl RunGuard {
 
     /// Asks the run in progress to stop at its next check; `false` when none is running.
     pub fn request_stop(&self) -> bool {
-        let active = self.active.lock().unwrap_or_else(PoisonError::into_inner);
+        let active = lock_or_recover(&self.active);
         if active.is_some() {
             self.stop.store(true, Ordering::SeqCst);
         }
@@ -85,10 +86,7 @@ impl RunGuard {
     }
 
     fn holder(&self) -> Option<Holder> {
-        self.active
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+        lock_or_recover(&self.active).clone()
     }
 }
 
@@ -107,10 +105,6 @@ impl Default for RunGuard {
 
 impl Drop for Running<'_> {
     fn drop(&mut self) {
-        *self
-            .guard
-            .active
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner) = None;
+        *lock_or_recover(&self.guard.active) = None;
     }
 }
