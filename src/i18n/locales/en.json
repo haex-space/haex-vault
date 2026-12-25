@@ -1241,6 +1241,11 @@
           "description": "Connect haex-pass in the browser to this vault",
           "keywords": "browser extension haex-pass Firefox Chrome autofill passwords port bridge"
         },
+        "background": {
+          "title": "Background services",
+          "description": "What extensions keep running without an open window",
+          "keywords": "background services running activity end stop watch mailbox folder shell lobby model"
+        },
         "marketplaces": {
           "title": "Marketplaces",
           "description": "Where HaexVault finds extensions",
@@ -1668,7 +1673,10 @@
       "deleteData": "Delete data",
       "keptData": "Kept data",
       "background": {
-        "title": "Running in the background: {name}",
+        "running": "nothing running | 1 activity running | {n} activities running",
+        "none": "No extension is running anything in the background right now.",
+        "since": "Running since {time}",
+        "endKind": "End all",
         "end": "End",
         "endAll": "End everything this extension keeps running",
         "endAllButton": "End all"
