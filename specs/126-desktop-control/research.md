@@ -54,8 +54,8 @@ GNOME desktop.
 - Right: a scope in `src/lib/actions/scopes.ts` and a rights group beside `src-tauri/src/mcp_server/grants/browser.rs`.
 - Pictures: `ToolImage` exists; `NEED_IMAGES` in `src-tauri/src/chat/turn/images.rs` hides picture tools from models without
   pictures.
-- **Gap**: `src-tauri/src/mcp_server` has no code that passes on pictures (found by search, to be confirmed with a call), so
-  external and subscription agents would get text only. FR-008 closes it, for the browser's screenshot too.
+- **Gap**: `native_result` in `src-tauri/src/mcp_server/results.rs` passes on `reply.result` and drops `reply.images`, so
+  external and subscription agents get text only. FR-008 closes it, for the browser's screenshot too.
 - Numbered marks, positions tied to the picture shown, and "the user takes over" exist for the browser
   (`agent_browser/marks.rs`, `view.rs`, `session_pause.rs`, `takeover.rs`). The plan decides what is shared.
 
@@ -160,3 +160,110 @@ WCAG 2.2, 2.3.1 allows at most three flashes per second. Tauri offers the system
 The official `tauri-plugin-biometric` supports Android, iOS and macOS, not Windows and Linux; only on Android it also encrypts
 with a key protected by the fingerprint. The community plugin `tauri-plugin-biometry` 0.3.0-rc.4 adds Windows. Neither covers
 Linux. A bare "yes, it was the finger" does not open a vault: its key has to be kept in the device's protected storage.
+
+## R11: Picture and input on Wayland
+
+**Decision**: `ashpd` for the portal session, `pipewire` 0.10.1 (MIT) for the stream, keys as key symbols
+(`NotifyKeyboardKeysym`), positions as `NotifyPointerMotionAbsolute` in picture pixels, the pointer from the stream's cursor
+metadata (`cursor_mode` metadata). R5 proved this path.
+
+**Rejected**: GStreamer, which the throwaway test used: a much larger runtime dependency for one element of a pipeline.
+`xcap` and `enigo` on Wayland: R2.
+
+**Risk**: the test read the cursor metadata through GStreamer. Reading it with the `pipewire` crate is the first task of the
+Wayland part; if it needs `unsafe` code, that stays in one small module with its own tests.
+
+## R12: Clicks reach what the picture showed
+
+Two rules in the library, for every step with a position:
+
+1. **The pointer is there.** Move, then wait until the reported position is the wanted one (3 pixels of tolerance). Move
+   again after 100 ms, three times at most, then fail with `pointer_not_there` and press nothing. This covers the lost first
+   move of a session (R5).
+2. **The place still looks the same.** Compare the square of 64 × 64 pixels around the position with the same square of the
+   picture the agent was given. A clear difference fails with `picture_outdated`. The whole picture is not compared: a
+   clock or a video would make every click fail. The threshold is measured in T016.
+
+Where a system does not report the pointer, rule 1 is replaced by asking the system for the position (Windows, macOS, X11).
+
+## R13: One gate for clicks of the agent (FR-016, FR-016b, FR-017)
+
+R7 found two places and asked for a complete list of answer commands. There is a better one: every command of the window
+passes `VaultGate::wrap` (`src-tauri/src/vault_gate/invoke.rs`), which already refuses all but a short list once a close
+has started.
+
+**Decision**: a second gate at the same place, closed while an agent has pointer and keyboard. It refuses every command that is
+not on a list of allowed ones. The list has two parts: commands the window sends by itself or that only read what is no
+secret (always allowed), and commands of an area with a right (allowed if the profile of the session has that right).
+
+- A new question or a new setting is refused because nobody listed it: no further list, as FR-016 demands. Forgetting a
+  harmless command shows as a refusal in the log, never as a hole.
+- `set_pref` is one command for many settings, so it is decided by key, with the same default.
+- The user's voice does not pass the gate: the assistant answers in Rust, not through a command.
+- Input sent just before a pause can arrive after it. The gate therefore opens 500 ms after the last input of the agent, as the
+  agent browser does with its own input (`OWN_INPUT_ECHO` in `agent_browser/session_pause.rs`).
+
+Commands of Tauri plugins (`plugin:…`) do not pass this place. Today they answer no question and change no setting; T029
+has a test that fails when `src/` calls one that is not on its list.
+
+**Several vaults**: each open vault is a process of its own (ADR 0003), and the agent of one can click in the window of another.
+The library's lock file (one session per device) therefore also says whether the session runs or is paused, and the gate of
+every process reads it. In a process that does not own the session no right helps: there the gate lets only the commands
+through that are always allowed.
+
+**Rejected**: checks in each answer command (a new one can be forgotten); the lock in `src/lib/actions/runner.ts` (the window
+decides there, and it cannot tell who clicked).
+
+## R14: One register for consent questions (FR-016a, FR-029 to FR-032, FR-036)
+
+Nine modules ask through `PromptPark` (`src-tauri/src/prompt_park.rs`) or beside it, each with its own event and command.
+Voice and pause would otherwise need code in each.
+
+**Decision**: a register `src-tauri/src/consent/` of open questions. An entry has kind, facts for the wording, and a function
+that takes the yes or no. `PromptPark` gets the facts through a trait its question type has to implement, so a new
+question without a wording does not compile. Questions outside `PromptPark` (chat approvals, extensions, devices) register themselves. `PromptPark` ends a question after a fixed time today (5 minutes for the browser's). FR-032 wants it to stay, so
+a question ends with its asker instead: when the turn, the call or the connection that waits for it is over. The assistant reads the register and speaks; the desktop session pauses while it is not empty.
+
+## R15: The system's dialog on Wayland
+
+COSMIC forgets the permission (R5), and the dialog cannot be answered by voice.
+
+**Decision**: access to the screen and the desktop session are two things. The access is the portal's session; the desktop
+session is the user's yes to an agent (FR-009). HaexVault can keep the access while the vault is open, by a device setting
+that is off by default. Then the system's dialog comes once, right after the vault was opened by hand, and every later start
+is a spoken yes. While no desktop session runs, the stream is paused and no picture is read. The system shows its own
+sign for sharing all that time; the setting's text says so.
+
+Where a system returns a restore token, it is stored in the vault for this device and used.
+
+## R16: Stop, everywhere visible
+
+| System         | Stop window                                                          | Other ways                    |
+| -------------- | -------------------------------------------------------------------- | ----------------------------- |
+| COSMIC, KDE    | Tauri window as a layer surface (`gtk-layer-shell` 0.8.2, for GTK 3) | voice, own movement           |
+| GNOME Wayland  | not possible; a notification with a stop button                      | voice, own movement           |
+| X11            | Tauri window, always on top                                          | voice, own movement, shortcut |
+| Windows, macOS | Tauri window, always on top, not in the capture                      | voice, own movement, shortcut |
+
+The KDE and GNOME rows are from the protocols they are known to offer and were not run. `gtk-layer-shell` has had no
+release since 2024-12, as GTK 3 itself; it stays as long as Tauri uses GTK 3. A surface of its own with
+`smithay-client-toolkit` was rejected: it would have to draw text and buttons itself.
+
+## R17: Element list
+
+- Linux: AT-SPI through `atspi`. Under Wayland a program does not know where its window is, so positions of elements
+  are expected to be useless there. Elements are operated by their own interface instead (press, set text), and marks are drawn
+  on the picture only where positions are true (X11, Windows, macOS).
+- Programs often build their list only when the system says that an assistive tool runs. The library switches that on for the
+  time of a session and restores it.
+- To be checked on COSMIC in T045, with a GTK, a Qt, an Electron and a Firefox window.
+
+## R18: Agents with a computer use of their own (FR-016c)
+
+HaexVault sees only its own input. Clicks of Codex' `computer_use` look like the user's, so the gate of R13 does not close.
+Three ways: switch it off; keep its input apart (no system offers that); decide by a proof no click can give while such an
+agent runs.
+
+**Proposal**: switch it off (`computer_use` joins the features `src-tauri/src/adapters/cli_delegate/web_block.rs` turns off) and
+offer HaexVault's own tools instead, which have a right, a stop and a log. This changes operator decision 3 of spec 102, so it
+waits for the operator (plan, "Open for the operator").

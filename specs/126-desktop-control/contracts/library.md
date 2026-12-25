@@ -1,0 +1,55 @@
+# Contract: the library `haex-desktop-control`
+
+Repository `haex-space/haex-desktop-control`, a workspace of two crates: `haex-desktop-control` (this contract) and
+`tauri-plugin-haex-desktop` (permissions and commands for Tauri apps without HaexVault). It knows no model, no provider, no
+rights and no approvals (FR-025, FR-026). License as the other public crates of haex-space.
+
+## Entrance
+
+```rust
+pub trait Backend: Send + Sync {
+    async fn abilities(&self) -> Abilities;
+    /// Asks the system for access; may show the system's dialog.
+    async fn access(&self, options: AccessOptions) -> Result<Box<dyn Screen>, Error>;
+}
+
+pub fn system() -> Result<Arc<dyn Backend>, Unsupported>; // names the reason (FR-022, FR-023)
+pub mod stand_in; // feature "stand-in": a screen in memory for tests
+
+impl Session {
+    pub async fn start(screen: Box<dyn Screen>, options: SessionOptions) -> Result<Self, Error>;
+    pub async fn look(&self, options: Look) -> Result<LookResult, Error>; // Picture or Unchanged
+    pub async fn elements(&self, window: Option<WindowId>) -> Result<Vec<Element>, Error>;
+    pub async fn run(&self, steps: &[Step], picture: Option<PictureId>) -> Report;
+    pub fn pause(&self);
+    pub fn resume(&self);
+    pub fn stop(&self); // from any thread, never waits
+    pub fn events(&self) -> Receiver<Event>;
+}
+```
+
+`AccessOptions` holds an optional restore token; the answer may bring a new one. `Screen` can be given back by an ended session
+and used for the next one (R15).
+
+## Rules the library keeps
+
+1. **One session per device** (FR-014): a lock file in the user's runtime directory, because two programs, or two HaexVault
+   windows, are two processes. A crash frees it. The file also says whether the session runs or is paused, and
+   `device_state()` reads it for programs that do not own the session.
+2. **Stop** (FR-011, SC-002): `stop` and `pause` are checked before every single input event, also between two characters.
+   Held keys and buttons are released, also when the session is dropped, and when its caller has gone silent for 5 s.
+3. **Positions** belong to a picture. Without its id a step with a position fails with `picture_required`; with one that is not
+   the last, or whose place looks different, with `picture_outdated` (R12).
+4. **A click needs a confirmed pointer** (R12), else `pointer_not_there`, and nothing is pressed.
+5. **A series ends at the first step that fails** (FR-027) and says which.
+6. **Password fields** have no value in an element list (FR-018).
+7. **No picture is written** to a disk or a log (FR-020). `Debug` of a picture shows its size only.
+
+## Events
+
+`UserMoved`, `ScreenLocked`, `SharingEnded`, `Stopped`. After `UserMoved` the session is paused already.
+
+## Errors
+
+`unsupported`, `permission_missing { what, how }`, `refused` (by the user in the system's dialog), `busy`, `paused`, `stopped`,
+`picture_required`, `picture_outdated`, `pointer_not_there`, `element_gone`, `program_not_found`, `system`.
