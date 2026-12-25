@@ -3,7 +3,7 @@
 use super::devices::{
     clear_problem, mark_seen, note_failure, notify_devices_changed, record_peer_schema,
 };
-use super::{Inner, NodeError, Side, DUPLICATE, REFUSAL_GRACE};
+use super::{Inner, NodeError, Side, DUPLICATE, HANDSHAKE_TIMEOUT, REFUSAL_GRACE};
 use crate::locks::lock_or_recover;
 use crate::sync::connections::{self};
 use crate::sync::handshake::{self, local_schema, Local, Peer};
@@ -50,17 +50,6 @@ pub(super) async fn connect_alpn(
 /// Handshake, then the session, for one connection.
 pub(super) async fn run_connection(inner: Arc<Inner>, connection: Connection, side: Side) {
     let remote = *connection.remote_id().as_bytes();
-    let streams = match side {
-        Side::Accept => connection.open_bi().await,
-        Side::Dial => connection.accept_bi().await,
-    };
-    let (mut send, mut recv) = match streams {
-        Ok(streams) => streams,
-        Err(error) => {
-            log::debug!("sync: no handshake stream: {error}");
-            return;
-        }
-    };
     let local = Local {
         keys: &inner.keys,
         vault: inner.vault,
@@ -71,31 +60,53 @@ pub(super) async fn run_connection(inner: Arc<Inner>, connection: Connection, si
     // pushed list just added is already on the list.
     let seen_schema = std::sync::Mutex::new(None);
     let on_schema = |schema| *lock_or_recover(&seen_schema) = Some(schema);
-    let handshake = match side {
-        Side::Accept => {
-            handshake::accept_with(
-                &mut send,
-                &mut recv,
-                &inner.replica,
-                &local,
-                remote,
-                inner.on_applied.as_ref(),
-                &on_schema,
-            )
-            .await
-        }
-        Side::Dial => {
-            handshake::dial_with(
-                &mut send,
-                &mut recv,
-                &inner.replica,
-                &local,
-                remote,
-                inner.on_applied.as_ref(),
-                &on_schema,
-            )
-            .await
-        }
+    let exchange = async {
+        let streams = match side {
+            Side::Accept => connection.open_bi().await,
+            Side::Dial => connection.accept_bi().await,
+        };
+        let (mut send, mut recv) = match streams {
+            Ok(streams) => streams,
+            Err(error) => {
+                log::debug!("sync: no handshake stream: {error}");
+                return None;
+            }
+        };
+        let handshake = match side {
+            Side::Accept => {
+                handshake::accept_with(
+                    &mut send,
+                    &mut recv,
+                    &inner.replica,
+                    &local,
+                    remote,
+                    inner.on_applied.as_ref(),
+                    &on_schema,
+                )
+                .await
+            }
+            Side::Dial => {
+                handshake::dial_with(
+                    &mut send,
+                    &mut recv,
+                    &inner.replica,
+                    &local,
+                    remote,
+                    inner.on_applied.as_ref(),
+                    &on_schema,
+                )
+                .await
+            }
+        };
+        Some((send, recv, handshake))
+    };
+    let Ok(exchanged) = tokio::time::timeout(HANDSHAKE_TIMEOUT, exchange).await else {
+        log::info!("sync: the handshake did not finish within {HANDSHAKE_TIMEOUT:?}");
+        connection.close(ErrorCode::Closed.as_u32().into(), b"timeout");
+        return;
+    };
+    let Some((mut send, recv, handshake)) = exchanged else {
+        return;
     };
     let seen = lock_or_recover(&seen_schema).take();
     if let Some(schema) = seen {

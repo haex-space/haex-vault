@@ -49,6 +49,8 @@ pub async fn start(app: &AppHandle, state: &AppState, chat: &ChatState) {
     crate::contacts::phone::trigger::watch(app);
     // Spec 119: duplicate contacts merge on their own after a sync.
     crate::contacts::duplicates::trigger::watch(app);
+    // Spec 060 (research R9): links other haex-vault processes got for this vault.
+    crate::deep_link::start_for_active_instance(app);
 }
 
 /// The sweep of `cli_tools::open_sweep` for the vault that just opened. It runs off the async
