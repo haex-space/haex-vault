@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { tmpdir } from 'node:os'
 import { scenario } from '../lib/scenario.ts'
 import { createAndUnlock, unwrap } from '../lib/flows.ts'
 import { enabled } from '../lib/marketplace-flows.ts'
@@ -67,6 +66,11 @@ scenario('selftest-extension', {}, async (ctx) => {
     await instance.click(`selftest-suite-${id}`)
   }
 
+  // `BaseDirectory.Temp` of the app, below which it writes the files the suite streams.
+  const temp = unwrap<string>(
+    'plugin:path|resolve_directory',
+    await instance.invoke('plugin:path|resolve_directory', { directory: 12 }),
+  )
   const allowFiles = async (answer: 'granted' | 'denied') =>
     unwrap(
       'extension_permission_set',
@@ -75,7 +79,7 @@ scenario('selftest-extension', {}, async (ctx) => {
           extensionId: extension.id,
           kind: 'filesystem',
           action: 'read',
-          target: tmpdir(),
+          target: temp,
           status: answer,
         },
       }),
