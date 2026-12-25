@@ -72,8 +72,8 @@ export function usePeerAttachments(options: {
           }
           files.value.push({ path, name, size })
         } catch (error: unknown) {
-          toast.error(errString(error))
           if (left()) return
+          toast.error(errString(error))
         }
       }
       large.value = toShare

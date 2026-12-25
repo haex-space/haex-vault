@@ -86,6 +86,14 @@ test('a file that cannot be read keeps none of the others back', async () => {
   )
 })
 
+test('a file that cannot be read in a conversation left meanwhile shows no toast', async () => {
+  const state = attachments({ '/kaputt': NaN })
+  const attached = state.attach()
+  state.threadId.value = 'b'
+  await attached
+  assert.deepEqual(state.toasts, [])
+})
+
 test('without a Blossom-Server every file for a contact is shared', async () => {
   const state = attachments({ '/film': 500, '/foto': 10 }, { hasServer: false })
   await state.attach()

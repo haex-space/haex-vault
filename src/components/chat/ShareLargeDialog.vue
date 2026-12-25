@@ -68,7 +68,7 @@ watch(picked, async (place) => {
       file === replaced ? { path: place.path, name, size: size ?? 0 } : file,
     )
   } catch (error) {
-    toast.error(errString(error))
+    if (!outdated()) toast.error(errString(error))
   } finally {
     if (!outdated()) picked.value = null
   }
