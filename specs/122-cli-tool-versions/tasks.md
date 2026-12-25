@@ -80,6 +80,9 @@ offers them.
       install, held back and offered by profile, go back
 - [ ] T018 Full local CI; manual steps of quickstart.md recorded as open in this file
 
+  Open. Not run locally: the `cargo test` and `clippy` runs without default features; the full library tests were not
+  repeated after the last merge of `main`. Manual steps 1–6 of quickstart.md (real vendor account) are not yet done.
+
 ## Later stages (no tasks yet)
 
 - Stage 2: Codex and Abacus AI
