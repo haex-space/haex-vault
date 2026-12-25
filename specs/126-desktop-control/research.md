@@ -1,7 +1,7 @@
 # Research: Desktop control for agents
 
-Date: 2026-12-22. Versions and platform tables were read on this day from crates.io and the projects' READMEs. Nothing below
-was run yet; what needs a run is in R5.
+Date: 2026-12-22. Versions and platform tables were read on this day from crates.io and the projects' READMEs. Only R5 was
+run, on 2026-12-25.
 
 ## R1: What Tauri brings
 
@@ -59,7 +59,7 @@ GNOME desktop.
 - Numbered marks, positions tied to the picture shown, and "the user takes over" exist for the browser
   (`agent_browser/marks.rs`, `view.rs`, `session_pause.rs`, `takeover.rs`). The plan decides what is shared.
 
-## R5: Feasibility test on COSMIC (open, comes first)
+## R5: Feasibility test on COSMIC (run on 2026-12-25)
 
 Read from the operator's machine (COSMIC 1.12.0, Wayland): `RemoteDesktop` version 2 with keyboard, pointer and touch;
 `ScreenCast` version 4 with all cursor modes; no `GlobalShortcuts` and no `InputCapture`. So a program can neither register a
@@ -75,6 +75,37 @@ The throwaway test must answer:
 5. Can a small stop window stay on top of other programs?
 6. Can HaexVault's own windows be recognised in the picture? Wayland does not tell a program where its windows
    are. The lock of FR-016 does not depend on it (R7).
+
+### Result (2026-12-25)
+
+COSMIC 1.12.0, one screen of 2560 × 1600 at 150 %, German keyboard layout. A throwaway program used one `RemoteDesktop`
+session with `ScreenCast`, read the pictures through PipeWire, found coloured marks in them and operated only its own
+fullscreen window. Two runs; no picture was stored. **Desktop control is feasible on COSMIC through the portal.**
+
+1. **Click: yes, except the first of a session.** 13 of 15 clicks landed exactly on the mark (0 px off), in the corners too.
+   The two misses were the first click of each run: it landed where the pointer had been before, about 1000 px away. The
+   positions are pixels of the picture; the scaling needs no conversion. Two screens were not tested.
+2. **Text: yes.** Umlauts, `ß`, `€`, brackets, and characters the layout does not have (`Łódź я 😀`) arrived complete through
+   key symbols.
+3. **The user's own movement: yes, while the agent rests.** The stream reports the pointer as metadata. All 60 single moves
+   came back (median 18 ms, slowest 40 ms). Among the 203 reports during 250 quick moves none was wrongly taken for the user.
+   A movement of the user was noticed 7 ms after the window under the pointer got it (one measurement). Noticing it while
+   the agent moves the pointer at the same time is not proven: the test counted a leftover position as the user's.
+4. **Permission after a restart: no.** The portal returned no restore token although the program asked for a lasting
+   permission. The user has to allow every session in COSMIC's dialog.
+5. **Stop window: yes, as a layer surface.** `zwlr_layer_shell_v1` in the layer `overlay` stayed above a fullscreen window,
+   was visible in the picture, and took a click that did not reach the window below. A normal window cannot do this.
+6. **Own windows in the picture: not settled.** Marks of a known colour were found reliably. COSMIC also offers
+   `zcosmic_toplevel_info_v1`, which was not tried.
+
+What follows for the plan:
+
+- Before every click, wait until the reported pointer position is the wanted one, and move again if it is not. That
+  covers the lost first move, which would otherwise click something the user did not mean.
+- A session starts with the system's dialog, which has to be answered by hand (or by an assistive tool). Control by voice alone
+  therefore needs a session that lasts as long as the vault is open, or another way in on COSMIC.
+- Detecting the user during the agent's own movement needs a further measurement.
+- `pipewire` and a layer-shell library are needed on Linux.
 
 ## R6: Phones
 

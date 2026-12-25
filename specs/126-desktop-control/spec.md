@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-22
 
-**Status**: Draft (docs only; the feasibility test of research R5 comes before the plan)
+**Status**: Draft (docs only; the feasibility test of research R5 is done, the plan comes next)
 
 **Input**: User description (operator, 2026-12-22): "ich möchte gerne skydive (von openai) bzw das konzept dahinter in
 haex-vault implementieren. gerne auch als eigenständige crate". Then: "wir brauchen eine lösung, die plattform und
