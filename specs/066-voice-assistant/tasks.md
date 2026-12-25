@@ -402,9 +402,15 @@ or attribute are mapped locally; suggestions do nothing without consent.
 **Independent Test**: Ambiguous request → spoken question with ≤ 3 options; "die zweite" picks the
 second; a declined suggestion causes no action.
 
-- [ ] T088 [P] [US4] Choice mapping tests in src-tauri/src/assistant/choice_tests.rs: ordinals from the `ordinal.*` rows in all six languages ("die zweite", "the second one", "letzte"), option names, attribute match ("die von Montag" when an option contains "Montag"); no match → free text to the agent
-- [ ] T089 [US4] Implement `assistant::choice` in src-tauri/src/assistant/choice.rs: react to `chat-choice-request`, read ≤ 3 options (more → say the count and ask for a narrowing attribute), answer through the existing choice path
-- [ ] T090 [US4] Integration test in src-tauri/tests/assistant_conversation.rs: scripted model calls `ask_user` with two options, answer "die zweite" selects option 2; a scripted suggestion answered "nein, danke" leads to no tool call
+- [x] T088 [P] [US4] Choice mapping tests in src-tauri/src/assistant/choice_tests.rs: ordinals from the `ordinal.*` rows in all six languages ("die zweite", "the second one", "letzte"), option names, attribute match ("die von Montag" when an option contains "Montag"); no match → free text to the agent
+- [x] T089 [US4] Implement `assistant::choice` in src-tauri/src/assistant/choice.rs: react to `chat-choice-request`, read ≤ 3 options (more → say the count and ask for a narrowing attribute), answer through the existing choice path
+  > Built: the ordinals are `hear.ordinal.*` rows (every `hear.*` row is a list of phrases). A
+  > negation, a question, two positions or words that fit no option choose nothing. What `ask_user`
+  > asked then goes to the agent as free text. An action that asked back already has its approval and
+  > runs on with the answer, so haex asks once more and then declines. Several fitting options are
+  > read out again as a shorter list. `chat-choice-resolved` tells windows and the assistant that a
+  > question is over.
+- [x] T090 [US4] Integration test in src-tauri/tests/assistant_conversation.rs: scripted model calls `ask_user` with two options, answer "die zweite" selects option 2; a scripted suggestion answered "nein, danke" leads to no tool call
 - [ ] T091 [US4] Extend the tool-eval fixtures with three ambiguous spoken requests and check that the model asks instead of guessing; record the score in research.md R10
 
 **Checkpoint (PR E done)**: US3 and US4 work.

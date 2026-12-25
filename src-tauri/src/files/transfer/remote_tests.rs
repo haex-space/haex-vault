@@ -65,6 +65,7 @@ pub(super) async fn run_job(
                 },
                 removal: Removal::Permanent,
                 rename: &|from, to| std::fs::rename(from, to),
+                waiting: None,
             },
         );
         (outcome, asked.into_inner())
@@ -463,3 +464,26 @@ async fn an_upload_of_a_name_kept_for_encrypted_folders_is_refused() {
 
 #[path = "remote_conflict_tests.rs"]
 mod conflict;
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_copy_that_may_not_wait_fails_when_its_device_is_gone() {
+    let (_dir, real) = folder();
+    let fake = Arc::new(FakeStore::new());
+    fake.insert(BUCKET, "a.txt", b"a");
+    fake.fail(Op::GetRange, StorageError::Network);
+    let mut from = access(BUCKET);
+    from.location.protocol = crate::remote_storage::Protocol::Peer;
+    let from = Side::Storage(Arc::new(StorageFiles::new(fake.clone(), from)));
+    let target = real.to_string_lossy().into_owned();
+    let (outcome, _) = run_job(
+        job(TransferOp::Copy, from, &["/a.txt"], Side::Device, &target),
+        vec![],
+        None,
+    )
+    .await;
+    let Outcome::Failed(error) = outcome else {
+        panic!("a sync rule or an agent waits: {outcome:?}");
+    };
+    assert_eq!(error.code, FilesErrorCode::Unreachable);
+    assert!(names(&real).is_empty());
+}

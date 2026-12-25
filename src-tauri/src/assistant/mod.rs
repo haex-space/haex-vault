@@ -8,6 +8,9 @@ pub mod assets;
 #[cfg(test)]
 mod assets_tests;
 pub mod calendar_words;
+pub mod choice;
+#[cfg(test)]
+mod choice_tests;
 pub mod commands;
 #[cfg(test)]
 mod commands_tests;

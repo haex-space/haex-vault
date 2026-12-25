@@ -29,6 +29,7 @@ fn run_renaming(
             progress: &mut |_| {},
             removal: Removal::Permanent,
             rename,
+            waiting: None,
         },
     );
     (outcome, asked.into_inner())

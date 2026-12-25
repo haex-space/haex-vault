@@ -14,6 +14,17 @@ pub struct LinkRoute {
     pub rtt_ms: u32,
 }
 
+/// A read that says which version it reads ([`ObjectStore::read_version`]).
+pub struct VersionedRead {
+    /// The size of the whole object.
+    pub size: u64,
+    /// How many bytes `reader` gives.
+    pub len: u64,
+    /// A mark that surely changes with the content; `None` when the source has none.
+    pub etag: Option<String>,
+    pub reader: Box<dyn tokio::io::AsyncRead + Send + Unpin>,
+}
+
 /// The provider behind a storage. Keys are relative to the bucket or folder of `access`; a key
 /// ending in `/` names a folder.
 #[async_trait]
@@ -79,6 +90,22 @@ pub trait ObjectStore: Send + Sync {
         len: u64,
         deadline: Instant,
     ) -> Result<Box<dyn tokio::io::AsyncRead + Send + Unpin>, StorageError>;
+
+    /// As [`ObjectStore::get_range`], bound to one version of the object (spec 125 research R7): with
+    /// `expected` it reads only while the object opened for it still carries that mark
+    /// ([`StorageError::Conflict`] otherwise). [`StorageError::Unsupported`] where a store cannot
+    /// bind a read to a version.
+    async fn read_version(
+        &self,
+        _access: &Access,
+        _key: &str,
+        _start: u64,
+        _len: u64,
+        _expected: Option<&str>,
+        _deadline: Instant,
+    ) -> Result<VersionedRead, StorageError> {
+        Err(StorageError::Unsupported)
+    }
 
     /// One level below `prefix` (spec 044 FR-034), following pages up to `max` entries (more is
     /// [`StorageError::TooLarge`]).

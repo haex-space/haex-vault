@@ -34,6 +34,7 @@ use crate::error::{HaexError, Result};
 use crate::storage::chat_threads::ThreadOrigin;
 
 use super::approval::{self, ToolFacts};
+use super::choice::{self, Offer};
 use super::conversation::{Event, OpenQuestion, QuestionKind};
 use super::phrases;
 use super::speakable::{Clock, Speech};
@@ -78,15 +79,6 @@ struct Token {
 #[serde(rename_all = "camelCase")]
 struct Availability {
     state: String,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Choice {
-    request_id: Uuid,
-    question: Option<String>,
-    #[serde(default)]
-    value: String,
 }
 
 impl Bridge {
@@ -165,16 +157,20 @@ impl Bridge {
                             QuestionKind::Approval
                         },
                         text: approval::question(&self.language, &request, &facts),
+                        offer: None,
                     })));
                 }
             }
             EVENT_CHOICE_REQUEST => {
-                if let Some(choice) = parse::<Choice>(payload) {
-                    self.asked.push(choice.request_id.to_string());
+                if let Some(request) = parse::<choice::Request>(payload) {
+                    let id = request.request_id.to_string();
+                    let offer = Offer::from(request);
+                    self.asked.push(id.clone());
                     out.push(Output::Event(Event::Question(OpenQuestion {
-                        id: choice.request_id.to_string(),
+                        id,
                         kind: QuestionKind::Choice,
-                        text: choice.question.unwrap_or(choice.value),
+                        text: offer.text(&self.language),
+                        offer: Some(offer),
                     })));
                 }
             }
