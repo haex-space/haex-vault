@@ -1,11 +1,18 @@
 // `pnpm check:worktrees`: the decisions of `pnpm worktrees` (scripts/lib/worktrees.ts).
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { test } from 'node:test'
 
+import { SHERPA_ONNX_VERSION } from './lib/sherpaOnnxArchives.ts'
 import {
   cargoEnvironment,
   parseWorktreeList,
@@ -258,3 +265,36 @@ test('git failing in the folder means not knowing', () => {
     null,
   )
 })
+
+test(
+  'programs cargo starts load the speech libraries no build overwrites',
+  { skip: process.platform !== 'linux' },
+  (context) => {
+    const root = resolve(import.meta.dirname, '..')
+    const config = readFileSync(resolve(root, '.cargo/config.toml'), 'utf8')
+    const runner = /^runner = "([^"]+)"$/m.exec(config)?.[1]
+    assert.ok(runner, 'a runner is set in .cargo/config.toml')
+
+    const target = mkdtempSync(join(tmpdir(), 'haex-target-'))
+    context.after(() => rmSync(target, { recursive: true }))
+    const program = join(target, 'debug/deps/program')
+    mkdirSync(dirname(program), { recursive: true })
+    writeFileSync(program, '#!/bin/sh\necho "$LD_LIBRARY_PATH|$*"\n', {
+      mode: 0o755,
+    })
+    const start = () =>
+      execFileSync(resolve(root, runner), [program, '--exact', 'a b'], {
+        encoding: 'utf8',
+        env: { ...process.env, LD_LIBRARY_PATH: '/copies' },
+      }).trim()
+
+    assert.equal(start(), '/copies|--exact a b', 'a build without `voice`')
+
+    const libraries = join(
+      target,
+      `sherpa-onnx-prebuilt/sherpa-onnx-v${SHERPA_ONNX_VERSION}-linux-x64-shared-lib/lib`,
+    )
+    mkdirSync(libraries, { recursive: true })
+    assert.equal(start(), `${libraries}:/copies|--exact a b`)
+  },
+)
