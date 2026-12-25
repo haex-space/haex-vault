@@ -124,8 +124,12 @@ the app. SmartScreen does not apply to `msiexec` and to a setup program started 
    and the cask name the version, then run the repository and Homebrew methods with the page's commands unchanged.
 
 A failure in 2 or 4 stops before anything is served (FR-012). A failure in 6 cannot be undone automatically (the
-release is out); the run fails, names method, system and observation, and the operator decides between a fix release
-and `gh release edit --prerelease` (which makes every method fall back to the previous release at their next sync).
+release is out); the run fails, names method, system and observation, and the operator releases a fix.
+`gh release edit --prerelease` makes only the downloads and Homebrew fall back to the previous release: the APT and RPM
+repositories keep every version they served (contracts/candidate-channel.md "Old versions") and offer the highest one.
+
+A tag that was published once, also as a prerelease, is never filled again: the server does not fetch the same tag
+twice, so its candidate channel would test the old files and pass new, untested ones on to stable. `publish` refuses it.
 
 "Re-run failed jobs" repeats only the failed tests; builds and the release are not repeated (US4 scenario 3).
 
