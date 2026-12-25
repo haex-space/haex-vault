@@ -94,8 +94,9 @@ CI jobs and the Windows and macOS probes working while the suite grows; one impl
 
 **Decision**: The app calls the test extension as **a tool of the extension** (direction A of ADR 0004, spec 018): the
 extension declares the tool `selftest_run` in its manifest, the install confirms it, and the app, not an agent, invokes it
-with `{runId, suite, deadlineMs}`. The host opens the extension's window minimized when none is open (ADR 0004), which is
-how a real frame is obtained without new window code. The tool returns `{done, count}`; the results are the rows the
+with `{runId, suite, deadlineMs}`. The host opens the extension's window when none is open (ADR 0004), which is
+how a real frame is obtained. For an agent's call that window is minimized; for the self-test it is drawn behind the
+active window, because a video does not play in a frame that was never drawn (measured on Linux in T052). The tool returns `{done, count}`; the results are the rows the
 extension wrote. The project's extension lives in `extensions/selftest/` and is built into a signed `.xt` with a key from
 a public seed (ADR 0012). The app embeds the bundle as a resource and offers to install it through the normal install
 flow when no extension delivering suites is installed (FR-011).

@@ -37,7 +37,9 @@ unique across those calls without reading it back from the table: a row that rep
 
 ## What the app does
 
-1. Calls the tool for each chosen suite with a deadline; the host opens the extension's window minimized when none is open.
+1. Calls the tool for each chosen suite with a deadline; the host opens the extension's window when none is open and
+   draws it behind the active window, never minimized: a video does not play in a frame that was never drawn. The focus
+   stays where it is, so the page keeps showing the run.
 2. Reads the rows of `run_id` with the raw connection after the call ends or the deadline passes.
 3. Validates each row against the table above; keeps valid rows, counts the rest in `droppedRows` with the reason; stops at
    500 rows or 256 KiB per run and extension.

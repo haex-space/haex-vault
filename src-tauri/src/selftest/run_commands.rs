@@ -275,7 +275,10 @@ pub async fn selftest_start(
         }
         remove_test_files();
     };
-    let links: Arc<dyn Links> = Arc::new(WindowLinks(app.clone()));
+    let links: Arc<dyn Links> = Arc::new(WindowLinks {
+        app: app.clone(),
+        drawn: true,
+    });
     let extensions = extension_plans(&db, &links, &files, chosen.extensions);
     let kind = if published { "published" } else { "custom" };
     if let Err(refused) = begin_run(
@@ -361,7 +364,7 @@ pub async fn selftest_report_save(
     run_id: String,
 ) -> Result<SavedReport> {
     let _saving = RUN
-        .begin("report-save")
+        .begin_work("report-save")
         .map_err(|_| HaexError::LocalDataBusy {
             kind_id: super::KIND.to_owned(),
             reason: "a self-test run or delete is active".to_owned(),

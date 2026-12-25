@@ -12,6 +12,7 @@ import { readyFrames } from '~/lib/extensions/agentFrames'
 import { extensionAppId } from '~/lib/extensions/apps'
 import { hostTokensOf } from '~/lib/extensions/hostTokens'
 import { throttleLatest } from '~/lib/extensions/throttleLatest'
+import { revealTab } from '~/lib/wm/layoutState'
 import { useExtensionBackgroundActivityStore } from '~/stores/extensionBackgroundActivity'
 import { useExtensionPeerInvitationsStore } from '~/stores/extensionPeerInvitations'
 import { useExtensionModelReplacementStore } from '~/stores/extensionModelReplacement'
@@ -209,26 +210,32 @@ export function useExtensionHost() {
   )
 
   // A call of the agent needs a frame of the extension (spec 018, research R9): an open tab in
-  // this workspace, else a new minimized window, focus unchanged. Rust connects once its port is
-  // ready; `null` when none is ready in time.
+  // this workspace, else a new minimized window, focus unchanged. The self-test asks for a drawn
+  // frame (`drawn`, spec 111), because a video does not play in one that was never drawn. Rust
+  // connects once its port is ready; `null` when none is ready in time.
   const answerAgentFrameAsync = async (
     extensionId: string,
     requestId: string,
+    drawn: boolean,
   ) => {
     const tabId = wm.openApp(extensionAppId(extensionId), null, true)
-    if (tabId) wm.markTabMounted(tabId)
+    if (tabId) {
+      wm.markTabMounted(tabId)
+      if (drawn) revealTab(wm, tabId)
+    }
     const frame = tabId
       ? await readyFrames.waitFor(tabId, AGENT_FRAME_TIMEOUT_MS)
       : null
     await invoke('extension_agent_frame_ready', { requestId, frame })
   }
   keep(
-    listen<{ extensionId: string; requestId: string }>(
+    listen<{ extensionId: string; requestId: string; drawn: boolean }>(
       'extension-agent-frame',
       (event) =>
         void answerAgentFrameAsync(
           event.payload.extensionId,
           event.payload.requestId,
+          event.payload.drawn,
         ).catch((error: unknown) => {
           console.error('[extensions] a frame for the agent failed', error)
         }),

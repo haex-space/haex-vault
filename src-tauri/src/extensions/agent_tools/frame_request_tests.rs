@@ -36,7 +36,7 @@ async fn haexs_window_is_asked_for_a_frame_and_its_answer_returns() {
     let (asking, emit) = (Arc::clone(&requests), recorded.clone());
     let pending = tokio::spawn(async move {
         asking
-            .request(&emit, extension_id, Duration::from_secs(5))
+            .request(&emit, extension_id, true, Duration::from_secs(5))
             .await
     });
 
@@ -45,7 +45,11 @@ async fn haexs_window_is_asked_for_a_frame_and_its_answer_returns() {
         recorded.0.lock().unwrap()[0],
         (
             AGENT_FRAME.to_owned(),
-            json!({ "extensionId": extension_id.to_string(), "requestId": request_id })
+            json!({
+                "extensionId": extension_id.to_string(),
+                "requestId": request_id,
+                "drawn": true,
+            })
         )
     );
     assert!(requests.answer(&request_id, Some("frame-1".to_owned())));
@@ -63,7 +67,7 @@ async fn a_window_that_could_not_open_the_extension_answers_none() {
     let (asking, emit) = (Arc::clone(&requests), recorded.clone());
     let pending = tokio::spawn(async move {
         asking
-            .request(&emit, Uuid::new_v4(), Duration::from_secs(5))
+            .request(&emit, Uuid::new_v4(), false, Duration::from_secs(5))
             .await
     });
     let request_id = recorded.request_id().await;
@@ -76,7 +80,7 @@ async fn no_answer_in_time_is_none_and_a_late_answer_is_dropped() {
     let requests = FrameRequests::default();
     let recorded = Recorded::default();
     let frame = requests
-        .request(&recorded, Uuid::new_v4(), Duration::from_millis(20))
+        .request(&recorded, Uuid::new_v4(), false, Duration::from_millis(20))
         .await;
     assert_eq!(frame, None);
     let request_id = recorded.request_id().await;

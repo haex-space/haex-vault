@@ -9,8 +9,10 @@ import {
   createWorkspace,
   openApp,
   openAppInBackground,
+  revealTab,
   switchWorkspace,
 } from '../src/lib/wm/layoutState.ts'
+import { addTab } from '../src/lib/wm/tabs.ts'
 import { ALPHA, APPS, BETA, emptyState } from './lib/wm-fixtures.ts'
 
 const MULTI: AppDefinition = {
@@ -101,4 +103,39 @@ test('the compact layout gets the same minimized window, without switching to it
   openAppInBackground(state, BETA.id, APPS)
   assert.equal(state.activeWindowId, active)
   assert.equal(state.windows.at(-1)?.minimized, true)
+})
+
+test('a revealed tab is drawn behind the active window, which keeps the focus', () => {
+  const state = emptyState()
+  openApp(state, ALPHA.id, APPS)
+  const active = state.activeWindowId
+  const tabId = openAppInBackground(state, BETA.id, APPS)!
+
+  revealTab(state, tabId)
+
+  const front = state.windows.find((w) => w.id === active)!
+  const behind = state.windows.find((w) => w.activeTabId === tabId)!
+  assert.equal(behind.minimized, false)
+  assert.equal(state.activeWindowId, active)
+  assert.ok(front.stack > behind.stack)
+})
+
+test('a revealed tab becomes the active tab of its window', () => {
+  const state = emptyState()
+  openApp(state, ALPHA.id, APPS)
+  const window = state.windows[0]!
+  const first = window.activeTabId
+  addTab(state, window.id, BETA.id, APPS)
+
+  revealTab(state, first)
+
+  assert.equal(window.activeTabId, first)
+})
+
+test('with no active window the revealed one comes to the front', () => {
+  const state = emptyState()
+  const tabId = openAppInBackground(state, ALPHA.id, APPS)!
+  revealTab(state, tabId)
+  assert.equal(state.activeWindowId, state.windows[0]?.id)
+  assert.equal(state.windows[0]?.minimized, false)
 })
