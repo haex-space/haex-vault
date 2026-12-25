@@ -92,8 +92,10 @@ async function ready(page: Instance, extension: InstalledExtension) {
   throw new Error(`${extension.title} was not ready`)
 }
 
-/** Starts the call that waits on the host until the wall clock ends it, without waiting for it. */
-/** Starts the call in the frame and returns when the frame sent it (the host's clock starts there). */
+/**
+ * Starts the call that waits on the host until the wall clock ends it, without waiting for it.
+ * Answers when the frame sent it, the start of the host's wall clock.
+ */
 async function startCall(page: Instance, extension: InstalledExtension) {
   return inFrame<number>(
     page,
@@ -105,6 +107,29 @@ async function startCall(page: Instance, extension: InstalledExtension) {
        .then((a) => { window.callAnswer = JSON.parse(JSON.stringify(a)); window.callEnded = Date.now() })
      return window.callStarted`,
   )
+}
+
+/**
+ * How many calls of `extension` ended in each class, from its log. The frame that asked is gone
+ * once the extension is disabled, so its answer cannot be read there.
+ */
+async function endedCalls(page: Instance, extension: InstalledExtension) {
+  const entries = unwrap<{ metadata?: string }[]>(
+    'extension_logs_read',
+    await page.invoke('extension_logs_read', {
+      extensionId: extension.id,
+      level: null,
+      limit: 100,
+      before: null,
+    }),
+  )
+  const classes = entries.map(
+    (entry) => (JSON.parse(entry.metadata ?? '{}') as { class?: string }).class,
+  )
+  return {
+    cancelled: classes.filter((c) => c === 'cancelled').length,
+    timeout: classes.filter((c) => c === 'timeout').length,
+  }
 }
 
 async function callOutcome(page: Instance, extension: InstalledExtension) {
@@ -124,6 +149,18 @@ scenario('extension-backend-change', { timeoutMs: 420_000 }, async (ctx) => {
   const page = group.device('anna/laptop').page
   const backend = await install(page, fixture('e2e', 'backend-test'))
 
+  const callsToEnd = async (expected: { cancelled: number; timeout: number }) =>
+    ctx.waitFor(
+      `the log to show ${JSON.stringify(expected)}`,
+      async () => {
+        const ended = await endedCalls(page, backend)
+        return (
+          ended.cancelled === expected.cancelled &&
+          ended.timeout === expected.timeout
+        )
+      },
+      { timeoutMs: 5_000 },
+    )
   /** The extension open with a call running, and its settings page in front. */
   const running = async () => {
     await openFromLauncher(page, backend)
@@ -182,7 +219,8 @@ scenario('extension-backend-change', { timeoutMs: 420_000 }, async (ctx) => {
     Date.now() - before < WALL_CLOCK_MS,
     'ending now does not wait for the call',
   )
-  ctx.step('"end now": disabled before the call would have ended')
+  await callsToEnd({ cancelled: 1, timeout: 1 })
+  ctx.step('"end now": the call is cancelled, disabled before its own end')
 
   // "Wait": the call runs to its end, the extension is disabled after it.
   await enable()
@@ -201,7 +239,8 @@ scenario('extension-backend-change', { timeoutMs: 420_000 }, async (ctx) => {
     Date.now() - started >= WALL_CLOCK_MS - 2_000,
     `disabled only after the call ended, took ${Date.now() - started} ms`,
   )
-  ctx.step('"wait": disabled only after the call ended')
+  await callsToEnd({ cancelled: 1, timeout: 2 })
+  ctx.step('"wait": disabled only after the call ran to its own end')
 
   // A removal while a call runs asks the same way.
   await enable()
@@ -215,5 +254,6 @@ scenario('extension-backend-change', { timeoutMs: 420_000 }, async (ctx) => {
     async () => (await listed(page, backend))?.state === 'removed',
     { timeoutMs: 8_000 },
   )
+  // A removal deletes the extension's log, so how this call ended cannot be read here.
   ctx.step('removal with a running call: "end now" removes it at once')
 })

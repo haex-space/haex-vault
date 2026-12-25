@@ -450,10 +450,12 @@ Promise<unknown>` over the bridge method `extension_backend_call` with params `{
       rig can drive them.** §4a: closing the last tab with a shell and a folder watch asks once and names the extension and
       what runs; "end" ends both, "keep" lists both and ending from the list works, "stay" changes nothing; an extension
       without a backend closes without a question. §4b: disabling while a call runs, answered with "cancel" (the call runs on
-      to its own end), "end now" (disabled before the call would have ended) and "wait" (disabled only after it ended);
-      removing while a call runs, answered with "end now". Not covered, still open: an **update** while a call runs
+      to its own end), "end now" (disabled before the call would have ended, the call ends with `cancelled`) and "wait"
+      (disabled only after it ended); removing while a call runs, answered with "end now". The frame is gone after a
+      disable, so the scene reads how the call ended from the extension's log (a removal deletes that log). The close scene does not run on Android
+      (no folder watching there). Not covered, still open: an **update** while a call runs
       (needs the marketplace flow of `marketplace-update`, the file picker is native), removal with "wait" and "cancel",
-      "stay" then reload the tab (no question), and what the call itself ends with after "end now" (the frame is gone).
+      and "stay" then reload the tab (no question).
       Found while writing them: a backend could not get a shell permission, because the question named the program as the
       extension wrote it and not its canonical path (`BridgeError.asks` is never serialized, so the backend path lost it);
       fixed in `backend/host_call.rs` and `invoke.rs`, tested in `host_call_asks_tests.rs`.

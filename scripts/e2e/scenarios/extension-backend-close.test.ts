@@ -48,8 +48,8 @@ async function untilAllowed(
     if (answer.error?.code !== 1004) return answer
     seen.push(JSON.stringify(answer.error?.details))
     await page.waitForDisplayed('extension-permission-request', 10_000)
-    // A shell is asked about by the path the extension named but decided on its canonical path, so
-    // an answer that is not remembered does not stop the question: remember it.
+    // One request may need two permissions (the folder, then the shell), asked one per repeat. An
+    // answer for once is used up by the next repeat, which then asks again: remember it.
     await page.click(
       '[data-testid="extension-permission-request"] [role="checkbox"]',
     )
