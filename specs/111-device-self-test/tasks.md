@@ -304,8 +304,12 @@ refused addresses and close appear with outcomes from the real frame.
       `TestExtensionView.vue` offers it while `testExtensions` is empty. `selftest_suites` lists the suites of installed
       test extensions after the app's as `<extension id>/<suite id>` with their name and the extension's title, and the
       page shows an extension's results under that suite, not under the app's of the same name._
-- [ ] T051 [US3] Put the extension into the published vault in `build_test_vault.rs` (T016) and extend the fingerprint
+- [x] T051 [US3] Put the extension into the published vault in `build_test_vault.rs` (T016) and extend the fingerprint
       constant of T017.
+      _Stage F5: `vault_builder.rs` installs the embedded bundle through `install` with every permission left to ask
+      and a fixed install time; two builds still agree. `extension_device_status` joins `published::PER_DEVICE`: a
+      device writes its row when it first starts the extension, so a run leaves the published vault recognisable.
+      `published::CONTENT` is the new fingerprint._
 - [ ] T052 [P] [US3] e2e `scripts/e2e/scenarios/selftest-extension.test.ts` on Linux: a run with the extension, its checks in
       the report with the extension as source; a policy that blocks the frame gives a failed check with the reason (SC-002).
 - [ ] T053 [US3] Seeded faults for SC-002 (a policy that blocks the frame, a file that cannot be opened, a stalled step): a

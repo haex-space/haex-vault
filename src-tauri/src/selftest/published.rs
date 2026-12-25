@@ -25,16 +25,18 @@ pub const IDENTITY: &str = "cc8a932a148a9a33ab26a3ea2e7581247b3c25f085dea54f3d9b
 
 /// The content fingerprint of the published vault, as `build_test_vault` prints it. CI builds the
 /// vault and fails when this constant differs from what the build produces.
-pub const CONTENT: &str = "0eb452bd916a19949ee18a5dd986df745e9438b6a0d7f5f37e1bee754b3df171";
+pub const CONTENT: &str = "e9df195768bb78ae1be73fe3fc313b2514409c487736df59475ff879e5a626dc";
 
 /// Synced tables that hold what is per device or per build, not the content of the vault: the
 /// device list, the content keys and their envelopes the sync genesis mints, the devices this
 /// installation knows, the own card with its device keys, the preset marketplace with the time it
 /// was added, and the preferences (a device that opens the vault as a copy leaves its notice there;
-/// the built vault holds none). Two builds of the same seed differ in exactly these, and a device
-/// that opens the vault adds its own rows to them.
+/// the built vault holds none), and the state of an extension on each device, which a device writes
+/// when it first starts the test extension. Two builds of the same seed differ in exactly these, and
+/// a device that opens the vault adds its own rows to them.
 pub const PER_DEVICE: &[&str] = &[
     "device_lists",
+    "extension_device_status",
     "haex_contacts_own_card",
     "haex_marketplaces",
     "known_devices",

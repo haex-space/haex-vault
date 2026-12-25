@@ -7,8 +7,10 @@
 use std::path::Path;
 
 use haex_crdt::Database;
+use uuid::Uuid;
 
 use super::{build, build_open, fresh_passphrase, FILE_NAME, KNOWN_CONTACTS};
+use crate::extensions::registry::status::{self, DeviceStatus};
 use crate::identity::installation_id_path;
 use crate::instances::vault_config::vault_config;
 use crate::selftest::published::{content_fingerprint, CONTENT, IDENTITY, PER_DEVICE};
@@ -44,6 +46,52 @@ fn the_vault_holds_exactly_its_documented_contacts() {
         .collect();
     assert_eq!(names, documented);
     names.clear();
+}
+
+/// The test extension of the self-test is in the published vault (spec 111 T051), installed from
+/// the bundle the app carries, switched on, and its permissions left to ask.
+#[test]
+fn the_vault_holds_the_test_extension_installed_from_the_bundle_of_the_app() {
+    let dir = tempfile::tempdir().unwrap();
+    let (db, _) = build_open(dir.path(), "pw").unwrap();
+    let installed: Vec<(String, String, i64)> = query::read(&db, |q| {
+        q.query_map("SELECT name, state, enabled FROM extensions", &[], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+        })
+    })
+    .unwrap();
+    assert_eq!(
+        installed,
+        [("selftest".to_owned(), "installed".to_owned(), 1)]
+    );
+}
+
+/// The first start of the extension on a device writes the state of that device; the vault stays
+/// the published one, so a run of the self-test does not change what it is (FR-018).
+#[test]
+fn a_device_that_starts_the_extension_leaves_the_content_fingerprint_alone() {
+    let dir = tempfile::tempdir().unwrap();
+    let (db, built) = build_open(dir.path(), "pw").unwrap();
+    let extension: String = query::read(&db, |q| {
+        q.query_row("SELECT id FROM extensions", &[], |r| r.get(0))
+    })
+    .unwrap()
+    .expect("the test extension");
+    let extension = Uuid::parse_str(&extension).unwrap();
+    let device = query::read(&db, |q| crate::storage::known_devices::list_devices(q))
+        .unwrap()
+        .first()
+        .expect("the builder's device")
+        .vault_device_uuid;
+
+    db.write(|tx| {
+        status::set(tx, extension, device, DeviceStatus::Ready, None, None, 5)
+            .map_err(|error| haex_crdt::Error::consumer(error.to_string()))
+    })
+    .unwrap();
+
+    let content = query::read(&db, |q| content_fingerprint(q)).unwrap();
+    assert_eq!(content, built.content);
 }
 
 #[test]
