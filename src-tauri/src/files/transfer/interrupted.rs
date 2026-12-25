@@ -113,7 +113,7 @@ impl Interrupted {
         left.saturating_sub(complete.unwrap_or(0))
     }
 
-    /// Deletes the part file; one that is gone already is fine.
+    /// Deletes the part file, see [`remove_part`].
     pub fn remove_part(&self) -> std::io::Result<()> {
         match &self.state.current {
             Some(current) => remove_part(current, Path::new(&self.target)),
@@ -122,15 +122,16 @@ impl Interrupted {
     }
 }
 
-/// Deletes the part file of `file`, if it is one of a copy into `target`.
+/// Deletes the part file of `file`, if it is one of a copy into `target`. One that is gone already is
+/// fine, but not when `target` is not there either: its drive may only be unplugged.
 pub(super) fn remove_part(file: &Current, target: &Path) -> std::io::Result<()> {
     if !is_part(&file.part, target) {
         log::warn!("files: an interrupted copy names a file that is not its own; it stays");
         return Ok(());
     }
     match std::fs::remove_file(&file.part) {
-        Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error),
-        _ => Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound && target.is_dir() => Ok(()),
+        done => done,
     }
 }
 
@@ -275,15 +276,19 @@ fn from_row(row: &Row<'_>) -> haex_crdt::rusqlite::Result<Interrupted> {
     })
 }
 
-/// Deletes the partial data and the row of `copy`. The row stays when the part file cannot go, so
-/// it can be tried again.
+/// Deletes the partial data and the row of `copy`, as the user asked. The row stays when the part file
+/// cannot go, so it can be tried again; without the target folder it goes, or it could never be
+/// discarded once the folder is deleted.
 pub fn discard(db: &VaultDb, copy: &Interrupted) -> Result<()> {
-    copy.remove_part()?;
+    match copy.remove_part() {
+        Err(error) if Path::new(&copy.target).is_dir() => return Err(error.into()),
+        _ => {}
+    }
     db.write_blocking(|tx| remove(tx, &copy.id))
 }
 
 /// Discards the copies of `device` that were not continued within 30 days, when the vault opens
-/// (FR-016). One the window goes on with meanwhile stays. Never fails the opening; what is left is
+/// (FR-016). One the window goes on with meanwhile stays, and one whose target is not there. Never fails the opening; what is left is
 /// tried at the next one.
 pub fn discard_expired(db: &VaultDb, transfers: &TransferManager, device: Uuid, now: i64) {
     let expired = match db.read_blocking(|q| list(q, device, now - MAX_AGE_MS)) {
@@ -300,7 +305,13 @@ pub fn discard_expired(db: &VaultDb, transfers: &TransferManager, device: Uuid, 
         // Read again: it may have gone on and stopped since the list was read.
         let discarded = db
             .read_blocking(|q| load(q, device, &id))
-            .and_then(|copy| copy.map_or(Ok(()), |copy| discard(db, &copy)));
+            .and_then(|copy| match copy {
+                Some(copy) => {
+                    copy.remove_part()?;
+                    discard(db, &copy)
+                }
+                None => Ok(()),
+            });
         if let Err(error) = discarded {
             log::warn!("files: an expired copy could not be removed: {error}");
         }

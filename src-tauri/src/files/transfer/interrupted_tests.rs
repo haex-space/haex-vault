@@ -175,6 +175,33 @@ fn a_part_file_that_is_gone_does_not_keep_the_row() {
 }
 
 #[test]
+fn a_target_that_is_not_there_keeps_the_row_until_the_user_discards_it() {
+    let (_dir, db) = vault();
+    let (device, drive) = (Uuid::new_v4(), tempfile::tempdir().unwrap());
+    let (target, unplugged) = (drive.path().join("ziel"), drive.path().join("weg"));
+    std::fs::create_dir(&target).unwrap();
+    let part = part_in(&target);
+    std::fs::write(&part, "teil").unwrap();
+    let mut copy = copy("1", &target);
+    copy.state = at(&part);
+    written(&db, device, &copy, 0);
+    let transfers = TransferManager::default();
+
+    std::fs::rename(&target, &unplugged).unwrap();
+    discard_expired(&db, &transfers, device, 31 * DAY);
+    assert_eq!(ids(&db, device), ["1"], "its partial data is still there");
+
+    std::fs::rename(&unplugged, &target).unwrap();
+    discard_expired(&db, &transfers, device, 31 * DAY);
+    assert!(ids(&db, device).is_empty() && !part.exists());
+
+    written(&db, device, &copy, 0);
+    std::fs::remove_dir(&target).unwrap();
+    discard(&db, &copy).expect("the user gives it up");
+    assert!(ids(&db, device).is_empty());
+}
+
+#[test]
 fn a_complete_file_needs_no_more_room() {
     let target = tempfile::tempdir().unwrap();
     let part = part_in(target.path());

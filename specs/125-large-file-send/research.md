@@ -166,6 +166,10 @@ as it was read, bound to one version all along, just as if the rename had come a
 **One action at a time**: "Fortsetzen", "Verwerfen" and the sweep after 30 days each take the copy for themselves
 before they read its row, so none of them deletes what another has begun.
 
+**A target that is not there**: its drive may only be unplugged, with the part file on it. The sweep and a copy that
+ends then keep the row, so the partial data can still go later. Only "Verwerfen" forgets it, as the folder may be
+deleted for good.
+
 **Why the stored list**: listing the folder again could give another order, and finished files would ask about taken
 names.
 
