@@ -441,7 +441,7 @@ test('without a test extension the page offers to install it through the normal 
     ),
     'utf8',
   )
-  assert.match(view, /status\.testExtensions\.length === 0/)
+  assert.match(view, /status\.testExtensions\?\.length === 0/)
   assert.match(
     view,
     /<ExtensionsInstallDialog[\s\S]*?:source="\{ kind: 'selfTest' \}"/,

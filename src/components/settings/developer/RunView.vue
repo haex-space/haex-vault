@@ -110,7 +110,7 @@ async function loadSuitesAsync() {
 
 // An installed or removed test extension changes the suites on offer.
 watch(
-  () => props.status.testExtensions.map((ext) => ext.id).join(','),
+  () => props.status.testExtensions?.map((ext) => ext.id).join(','),
   () => {
     if (!running.value) void loadSuitesAsync()
   },

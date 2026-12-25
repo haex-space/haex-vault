@@ -22,7 +22,7 @@ watch(installing, (open, wasOpen) => {
 
 <template>
   <SettingsGroup
-    v-if="props.status.testExtensions.length === 0"
+    v-if="props.status.testExtensions?.length === 0"
     :label="t('settings.selfTest.testExtension.title')"
   >
     <li
