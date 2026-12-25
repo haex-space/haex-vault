@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 use ts_rs::TS;
 
+use crate::consent::{Asker, Consent, ConsentKind, Effect, Facts, Lasts, Parked, Yes};
 use crate::prompt_park::PromptPark;
 
 /// Event the question goes out on (contracts/tauri-commands.md).
@@ -98,6 +99,42 @@ pub struct FilesAgentPermissionRequest {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub folder: Option<FilesAgentFolderQuestion>,
+}
+
+impl Parked<FilesAgentAnswer> for FilesAgentPermissionRequest {
+    fn consent(&self) -> Option<Consent<FilesAgentAnswer>> {
+        let (kind, lasts) = match (self.kind, &self.folder) {
+            (FilesAgentQuestionKind::Contacts, _) => (ConsentKind::ContactsAccess, Lasts::Once),
+            (_, Some(_)) => (ConsentKind::FolderAccess, Lasts::Once),
+            // A storage's answer is always kept.
+            (_, None) => (ConsentKind::StorageAccess, Lasts::Always),
+        };
+        let folder = self.folder.as_ref();
+        // What a model in the cloud has read is out of the house.
+        let effect = if folder.is_some_and(|folder| folder.cloud) {
+            Effect::ForGood
+        } else {
+            Effect::Reversible
+        };
+        let name = folder.map_or(&self.storage_name, |folder| &folder.name);
+        let asker = Asker::Agent(self.agent_id.clone());
+        Some(Consent {
+            facts: Facts {
+                target: (!name.is_empty()).then(|| name.clone()),
+                writes: self.wants == FilesAgentWant::ReadWrite,
+                to: folder
+                    .map(|folder| folder.model.clone())
+                    .into_iter()
+                    .collect(),
+                ..Facts::new(kind, asker, lasts, effect)
+            },
+            yes: Yes::Answer(FilesAgentAnswer::plain(match self.wants {
+                FilesAgentWant::Read => FilesAgentChoice::Read,
+                FilesAgentWant::ReadWrite => FilesAgentChoice::ReadWrite,
+            })),
+            no: FilesAgentAnswer::plain(FilesAgentChoice::Deny),
+        })
+    }
 }
 
 /// Delivers a question to the window; `false` when no window could hear it.

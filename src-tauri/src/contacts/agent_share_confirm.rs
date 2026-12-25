@@ -13,6 +13,7 @@ use tokio_util::sync::CancellationToken;
 use ts_rs::TS;
 
 use super::share::model::{ContactShareOptions, ContactShareSelection};
+use crate::consent::{Asker, Consent, ConsentKind, Effect, Facts, Lasts, Parked, Yes};
 use crate::prompt_park::PromptPark;
 
 /// Event the confirmation goes out on (contracts/tauri-commands.md).
@@ -34,6 +35,24 @@ pub struct ContactShareConfirmRequest {
     pub contact_name: String,
     pub proposed: ContactShareSelection,
     pub options: ContactShareOptions,
+}
+
+impl Parked<Option<ContactShareSelection>> for ContactShareConfirmRequest {
+    fn consent(&self) -> Option<Consent<Option<ContactShareSelection>>> {
+        Some(Consent {
+            facts: Facts {
+                target: Some(self.contact_name.clone()),
+                ..Facts::new(
+                    ConsentKind::ContactShare,
+                    Asker::Agent(self.agent_id.clone()),
+                    Lasts::Once,
+                    Effect::ForGood,
+                )
+            },
+            yes: Yes::Answer(Some(self.proposed.clone())),
+            no: None,
+        })
+    }
 }
 
 /// Delivers a confirmation to the window; `false` when no window could hear it.

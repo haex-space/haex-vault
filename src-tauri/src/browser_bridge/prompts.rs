@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::declaration::BridgeAccess;
+use crate::consent::{Asker, Consent, ConsentKind, Effect, Facts, Lasts, Missing, Parked, Yes};
 use crate::instances::passphrase::Passphrase;
 use crate::prompt_park::PromptPark;
 
@@ -209,6 +210,113 @@ pub struct ApprovalAnswer {
     pub scope_tags: Option<Vec<String>>,
     #[serde(default)]
     pub default_tag: Option<String>,
+}
+
+impl Parked<BridgeAnswer> for BridgeQuestion {
+    fn consent(&self) -> Option<Consent<BridgeAnswer>> {
+        Some(match self {
+            Self::Approval(question) => question.consent(),
+            Self::Write(question) => question.consent(),
+            Self::Presence(question) => question.consent(),
+        })
+    }
+}
+
+impl BridgeClientRef {
+    fn facts(&self, kind: ConsentKind, lasts: Lasts, effect: Effect) -> Facts {
+        Facts::new(
+            kind,
+            Asker::Claimed(self.client_name.clone()),
+            lasts,
+            effect,
+        )
+    }
+}
+
+impl ApprovalQuestion {
+    fn consent(&self) -> Consent<BridgeAnswer> {
+        let BridgeDeclaredGrant { access, scope_tags } = self.declared.clone();
+        let answer = |allow| {
+            BridgeAnswer::Approval(ApprovalAnswer {
+                allow,
+                remember: false,
+                access: allow.then_some(access),
+                scope_tags: scope_tags.clone().filter(|_| allow),
+                default_tag: None,
+            })
+        };
+        let writes_in_tags = access == BridgeAccess::ReadWrite && scope_tags.is_some();
+        Consent {
+            // What the client has read it keeps.
+            facts: Facts {
+                target: scope_tags.as_ref().map(|tags| tags.join(", ")),
+                writes: access == BridgeAccess::ReadWrite,
+                ..self
+                    .client
+                    .facts(ConsentKind::BridgeConnect, Lasts::Session, Effect::ForGood)
+            },
+            yes: if writes_in_tags {
+                Yes::Needs(Missing::Tag)
+            } else {
+                Yes::Answer(answer(true))
+            },
+            no: answer(false),
+        }
+    }
+}
+
+impl WriteQuestion {
+    fn consent(&self) -> Consent<BridgeAnswer> {
+        let answer = |allow| {
+            BridgeAnswer::Write(WriteAnswer {
+                allow,
+                remember: false,
+                default_tag: None,
+            })
+        };
+        Consent {
+            facts: Facts {
+                action: Some(self.method.clone()),
+                ..self
+                    .client
+                    .facts(ConsentKind::BridgeWrite, Lasts::Once, Effect::Reversible)
+            },
+            yes: if self.needs_default_tag {
+                Yes::Needs(Missing::Tag)
+            } else {
+                Yes::Answer(answer(true))
+            },
+            no: answer(false),
+        }
+    }
+}
+
+impl PresenceQuestion {
+    fn consent(&self) -> Consent<BridgeAnswer> {
+        let kind = match self.ceremony {
+            PresenceCeremony::Create => ConsentKind::PasskeyCreate,
+            PresenceCeremony::Get => ConsentKind::PasskeyUse,
+        };
+        let answer = |choice: Option<PresenceChoice>| {
+            BridgeAnswer::Presence(PresenceAnswer {
+                confirm: choice.is_some(),
+                choice,
+                passphrase: None,
+            })
+        };
+        Consent {
+            facts: Facts {
+                target: Some(self.rp_id.clone()),
+                ..self.client.facts(kind, Lasts::Once, Effect::ForGood)
+            },
+            yes: match self.choices.as_slice() {
+                _ if self.require_uv => Yes::Needs(Missing::Passphrase),
+                [only] => Yes::Answer(answer(Some(only.clone()))),
+                _ => Yes::Needs(Missing::Choice),
+            },
+            no: answer(None),
+        }
+    }
 }
 
 /// The parked questions of the bridge; a Tauri managed state, cheap to clone.

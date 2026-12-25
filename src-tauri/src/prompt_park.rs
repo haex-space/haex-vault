@@ -3,6 +3,9 @@
 //! out or a token cancels it. The bridge's questions, the storage and contacts questions of
 //! `files/agent/prompt.rs` and the action calls of `chat/tools/action_bridge.rs` all park here,
 //! each with its own types (T080).
+//!
+//! What waits here says whether it is a question to the user ([`Parked`]); if it is, it stands in
+//! the register of [`crate::consent`] as long as it waits (spec 126 T019).
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -12,6 +15,7 @@ use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
+use crate::consent::{ConsentRegister, OpenTicket, Parked, Yes};
 use crate::locks::lock_or_recover;
 
 /// Why a question ended without an answer.
@@ -32,6 +36,19 @@ struct Inner<Q, A> {
     emitter: Mutex<Option<Emitter<Q>>>,
     pending: Mutex<HashMap<String, oneshot::Sender<A>>>,
     timeout: Duration,
+    register: ConsentRegister,
+}
+
+/// Forgets a question when its asker is gone, however that happens.
+struct Waiting<'a, Q, A> {
+    inner: &'a Inner<Q, A>,
+    id: &'a str,
+}
+
+impl<Q, A> Drop for Waiting<'_, Q, A> {
+    fn drop(&mut self) {
+        lock_or_recover(&self.inner.pending).remove(self.id);
+    }
 }
 
 /// The parked questions of one kind. Cheap to clone.
@@ -47,13 +64,19 @@ impl<Q, A> Clone for PromptPark<Q, A> {
     }
 }
 
-impl<Q, A: Send> PromptPark<Q, A> {
+impl<Q: Parked<A> + 'static, A: Send + 'static> PromptPark<Q, A> {
     pub fn new(timeout: Duration) -> Self {
+        Self::in_register(timeout, crate::consent::register().clone())
+    }
+
+    /// With a register of its own, for a test.
+    pub(crate) fn in_register(timeout: Duration, register: ConsentRegister) -> Self {
         Self {
             inner: Arc::new(Inner {
                 emitter: Mutex::new(None),
                 pending: Mutex::new(HashMap::new()),
                 timeout,
+                register,
             }),
         }
     }
@@ -92,8 +115,13 @@ impl<Q, A: Send> PromptPark<Q, A> {
         let id = Uuid::new_v4().to_string();
         let (sender, receiver) = oneshot::channel();
         self.pending().insert(id.clone(), sender);
+        let _waiting = Waiting {
+            inner: &self.inner,
+            id: &id,
+        };
         on_id(&id);
-        let result = if emitter(&id, question) {
+        let _open = self.enter(&id, question);
+        if emitter(&id, question) {
             tokio::select! {
                 biased;
                 _ = cancel.cancelled() => Err(PromptEnd::Cancelled),
@@ -102,9 +130,24 @@ impl<Q, A: Send> PromptPark<Q, A> {
             }
         } else {
             Err(PromptEnd::NoWindow)
+        }
+    }
+
+    fn enter(&self, id: &str, question: &Q) -> Option<OpenTicket> {
+        let consent = question.consent()?;
+        let (yes, missing) = match consent.yes {
+            Yes::Answer(answer) => (Some(answer), None),
+            Yes::Needs(missing) => (None, Some(missing)),
         };
-        self.pending().remove(&id);
-        result
+        let no = consent.no;
+        let park = self.clone();
+        let parked = id.to_owned();
+        let decide = move |said_yes: bool| {
+            let answer = if said_yes { yes } else { Some(no) };
+            answer.is_some_and(|answer| park.answer(&parked, answer))
+        };
+        let register = &self.inner.register;
+        Some(register.enter(id, consent.facts, missing, Box::new(decide)))
     }
 
     /// The window's answer; `false` for an unknown or already answered id.

@@ -246,12 +246,16 @@ without desktop control, and on the phone.
   change takes effect, and MUST cover new questions and settings without a further list.
 - **FR-016a**: While a consent question is open, the agent MUST be paused in every program. Clicks and keys, also from a
   switch, an eye tracker or an on-screen keyboard, then are the user's and count.
+- **FR-016d**: While a desktop session is open, also a paused one, an answer to any consent question MUST come with the
+  proof of FR-035: a click may come from a script the agent started earlier (operator, 2026-12-25).
 - **FR-016b**: A refused attempt MUST be shown to the user and written to the log.
 - **FR-016c**: FR-016 and FR-016a MUST also hold for an agent that brings its own computer use, such as a subscription agent.
   HaexVault MUST switch that off or keep its input apart from the user's. Where neither is possible, a consent question or
   a protected setting MUST be decided with a proof no click or key can give (FR-035) while such an agent runs.
 - **FR-017**: The rights of the profile MUST hold for clicks in HaexVault too: an area whose right the profile lacks, the
-  password manager first of all, MUST NOT open or show its content while the agent has the screen.
+  password manager first of all, MUST NOT open or show its content while the agent has the screen. This includes the
+  ways beside its windows: while a desktop session is open whose profile lacks the right to passwords, the browser extension
+  (spec 049) and extensions with a password permission MUST get nothing from it (operator, 2026-12-25).
 - **FR-017a**: For HaexVault the agent MUST be told to use its tools first and to click only where no tool exists.
 - **FR-017b**: The text of the right "operate" MUST say that it reaches everything the user can do in other programs, a
   terminal included, and so more than the right to run commands.
@@ -263,7 +267,10 @@ without desktop control, and on the phone.
 **Deciding by voice**
 
 - **FR-029**: Every kind of consent question MUST be answerable by voice, by click and by key, with the same effect,
-  allowing and refusing alike. The first answer counts.
+  allowing and refusing alike. The first answer counts. In the end everything in HaexVault is to be operable by voice, so
+  no question is left to the window alone, a write to the agent memory included (operator, 2026-12-25). Where the user
+  has to see something, such as the whole text of such a write, the window MUST show it beside the spoken question. Where a yes
+  does not say enough, HaexVault MUST ask for what is missing.
 - **FR-030**: HaexVault MUST word the question itself, from what will really happen: who asks, what for, and for how long.
   Words of the agent or the extension MUST be marked as their claim.
 - **FR-031**: HaexVault MUST decide by fixed rules whether an utterance is a clear yes or no, as in spec 066 FR-024, never

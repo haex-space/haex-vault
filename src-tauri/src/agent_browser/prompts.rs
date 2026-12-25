@@ -13,6 +13,9 @@ use ts_rs::TS;
 
 use super::submit::BrowserField;
 use crate::chat::tools::permission::PermissionMode;
+use crate::consent::{
+    Asker, Consent, ConsentKind, Effect as ConsentEffect, Facts, Lasts, Missing, Parked, Yes,
+};
 use crate::prompt_park::{PromptEnd, PromptPark};
 
 /// How long a question waits for an answer.
@@ -232,6 +235,48 @@ pub enum BrowserPromptClosedReason {
 pub struct BrowserPromptClosed {
     pub request_id: String,
     pub reason: BrowserPromptClosedReason,
+}
+
+impl Parked<BrowserAnswer> for BrowserQuestion {
+    fn consent(&self) -> Option<Consent<BrowserAnswer>> {
+        use BrowserPromptKind as Kind;
+        use ConsentEffect::{ForGood, Reversible};
+        let (kind, lasts, effect) = match self.kind {
+            Kind::Site => (ConsentKind::BrowserSite, Lasts::Session, Reversible),
+            Kind::Action => (ConsentKind::BrowserAction, Lasts::Once, Reversible),
+            Kind::Submit => (ConsentKind::BrowserSubmit, Lasts::Once, ForGood),
+            Kind::Request => (ConsentKind::BrowserRequest, Lasts::Once, ForGood),
+            Kind::NewTab => (ConsentKind::BrowserNewTab, Lasts::Once, Reversible),
+            Kind::Takeover => (ConsentKind::BrowserTakeover, Lasts::Once, Reversible),
+            Kind::Download => (ConsentKind::BrowserDownload, Lasts::Once, Reversible),
+            // The website has the data from then on.
+            Kind::Fill => (ConsentKind::BrowserFill, Lasts::Once, ForGood),
+            Kind::EntryFill => (ConsentKind::BrowserEntryFill, Lasts::Once, ForGood),
+            Kind::NewCredentials => (ConsentKind::BrowserNewCredentials, Lasts::Once, Reversible),
+            Kind::SwitchOn => (ConsentKind::BrowserSwitchOn, Lasts::Always, Reversible),
+        };
+        let answer = |decision| BrowserAnswer {
+            decision,
+            remember: None,
+            entry: None,
+            skip: None,
+        };
+        Some(Consent {
+            facts: Facts {
+                action: self.tool.clone(),
+                target: self.site.clone().or_else(|| self.label.clone()),
+                claim: self.reason.clone(),
+                ..Facts::new(kind, Asker::Claimed(self.agent.clone()), lasts, effect)
+            },
+            // Without an entry in the answer the only one offered is meant.
+            yes: if self.entries.len() > 1 {
+                Yes::Needs(Missing::Choice)
+            } else {
+                Yes::Answer(answer(BrowserDecision::Allow))
+            },
+            no: answer(BrowserDecision::Deny),
+        })
+    }
 }
 
 pub type BrowserPrompts = PromptPark<BrowserQuestion, BrowserAnswer>;
