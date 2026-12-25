@@ -300,6 +300,12 @@ the person changes the setting in the system, so the system is asked each time.
 has no reason yet); an own prompt in every feature (several questions for one system answer); a request from the web view
 (the plugin already has the way, and the answer is needed in Rust before a link dials).
 
+**Amended 2026-12-25 (implementation)**: the state has a fourth value, `undecided`, because "refused for good" must not
+show the sheet again (FR-021) while both block the traffic (the log's word is `denied` for both). There is no `ensure`
+in Rust: the interface asks, in `useDeviceLink` (every way a person starts a link) and in the workspace when the vault
+has another device. The synchronization itself starts with the vault, before that question; whether its open
+connections move to a direct path right after the grant is part of M7.
+
 **To verify on the phone in the first task**: the exact dialog of Android 17 for this permission, whether it belongs to a
 group with another one the app already uses, what "refused for good" looks like to the plugin (so FR-021 does not ask
 again), and whether a path moves to direct by itself after a grant in the system settings (scenario 6, M7).

@@ -46,14 +46,14 @@ not offered.
 ## `LocalNetworkSheet.vue` and the blocked state (stage C2)
 
 Lives in `src/components/permissions/`. Shown by the link views (both devices) and by the start of the own-device
-synchronization, once per start of such a thing, when `local_network_permission()` is `denied` (which includes
-not decided yet) and the person starts something that reaches another device on the local network; never when it is
-`granted` or `not_required`. It says in the app's own
+synchronization, once per start of such a thing, when `local_network_permission()` is `undecided`; never when it is `granted`, `denied` (refused for good, FR-021)
+or `not_required`. It is mounted once in `app.vue` and opened by `useLocalNetwork().ensureAskedAsync()`. It says in the app's own
 words what the permission is for (finding and reaching your other devices on the same network) and that everything also
 works without it, only slower, through an iroh-Relay. Two buttons: "Allow" (calls `local_network_request`) and "Not now"
 (continues through the relay). After the answer the sheet closes; no success line (FR-018).
 
-`ConnectionInfo.vue` gets one more line in the `relay` block, only when `local_network_permission()` is `denied`: "The
+`ConnectionInfo.vue` gets one more line in the `relay` block, only when `local_network_permission()` is `denied` or
+`undecided`: "The
 local network is blocked: HaexVault is not allowed to use it." and a button "Open settings", which opens the app's page of
 the system settings. It is a standing state, inline, not a toast.
 

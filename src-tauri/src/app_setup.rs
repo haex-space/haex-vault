@@ -14,7 +14,7 @@ use crate::platform_probe;
 use crate::AppState;
 use crate::{
     agent_browser, agent_memory, brain, browser_bridge, chat, cli_tools, contacts, deep_link,
-    diagnostic_log, extensions, file_sync, files, hardware, instances, marketplace, mcp_server,
+    diagnostic_log, extensions, file_sync, files, hardware, instances, local_network, marketplace, mcp_server,
     message_history, notifications, panic_report, passwords, platform, remote_storage,
     shared_files, sync, tls,
 };
@@ -42,6 +42,8 @@ pub(crate) fn setup(app: &mut tauri::App) -> std::result::Result<(), Box<dyn std
         use tauri_plugin_haex_android::HaexAndroidExt;
         hardware::hostname::use_platform_name(app.haex_android().device_name());
     }
+    // Spec 106 (FR-023): the log names the state of the local network permission.
+    local_network::install(app.handle());
     // Spec 098: the log runs in every build; its sink writes into the open vault's folder.
     app.handle().plugin(diagnostic_log::plugin())?;
     diagnostic_log::level::LogLevel::Standard.apply();

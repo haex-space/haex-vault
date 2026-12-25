@@ -41,6 +41,9 @@ pub enum Permission {
     Storage,
     /// Reading and writing the phone's address book (spec 051 FR-017).
     Contacts,
+    /// Reaching devices on the local network, from Android 17 on (spec 106 FR-021). Ask
+    /// [`HaexAndroid::local_network_required`] first: an older system does not know it.
+    LocalNetwork,
 }
 
 impl Permission {
@@ -50,6 +53,7 @@ impl Permission {
             Permission::Microphone => "microphone",
             Permission::Storage => "storage",
             Permission::Contacts => "contacts",
+            Permission::LocalNetwork => "localNetwork",
         }
     }
 }

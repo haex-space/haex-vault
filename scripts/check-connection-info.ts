@@ -56,6 +56,27 @@ test('local and internet carry no host', () => {
   assert.equal(internet?.host, undefined)
 })
 
+test('a blocked local network is named at a relay path only', () => {
+  const blocks = connectionBlocks(
+    [
+      entry('link', { kind: 'local' }),
+      entry('sync', { kind: 'relay', host: 'relay.example.org' }),
+      entry('files', { kind: 'internet' }),
+    ],
+    true,
+  )
+  assert.deepEqual(
+    blocks.map((block) => block.localNetworkBlocked ?? false),
+    [false, true, false],
+  )
+})
+
+test('without a connection nothing is said about the local network', () => {
+  assert.deepEqual(connectionBlocks([], true), [
+    { purpose: null, kind: 'none' },
+  ])
+})
+
 test('the input is not changed', () => {
   const entries = [
     entry('files', { kind: 'local' }),

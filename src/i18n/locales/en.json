@@ -186,7 +186,19 @@
       "relay": {
         "title": "Through an iroh-Relay",
         "text": "The data goes through the iroh-Relay {host}. That is slower than a direct connection; it changes by itself when a direct one is found."
+      },
+      "localNetworkBlocked": {
+        "text": "The local network is blocked: HaexVault is not allowed to use it.",
+        "open": "Open settings"
       }
+    }
+  },
+  "permissions": {
+    "localNetwork": {
+      "title": "Find other devices on the same network",
+      "text": "HaexVault would like to find your other devices on the same network and talk to them directly. Without this permission everything still works, only slower, because the data goes through an iroh-Relay.",
+      "allow": "Allow",
+      "later": "Not now"
     }
   },
   "wm": {

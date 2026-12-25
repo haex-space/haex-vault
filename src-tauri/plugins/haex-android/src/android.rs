@@ -86,6 +86,11 @@ struct AllFilesAccess {
 }
 
 #[derive(Deserialize)]
+struct LocalNetworkRequired {
+    required: bool,
+}
+
+#[derive(Deserialize)]
 struct SettingsOpened {
     opened: bool,
 }
@@ -261,6 +266,22 @@ impl<R: Runtime> HaexAndroid<R> {
             )
             .map_err(|error| error.to_string())?;
         state_of(states, permission)
+    }
+
+    /// Whether this system asks for a permission before an app reaches the local network (spec 106
+    /// FR-024).
+    pub fn local_network_required(&self) -> Result<bool, String> {
+        self.0
+            .run_mobile_plugin::<LocalNetworkRequired>("localNetworkRequired", ())
+            .map(|answer| answer.required)
+            .map_err(|error| error.to_string())
+    }
+
+    /// Opens haex-vault's page in the system's settings; the person comes back by themselves.
+    pub fn open_app_settings(&self) -> Result<(), String> {
+        self.0
+            .run_mobile_plugin::<()>("openAppSettings", ())
+            .map_err(|error| error.to_string())
     }
 
     /// Whether haex-vault may read and write the shared storage (spec 044 FR-039).

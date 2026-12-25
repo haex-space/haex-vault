@@ -40,6 +40,7 @@ pub mod instances;
 pub mod link_camera;
 pub mod llm;
 pub mod local_data;
+pub mod local_network;
 pub mod local_time;
 pub mod locks;
 pub mod marketplace;
