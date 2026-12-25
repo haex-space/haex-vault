@@ -123,6 +123,14 @@ scenario('selftest-extension', {}, async (ctx) => {
   await instance.waitForDisplayed(`selftest-suite-title-${suite}`)
   ctx.step('every check of the extension passed and names it as the source')
 
+  // The frame's log grows with every run. It once pushed the video out of view, where WebKitGTK does
+  // not play it, so the eleventh run of a session failed.
+  for (let count = 2; count <= 11; count++) {
+    const video = (await run()).find(({ checkId }) => checkId === 'files.video')
+    assert.equal(video?.outcome, 'passed', `run ${count}: ${video?.detail}`)
+  }
+  ctx.step('the video still plays in the eleventh run of the session')
+
   await allowFiles('denied')
   const refused = await run()
   const open = refused.find((result) => result.checkId === 'files.open')

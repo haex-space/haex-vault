@@ -58,7 +58,8 @@ function playVideo(url) {
       if (played) done(true)
     })
     video.src = url
-    document.body.append(video)
+    // Above the log: WebKitGTK does not play a muted video outside the visible part of the page.
+    document.body.prepend(video)
     video.play().catch((error) => done(false, `play was refused: ${error}`))
   })
 }

@@ -9594,7 +9594,7 @@ function playVideo(url) {
       if (played) done(true);
     });
     video.src = url;
-    document.body.append(video);
+    document.body.prepend(video);
     video.play().catch((error) => done(false, `play was refused: ${error}`));
   });
 }
