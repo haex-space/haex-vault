@@ -12,7 +12,8 @@ type SystemPermission =
   | 'allFiles'
   | 'microphone'
   | 'contacts'
-type SystemPermissionState = 'granted' | 'undecided' | 'refused' | 'denied'
+type SystemPermissionState =
+  'granted' | 'undecided' | 'refused' | 'denied' | 'unknown'
 ```
 
 ### `system_permissions_list`
@@ -22,7 +23,8 @@ type SystemPermissionState = 'granted' | 'undecided' | 'refused' | 'denied'
 ```
 
 Only the permissions this system has; an empty list on a desktop. Never asks. A permission whose state cannot be read is
-left out and logged, so one failure does not hide the others.
+listed as `unknown` and the reason is logged, so one failure neither hides the others nor looks like a permission this
+system does not have.
 
 ### `system_permission_request`
 

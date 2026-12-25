@@ -156,7 +156,7 @@ the design, with the same result._
   be dismissed".
 
 **Feedback**: an allowed permission moves to the group "Allowed", without a toast. A missing device name stands under its
-field. A failure to read the states is a toast, and the page goes on without them.
+field. A permission whose state cannot be read keeps its row, and a toast says so once.
 
 ## Project Structure
 

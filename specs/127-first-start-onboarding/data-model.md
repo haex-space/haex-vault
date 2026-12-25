@@ -37,6 +37,7 @@ State, from the system at each read:
 | `undecided` | never answered                              | the system asks               |
 | `refused`   | refused once, the system would ask again    | the system asks               |
 | `denied`    | refused for good                            | opens HaexVault's system page |
+| `unknown`   | the state could not be read                 | opens HaexVault's system page |
 | not listed  | this version of the system does not know it | no row                        |
 
 `allFiles` is only ever `granted` or `undecided` from Android 11 on; its button opens the system's page for it.

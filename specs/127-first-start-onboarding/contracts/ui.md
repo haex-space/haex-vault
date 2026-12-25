@@ -40,7 +40,7 @@ Groups in this order, each only when it has rows: "Benötigt für ‹Einstellung
 "Erlaubt". A permission stands in one group only.
 
 A row: icon, name, reason, and on the right "Erlauben" for `undecided` and `refused`, "In den Einstellungen erlauben" for
-`denied`, a check with the text "Erlaubt" for `granted`. The state is never shown by colour alone.
+`denied` and `unknown`, a check with the text "Erlaubt" for `granted`. The state is never shown by colour alone.
 
 Test ids: `permission-<id>` with `data-state`, `permission-<id>-action`.
 

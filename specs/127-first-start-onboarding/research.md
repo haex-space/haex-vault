@@ -49,8 +49,9 @@ states, so linking would ask again after one refusal. The notifications already 
 There a tap still asks after a first refusal; otherwise it could only fail. The spec's FR-012 now says so.
 
 **Known limit**: Tauri tells the states apart by Android's `shouldShowRequestPermissionRationale`. A question swiped away
-without an answer counts as `denied` there, although Android would ask again. The button then opens the settings, which
-works too, so nothing is built around it.
+without an answer counts as `denied` there, although Android would ask again. The button then opens the settings, where the
+permission can be allowed. Asking anyway would tell the two apart only by how fast the answer comes, and would open the
+settings right after a real refusal, so this case stays as it is.
 
 ## R4. One plugin asks for everything
 
@@ -86,8 +87,9 @@ themselves today; a fifth copy is one too many.
 ## R7. Language and color scheme before the vault
 
 **Decision**: `useColorScheme` gains `show(scheme)`, which applies without storing, and remembers that a person chose it.
-When the vault opens, a stored scheme wins; without one, a chosen scheme is stored. Without a choice nothing is stored and
-the system's scheme stays, as today. The language works like this already.
+When the vault opens, a stored scheme wins; without one, a chosen scheme is stored. Leaving the welcome
+page counts as a choice, also of the preset "System", so a vault created in the onboarding always stores both. A vault opened
+from the start page without a choice stores nothing, as today. The language works like this already.
 
 **Why**: FR-003. A created vault has neither, so it gets both. An opened vault that has its own keeps them.
 
