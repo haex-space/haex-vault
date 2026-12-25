@@ -101,3 +101,57 @@ fn how_long_a_tight_loop_takes_to_burn_its_fuel() {
         (fuel as f64 / elapsed.as_secs_f64()) as u64
     );
 }
+
+#[test]
+#[ignore = "a measurement, not a behaviour"]
+fn what_a_repeat_load_of_a_component_costs() {
+    use sha2::{Digest, Sha256};
+
+    use super::source::load;
+    use super::test_support::{setup, COMPONENT_PATH};
+    use crate::extensions::bundle::store::read_verified_file_within;
+
+    let (name, bytes) = component();
+    let s = setup(&bytes);
+    let bounds = RunBounds::DEFAULT;
+
+    let start = Instant::now();
+    load(&s.ctx, &bounds).expect("the first load compiles");
+    let first = start.elapsed();
+
+    let loads = 20;
+    let start = Instant::now();
+    for _ in 0..loads {
+        load(&s.ctx, &bounds).expect("a repeat load");
+    }
+    let repeat = start.elapsed() / loads;
+
+    let bundle_id = s.bundle_id;
+    let max = bounds.max_component;
+    let start = Instant::now();
+    for _ in 0..loads {
+        s.ctx
+            .db
+            .read_blocking(move |q| {
+                let read = read_verified_file_within(q, bundle_id, COMPONENT_PATH, max)?;
+                assert!(matches!(
+                    read,
+                    crate::extensions::bundle::store::VerifiedFile::Data(_)
+                ));
+                Ok(())
+            })
+            .expect("read and verified");
+    }
+    let read_and_verify = start.elapsed() / loads;
+
+    let start = Instant::now();
+    for _ in 0..loads {
+        std::hint::black_box(Sha256::digest(&bytes));
+    }
+    let one_hash = start.elapsed() / loads;
+
+    println!(
+        "MEASURE {name}: {} bytes, first load {first:?}, repeat load {repeat:?}, of which read and verify {read_and_verify:?}, one SHA-256 {one_hash:?}",
+        bytes.len()
+    );
+}

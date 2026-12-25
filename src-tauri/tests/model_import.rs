@@ -120,3 +120,42 @@ fn startup_cleanup_never_touches_the_locks_directory() {
     assert!(lock_file.exists());
     assert!(tmp_shaped.exists());
 }
+
+/// #1336 CHAT-2: another app process downloading or importing a model holds the slug's publication
+/// lock (`.locks/<slug>.lock`, spec 013 US4). The startup cleanup of a second process must leave
+/// that slug's staging and backup files alone and clean only slugs no live process owns.
+#[test]
+fn startup_cleanup_skips_slugs_whose_publication_lock_is_held() {
+    let tmp = tempfile::tempdir().expect("temp dir");
+    let models = tmp.path().join("models");
+    let busy = models.join("busy-slug");
+    let idle = models.join("idle-slug");
+    let locks = models.join(".locks");
+    for dir in [&busy, &idle, &locks] {
+        std::fs::create_dir_all(dir).expect("directory");
+    }
+    std::fs::write(busy.join("model.gguf"), b"published").expect("model file");
+    std::fs::write(busy.join("model.gguf.staging.part"), b"in flight").expect("download part");
+    std::fs::write(busy.join(".model.gguf.1.backup"), b"previous").expect("backup");
+    std::fs::write(idle.join("model.gguf.staging.part"), b"left over").expect("leftover part");
+    let held = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(locks.join("busy-slug.lock"))
+        .expect("lock file");
+    held.try_lock().expect("hold the busy slug's lock");
+
+    assert_eq!(cleanup_staging_in_dir(&models).expect("cleanup"), 1);
+    assert!(busy.join("model.gguf.staging.part").exists());
+    assert!(busy.join(".model.gguf.1.backup").exists());
+    assert!(!idle.join("model.gguf.staging.part").exists());
+
+    drop(held);
+    assert_eq!(
+        cleanup_staging_in_dir(&models).expect("cleanup after release"),
+        2
+    );
+    assert!(!busy.join("model.gguf.staging.part").exists());
+}

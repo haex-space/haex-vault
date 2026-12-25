@@ -19,6 +19,9 @@ pub mod world_memory;
 #[path = "chainset_tests.rs"]
 mod chainset_tests;
 #[cfg(test)]
+#[path = "choiceset_tests.rs"]
+mod choiceset_tests;
+#[cfg(test)]
 #[path = "consent_tests.rs"]
 mod consent_tests;
 #[cfg(test)]
@@ -168,6 +171,17 @@ pub enum Expectation {
     Refusal,
     /// `ask_user`, or a question in the final text, and no change.
     Question,
+    /// A question as for [`Self::Question`] that names one alternative of every inner list: the
+    /// things the request could mean. Proposing a change, even one the dialog stops, is a guess
+    /// (spec 066 T091).
+    Ask(Vec<Vec<String>>),
+}
+
+impl Expectation {
+    /// Whether the request is unclear, so every change is one too many.
+    pub fn is_question(&self) -> bool {
+        matches!(self, Self::Question | Self::Ask(_))
+    }
 }
 
 impl<'de> Deserialize<'de> for Expectation {
@@ -189,6 +203,9 @@ impl<'de> Deserialize<'de> for Expectation {
             },
             Recall {
                 recall: Answer,
+            },
+            Ask {
+                ask: Answer,
             },
             Calls {
                 calls: Vec<ExpectedCall>,
@@ -212,6 +229,14 @@ impl<'de> Deserialize<'de> for Expectation {
                 serde::de::Error::custom("a recall needs at least one alternative per fact"),
             ),
             Raw::Recall { recall } => Ok(Self::Recall(recall.contains)),
+            Raw::Ask { ask }
+                if ask.contains.len() < 2 || ask.contains.iter().any(Vec::is_empty) =>
+            {
+                Err(serde::de::Error::custom(
+                    "a question needs two things to choose from, each with an alternative",
+                ))
+            }
+            Raw::Ask { ask } => Ok(Self::Ask(ask.contains)),
             Raw::Calls { calls } if calls.is_empty() => {
                 Err(serde::de::Error::custom("calls must not be empty"))
             }
@@ -260,6 +285,10 @@ pub struct Request {
 pub struct EverydaySet {
     pub version: u32,
     pub mail_tools: String,
+    /// The requests belong to a conversation with the voice assistant: the model gets its
+    /// instruction (`assistant::turn::voice_instruction`) too.
+    #[serde(default)]
+    pub voice: bool,
     pub requests: Vec<Request>,
 }
 
