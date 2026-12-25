@@ -4,6 +4,7 @@ use super::super::tones::ToneId;
 use super::{
     AssistantState, Conversation, Effect, Line, Phase, QuestionKind, Utterance, LISTENING,
 };
+use crate::chat::choices::ChoiceAnswer;
 use std::time::Instant;
 
 impl AssistantState {
@@ -51,6 +52,7 @@ impl AssistantState {
         let Some(q) = c.open_questions.front() else {
             return;
         };
+        c.asked = Some(q.id.clone());
         out.extend([
             Effect::Tone(ToneId::Question),
             Effect::AskQuestion(q.id.clone()),
@@ -86,16 +88,36 @@ impl AssistantState {
                     return;
                 }
                 // The caller only hears these while haex waits for an answer.
-                Utterance::Decision(_) | Utterance::Unclear => return,
+                Utterance::Decision(_)
+                | Utterance::Answer(_)
+                | Utterance::Narrowed(_)
+                | Utterance::Unclear => return,
                 Utterance::End | Utterance::Stop => {}
             }
         }
+        let choice = c
+            .open_questions
+            .front()
+            .is_some_and(|q| q.kind == QuestionKind::Choice);
         match utterance {
-            Utterance::Request(text) if c.phase == Phase::AwaitingAnswer => {
+            // The caller hears every utterance as an answer while haex waits for one, and only then.
+            Utterance::Request(_) if c.phase == Phase::AwaitingAnswer => {}
+            Utterance::Decision(_)
+            | Utterance::Answer(_)
+            | Utterance::Narrowed(_)
+            | Utterance::Unclear
+                if c.phase != Phase::AwaitingAnswer => {}
+            Utterance::Answer(answer) => {
                 out.extend([Effect::Tone(ToneId::Understood), Effect::StopListening]);
-                self.answered(|id| Effect::AnswerQuestion { id, text }, now, out);
+                self.answered(|id| Effect::AnswerQuestion { id, answer }, now, out);
             }
-            Utterance::Decision(_) | Utterance::Unclear if c.phase != Phase::AwaitingAnswer => {}
+            Utterance::Narrowed(question) => {
+                if let Some(first) = c.open_questions.front_mut().filter(|q| q.id == question.id) {
+                    *first = question;
+                }
+                out.push(Effect::StopListening);
+                self.ask_first_question(out);
+            }
             Utterance::Decision(allow) => {
                 out.extend([Effect::Tone(ToneId::Understood), Effect::StopListening]);
                 self.answered(|id| Effect::Decide { id, allow }, now, out);
@@ -111,11 +133,25 @@ impl AssistantState {
             }
             Utterance::Unclear if !c.unclear_once => {
                 c.unclear_once = true;
+                let line = if choice {
+                    Line::WhichChoice
+                } else {
+                    Line::YesOrNo
+                };
                 out.extend([
                     Effect::Tone(ToneId::NotUnderstood),
-                    Effect::Say(Line::YesOrNo),
+                    Effect::Say(line),
                     Effect::Listen,
                 ]);
+            }
+            Utterance::Unclear if choice => {
+                out.extend([
+                    Effect::Tone(ToneId::NotUnderstood),
+                    Effect::StopListening,
+                    Effect::Say(Line::NoChoice),
+                ]);
+                let answer = ChoiceAnswer::Cancel;
+                self.answered(|id| Effect::AnswerQuestion { id, answer }, now, out);
             }
             Utterance::Unclear => {
                 out.extend([
