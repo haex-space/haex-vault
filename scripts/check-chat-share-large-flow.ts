@@ -13,7 +13,7 @@ type Toast = { text: string; action?: { onClick: () => void } }
 /** The attachments of a conversation in which `picked` (path → size) was chosen. */
 function attachments(
   picked: Record<string, number>,
-  { direct = true, hasServer = true } = {},
+  { direct = true, hasServer = true, reading = (_path: string) => {} } = {},
 ) {
   const toasts: Toast[] = []
   let filesOpened = 0
@@ -41,6 +41,7 @@ function attachments(
       }),
       useConversationCommands: () => ({
         sizeAsync: async (path: string) => {
+          reading(path)
           if (Number.isNaN(picked[path])) throw new Error(`unreadable ${path}`)
           return { size: picked[path], limit: LIMIT }
         },
@@ -87,10 +88,18 @@ test('a file that cannot be read keeps none of the others back', async () => {
 })
 
 test('a file that cannot be read in a conversation left meanwhile shows no toast', async () => {
-  const state = attachments({ '/kaputt': NaN })
-  const attached = state.attach()
-  state.threadId.value = 'b'
-  await attached
+  const read: string[] = []
+  const state = attachments(
+    { '/kaputt': NaN, '/foto': 10 },
+    {
+      reading: (path) => {
+        read.push(path)
+        state.threadId.value = 'b'
+      },
+    },
+  )
+  await state.attach()
+  assert.deepEqual(read, ['/kaputt'], 'left while the first file was read')
   assert.deepEqual(state.toasts, [])
 })
 

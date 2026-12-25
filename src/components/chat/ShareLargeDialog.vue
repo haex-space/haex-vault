@@ -58,7 +58,7 @@ watch(picked, async (place) => {
   const current = step.value
   if (place?.kind !== 'file' || current.kind !== 'pick') return
   const replaced = files.value[current.index]
-  /** Another file was picked while this one was read: only that one counts. */
+  /** Another file was picked, or the one to replace removed, while this one was read. */
   const outdated = () => picked.value !== place
   try {
     // The commands for the system's dialog refuse a path outside the app's folders and "Download".
@@ -80,6 +80,8 @@ let idempotencyKey = crypto.randomUUID()
 
 /** Takes a file off the list; without any the dialog closes. */
 function remove(file: PeerFile) {
+  if (step.value.kind === 'pick' && files.value[step.value.index] === file)
+    picked.value = null
   files.value = files.value.filter((other) => other !== file)
   idempotencyKey = crypto.randomUUID()
 }
