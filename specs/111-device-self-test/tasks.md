@@ -310,10 +310,16 @@ refused addresses and close appear with outcomes from the real frame.
       and a fixed install time; two builds still agree. `extension_device_status` joins `published::PER_DEVICE`: a
       device writes its row when it first starts the extension, so a run leaves the published vault recognisable.
       `published::CONTENT` is the new fingerprint._
-- [ ] T052 [P] [US3] e2e `scripts/e2e/scenarios/selftest-extension.test.ts` on Linux: a run with the extension, its checks in
+- [x] T052 [P] [US3] e2e `scripts/e2e/scenarios/selftest-extension.test.ts` on Linux: a run with the extension, its checks in
       the report with the extension as source; a policy that blocks the frame gives a failed check with the reason (SC-002).
-- [ ] T053 [US3] Seeded faults for SC-002 (a policy that blocks the frame, a file that cannot be opened, a stalled step): a
+      _Stage F5: the blocked frame is the extension's file permission set to denied: `files.open` fails with the
+      reason and what needs it is skipped. The scenario showed that a video does not play in a frame that was never
+      drawn, so the host draws the window behind the active one for the self-test (contracts/test-extension.md), and
+      that the page heard of the end before the one-run guard was free, so its start button stayed off._
+- [x] T053 [US3] Seeded faults for SC-002 (a policy that blocks the frame, a file that cannot be opened, a stalled step): a
       test for each that the report names the failing check and a matching cause without running it again (FR-015).
+      _Stage F5: `runner_fault_tests.rs`, one run per fault. The proof that nothing syncs names the tables that were
+      written._
 
 ## Phase 8: User Story 7 - a person sends a report (P2)
 

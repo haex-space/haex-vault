@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { tmpdir } from 'node:os'
 import { scenario } from '../lib/scenario.ts'
 import { createAndUnlock, unwrap } from '../lib/flows.ts'
+import { enabled } from '../lib/marketplace-flows.ts'
 import { openSettings, waitForLocation } from '../lib/settings.ts'
 import { vaultFiles } from '../lib/vault-files.ts'
 
@@ -99,6 +100,9 @@ scenario('selftest-extension', {}, async (ctx) => {
       { timeoutMs: RUN_TIMEOUT_MS },
     )
     ended.add(runId!)
+    await ctx.waitFor('the page to offer the next run', () =>
+      enabled(instance, 'selftest-start'),
+    )
     unwrap(
       'selftest_report_save',
       await instance.invoke('selftest_report_save', { runId }),
