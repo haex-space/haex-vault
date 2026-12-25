@@ -167,3 +167,37 @@ fn a_shortened_request_is_answerable_only_once_the_whole_was_fetched() {
         "a closed request takes no answer"
     );
 }
+
+#[test]
+fn the_basis_of_an_instruction_is_the_last_event_applied_without_a_gap() {
+    let mut view = View::default();
+    assert_eq!(view.basis(S), 0, "a session not seen");
+    view.apply_event(S, item(1));
+    view.apply_event(S, item(2));
+    assert_eq!(view.basis(S), 2);
+    assert!(matches!(view.apply_event(S, item(4)), Apply::Gap { .. }));
+    assert_eq!(view.basis(S), 2, "an event behind a gap is not known yet");
+}
+
+#[test]
+fn the_last_answered_of_a_request_names_who_answered() {
+    let mut view = View::default();
+    view.apply_event(S, item(1));
+    view.apply_event(S, request(false));
+    assert_eq!(view.answered_by(S, "r1"), None);
+    view.apply_event(
+        S,
+        event(3, "answered", json!({ "requestId": "r1", "by": "k" })),
+    );
+    assert_eq!(view.answered_by(S, "r1"), Some("k"));
+    view.apply_event(
+        S,
+        event(4, "answered", json!({ "requestId": "r1", "by": "machine" })),
+    );
+    assert_eq!(
+        view.answered_by(S, "r1"),
+        Some("machine"),
+        "an answer at the machine overtook the controller's"
+    );
+    assert_eq!(view.answered_by(S, "r2"), None);
+}

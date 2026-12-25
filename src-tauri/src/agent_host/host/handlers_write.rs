@@ -5,6 +5,8 @@
 
 use std::sync::Arc;
 
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use base64::Engine as _;
 use serde_json::json;
 
 use super::agent::{AgentLauncher, StartSpec};
@@ -139,6 +141,21 @@ impl Handler for ControlHandler {
         else {
             return Ok(Reply::Refused(Reason::NotOpen));
         };
+        // Who gives the input, as its events name the sender.
+        let by = URL_SAFE_NO_PAD.encode(call.sender.0);
+        if let Command::Instruction(body) = call.command {
+            if body.basis > tx.latest_seq(id)? {
+                return Ok(Reply::Refused(Reason::RangeBeyondLatest));
+            }
+            // Someone else gave input after what the sender knew (contracts/protocol.md,
+            // "Outdated instructions").
+            if let Some(since) = tx.first_input_after(id, body.basis, &by)? {
+                return Ok(Reply::RefusedWith(
+                    Reason::Outdated,
+                    json!({ "since": since }),
+                ));
+            }
+        }
         let stopping = matches!(call.command, Command::Stop);
         let interrupting = matches!(call.command, Command::Interrupt);
         let reservation = if stopping {
@@ -182,8 +199,15 @@ impl Handler for ControlHandler {
                     text: body.text.clone(),
                 }
             }
-            Command::Instruction(body) => control_queue::Call::Instruct(body.text.clone()),
+            Command::Instruction(body) => {
+                self.sessions
+                    .append_input(tx, id, &by, "instruction", &body.text, call.now_ms)?;
+                control_queue::Call::Instruct(body.text.clone())
+            }
             Command::Interrupt => {
+                // Its input comes before the closed events of the requests it closes.
+                self.sessions
+                    .append_input(tx, id, &by, "interrupt", "", call.now_ms)?;
                 self.sessions
                     .close_requests(tx, id, "interrupted", call.now_ms)?;
                 self.sessions

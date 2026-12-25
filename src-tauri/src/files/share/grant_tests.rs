@@ -1,10 +1,11 @@
 //! Sharing a file from the chat only adds (spec 125 FR-003): the share, its name and every grant that
 //! is there stay as they are.
 
-use super::{add_reader, local_file};
+use super::{add_reader, end_access, local_file};
 use crate::files::local::OwnPlaces;
 use crate::files::peer::test_support::Device;
-use crate::files::share::store::{get_share, grants_of};
+use crate::files::share::manage::Here;
+use crate::files::share::store::{get_share, grants_of, save_grant};
 use crate::files::share::{FileShareItemKind, FileShareLevel};
 use crate::files::FilesErrorCode;
 use crate::sync::keys::hex;
@@ -114,5 +115,128 @@ async fn a_socket_and_a_path_no_contact_can_ask_for_are_refused() {
             Err(FilesErrorCode::Unsupported),
             "{path:?}"
         );
+    }
+}
+
+fn exists(anna: &Device, share: &str) -> bool {
+    let share = share.to_owned();
+    anna.db
+        .read_blocking(move |q| Ok(get_share(q, &share)?))
+        .expect("read")
+        .is_some()
+}
+
+async fn end_for_ben(anna: &Device, share: &str, restricted: bool) -> Result<(), FilesErrorCode> {
+    let own = OwnPlaces::new(vec![anna.own_place()]);
+    let here = Here {
+        db: &anna.db,
+        device: &anna.uuid,
+        own: &own,
+        published_vault_restricted: restricted,
+    };
+    end_access(&here, share.to_owned(), hex(&BEN))
+        .await
+        .map_err(|error| error.code)
+}
+
+async fn give_carla(anna: &Device, share: &str) {
+    let share = share.to_owned();
+    anna.db
+        .write(move |tx| {
+            Ok(save_grant(
+                tx,
+                &share,
+                &hex(&CARLA),
+                FileShareLevel::Read,
+                "2026-12-23T11:00:00.000Z",
+            )?)
+        })
+        .await
+        .expect("grant");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn ending_the_last_access_removes_the_share() {
+    let anna = Device::of(Member::genesis()).await;
+    let film = anna.write("Urlaub.mp4", b"mp4");
+    let id = share_with_ben(&anna, &film);
+
+    assert_eq!(
+        end_for_ben(&anna, &id, true).await,
+        Err(FilesErrorCode::Blocked),
+        "a published test vault changes no share"
+    );
+    assert!(exists(&anna, &id));
+
+    assert_eq!(end_for_ben(&anna, &id, false).await, Ok(()));
+    assert!(!exists(&anna, &id));
+    assert_eq!(
+        end_for_ben(&anna, &id, false).await,
+        Ok(()),
+        "ended twice, for instance on two devices"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn another_device_ends_the_access_and_leaves_the_share_to_the_serving_one() {
+    let anna = Device::of(Member::genesis()).await;
+    let film = anna.write("Urlaub.mp4", b"mp4");
+    let id = share_with_ben(&anna, &film);
+    let own = OwnPlaces::new(vec![anna.own_place()]);
+    let elsewhere = Here {
+        db: &anna.db,
+        device: "00000000-0000-4000-8000-000000000001",
+        own: &own,
+        published_vault_restricted: false,
+    };
+    end_access(&elsewhere, id.clone(), hex(&BEN))
+        .await
+        .expect("end");
+    assert!(levels(&anna, &id).is_empty());
+    let share = anna
+        .db
+        .read_blocking(move |q| Ok(get_share(q, &id)?))
+        .expect("read")
+        .expect("the share stays");
+    assert!(share.is_pending(), "the serving device has not seen it");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn ending_an_access_keeps_the_share_for_the_others() {
+    let anna = Device::of(Member::genesis()).await;
+    let film = anna.write("Urlaub.mp4", b"mp4");
+    let id = share_with_ben(&anna, &film);
+    give_carla(&anna, &id).await;
+
+    assert_eq!(end_for_ben(&anna, &id, false).await, Ok(()));
+    assert_eq!(levels(&anna, &id), [(hex(&CARLA), FileShareLevel::Read)]);
+}
+
+/// Carla gets access while Ben's ends: whichever write comes first, a grant never stays without its
+/// share.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_grant_given_at_the_same_time_never_loses_its_share() {
+    for round in 0..10 {
+        let anna = Device::of(Member::genesis()).await;
+        let film = anna.write("Urlaub.mp4", b"mp4");
+        let id = share_with_ben(&anna, &film);
+        let share = id.clone();
+        let own = OwnPlaces::new(vec![anna.own_place()]);
+        let again = local_file(&own, &film.to_string_lossy()).expect("a file");
+        let device = anna.uuid.clone();
+        let give = anna.db.write(move |tx| {
+            Ok(add_reader(
+                tx,
+                &device,
+                &again,
+                &hex(&CARLA),
+                "2026-12-23T11:00:00.000Z",
+            )?)
+        });
+        let (ended, given) = tokio::join!(end_for_ben(&anna, &share, false), give);
+        assert_eq!(ended, Ok(()));
+        assert_eq!(given.expect("grant"), id);
+        assert!(exists(&anna, &id), "round {round}");
+        assert_eq!(levels(&anna, &id), [(hex(&CARLA), FileShareLevel::Read)]);
     }
 }

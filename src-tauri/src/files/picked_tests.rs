@@ -28,8 +28,8 @@ fn size_is_the_length_of_the_chosen_file() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("a.bin");
     std::fs::write(&path, vec![1u8; 1234]).unwrap();
-    assert_eq!(size(&desktop(), &picked(&path)).unwrap(), 1234);
-    let error = size(&desktop(), &picked(&dir.path().join("gone"))).unwrap_err();
+    assert_eq!(size(&desktop(), &picked(&path), 2000).unwrap(), 1234);
+    let error = size(&desktop(), &picked(&dir.path().join("gone")), 2000).unwrap_err();
     assert!(matches!(error, HaexError::Unreadable), "{error:?}");
 }
 
@@ -179,4 +179,26 @@ fn other_addresses_are_refused() {
     )
     .unwrap_err();
     assert!(matches!(error, HaexError::InvalidInput { .. }), "{error:?}");
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_stream_without_a_size_is_counted_up_to_the_limit() {
+    /// A file of `/proc` reports 0 bytes, as a provider does for a stream.
+    struct Stream;
+    impl Opener for Stream {
+        fn open(&self, _file: FilePath, _write: bool) -> io::Result<File> {
+            File::open("/proc/version")
+        }
+        fn path_roots(&self) -> Option<Vec<PathBuf>> {
+            None
+        }
+        fn provider_name(&self, _uri: &str) -> Option<String> {
+            None
+        }
+    }
+    let whole = std::fs::read("/proc/version").unwrap().len() as u64;
+    let file = PickedFile::from("content://com.example.stream/film");
+    assert_eq!(size(&Stream, &file, u64::MAX).unwrap(), whole);
+    assert_eq!(size(&Stream, &file, 5).unwrap(), 6, "above the limit");
 }

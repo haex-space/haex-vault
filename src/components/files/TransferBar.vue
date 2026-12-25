@@ -4,18 +4,25 @@
  * pause, cancel, and for a failed one "try again"; the reason shows as a toast. A copy whose source
  * device is out of reach says whom it waits for and goes on by itself (spec 125 FR-012). A name conflict,
  * or files about to leave an encrypted folder (spec 048 FR-019), opens its question in the tab
- * that started the transfer; any other tab offers a button for it.
+ * that started the transfer; any other tab offers a button for it. With `ownOnly` it shows only the
+ * transfers its own tab started (a conversation, spec 125 R9).
  */
 import { toast } from 'vue-sonner'
 import type { TransferAnswer } from '@bindings/TransferAnswer'
 import type { TransferView } from '~/stores/filesTransfers'
 import { formatFileSize } from '~/lib/passwords/format'
 
-const props = defineProps<{ tabId: string }>()
+const props = defineProps<{ tabId: string; ownOnly?: boolean }>()
 
 const { t } = useI18n()
 const { errString } = useErrorString()
 const store = useFilesTransfersStore()
+
+const transfers = computed(() =>
+  props.ownOnly
+    ? store.transfers.filter((transfer) => transfer.tabId === props.tabId)
+    : store.transfers,
+)
 
 /** A conflict the user asked to answer here, though another tab started the transfer. */
 const answering = ref<number | null>(null)
@@ -25,7 +32,7 @@ function waits(transfer: TransferView): boolean {
 }
 
 const asking = computed(() =>
-  store.transfers.find(
+  transfers.value.find(
     (transfer) =>
       waits(transfer) &&
       (transfer.tabId === props.tabId || transfer.key === answering.value),
@@ -86,9 +93,9 @@ function failure(transfer: TransferView): string {
 
 // A failed transfer shows its reason as a toast once; its row keeps "try again" and cancel.
 watch(
-  () => store.transfers.map((transfer) => transfer.error),
+  () => transfers.value.map((transfer) => transfer.error),
   () => {
-    for (const transfer of store.transfers) {
+    for (const transfer of transfers.value) {
       const error = transfer.error ? toRaw(transfer.error) : null
       if (transfer.state !== 'failed' || !error || toasted.has(error)) continue
       toasted.add(error)
@@ -127,12 +134,12 @@ const toasted = new WeakSet<object>()
 
 <template>
   <div
-    v-if="store.transfers.length"
+    v-if="transfers.length"
     class="flex shrink-0 flex-col gap-1 border-t bg-background px-3 py-2"
     data-testid="files-transfers"
   >
     <div
-      v-for="transfer in store.transfers"
+      v-for="transfer in transfers"
       :key="transfer.key"
       class="flex items-center gap-3 text-sm"
       :data-testid="`files-transfer-${transfer.state}`"

@@ -41,11 +41,10 @@ pub struct FileShareRow {
 }
 
 impl FileShareRow {
-    /// Whether the serving device has not seen the latest change yet (FR-026).
+    /// Whether the serving device has not seen the latest change yet (FR-026). It confirms a change by
+    /// its `changed_at`; which of the two is later says nothing, as the clocks of the devices differ.
     pub fn is_pending(&self) -> bool {
-        self.served_at
-            .as_deref()
-            .is_none_or(|served| served < self.changed_at.as_str())
+        self.served_at.as_deref() != Some(self.changed_at.as_str())
     }
 }
 

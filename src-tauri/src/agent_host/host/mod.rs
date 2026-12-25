@@ -10,7 +10,9 @@ pub mod handlers_read;
 pub mod handlers_write;
 pub mod held;
 pub mod hxcf;
+pub mod input;
 pub mod log;
+pub mod machine_answer;
 pub mod outbox;
 pub mod output_store;
 pub mod outputs;
@@ -51,3 +53,7 @@ mod output;
 #[cfg(test)]
 #[path = "store_failure_tests.rs"]
 mod store_failure;
+
+#[cfg(test)]
+#[path = "outdated_tests.rs"]
+mod outdated;

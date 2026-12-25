@@ -36,6 +36,7 @@ export function runDepsFor(env: E2EEnv): RunDeps {
             reuse: request.reuse,
             step: request.step,
             framebufferDir: request.framebufferDir,
+            signal: request.signal,
           }),
     // The devices of a group run on Linux; in an Android run one of them runs on the phone.
     createHost: (request) =>

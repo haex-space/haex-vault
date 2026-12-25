@@ -190,7 +190,10 @@ use super::migrations_voice::VOICE_0050;
 ///   CRDT-tracked `providers`.
 /// - 52: `0082_chat_attachment_share` (spec 125) added `share_id` and `share_device` to the
 ///   CRDT-tracked `chat_attachments`.
-pub const HAEX_TRIGGER_VERSION: i32 = 52;
+/// - 53: `brain_0008_triggers_allow_sync` and `brain_0009_free_text_position` (haex-brain) let
+///   brain's rows from other devices past its own triggers and added `position` to the
+///   CRDT-tracked `claim_revision`.
+pub const HAEX_TRIGGER_VERSION: i32 = 53;
 
 /// Returns the frozen haex-vault migration set at the pinned haex-crdt revision.
 pub fn haex_migration_source() -> Arc<StaticMigrationSource> {

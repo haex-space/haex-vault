@@ -92,7 +92,7 @@ fn long_pages(pages: usize, lines: usize) -> Vec<Vec<String>> {
 fn the_extractor_version_is_haex_brains_and_stable() {
     assert_eq!(
         NATIVE_EXTRACTOR_VERSION,
-        "pdf-text/2 (pdf-extract 0.12 per page on lopdf 0.42, ' and \" spelled out)"
+        "pdf-text/3 (pdf-extract 0.12 per page on lopdf 0.42, ' and \" spelled out)"
     );
     let text = brain_text(FIXTURE).expect("text");
     assert_eq!(text.extractor_version, NATIVE_EXTRACTOR_VERSION);

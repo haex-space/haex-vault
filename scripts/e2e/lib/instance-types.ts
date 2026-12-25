@@ -25,6 +25,8 @@ export interface StartInstanceOptions {
   step?: StepRecorder
   /** Keeps the screen's current XWD image at `<framebufferDir>/Xvfb_screen0` (research R11, T068). */
   framebufferDir?: string
+  /** Ends the start: what it started is stopped, and it rejects instead of handing out the instance. */
+  signal?: AbortSignal
 }
 
 /**

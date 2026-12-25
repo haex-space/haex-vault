@@ -10,13 +10,14 @@
 //! frontend once.
 
 use std::collections::BTreeSet;
+use std::future::Future;
 use std::sync::Arc;
 use std::time::Duration;
 
 use haex_crdt::Database;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Runtime};
-use tokio::sync::broadcast;
+use tokio::sync::broadcast::{self, error::RecvError};
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver};
 use tokio::time::{sleep_until, Instant};
 use tokio_util::sync::CancellationToken;
@@ -49,6 +50,51 @@ pub fn changes_channel() -> VaultChanges {
 /// Hands one window's tables to every Rust subscriber. Having none is normal.
 pub(crate) fn publish(changes: &VaultChanges, tables: &[String]) {
     let _ = changes.send(Arc::new(tables.to_vec()));
+}
+
+/// Runs `pass` once and again after changes of the tables `concerns` names, until `token` is
+/// cancelled. Every run waits until no such change came for `settle`: a sync arrives in bursts,
+/// and a person edits in several steps. What a pass writes itself counts as a change too.
+pub(crate) async fn follow_changes<F: Future<Output = ()>>(
+    mut changes: broadcast::Receiver<Arc<Vec<String>>>,
+    token: CancellationToken,
+    settle: Duration,
+    concerns: impl Fn(&str) -> bool,
+    pass: impl Fn() -> F,
+) {
+    // `None` once the announcements ended; one that was missed may have been about anything.
+    let relevant = |received: Result<Arc<Vec<String>>, RecvError>| match received {
+        Ok(tables) => Some(tables.iter().any(|table| concerns(table))),
+        Err(RecvError::Lagged(_)) => Some(true),
+        Err(RecvError::Closed) => None,
+    };
+    loop {
+        let quiet = tokio::time::sleep(settle);
+        tokio::pin!(quiet);
+        loop {
+            tokio::select! {
+                () = token.cancelled() => return,
+                () = &mut quiet => break,
+                received = changes.recv() => match relevant(received) {
+                    Some(true) => quiet.as_mut().reset(Instant::now() + settle),
+                    Some(false) => {}
+                    None => return,
+                },
+            }
+        }
+        pass().await;
+        loop {
+            let received = tokio::select! {
+                () = token.cancelled() => return,
+                received = changes.recv() => received,
+            };
+            match relevant(received) {
+                Some(true) => break,
+                Some(false) => {}
+                None => return,
+            }
+        }
+    }
 }
 
 /// Payload of [`VAULT_DATA_CHANGED`]: the tables that changed, so a view reloads only what it
