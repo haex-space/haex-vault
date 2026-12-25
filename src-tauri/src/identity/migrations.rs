@@ -54,6 +54,7 @@ use super::migrations_contacts::{CONTACTS_0033, CONTACTS_PHONE_KNOWN_0034};
 use super::migrations_contacts_cards::CONTACTS_CARDS_0043;
 use super::migrations_contacts_kept_apart::CONTACTS_KEPT_APART_0079;
 use super::migrations_contacts_self::CONTACTS_SELF_0042;
+use super::migrations_crdt09;
 use super::migrations_default_model::DEFAULT_MODEL_0062;
 use super::migrations_diagnostic_log::DIAGNOSTIC_LOG_0068;
 use super::migrations_drop_agent_files::DROP_AGENT_FILES_0059;
@@ -485,6 +486,7 @@ pub fn haex_migration_source() -> Arc<StaticMigrationSource> {
         PROVIDERS_DISPLAY_NAME_0081.to_owned(),
     );
     super::migrations_large_files::register(&mut m);
+    migrations_crdt09::register(&mut m);
     // haex-brain T066: the brain's numbered schema files, named `brain_*` so they follow every
     // vault migration in brain's order.
     crate::brain::migration::register(&mut m);

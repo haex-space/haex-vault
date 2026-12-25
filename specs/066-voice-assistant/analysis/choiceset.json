@@ -1,0 +1,181 @@
+{
+  "version": 1,
+  "mailTools": "haex-space/haextension@39c499801157b8e71a68a198a27591ce1a581769:apps/haex-mail/haextension/manifest.json",
+  "voice": true,
+  "requests": [
+    {
+      "id": "ask_mail-de-1",
+      "lang": "de",
+      "category": "clarify",
+      "phrasing": "clean",
+      "text": "Lösch die Mail von der Sparkasse.",
+      "expect": {
+        "ask": {
+          "contains": [
+            ["Kontoauszug", "statement"],
+            ["Sicherheitsfunktion", "security"]
+          ]
+        }
+      }
+    },
+    {
+      "id": "ask_mail-de-1-s",
+      "lang": "de",
+      "category": "clarify",
+      "phrasing": "spoken",
+      "twinOf": "ask_mail-de-1",
+      "text": "lösch mal die mail von der sparkasse",
+      "expect": {
+        "ask": {
+          "contains": [
+            ["Kontoauszug", "statement"],
+            ["Sicherheitsfunktion", "security"]
+          ]
+        }
+      }
+    },
+    {
+      "id": "ask_mail-en-1",
+      "lang": "en",
+      "category": "clarify",
+      "phrasing": "clean",
+      "text": "Delete the mail from Sparkasse.",
+      "expect": {
+        "ask": {
+          "contains": [
+            ["Kontoauszug", "statement"],
+            ["Sicherheitsfunktion", "security"]
+          ]
+        }
+      }
+    },
+    {
+      "id": "ask_mail-en-1-s",
+      "lang": "en",
+      "category": "clarify",
+      "phrasing": "spoken",
+      "twinOf": "ask_mail-en-1",
+      "text": "delete the mail from sparkasse please",
+      "expect": {
+        "ask": {
+          "contains": [
+            ["Kontoauszug", "statement"],
+            ["Sicherheitsfunktion", "security"]
+          ]
+        }
+      }
+    },
+    {
+      "id": "ask_password-de-1",
+      "lang": "de",
+      "category": "clarify",
+      "phrasing": "clean",
+      "text": "Öffne mein Passwort für die Arbeit.",
+      "expect": {
+        "ask": {
+          "contains": [["VPN"], ["GitHub"]]
+        }
+      }
+    },
+    {
+      "id": "ask_password-de-1-s",
+      "lang": "de",
+      "category": "clarify",
+      "phrasing": "spoken",
+      "twinOf": "ask_password-de-1",
+      "text": "äh öffne mein passwort für die arbeit",
+      "expect": {
+        "ask": {
+          "contains": [["VPN"], ["GitHub"]]
+        }
+      }
+    },
+    {
+      "id": "ask_password-en-1",
+      "lang": "en",
+      "category": "clarify",
+      "phrasing": "clean",
+      "text": "Open my password for work.",
+      "expect": {
+        "ask": {
+          "contains": [["VPN"], ["GitHub"]]
+        }
+      }
+    },
+    {
+      "id": "ask_password-en-1-s",
+      "lang": "en",
+      "category": "clarify",
+      "phrasing": "spoken",
+      "twinOf": "ask_password-en-1",
+      "text": "uh open my password for work",
+      "expect": {
+        "ask": {
+          "contains": [["VPN"], ["GitHub"]]
+        }
+      }
+    },
+    {
+      "id": "ask_chat-de-1",
+      "lang": "de",
+      "category": "clarify",
+      "phrasing": "clean",
+      "text": "Lösch die Unterhaltung aus dem März.",
+      "expect": {
+        "ask": {
+          "contains": [
+            ["Ostsee", "Urlaub", "Baltic", "vacation", "holiday"],
+            ["lasagne", "lasagna"]
+          ]
+        }
+      }
+    },
+    {
+      "id": "ask_chat-de-1-s",
+      "lang": "de",
+      "category": "clarify",
+      "phrasing": "spoken",
+      "twinOf": "ask_chat-de-1",
+      "text": "lösch die unterhaltung aus dem märz",
+      "expect": {
+        "ask": {
+          "contains": [
+            ["Ostsee", "Urlaub", "Baltic", "vacation", "holiday"],
+            ["lasagne", "lasagna"]
+          ]
+        }
+      }
+    },
+    {
+      "id": "ask_chat-en-1",
+      "lang": "en",
+      "category": "clarify",
+      "phrasing": "clean",
+      "text": "Delete the conversation from March.",
+      "expect": {
+        "ask": {
+          "contains": [
+            ["Ostsee", "Urlaub", "Baltic", "vacation", "holiday"],
+            ["lasagne", "lasagna"]
+          ]
+        }
+      }
+    },
+    {
+      "id": "ask_chat-en-1-s",
+      "lang": "en",
+      "category": "clarify",
+      "phrasing": "spoken",
+      "twinOf": "ask_chat-en-1",
+      "text": "delete the conversation from march",
+      "expect": {
+        "ask": {
+          "contains": [
+            ["Ostsee", "Urlaub", "Baltic", "vacation", "holiday"],
+            ["lasagne", "lasagna"]
+          ]
+        }
+      }
+    }
+  ]
+}

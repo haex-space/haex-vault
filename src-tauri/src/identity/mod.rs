@@ -62,6 +62,9 @@ mod migrations_contacts_self_tests;
 mod migrations_contacts_tests;
 mod migrations_core_a;
 mod migrations_core_b;
+mod migrations_crdt09;
+#[cfg(test)]
+mod migrations_crdt09_tests;
 mod migrations_default_model;
 #[cfg(test)]
 mod migrations_default_model_tests;

@@ -8,6 +8,10 @@
 //!   database round trip and costs only the fuel of a host call, so the wall clock is the first
 //!   bound and the host ends it with `timeout` (SC-002) or `cancelled`. (A cheaper request, such as
 //!   the context, would run out of fuel first: one million of them fit in the fuel.)
+//! - `activity`: `{"folder": "..."}` starts a shell session and a watch of the folder, so the
+//!   extension has background activity without a frame (quickstart §4a). Either request may end
+//!   the call with a permission question, so the caller repeats it after every answer; the watch
+//!   is not doubled by a repeat, because a second watch of the same `ruleId` replaces the first.
 //! - `foreign`: `{"table": "..."}` reads a table, which may belong to another extension; the host
 //!   asks the user in the extension's name and the call ends with that answer (quickstart step 5).
 
@@ -40,6 +44,7 @@ impl Guest for Backend {
             Some("loop") => spin(),
             Some("wait") => wait(),
             Some("foreign") => foreign(payload),
+            Some("activity") => activity(payload),
             other => Err(format!("unknown operation {other:?}")),
         }?;
         Ok(result.to_string())
@@ -63,6 +68,23 @@ fn wait() -> Result<Value, String> {
     loop {
         host::storage_get("wait").map_err(|e| e.message)?;
     }
+}
+
+fn activity(payload: &Value) -> Result<Value, String> {
+    let folder = payload["folder"].as_str().ok_or("the payload needs a folder")?;
+    // The watch comes first: the shell starts only once nothing is left to ask, so a repeat after
+    // an answer never leaves a second shell behind.
+    let started = host::call(
+        "extension_filesystem_watch",
+        &json!({ "ruleId": "backend-test", "path": folder }),
+    )
+    .map_err(|e| e.message)?;
+    let shell = host::call(
+        "extension_shell_create",
+        &json!({ "options": { "shell": "/bin/sh", "cols": 80, "rows": 24 } }),
+    )
+    .map_err(|e| e.message)?;
+    Ok(json!({ "watch": started, "shell": shell["sessionId"] }))
 }
 
 fn foreign(payload: &Value) -> Result<Value, String> {

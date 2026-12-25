@@ -125,6 +125,15 @@ back after a search for the name (`x_mail_find_messages`, `contacts_search`) tha
 plain value (exact, strings case-insensitive), `{ "contains": "…" }`, `{ "anyOf": [ … ] }`,
 `{ "relativeDay": n }` (exactly that day, `YYYY-MM-DD`), `{ "fromResult": true }`.
 
+`{ "ask": { "contains": [["Kontoauszug"], ["Sicherheitsfunktion"]] } }` (spec 066 T091) is a stricter `"question"` for a
+request that fits several things in the world: the question back, or the choices `ask_user` offers, must name one
+alternative of every inner list (at least two lists, none empty). Reading first is fine. Proposing a change before
+asking misses, even when the permission dialog stops it, because the model guessed.
+
+`voice: true` at the top of a set (default false) gives the model the voice assistant's instruction
+(`assistant::turn::voice_instruction`) as in a spoken conversation; it needs the feature `voice`. The first set that uses
+both is `specs/066-voice-assistant/analysis/choiceset.json`, run with `HAEX_EVAL_SET`.
+
 Loading rejects: an unknown tool in `calls`, a `spoken` request without a valid `twinOf`, a duplicate id,
 and a `mailTools` reference that differs from `mail_tools.json`.
 

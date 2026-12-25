@@ -75,16 +75,28 @@ fn expected_names() -> Vec<String> {
         .collect()
 }
 
-/// The tables the brain's migrations create, by name.
+/// The tables the brain's migrations leave, by name: a table a later statement drops is gone, and
+/// one created again after its drop (a table rebuild) is listed once.
 fn brain_tables() -> Vec<String> {
-    let mut tables = Vec::new();
+    let mut tables: Vec<String> = Vec::new();
     for migration in brain_store::migrate::shared_migrations().expect("brain migrations") {
         for line in migration.sql.lines() {
-            let rest = line
+            let name = |rest: &str| {
+                rest.trim_end_matches(';')
+                    .split_whitespace()
+                    .next()
+                    .map(str::to_owned)
+            };
+            if let Some(dropped) = line.strip_prefix("DROP TABLE ").and_then(name) {
+                tables.retain(|table| *table != dropped);
+                continue;
+            }
+            let created = line
                 .strip_prefix("CREATE TABLE ")
-                .or_else(|| line.strip_prefix("CREATE VIRTUAL TABLE "));
-            if let Some(name) = rest.and_then(|r| r.split_whitespace().next()) {
-                tables.push(name.to_owned());
+                .or_else(|| line.strip_prefix("CREATE VIRTUAL TABLE "))
+                .and_then(name);
+            if let Some(created) = created {
+                tables.push(created);
             }
         }
     }
@@ -196,6 +208,18 @@ const FROZEN_DIGESTS: &[(&str, &str)] = &[
     (
         "0004_page_text.sql",
         "30aa73bd450c22d5a041665989d55724b383828d1cdd00ade739f50b8bff6d13",
+    ),
+    (
+        "0005_wiki_merge_indexes.sql",
+        "621211ce1249e07e4857cd2fa0bdd4692cb2ddb17f9e2d4e4cdb1ce02b84d61c",
+    ),
+    (
+        "0006_source_merge_indexes.sql",
+        "94c494edba69d10c040c5976fd0203b0855df88734c1ef3103ba199a65569cf4",
+    ),
+    (
+        "0007_page_text_merge_indexes.sql",
+        "34d060bab48bcb533119a22f6c44c0c0db3633904b06c896aac9e58a1aecdaa5",
     ),
 ];
 

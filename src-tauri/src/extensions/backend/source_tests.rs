@@ -76,6 +76,58 @@ fn a_blob_changed_after_install_is_not_run() {
     );
 }
 
+/// Changes the stored component as damage on disk would.
+fn tamper(s: &crate::extensions::backend::test_support::Setup) {
+    let bundle_id = s.bundle_id.to_string();
+    s.db.write(move |tx| {
+        tx.execute(
+            "UPDATE extension_blobs SET data = ?1 \
+             WHERE hash = (SELECT sha256 FROM extension_bundle_files WHERE bundle_id = ?2 AND path = ?3)",
+            &[&vec![0u8; 8], &bundle_id, &COMPONENT_PATH],
+        )?;
+        Ok(())
+    })
+    .expect("tamper");
+}
+
+#[test]
+fn a_repeat_call_runs_the_code_that_was_verified_when_it_was_compiled() {
+    let s = setup(&fixtures::echo());
+    let first = load(&s.ctx, &RunBounds::DEFAULT).expect("loads");
+    tamper(&s);
+    let second =
+        load(&s.ctx, &RunBounds::DEFAULT).expect("the verified code is still the one that runs");
+    assert!(Arc::ptr_eq(&first, &second), "the same compiled component");
+    assert_eq!(s.ctx.host.backends().compiled_count(), 1);
+}
+
+#[test]
+fn a_blob_changed_while_the_process_runs_is_refused_when_the_component_is_made_again() {
+    let s = setup(&fixtures::echo());
+    load(&s.ctx, &RunBounds::DEFAULT).expect("loads");
+    tamper(&s);
+    // What a process start, an update or a disable does to the compiled entries.
+    s.ctx.host.backends().forget_extension(s.extension);
+    assert_eq!(
+        load(&s.ctx, &RunBounds::DEFAULT).err(),
+        Some(InvocationError::Unverified)
+    );
+}
+
+#[test]
+fn a_cached_component_over_the_bound_is_not_served() {
+    let s = setup(&fixtures::echo());
+    load(&s.ctx, &RunBounds::DEFAULT).expect("loads");
+    let tight = RunBounds {
+        max_component: fixtures::echo().len() - 1,
+        ..RunBounds::DEFAULT
+    };
+    assert_eq!(
+        load(&s.ctx, &tight).err(),
+        Some(InvocationError::Unverified)
+    );
+}
+
 #[test]
 fn a_component_over_the_bound_is_not_loaded() {
     let s = setup(&fixtures::echo());

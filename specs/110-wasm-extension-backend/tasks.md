@@ -432,13 +432,15 @@ Promise<unknown>` over the bridge method `extension_backend_call` with params `{
       example of T049, record compile time and per-call instantiate time; with the `forever` and a
       compute fixture set `RunBounds::DEFAULT.fuel` so it is of the order of the wall clock. Write the numbers into `research.md`
       R4 and R5, change `limits.rs`, and update the table of R5. If a trivial call exceeds 5 ms over the bridge round trip
-      once compiled, find out why before moving on.
+      once compiled, find out why before moving on. Android part done 2026-12-24 on a Pixel 11 (research R4): 1.16 MB
+      compiles in about 1.0 s and 4.93 MB in about 3.85 s, no remedy needed. Repeat calls grow with the size (22–64 ms),
+      likely from the read and hash of the stored component on every call at that time; not profiled (R4).
 - [x] T056 Android (SC-008, research R11): build the vault for Android with the feature, install the bundle of T049, run quickstart
       step 1 and the lifecycle actions from step 4 that the example supports on-device, and record the result and APK-size
       estimate in `research.md` R11 and in the plan's performance line. Done 2026-12-23 on a Pixel 11: the example has no
       shell, file watch or slow variant, so step 4a/4b need the variants of T057. APK size: the spike's 3.95 MB estimate
       remains; it was not remeasured in a release APK.
-- [ ] T057 (part 1 done) Rig scene on desktop: find where spec 108's end-to-end scene lives (T018 of `specs/108-extension-host-tokens/tasks.md`)
+- [ ] T057 (parts 1 and 2 done) Rig scene on desktop: find where spec 108's end-to-end scene lives (T018 of `specs/108-extension-host-tokens/tasks.md`)
       and add a scene that follows quickstart §4: install the test bundle, call twice, a `forever` variant ends with `timeout`,
       the foreign-table variant opens the dialog and the repeat after the answer works, removal during a call ends with
       `cancelled`.
@@ -446,8 +448,19 @@ Promise<unknown>` over the bridge method `extension_backend_call` with params `{
       unknown operation, a call that waits ends with `timeout`, a pure loop ends with `out_of_cpu` or `timeout`, the foreign-table
       dialog names the extension, a denial ends with `permission_denied`, the repeat after the answer works). **Step 6 moves to
       §4b** (an update or removal during a call asks first since the amendment); it is still open with the steps below.
-      Steps added by T094 (quickstart §4a and §4b; the scene has not landed): close the last tab with a shell and a file
-      watch (end, keep, stay), and disable, update and remove while a call runs (wait, end now, cancel).
+      **Done 2026-12-24, part 2 (scenes `extension-backend-close` and `extension-backend-change`): T094's steps as far as a
+      rig can drive them.** §4a: closing the last tab with a shell and a folder watch asks once and names the extension and
+      what runs; "end" ends both, "keep" lists both and ending from the list works, "stay" changes nothing; an extension
+      without a backend closes without a question. §4b: disabling while a call runs, answered with "cancel" (the call runs on
+      to its own end), "end now" (disabled before the call would have ended, the call ends with `cancelled`) and "wait"
+      (disabled only after it ended); removing while a call runs, answered with "end now". The frame is gone after a
+      disable, so the scene reads how the call ended from the extension's log (a removal deletes that log). The close scene does not run on Android
+      (no folder watching there). Not covered, still open: an **update** while a call runs
+      (needs the marketplace flow of `marketplace-update`, the file picker is native), removal with "wait" and "cancel",
+      and "stay" then reload the tab (no question).
+      Found while writing them: a backend could not get a shell permission, because the question named the program as the
+      extension wrote it and not its canonical path (`BridgeError.asks` is never serialized, so the backend path lost it);
+      fixed in `backend/host_call.rs` and `invoke.rs`, tested in `host_call_asks_tests.rs`.
       Steps added by T080 (quickstart §4 steps 7 to 9; the scene has not landed, so they are listed here): a granted
       `extension_web_fetch` from a backend, a picker answered after the wall-clock limit, and a shell plus a file watch
       started by a backend that end when the vault is locked (research R14, `end_all_running`).

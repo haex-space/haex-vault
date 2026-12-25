@@ -411,7 +411,7 @@ second; a declined suggestion causes no action.
   > read out again as a shorter list. `chat-choice-resolved` tells windows and the assistant that a
   > question is over.
 - [x] T090 [US4] Integration test in src-tauri/tests/assistant_conversation.rs: scripted model calls `ask_user` with two options, answer "die zweite" selects option 2; a scripted suggestion answered "nein, danke" leads to no tool call
-- [ ] T091 [US4] Extend the tool-eval fixtures with three ambiguous spoken requests and check that the model asks instead of guessing; record the score in research.md R10
+- [x] T091 [US4] Extend the tool-eval fixtures with three ambiguous spoken requests and check that the model asks instead of guessing; record the score in research.md R11
 
 **Checkpoint (PR E done)**: US3 and US4 work.
 
