@@ -193,7 +193,9 @@ use super::migrations_voice::VOICE_0050;
 /// - 53: `brain_0008_triggers_allow_sync` and `brain_0009_free_text_position` (haex-brain) let
 ///   brain's rows from other devices past its own triggers and added `position` to the
 ///   CRDT-tracked `claim_revision`.
-pub const HAEX_TRIGGER_VERSION: i32 = 53;
+/// - 54: haex-crdt 0.10 changed the update trigger: it signs a value whose type changes and keeps
+///   the clocks of a row that had none per column. Rebuild the triggers in existing vaults.
+pub const HAEX_TRIGGER_VERSION: i32 = 54;
 
 /// Returns the frozen haex-vault migration set at the pinned haex-crdt revision.
 pub fn haex_migration_source() -> Arc<StaticMigrationSource> {
