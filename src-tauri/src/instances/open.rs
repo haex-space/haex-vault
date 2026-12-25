@@ -56,7 +56,7 @@ pub async fn open_instance_core<R: Runtime>(
     state: &AppState,
     chat: &ChatState,
     name: &str,
-    passphrase: Passphrase,
+    passphrase: impl Into<Arc<Passphrase>>,
 ) -> Result<PathBuf> {
     state.gate().ensure_can_open()?;
     let _operation = chat.acquire_operation()?;
@@ -95,7 +95,7 @@ pub async fn open_instance_core<R: Runtime>(
     // memory for however many attempts this open takes. `db_path` itself is cloned once here so
     // the retry closure can own its copy while the outer `db_path` still returns below.
     let retry_path = db_path.clone();
-    let passphrase = Arc::new(passphrase);
+    let passphrase: Arc<Passphrase> = passphrase.into();
     let token = state.gate().token();
     let candidate = retry_while_locked(
         &token,
@@ -170,30 +170,43 @@ pub async fn open_instance(
     args: OpenInstanceArgs,
 ) -> Result<InstanceInfo> {
     let OpenInstanceArgs { name, passphrase } = args;
-    let db_path = open_instance_core(&app, &state, &chat, &name, passphrase).await?;
+    open_and_start(app, &state, &chat, &voice, name, Arc::new(passphrase)).await
+}
+
+/// Opens the vault `name` and starts everything that runs while a vault is open. The one way to do
+/// so, for [`open_instance`] and for a vault whose link has just finished (spec 127, FR-019).
+pub(crate) async fn open_and_start(
+    app: AppHandle,
+    state: &AppState,
+    chat: &ChatState,
+    voice: &VoiceState,
+    name: String,
+    passphrase: Arc<Passphrase>,
+) -> Result<InstanceInfo> {
+    let db_path = open_instance_core(&app, state, chat, &name, passphrase).await?;
     // Spec 043 FR-011a: the screen capture protection of this device, before anything shows.
     if let Ok(db) = state.database() {
         crate::privacy::screen_capture::apply_for_vault(&app, &db).await;
     }
-    super::session_services::start(&app, &state, &chat).await;
+    super::session_services::start(&app, state, chat).await;
     // Spec 055 FR-037: the models of every provider are read again.
-    crate::providers::refresh_all::start_after_open(&app, &state);
+    crate::providers::refresh_all::start_after_open(&app, state);
     // Spec 034: the password manager tidies its binary data once per open.
-    crate::passwords::maintenance::start_after_open(&state);
+    crate::passwords::maintenance::start_after_open(state);
     // Spec 051: the address book tidies its photos once per open.
-    crate::contacts::maintenance::start_after_open(&state);
+    crate::contacts::maintenance::start_after_open(state);
     // Spec 066 FR-050: recordings of deleted own voices go after a week.
-    crate::tts::clone_commands::start_after_open(&state);
+    crate::tts::clone_commands::start_after_open(state);
     // Spec 051 (FR-020): the sync with the phone's address book catches up.
     crate::contacts::phone::trigger::start(&app);
     // Spec 060 (research R9): links other haex-vault processes got for this vault.
     crate::deep_link::start_for_active_instance(&app);
     // Spec 017: files of removed extensions are freed after their grace period.
-    crate::extensions::registry::blobs::start_after_open(&state);
+    crate::extensions::registry::blobs::start_after_open(state);
 
     chat.bump_vault_generation();
     voice.invalidate_stt_cache().await;
-    emit_model_load_status(&app, &chat);
+    emit_model_load_status(&app, chat);
 
     // Refresh mtime so `list_instances` shows this instance at the top.
     let _ = tauri::async_runtime::spawn_blocking(move || set_file_mtime(&db_path, FileTime::now()))

@@ -30,6 +30,7 @@ use crate::sync::link::wire::AbortReason;
 use crate::sync::replica::Replica;
 
 mod exchange;
+mod kept;
 mod session;
 
 use exchange::{exchange, wait_for_close};
@@ -108,6 +109,8 @@ pub struct LinkJoin {
     connections: Arc<ConnectionRegistry>,
     /// Asks a paused link to try at once (spec 106).
     resume_now: crate::sync::link::resume_loop::ResumeNow,
+    /// The passphrase of the link's vault, until the vault is open (spec 127, FR-019, FR-020).
+    kept: kept::KeptPassphrase,
 }
 
 impl LinkJoin {
@@ -148,6 +151,11 @@ impl LinkJoin {
                 reason: "a link is already in progress".into(),
             });
         }
+        if args.device_name.trim().is_empty() {
+            return Err(HaexError::InvalidInput {
+                reason: "a device needs a name before it is linked".into(),
+            });
+        }
         let code = match LinkCode::parse(&args.code) {
             Ok(code) => code,
             Err(CodeError::Length | CodeError::Character) => {
@@ -167,20 +175,16 @@ impl LinkJoin {
         let done = Arc::new(Notify::new());
         let state = LinkJoinState::Searching;
         self.set(&emit, cancel.clone(), done.clone(), state.clone());
-        let vault = match LinkVault::create(
-            app,
-            &args.vault_name,
-            &args.device_name,
-            args.passphrase,
-        )
-        .await
-        {
-            Ok(vault) => vault,
-            Err(error) => {
-                self.clear_if(&done);
-                return Err(error);
-            }
-        };
+        let passphrase = Arc::new(args.passphrase);
+        self.kept.keep(Arc::clone(&passphrase));
+        let vault =
+            match LinkVault::create(app, &args.vault_name, &args.device_name, passphrase).await {
+                Ok(vault) => vault,
+                Err(error) => {
+                    self.clear_if(&done);
+                    return Err(error);
+                }
+            };
         if cancel.is_cancelled() {
             vault.discard();
             let state = LinkJoinState::Failed {
@@ -273,6 +277,8 @@ impl LinkJoin {
             done.clone(),
             LinkJoinState::Searching,
         );
+        let passphrase = Arc::new(passphrase);
+        self.kept.keep(Arc::clone(&passphrase));
         let vault = match LinkVault::reopen(app, name, passphrase).await {
             Ok(vault) => vault,
             Err(error) => {
@@ -344,6 +350,9 @@ impl LinkJoin {
 
     fn set(&self, emit: &Emit, cancel: CancellationToken, done: Arc<Notify>, state: LinkJoinState) {
         let terminal = is_over(&state);
+        if matches!(state, LinkJoinState::Failed { .. }) {
+            self.kept.forget();
+        }
         *self.slot() = Some(Running {
             state: state.clone(),
             cancel,
@@ -362,6 +371,7 @@ impl LinkJoin {
             .is_some_and(|running| Arc::ptr_eq(&running.done, done))
         {
             slot.take();
+            self.kept.forget();
             done.notify_one();
         }
     }

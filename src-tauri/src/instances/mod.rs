@@ -41,6 +41,7 @@ pub use import::{import_instance, import_instance_core, ImportInstanceArgs};
 pub use info::InstanceInfo;
 pub use list::{active_instance_name, list_instances};
 pub use lock_retry::retry_while_locked;
+pub(crate) use open::open_and_start;
 pub use open::{open_instance, open_instance_core, OpenInstanceArgs};
 pub(crate) use passphrase_change::verify_current;
 pub use passphrase_change::{
