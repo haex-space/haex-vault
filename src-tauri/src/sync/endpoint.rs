@@ -30,10 +30,12 @@ use crate::sync::replica::Replica;
 use crate::sync::wire::{RejectCode, SYNC_ALPN};
 
 mod connection;
+mod dns;
 mod peers;
 mod relays;
 
 use connection::{connect_alpn, connect_sync, run_connection};
+pub(in crate::sync) use dns::dns_resolver;
 
 /// How long binding may take; it can hang on resolving iroh-Relays.
 const BIND_TIMEOUT: Duration = Duration::from_secs(15);
@@ -205,6 +207,7 @@ impl SyncNode {
             .secret_key(SecretKey::from_bytes(&keys.endpoint_secret))
             .alpns(vec![SYNC_ALPN.to_vec()])
             .relay_mode(config.relay_mode)
+            .dns_resolver(dns_resolver())
             .address_lookup(lookup.clone())
             .hooks(connections.hooks());
         if let Some(addr) = config.bind_addr {
