@@ -20,7 +20,7 @@
 
 use std::collections::HashMap;
 use std::fmt;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use serde_json::Value;
 
@@ -166,9 +166,6 @@ pub struct Intake {
     config: HostConfig,
     skew_tolerance_ms: i64,
     handlers: HashMap<MessageType, Arc<dyn Handler>>,
-    /// Held from the transaction of a command until its after-commit work was handed on, so that
-    /// this work runs in the order of the commits.
-    order: Mutex<()>,
     held: Held,
 }
 
@@ -187,7 +184,6 @@ impl Intake {
             config,
             skew_tolerance_ms,
             handlers: HashMap::new(),
-            order: Mutex::new(()),
             held: Held::default(),
         })
     }
@@ -267,10 +263,7 @@ impl Intake {
         envelope: &Envelope,
         kind: MessageType,
     ) -> Result<Received, StoreError> {
-        let _order = self
-            .order
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let _order = self.store.command_order();
         if !self.config.is_accepted(&sender) {
             return self.unlisted(sender, envelope, Some(kind));
         }

@@ -1,10 +1,14 @@
 //! The answer at the machine (spec FR-012a, US2 scenarios 10 and 11; contracts/protocol.md,
 //! "Delivery to the agent", rule 12).
 
+use std::time::Duration;
+
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine as _;
 use serde_json::{json, Value};
 
+use crate::agent_host::host::control_queue::{Call, Job};
+use crate::agent_host::host::log::{self, LogOutcome};
 use crate::agent_host::host::request_store::RequestState;
 use crate::agent_host::protocol::envelope::MessageType;
 use crate::agent_host::testing::fake_agent::{ControlCall, Script};
@@ -258,6 +262,82 @@ async fn an_answer_the_agent_refuses_as_already_answered_is_cancelled_and_the_se
     host.settle().await;
     assert_eq!(last(&host, &id).1["kind"], "raw");
     assert_eq!(answered_by(&host, &id, "r1").len(), 2);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_refusal_as_already_answered_that_cannot_be_written_is_written_after_the_probe() {
+    let (host, id) = asking().await;
+    let agent = host.launcher.agent(0);
+    agent.hold_calls();
+    answer(&host, &id, "r1");
+    host.settle().await;
+
+    agent.answered_at_machine_unseen("r1");
+    host.store.refuse_writes(true);
+    agent.release_calls();
+    host.settle().await;
+    host.store.refuse_writes(false);
+    assert_eq!(host.log_outcomes("answer"), ["accepted-pending"]);
+    assert_eq!(answered_by(&host, &id, "r1"), [controller(&host)]);
+
+    host.tick().await.expect("the probe commits");
+
+    assert_eq!(host.log_outcomes("answer"), ["cancelled"]);
+    assert_eq!(
+        answered_by(&host, &id, "r1"),
+        [controller(&host), "machine".to_owned()]
+    );
+    assert_eq!(closed(&host, &id), 0);
+    assert_eq!(session_state(&host, &id), "running");
+    host.tick().await.expect("the next tick");
+    assert_eq!(answered_by(&host, &id, "r1").len(), 2, "written once");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_machine_answer_waits_for_an_accepted_answer_to_reach_its_queue() {
+    let (host, id) = asking().await;
+    // The intake between the commit of an `answer` and its hand-over to the queue.
+    let order = host.store.command_order();
+    let log_id = host
+        .store
+        .transaction(|tx| {
+            host.sessions
+                .answer_request(tx, &id, "r1", &host.controllers[0].key, host.clock.now())?
+                .expect("an open request");
+            log::record(
+                tx,
+                host.clock.now(),
+                &host.controllers[0].key,
+                Some(&id),
+                "answer",
+                LogOutcome::AcceptedPending,
+                None,
+            )
+        })
+        .expect("the store");
+    let (sessions, session) = (host.sessions.clone(), id.clone());
+    let line = std::thread::spawn(move || sessions.record_machine_answer(&session, "r1"));
+    std::thread::sleep(Duration::from_millis(50));
+    host.sessions.deliver(
+        &id,
+        Job {
+            log_id,
+            call: Call::Answer {
+                request_id: "r1".into(),
+                text: "main".into(),
+            },
+        },
+    );
+    drop(order);
+    line.join().expect("the thread").expect("the line is taken");
+    host.settle().await;
+
+    assert_eq!(host.log_outcomes("answer"), ["cancelled"]);
+    assert_eq!(
+        answered_by(&host, &id, "r1").last().map(String::as_str),
+        Some("machine")
+    );
+    assert!(host.launcher.agent(0).calls().is_empty());
 }
 
 #[tokio::test(start_paused = true)]

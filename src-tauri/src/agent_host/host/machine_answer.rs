@@ -11,7 +11,7 @@ use super::control_queue::Overtaken;
 use super::input::MACHINE;
 use super::log::{self, LogOutcome};
 use super::request_store::RequestState;
-use super::sessions::Sessions;
+use super::sessions::{HeldSettlement, Sessions};
 use super::store::{StoreError, Tx};
 use crate::agent_host::protocol::envelope::MessageType;
 
@@ -25,6 +25,8 @@ impl Sessions {
         id: &str,
         request_id: &str,
     ) -> Result<(), StoreError> {
+        // An answer that is committed is in its queue too once this is held.
+        let order = self.store().command_order();
         let queue = self.queues().get(id);
         let overtaken = queue
             .as_ref()
@@ -56,6 +58,7 @@ impl Sessions {
                 return Err(error);
             }
         };
+        drop(order);
         if !taken {
             let line = Line::Answered {
                 request: request_id.to_owned(),
@@ -68,25 +71,54 @@ impl Sessions {
 
     /// Settles a controller's `answer` the agent refused with `AlreadyAnswered`: it is
     /// `cancelled`, and its request is answered by the machine if the adapter's line has not said
-    /// so yet. The request stays answered, the session goes on.
+    /// so yet. The request stays answered, the session goes on. A store that cannot be written
+    /// keeps the settlement for [`Sessions::retry_held`].
     pub(crate) fn refused_as_answered(
         &self,
         id: &str,
         log_id: i64,
         request_id: &str,
     ) -> Result<(), StoreError> {
+        let held = HeldSettlement::AnsweredAtMachine {
+            log_id,
+            request_id: request_id.to_owned(),
+        };
         let now = self.now();
-        self.store().transaction(|tx| {
-            log::settle_in(tx, log_id, LogOutcome::Cancelled)?;
-            if tx.request_state(id, request_id)? == Some(RequestState::Answered)
-                && !tx.answered_at_machine(id, request_id)?
-            {
-                self.answer_at_machine(tx, id, request_id, now)?;
+        let written = self
+            .store()
+            .transaction(|tx| self.settle_held_in(tx, id, &held, now));
+        match written {
+            Ok(()) => self.wake(),
+            Err(error) => {
+                if error.is_unavailable() {
+                    self.hold_settlements(id, [held]);
+                }
+                return Err(error);
             }
-            Ok(())
-        })?;
-        self.wake();
+        }
         Ok(())
+    }
+
+    /// Writes one settlement that is, or would be, held.
+    pub(crate) fn settle_held_in(
+        &self,
+        tx: &Tx<'_>,
+        id: &str,
+        held: &HeldSettlement,
+        now: i64,
+    ) -> Result<(), StoreError> {
+        match held {
+            HeldSettlement::Log(log_id, outcome) => log::settle_in(tx, *log_id, *outcome),
+            HeldSettlement::AnsweredAtMachine { log_id, request_id } => {
+                log::settle_in(tx, *log_id, LogOutcome::Cancelled)?;
+                if tx.request_state(id, request_id)? == Some(RequestState::Answered)
+                    && !tx.answered_at_machine(id, request_id)?
+                {
+                    self.answer_at_machine(tx, id, request_id, now)?;
+                }
+                Ok(())
+            }
+        }
     }
 
     /// Marks the request answered by the machine with its `answered` event and, when no request

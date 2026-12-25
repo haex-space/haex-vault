@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use tokio::sync::Notify;
 
 use super::log::LogOutcome;
-use super::sessions::Sessions;
+use super::sessions::{HeldSettlement, Sessions};
 use super::store::{StoreError, Tx};
 
 /// What a command asks of the agent.
@@ -410,16 +410,13 @@ impl Sessions {
             super::log::settle_in(tx, stop.log_id, LogOutcome::Accepted)
         });
         if let Err(error) = settled {
-            self.held_settlements
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .insert(
-                    id.to_owned(),
-                    vec![
-                        (start_log_id, LogOutcome::Cancelled),
-                        (stop.log_id, LogOutcome::Accepted),
-                    ],
-                );
+            self.hold_settlements(
+                id,
+                [
+                    HeldSettlement::Log(start_log_id, LogOutcome::Cancelled),
+                    HeldSettlement::Log(stop.log_id, LogOutcome::Accepted),
+                ],
+            );
             ::log::error!("agent host: session {id}: the log could not be settled: {error}");
         }
         if let Err(error) = self.end(id, "done", Some("stopped")) {

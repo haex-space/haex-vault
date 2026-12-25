@@ -24,7 +24,16 @@ use crate::agent_host::protocol::envelope::{Envelope, MessageType};
 use crate::agent_host::protocol::limits::{BRANCH_MAX_BYTES, EVENT_VALIDITY_MS, TITLE_MAX_BYTES};
 use crate::agent_host::protocol::seal::{PeerKey, Seal};
 
-pub(crate) type HeldSettlements = HashMap<String, Vec<(i64, LogOutcome)>>;
+/// A settlement of commands the store could not write.
+#[derive(Debug, Clone)]
+pub(crate) enum HeldSettlement {
+    /// The log row with this id becomes this outcome.
+    Log(i64, LogOutcome),
+    /// The `answer` logged in this row was refused as answered at the machine.
+    AnsweredAtMachine { log_id: i64, request_id: String },
+}
+
+pub(crate) type HeldSettlements = HashMap<String, Vec<HeldSettlement>>;
 
 #[path = "sessions_launch.rs"]
 mod sessions_launch;
@@ -54,7 +63,7 @@ pub struct Sessions {
     /// The sessions whose agent was stopped because the store could not be written; each ends
     /// `error`, `storeUnavailable` once the tick's probe commits (`recovery.rs`).
     held_errors: Arc<Mutex<Vec<String>>>,
-    /// Outcomes removed from a launch queue but not persisted because the store was unavailable.
+    /// Settlements not persisted because the store was unavailable (`recovery.rs`).
     pub(crate) held_settlements: Arc<Mutex<HeldSettlements>>,
 }
 
