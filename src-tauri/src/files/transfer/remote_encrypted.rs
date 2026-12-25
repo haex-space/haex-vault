@@ -112,9 +112,11 @@ impl<'h> Run<'h, '_> {
     /// Sends a file when one end is an encrypted folder.
     pub(super) fn send_encrypted(&mut self, item: &Item, place: &Place) -> Result<(), Stop> {
         match (&item.encrypted, place) {
-            (Some(source), Place::Device(path)) => {
+            (Some(source), Place::Device { path, replace }) => {
                 let reading = self.open_source(source)?;
-                self.download(path, move |run, part| run.decrypt_into(reading, part))
+                self.download(path, *replace, move |run, part| {
+                    run.decrypt_into(reading, part)
+                })
             }
             (Some(source), Place::Encrypted(rel)) if self.same_bucket() => {
                 self.provider_copy(source, rel)

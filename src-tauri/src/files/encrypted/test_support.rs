@@ -146,6 +146,7 @@ pub async fn transfer(
                 },
                 removal: Removal::Permanent,
                 rename: &|from, to| std::fs::rename(from, to),
+                waiting: None,
             },
         ))
     })

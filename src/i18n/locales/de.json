@@ -4431,7 +4431,11 @@
       "pause": "Pausieren",
       "resume": "Fortsetzen",
       "paused": "Pausiert",
-      "cancel": "Abbrechen"
+      "cancel": "Abbrechen",
+      "waiting": "Wartet auf {device}",
+      "waitingUnnamed": "Wartet auf das andere Gerät",
+      "restarted": "Von vorn begonnen",
+      "sourceChanged": "Die Datei wurde auf dem anderen Gerät geändert, während sie kopiert wurde. Starte erneut, um die neue Fassung zu holen."
     },
     "view": {
       "label": "Ansicht",
@@ -6027,6 +6031,7 @@
     },
     "outcome": {
       "approved": "bestätigt",
+      "answered": "beantwortet",
       "declined": "abgelehnt",
       "open": "offen",
       "cancelled": "abgebrochen"

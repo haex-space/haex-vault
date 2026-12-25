@@ -12,6 +12,7 @@ import {
   parseSort,
   visibleEntries,
 } from '../src/lib/files/state.ts'
+import { deviceNameOf } from '../src/lib/files/registry.ts'
 
 type Entry = SortableEntry & { path: string }
 
@@ -110,4 +111,18 @@ test('parent and child paths keep their style', () => {
   assert.equal(childPath('/home', 'anna'), '/home/anna')
   assert.equal(childPath('/', 'tmp'), '/tmp')
   assert.equal(childPath('C:\\', 'Users'), 'C:\\Users')
+})
+
+test('a waiting copy names the own device or the contact of the share', () => {
+  const sources = {
+    devices: [
+      { id: 'peer:a', name: 'Laptop' },
+      { id: 'peer:b', name: null },
+    ],
+    contacts: [{ contactName: 'Anna', shares: [{ storageId: 'share:1' }] }],
+  }
+  assert.equal(deviceNameOf(sources, 'peer:a'), 'Laptop')
+  assert.equal(deviceNameOf(sources, 'peer:b'), null)
+  assert.equal(deviceNameOf(sources, 'share:1'), 'Anna')
+  assert.equal(deviceNameOf(sources, 'share:2'), null)
 })

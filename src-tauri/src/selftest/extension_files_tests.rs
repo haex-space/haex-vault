@@ -44,3 +44,14 @@ fn removing_takes_the_folder_and_a_missing_one_is_no_error() {
     assert!(!dir.exists());
     remove(&dir).expect("nothing to remove");
 }
+
+#[cfg(unix)]
+#[test]
+fn a_path_that_is_not_utf8_is_an_error_and_not_a_changed_name() {
+    use std::os::unix::ffi::OsStrExt;
+
+    let temp = tempfile::tempdir().expect("temp");
+    let dir = temp.path().join(std::ffi::OsStr::from_bytes(b"run-\xff"));
+
+    assert!(write(&dir).is_err());
+}

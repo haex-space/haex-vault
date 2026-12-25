@@ -100,3 +100,19 @@ pub fn grant_storage(db: &crate::vault_gate::VaultDb, name: &str, target: &str, 
     })
     .expect("grant a storage permission");
 }
+
+/// Answers a [`read_version`](super::ObjectStore::read_version): key, start and expected mark.
+pub type VersionHook = Box<
+    dyn FnMut(&str, u64, Option<&str>) -> Result<super::VersionedRead, super::StorageError> + Send,
+>;
+
+/// An ETag that changes with the content, as a provider's does.
+pub(super) fn etag(body: &[u8]) -> String {
+    use sha2::Digest;
+    let digest = sha2::Sha256::digest(body);
+    format!("\"{}\"", data_encoding::HEXLOWER.encode(&digest[..8]))
+}
+
+pub(super) fn slot(access: &Access, key: &str) -> (String, String) {
+    (access.location.bucket.clone(), key.to_owned())
+}

@@ -8,7 +8,7 @@ use uuid::Uuid;
 
 use super::declaration;
 use super::eligibility::{self, Eligibility, Refusal};
-use super::extension_discovery::find;
+use super::extension_discovery::{find, TestExtension};
 use super::guard::RUN;
 use super::run_ops::ext_suite_id;
 use crate::diagnostic_log::now_ms;
@@ -58,9 +58,10 @@ pub struct SelfTestStatus {
     pub published: bool,
     /// The run in progress, `null` when none.
     pub active_run: Option<String>,
-    /// The installed extensions that deliver suites (contracts/test-extension.md).
-    #[ts(type = "Array<import(\"./TestExtensionInfo.js\").TestExtensionInfo>")]
-    pub test_extensions: Vec<TestExtensionInfo>,
+    /// The installed extensions that deliver suites (contracts/test-extension.md), `null` when
+    /// they could not be read.
+    #[ts(type = "Array<import(\"./TestExtensionInfo.js\").TestExtensionInfo> | null")]
+    pub test_extensions: Option<Vec<TestExtensionInfo>>,
 }
 
 /// An installed extension that delivers suites, as the page lists it.
@@ -101,6 +102,21 @@ impl From<Eligibility> for SelfTestEligibility {
     }
 }
 
+fn info_of(ext: TestExtension) -> TestExtensionInfo {
+    TestExtensionInfo {
+        id: ext.id.to_string(),
+        title: ext.title,
+        suites: ext
+            .suites
+            .into_iter()
+            .map(|suite| TestSuiteInfo {
+                id: ext_suite_id(ext.id, &suite.id),
+                name: suite.name,
+            })
+            .collect(),
+    }
+}
+
 /// The status of this vault for `device`.
 pub async fn status_of(
     db: &VaultDb,
@@ -118,25 +134,15 @@ pub async fn status_of(
             classification_complete,
         )?;
         let state = declaration::read_state(q)?;
-        let found = match find(q, device) {
-            Ok(found) => found,
-            Err(error) => return Err(error.into()),
+        // Unknown is not empty, and it must neither hide the vault's state (the test-vault banner)
+        // nor turn a write that committed into an error.
+        let test_extensions = match find(q, device) {
+            Ok(found) => Some(found.into_iter().map(info_of).collect()),
+            Err(error) => {
+                log::warn!(target: super::run_log::TARGET, "the test extensions are unknown: {error}");
+                None
+            }
         };
-        let test_extensions = found
-            .into_iter()
-            .map(|ext| TestExtensionInfo {
-                id: ext.id.to_string(),
-                title: ext.title,
-                suites: ext
-                    .suites
-                    .iter()
-                    .map(|suite| TestSuiteInfo {
-                        id: ext_suite_id(ext.id, &suite.id),
-                        name: suite.name.clone(),
-                    })
-                    .collect(),
-            })
-            .collect();
         Ok(SelfTestStatus {
             developer_mode,
             eligibility: eligibility.into(),

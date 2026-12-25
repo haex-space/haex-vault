@@ -236,3 +236,56 @@ test('an unknown suite delivers nothing', async () => {
   assert.equal(count, 0)
   assert.equal(rows.length, 0)
 })
+
+const closedStreams = (calls) =>
+  calls
+    .filter(([method]) => method === 'extension_filesystem_close_stream')
+    .map(([, params]) => params.streamId)
+
+test('a data stream that fails its checks is closed all the same', async () => {
+  const { env, calls } = frame({
+    request: (method, params) => {
+      if (
+        method === 'extension_filesystem_open_stream' &&
+        params.path === FILES.data
+      ) {
+        return {
+          streamId: 'tok-data',
+          url: `${ORIGIN}/${EXT}/tok-data`,
+          size: 1,
+          mimeType: 'application/octet-stream',
+        }
+      }
+    },
+  })
+  const { rows } = await run(env)
+  assert.equal(rows[0].outcome, 'failed')
+  assert.deepEqual(closedStreams(calls), ['tok-data', 'tok-film'])
+})
+
+test('the data stream is closed when the deadline skips the close check', async () => {
+  const { env, calls } = frame({
+    request: async (method, params, made) => {
+      if (made.length === 1) await env.sleep(70_000)
+    },
+  })
+  await run(env, { deadline: 60_000 })
+  assert.deepEqual(closedStreams(calls), ['tok-data'])
+})
+
+test('a result that cannot be written still closes the data stream', async () => {
+  const { env, calls } = frame()
+  await assert.rejects(
+    runSuite({
+      env,
+      suite: 'files',
+      files: FILES,
+      deadline: 60_000,
+      write: async () => {
+        throw new Error('the table is gone')
+      },
+    }),
+    /the table is gone/,
+  )
+  assert.deepEqual(closedStreams(calls), ['tok-data'])
+})

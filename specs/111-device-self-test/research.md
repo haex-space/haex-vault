@@ -321,7 +321,7 @@ to every installer, and nothing else: no tauri `resources` entry is needed.
 A stream opens a file of the device the extension may read (`extension_filesystem_open_stream`), and haex-vault's own
 places (data, cache, logs) are never reachable for an extension (FR-049). A fixed path in the manifest does not fit every
 system. So the app writes the test files of a run into a folder of the system's temporary directory
-(`haex-selftest-<runId>`), passes their paths in the call's `files`, and deletes the folder when the run ends. The first
+(`haex-selftest-<runId>`), passes their paths in the call's `files`, and deletes the folder when the run ends, or, for a run that was cut off, when the vault session next starts. The first
 open asks the person like any other read of an extension, and the extension waits for the answer within its deadline. The
 person started the run on the developer page, so the question finds them; the e2e scene allows it as
 `extension-file-streams` does. Rejected: a grant the app gives the extension for the run, because it would be a second way

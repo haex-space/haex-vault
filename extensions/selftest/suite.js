@@ -116,7 +116,7 @@ function fileChecks(files) {
     },
     {
       id: 'files.policy',
-      name: "The frame reaches nothing but its own extension's streams",
+      name: "The frame is refused the media server outside its extension's path",
       needs: 'files.open',
       run: async (env) => {
         const { url, streamId } = state.stream
@@ -159,23 +159,44 @@ function fileChecks(files) {
       name: 'Play a video from a stream and seek in it',
       run: async (env, deadline) => {
         const film = await openStream(env, files.film, deadline)
-        try {
-          if (film.mimeType !== 'video/mp4')
-            fail(`the film's type is ${film.mimeType}`)
-          const seen = await env.playVideo(film.url)
-          if (!seen.played)
-            fail(`the video did not play: ${seen.detail ?? 'no reason'}`)
-          if (!seen.seeked)
-            fail(`the video did not seek: ${seen.detail ?? 'no reason'}`)
-        } finally {
-          await env.request(CLOSE, { streamId: film.streamId }).catch(() => {})
-        }
+        if (film.mimeType !== 'video/mp4')
+          fail(`the film's type is ${film.mimeType}`)
+        const seen = await env.playVideo(film.url)
+        if (!seen.played)
+          fail(`the video did not play: ${seen.detail ?? 'no reason'}`)
+        if (!seen.seeked)
+          fail(`the video did not seek: ${seen.detail ?? 'no reason'}`)
       },
     },
   ]
 }
 
 const SUITES = { files: fileChecks }
+
+/**
+ * `env` with a record of the streams it has open, so that `release` closes what a check left:
+ * a failed or skipped check, or a result that could not be written, must not keep a stream.
+ */
+function trackStreams(env) {
+  const open = new Set()
+  return {
+    env: {
+      ...env,
+      request: async (method, params) => {
+        const answer = await env.request(method, params)
+        if (method === OPEN) open.add(answer.streamId)
+        if (method === CLOSE) open.delete(params.streamId)
+        return answer
+      },
+    },
+    release: async () => {
+      for (const streamId of open) {
+        // The suite's results count; a stream that does not close goes with the frame.
+        await env.request(CLOSE, { streamId }).catch(() => {})
+      }
+    },
+  }
+}
 
 /**
  * Runs `suite` and hands each result to `write` as it ends; returns how many were written. A
@@ -195,38 +216,43 @@ export async function runSuite({
   if (!checks) return 0
   const passed = new Set()
   let seq = firstSeq - 1
-  for (const check of checks) {
-    const started = env.now()
-    let outcome = 'passed'
-    let detail = null
-    if (!files?.data || !files?.film) {
-      outcome = 'not_applicable'
-      detail = 'the app gave no test files'
-    } else if (started >= deadline) {
-      outcome = 'skipped'
-      detail = 'the deadline of the suite passed'
-    } else if (check.needs && !passed.has(check.needs)) {
-      outcome = 'skipped'
-      detail = `${check.needs} did not pass`
-    } else {
-      try {
-        await check.run(env, deadline)
-        passed.add(check.id)
-      } catch (error) {
-        outcome = error instanceof Outcome ? error.outcome : 'failed'
-        detail = error instanceof Outcome ? error.message : said(error)
+  const tracked = trackStreams(env)
+  try {
+    for (const check of checks) {
+      const started = env.now()
+      let outcome = 'passed'
+      let detail = null
+      if (!files?.data || !files?.film) {
+        outcome = 'not_applicable'
+        detail = 'the app gave no test files'
+      } else if (started >= deadline) {
+        outcome = 'skipped'
+        detail = 'the deadline of the suite passed'
+      } else if (check.needs && !passed.has(check.needs)) {
+        outcome = 'skipped'
+        detail = `${check.needs} did not pass`
+      } else {
+        try {
+          await check.run(tracked.env, deadline)
+          passed.add(check.id)
+        } catch (error) {
+          outcome = error instanceof Outcome ? error.outcome : 'failed'
+          detail = error instanceof Outcome ? error.message : said(error)
+        }
       }
+      seq += 1
+      await write({
+        seq,
+        suite,
+        checkId: check.id,
+        name: check.name,
+        outcome,
+        durationMs: Math.max(0, Math.round(env.now() - started)),
+        detail,
+      })
     }
-    seq += 1
-    await write({
-      seq,
-      suite,
-      checkId: check.id,
-      name: check.name,
-      outcome,
-      durationMs: Math.max(0, Math.round(env.now() - started)),
-      detail,
-    })
+  } finally {
+    await tracked.release()
   }
   return seq - firstSeq + 1
 }

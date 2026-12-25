@@ -9423,7 +9423,7 @@ function fileChecks(files) {
     },
     {
       id: "files.policy",
-      name: "The frame reaches nothing but its own extension's streams",
+      name: "The frame is refused the media server outside its extension's path",
       needs: "files.open",
       run: async (env2) => {
         const { url, streamId } = state.stream;
@@ -9466,23 +9466,38 @@ function fileChecks(files) {
       name: "Play a video from a stream and seek in it",
       run: async (env2, deadline) => {
         const film = await openStream(env2, files.film, deadline);
-        try {
-          if (film.mimeType !== "video/mp4")
-            fail2(`the film's type is ${film.mimeType}`);
-          const seen = await env2.playVideo(film.url);
-          if (!seen.played)
-            fail2(`the video did not play: ${seen.detail ?? "no reason"}`);
-          if (!seen.seeked)
-            fail2(`the video did not seek: ${seen.detail ?? "no reason"}`);
-        } finally {
-          await env2.request(CLOSE, { streamId: film.streamId }).catch(() => {
-          });
-        }
+        if (film.mimeType !== "video/mp4")
+          fail2(`the film's type is ${film.mimeType}`);
+        const seen = await env2.playVideo(film.url);
+        if (!seen.played)
+          fail2(`the video did not play: ${seen.detail ?? "no reason"}`);
+        if (!seen.seeked)
+          fail2(`the video did not seek: ${seen.detail ?? "no reason"}`);
       }
     }
   ];
 }
 var SUITES = { files: fileChecks };
+function trackStreams(env2) {
+  const open = /* @__PURE__ */ new Set();
+  return {
+    env: {
+      ...env2,
+      request: async (method, params) => {
+        const answer = await env2.request(method, params);
+        if (method === OPEN) open.add(answer.streamId);
+        if (method === CLOSE) open.delete(params.streamId);
+        return answer;
+      }
+    },
+    release: async () => {
+      for (const streamId of open) {
+        await env2.request(CLOSE, { streamId }).catch(() => {
+        });
+      }
+    }
+  };
+}
 async function runSuite({
   env: env2,
   suite,
@@ -9495,38 +9510,43 @@ async function runSuite({
   if (!checks) return 0;
   const passed = /* @__PURE__ */ new Set();
   let seq = firstSeq - 1;
-  for (const check of checks) {
-    const started = env2.now();
-    let outcome = "passed";
-    let detail = null;
-    if (!files?.data || !files?.film) {
-      outcome = "not_applicable";
-      detail = "the app gave no test files";
-    } else if (started >= deadline) {
-      outcome = "skipped";
-      detail = "the deadline of the suite passed";
-    } else if (check.needs && !passed.has(check.needs)) {
-      outcome = "skipped";
-      detail = `${check.needs} did not pass`;
-    } else {
-      try {
-        await check.run(env2, deadline);
-        passed.add(check.id);
-      } catch (error) {
-        outcome = error instanceof Outcome ? error.outcome : "failed";
-        detail = error instanceof Outcome ? error.message : said(error);
+  const tracked = trackStreams(env2);
+  try {
+    for (const check of checks) {
+      const started = env2.now();
+      let outcome = "passed";
+      let detail = null;
+      if (!files?.data || !files?.film) {
+        outcome = "not_applicable";
+        detail = "the app gave no test files";
+      } else if (started >= deadline) {
+        outcome = "skipped";
+        detail = "the deadline of the suite passed";
+      } else if (check.needs && !passed.has(check.needs)) {
+        outcome = "skipped";
+        detail = `${check.needs} did not pass`;
+      } else {
+        try {
+          await check.run(tracked.env, deadline);
+          passed.add(check.id);
+        } catch (error) {
+          outcome = error instanceof Outcome ? error.outcome : "failed";
+          detail = error instanceof Outcome ? error.message : said(error);
+        }
       }
+      seq += 1;
+      await write({
+        seq,
+        suite,
+        checkId: check.id,
+        name: check.name,
+        outcome,
+        durationMs: Math.max(0, Math.round(env2.now() - started)),
+        detail
+      });
     }
-    seq += 1;
-    await write({
-      seq,
-      suite,
-      checkId: check.id,
-      name: check.name,
-      outcome,
-      durationMs: Math.max(0, Math.round(env2.now() - started)),
-      detail
-    });
+  } finally {
+    await tracked.release();
   }
   return seq - firstSeq + 1;
 }

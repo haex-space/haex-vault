@@ -14,6 +14,7 @@ published: boolean,
  */
 activeRun: string | null,
 /**
- * The installed extensions that deliver suites (contracts/test-extension.md).
+ * The installed extensions that deliver suites (contracts/test-extension.md), `null` when
+ * they could not be read.
  */
-testExtensions: Array<import("./TestExtensionInfo.js").TestExtensionInfo>, };
+testExtensions: Array<import("./TestExtensionInfo.js").TestExtensionInfo> | null, };

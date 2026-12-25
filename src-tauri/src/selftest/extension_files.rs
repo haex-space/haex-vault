@@ -36,7 +36,14 @@ pub fn write(dir: &Path) -> io::Result<BTreeMap<String, String>> {
         let path = dir.join(file);
         std::fs::write(&path, bytes)?;
         let path = std::path::absolute(&path)?;
-        files.insert(name.to_owned(), path.to_string_lossy().into_owned());
+        // A name that is not UTF-8 cannot be passed on as it is, and a changed one names no file.
+        let path = path.into_os_string().into_string().map_err(|path| {
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("the path is not valid UTF-8: {}", path.to_string_lossy()),
+            )
+        })?;
+        files.insert(name.to_owned(), path);
     }
     Ok(files)
 }

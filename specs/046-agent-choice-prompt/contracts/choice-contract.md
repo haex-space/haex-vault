@@ -50,8 +50,8 @@ Rust maskiert `needs_choice` nicht.
 { "args": { "requestId": "uuid", "answer": { "kind": "cancel" } } }
 ```
 
-Unbekannte ID → Fehler `InvalidInput`; ID einer abgebrochenen Rückfrage → `Ok(())` (wie
-`respond_tool_permission`). Braucht eine offene Vault (nicht in `APP_SCOPED_COMMANDS`).
+Unbekannte ID → Fehler `InvalidInput`; ID einer abgebrochenen oder schon beantworteten Rückfrage
+→ `Ok(())` ohne Wirkung (Fenster und Sprachassistent können gleichzeitig antworten). Braucht eine offene Vault (nicht in `APP_SCOPED_COMMANDS`).
 
 ## Werkzeug `ask_user`
 
@@ -77,6 +77,12 @@ Unbekannte ID → Fehler `InvalidInput`; ID einer abgebrochenen Rückfrage → `
 
 Ergebnis an das Modell: `{"answer": "…"}`, `{"answer": "…", "freeText": true}` oder Fehler
 `declined_by_user`.
+
+## Rust → Chat: Ereignis `chat-choice-resolved`
+
+`{ "requestId": "uuid", "declined": false }` meldet jede beantwortete Frage, egal ob in einem Fenster
+oder mündlich beantwortet (Spec 066 US4). Jedes Fenster nimmt sie dann aus seiner Liste. Eine Antwort,
+auf die niemand mehr wartet, wird nicht gemeldet.
 
 ## Aktion `chat.choice.answer`
 

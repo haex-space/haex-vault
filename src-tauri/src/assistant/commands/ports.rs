@@ -8,6 +8,7 @@ use super::{
     error_payload, unix_ms, Msg, NoteWrite, RealPorts, RunningTurn, EVENT_ERROR, EVENT_STATE,
 };
 use crate::chat::approvals;
+use crate::chat::choices::{self, ChoiceAnswer};
 use crate::chat::session::ChatState;
 use crate::chat::tools::ApprovalDecision;
 use crate::error::HaexError;
@@ -178,6 +179,18 @@ impl Ports for RealPorts {
         if let Err(error) = decided {
             // A window was faster, or the turn is over.
             log::warn!("assistant: a spoken decision came too late: {error}");
+        }
+    }
+
+    fn answer_choice(&mut self, id: &str, answer: ChoiceAnswer) {
+        let answered = Uuid::parse_str(id)
+            .map_err(|error| HaexError::InvalidInput {
+                reason: format!("choice id {id}: {error}"),
+            })
+            .and_then(|id| choices::answer(&self.app, id, answer));
+        if let Err(error) = answered {
+            // A window was faster, or the turn is over.
+            log::warn!("assistant: a spoken choice came too late: {error}");
         }
     }
 
