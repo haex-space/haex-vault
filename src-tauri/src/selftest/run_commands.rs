@@ -247,7 +247,11 @@ pub async fn selftest_start(
     let files = if chosen.extensions.is_empty() {
         BTreeMap::new()
     } else {
-        extension_files::write(&test_files).map_err(io_error)?
+        // Without them the extensions' suites say so and the app's suites still run (FR-011).
+        extension_files::write(&test_files).unwrap_or_else(|error| {
+            log::warn!(target: super::run_log::TARGET, "no test files: {error}");
+            BTreeMap::new()
+        })
     };
     let remove_test_files = {
         let test_files = test_files.clone();
