@@ -134,13 +134,13 @@ async fn commands_on_their_way_to_the_agent_are_uncertain_and_never_delivered_ag
         &host,
         MessageType::Instruction,
         &id,
-        json!({ "text": "one" }),
+        json!({ "text": "one", "basis": 0 }),
     );
     send(
         &host,
         MessageType::Instruction,
         &id,
-        json!({ "text": "two" }),
+        json!({ "text": "two", "basis": 0 }),
     );
 
     let host = host.restart([]);
@@ -167,7 +167,7 @@ async fn commands_on_their_way_to_the_agent_are_uncertain_and_never_delivered_ag
         0,
         MessageType::Instruction,
         Some(&id),
-        json!({ "text": "x" }),
+        json!({ "text": "x", "basis": 0 }),
     );
     assert_eq!(host.last_result(0)["reason"], "notOpen");
 }

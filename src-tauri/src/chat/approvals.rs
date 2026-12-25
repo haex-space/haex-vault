@@ -9,6 +9,7 @@ use super::events::{ToolPermissionResolvedEvent, EVENT_TOOL_PERMISSION_RESOLVED}
 use super::session::ChatState;
 use super::tools::ApprovalDecision;
 use crate::error::{HaexError, Result};
+use crate::locks::lock_or_recover;
 
 /// Decides an open request and tells every window and the voice assistant that it is over. A
 /// decision nobody waits for any more is not announced: the step did not run, whatever it says.
@@ -30,23 +31,11 @@ pub fn decide(app: &AppHandle, request_id: Uuid, decision: ApprovalDecision) -> 
 /// cancelled request is a no-op, while an unknown id remains an input error.
 pub fn resolve(chat: &ChatState, request_id: Uuid, decision: ApprovalDecision) -> Result<bool> {
     let sender = {
-        let mut pending = chat
-            .pending_tool_approvals
-            .lock()
-            .map_err(|e| HaexError::CrdtInit {
-                reason: format!("chat.pending_tool_approvals mutex poisoned: {e}"),
-            })?;
+        let mut pending = lock_or_recover(&chat.pending_tool_approvals);
         pending.remove(&request_id)
     };
     let Some(sender) = sender else {
-        if chat
-            .cancelled_tool_approvals
-            .lock()
-            .map_err(|e| HaexError::CrdtInit {
-                reason: format!("chat.cancelled_tool_approvals mutex poisoned: {e}"),
-            })?
-            .contains(&request_id)
-        {
+        if lock_or_recover(&chat.cancelled_tool_approvals).contains(&request_id) {
             return Ok(false);
         }
         return Err(HaexError::InvalidInput {

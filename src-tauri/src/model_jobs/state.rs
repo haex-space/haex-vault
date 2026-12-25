@@ -4,7 +4,7 @@
 //! result, no input.
 
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant, SystemTime};
 
 use tokio_util::sync::CancellationToken;
@@ -12,6 +12,7 @@ use uuid::Uuid;
 
 use super::limits::MAX_ACTIVE_JOBS_PER_FRAME;
 use crate::extensions::background::{Activity, ActivityKind, Changed};
+use crate::locks::lock_or_recover;
 use crate::passwords::clock::unix_millis;
 
 pub(crate) type JobId = Uuid;
@@ -47,7 +48,7 @@ pub(crate) struct JobRegistry {
 }
 
 fn lock(records: &Mutex<HashMap<JobId, JobRecord>>) -> MutexGuard<'_, HashMap<JobId, JobRecord>> {
-    records.lock().unwrap_or_else(PoisonError::into_inner)
+    lock_or_recover(records)
 }
 
 impl JobRegistry {

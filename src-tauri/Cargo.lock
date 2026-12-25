@@ -1019,7 +1019,7 @@ dependencies = [
 [[package]]
 name = "brain-core"
 version = "0.1.0"
-source = "git+https://github.com/haexhub/haex-brain?rev=2790035093b0bc2b1addca06e0c9a6d909167acb#2790035093b0bc2b1addca06e0c9a6d909167acb"
+source = "git+https://github.com/haexhub/haex-brain?rev=5b803ab4f5ebc725b79b3338987011b877d495af#5b803ab4f5ebc725b79b3338987011b877d495af"
 dependencies = [
  "pulldown-cmark",
  "regex",
@@ -1035,7 +1035,7 @@ dependencies = [
 [[package]]
 name = "brain-kb"
 version = "0.1.0"
-source = "git+https://github.com/haexhub/haex-brain?rev=2790035093b0bc2b1addca06e0c9a6d909167acb#2790035093b0bc2b1addca06e0c9a6d909167acb"
+source = "git+https://github.com/haexhub/haex-brain?rev=5b803ab4f5ebc725b79b3338987011b877d495af#5b803ab4f5ebc725b79b3338987011b877d495af"
 dependencies = [
  "brain-core",
  "brain-sources",
@@ -1049,9 +1049,10 @@ dependencies = [
 [[package]]
 name = "brain-sources"
 version = "0.1.0"
-source = "git+https://github.com/haexhub/haex-brain?rev=2790035093b0bc2b1addca06e0c9a6d909167acb#2790035093b0bc2b1addca06e0c9a6d909167acb"
+source = "git+https://github.com/haexhub/haex-brain?rev=5b803ab4f5ebc725b79b3338987011b877d495af#5b803ab4f5ebc725b79b3338987011b877d495af"
 dependencies = [
  "brain-core",
+ "flate2",
  "gix",
  "gix-packetline",
  "gix-parallel",
@@ -1068,7 +1069,7 @@ dependencies = [
 [[package]]
 name = "brain-store"
 version = "0.1.0"
-source = "git+https://github.com/haexhub/haex-brain?rev=2790035093b0bc2b1addca06e0c9a6d909167acb#2790035093b0bc2b1addca06e0c9a6d909167acb"
+source = "git+https://github.com/haexhub/haex-brain?rev=5b803ab4f5ebc725b79b3338987011b877d495af#5b803ab4f5ebc725b79b3338987011b877d495af"
 dependencies = [
  "brain-core",
  "haex-crdt",
@@ -4945,7 +4946,7 @@ dependencies = [
 
 [[package]]
 name = "haex"
-version = "3.2.3"
+version = "3.3.0"
 dependencies = [
  "adblock",
  "aes-gcm 0.11.1",

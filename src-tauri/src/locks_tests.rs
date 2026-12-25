@@ -6,8 +6,8 @@ use std::sync::{Condvar, Mutex, RwLock};
 use std::time::Duration;
 
 use super::{
-    lock_or_fail, lock_or_recover, on_failure, read_or_fail, read_or_recover, wait_or_recover,
-    write_or_fail, write_or_recover,
+    lock_or_fail, lock_or_recover, on_failure, read_or_fail, read_or_recover, value_or_recover,
+    wait_or_recover, write_or_fail, write_or_recover,
 };
 use crate::test_log;
 
@@ -148,12 +148,19 @@ fn recovers_a_condvar_wait_on_a_poisoned_mutex_and_warns_once() {
     let mutex = poisoned_mutex(5);
     let changed = Condvar::new();
     let guard = lock_or_recover(&mutex);
-    let woken = match changed.wait_timeout(guard, Duration::from_millis(1)) {
-        Ok((guard, _)) => Ok(guard),
-        Err(poison) => Err(std::sync::PoisonError::new(poison.into_inner().0)),
-    };
+    let woken = changed.wait_timeout(guard, Duration::from_millis(1));
     let line = line!() + 1;
-    let guard = wait_or_recover(woken);
+    let (guard, _) = wait_or_recover(woken);
     assert_eq!(*guard, 5, "the guard after the wait should hold the value");
     assert_eq!(warnings_at(line), 1, "the wait site should warn once");
+}
+
+#[test]
+fn recovers_the_value_of_a_poisoned_mutex_and_warns_once() {
+    test_log::install();
+    let mutex = poisoned_mutex(6);
+    let line = line!() + 1;
+    let value = value_or_recover(mutex.into_inner());
+    assert_eq!(value, 6, "the value should be the one the mutex held");
+    assert_eq!(warnings_at(line), 1, "the site should warn once");
 }

@@ -26,6 +26,8 @@ const SESSION: &str = "11111111-1111-4111-8111-111111111111";
 impl Store {
     /// Makes every later write fail as a full disk would (`PRAGMA query_only`), or lifts that.
     pub(crate) fn refuse_writes(&self, refuse: bool) {
+        // Not `crate::locks`: agent_host/host imports nothing of the app (ADR 0033).
+        #[allow(clippy::disallowed_methods)]
         let conn = self
             .conn
             .lock()

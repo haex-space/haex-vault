@@ -11,7 +11,7 @@
 //! The model (29.6 MB) is downloaded on first use, pinned by revision and SHA-256.
 
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, PoisonError, RwLock};
+use std::sync::{Arc, Mutex, RwLock};
 
 use super::pinned::PinnedFile;
 
@@ -21,6 +21,7 @@ use tauri::{AppHandle, Manager, State};
 use uuid::Uuid;
 
 use crate::error::{HaexError, Result};
+use crate::locks::{lock_or_recover, read_or_recover, write_or_recover};
 use crate::state::AppState;
 use crate::state_utils::active_database;
 use crate::storage::assistant_speakers::{self, Speaker, MAX_NAME_CHARS};
@@ -168,22 +169,18 @@ impl LiveGate {
                 Listening::Unavailable
             }
         };
-        *self.0.write().unwrap_or_else(PoisonError::into_inner) = listening;
+        *write_or_recover(&self.0) = listening;
     }
 
     /// Whether barge-in must wait for voice verification.
     pub fn required(&self) -> bool {
-        let listening = self.0.read().unwrap_or_else(PoisonError::into_inner);
+        let listening = read_or_recover(&self.0);
         !matches!(&*listening, Listening::Anyone)
     }
 
     /// Whether the current policy admits `samples`; an unavailable policy admits nobody.
     pub fn admits(&self, samples: &[f32]) -> bool {
-        let listening = self
-            .0
-            .read()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone();
+        let listening = read_or_recover(&self.0).clone();
         match listening {
             Listening::Anyone => true,
             Listening::Enrolled(gate) => gate.admits(samples),
@@ -250,12 +247,7 @@ pub struct SpeakerModel(Mutex<Option<Arc<Extractor>>>);
 
 async fn extractor(app: &AppHandle) -> Result<Arc<Extractor>> {
     let held = app.state::<SpeakerModel>();
-    if let Some(e) = held
-        .0
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .clone()
-    {
+    if let Some(e) = lock_or_recover(&held.0).clone() {
         return Ok(e);
     }
     let path = model_path(app)?;
@@ -265,7 +257,7 @@ async fn extractor(app: &AppHandle) -> Result<Arc<Extractor>> {
             reason: format!("load the speaker model: {e}"),
         })??;
     let loaded = Arc::new(loaded);
-    *held.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(Arc::clone(&loaded));
+    *lock_or_recover(&held.0) = Some(Arc::clone(&loaded));
     Ok(loaded)
 }
 
@@ -319,7 +311,7 @@ struct EnrolmentState {
 
 impl Enrolment {
     fn add_if_current(&self, generation: u64, embedding: Vec<f32>) -> Option<usize> {
-        let mut state = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut state = lock_or_recover(&self.0);
         if state.generation != generation {
             return None;
         }
@@ -328,14 +320,14 @@ impl Enrolment {
     }
 
     fn reset(&self) -> u64 {
-        let mut state = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut state = lock_or_recover(&self.0);
         state.generation = state.generation.wrapping_add(1);
         state.sentences.clear();
         state.generation
     }
 
     fn take(&self) -> Vec<Vec<f32>> {
-        let mut state = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut state = lock_or_recover(&self.0);
         state.generation = state.generation.wrapping_add(1);
         std::mem::take(&mut state.sentences)
     }

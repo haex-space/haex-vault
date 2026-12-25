@@ -12,4 +12,9 @@ published: boolean,
 /**
  * The run in progress, `null` when none.
  */
-activeRun: string | null, };
+activeRun: string | null,
+/**
+ * The installed extensions that deliver suites (contracts/test-extension.md), `null` when
+ * they could not be read.
+ */
+testExtensions: Array<import("./TestExtensionInfo.js").TestExtensionInfo> | null, };

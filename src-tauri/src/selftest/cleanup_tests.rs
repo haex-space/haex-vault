@@ -3,8 +3,9 @@
 
 use std::sync::Arc;
 
-use super::cleanup::at_start;
+use super::cleanup::{at_start, reclaim_test_files};
 use super::declaration;
+use super::extension_files;
 use super::run_log::LogLevelControl;
 use super::store::{insert_result, insert_run, read_results, read_run, NewRun, ResultRow};
 use super::test_support::{turn_async, FakeLevel};
@@ -187,4 +188,32 @@ async fn a_vault_without_a_run_changes_nothing() {
         (0, 0, false)
     );
     assert!(level.sets.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn the_test_files_of_the_cut_off_run_go_and_those_of_other_runs_stay() {
+    let _turn = turn_async().await;
+    let (_dir, vault) = vault();
+    let temp = tempfile::tempdir().expect("temp");
+    let cut = uuid::Uuid::new_v4().to_string();
+    let own = extension_files::folder(temp.path(), &cut);
+    // A run of another instance, which shares the temporary directory.
+    let other = extension_files::folder(temp.path(), &uuid::Uuid::new_v4().to_string());
+    extension_files::write(&own).expect("own files");
+    extension_files::write(&other).expect("other files");
+
+    reclaim_test_files(&vault, temp.path())
+        .await
+        .expect("nothing was cut off");
+    assert!(own.exists());
+
+    vault
+        .write_blocking(move |tx| declaration::mark_run_active(tx, &cut, "standard"))
+        .expect("mark");
+    reclaim_test_files(&vault, temp.path())
+        .await
+        .expect("reclaimed");
+
+    assert!(!own.exists());
+    assert!(other.exists());
 }

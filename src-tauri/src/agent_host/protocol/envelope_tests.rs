@@ -187,7 +187,7 @@ fn an_unknown_type_parses_and_is_left_to_the_intake() {
 }
 
 #[test]
-fn the_message_types_are_the_seventeen_of_the_contract_with_their_classes() {
+fn the_message_types_are_the_eighteen_of_the_contract_with_their_classes() {
     let names: Vec<_> = MessageType::ALL.iter().map(|t| t.as_str()).collect();
     assert_eq!(
         names,
@@ -208,6 +208,7 @@ fn the_message_types_are_the_seventeen_of_the_contract_with_their_classes() {
             "answered",
             "closed",
             "linked",
+            "input",
             "result"
         ]
     );
@@ -223,7 +224,7 @@ fn the_message_types_are_the_seventeen_of_the_contract_with_their_classes() {
         .iter()
         .filter(|t| t.class() == Class::Event)
         .count();
-    assert_eq!((commands, events), (9, 7));
+    assert_eq!((commands, events), (9, 8));
     assert_eq!(MessageType::Result.class(), Class::Result);
 }
 
@@ -320,10 +321,19 @@ fn each_command_reads_its_body() {
         }))
     );
     assert_eq!(
-        command(MessageType::Instruction, json!({"text": "continue"})),
+        command(
+            MessageType::Instruction,
+            json!({"text": "continue", "basis": 7})
+        ),
         Ok(Command::Instruction(InstructionBody {
-            text: "continue".into()
+            text: "continue".into(),
+            basis: 7
         }))
+    );
+    assert_eq!(
+        command(MessageType::Instruction, json!({"text": "continue"})),
+        Err(Reason::Malformed),
+        "an instruction names the last event its sender knew"
     );
     assert_eq!(
         command(MessageType::Interrupt, json!({})),

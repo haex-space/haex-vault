@@ -27,6 +27,7 @@ use super::wire::{WireDetail, WireDownload};
 use super::{app_version, kinds, CONNECT_TIMEOUT, DOWNLOAD_IDLE_TIMEOUT, PROGRESS_INTERVAL};
 use crate::error::{HaexError, Result};
 use crate::extensions::bundle::limits::ARCHIVE_BYTES;
+use crate::locks::lock_or_recover;
 
 /// The downloads that are running, each with the token that ends it.
 #[derive(Default)]
@@ -48,9 +49,7 @@ impl Drop for DownloadGuard<'_> {
 
 impl Downloads {
     fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<Uuid, CancellationToken>> {
-        self.running
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
+        lock_or_recover(&self.running)
     }
 
     /// Registers the download `id` and returns the token that ends it: it fires on

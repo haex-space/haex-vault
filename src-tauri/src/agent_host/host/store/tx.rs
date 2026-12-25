@@ -128,6 +128,23 @@ impl Tx<'_> {
         .collect()
     }
 
+    /// The number of the first `input` or `answered` event of the session above `after` that
+    /// another than `by` gave (contracts/protocol.md, "Outdated instructions"), if there is one.
+    pub fn first_input_after(
+        &self,
+        session_id: &str,
+        after: u64,
+        by: &str,
+    ) -> Result<Option<u64>, StoreError> {
+        let first: Option<i64> = self.tx.query_row(
+            "SELECT MIN(seq) FROM events WHERE session_id = ?1 AND seq > ?2 \
+             AND type IN ('input', 'answered') AND json_extract(body, '$.by') IS NOT ?3",
+            params![session_id, to_i64(after), by],
+            |row| row.get(0),
+        )?;
+        first.map(from_i64).transpose()
+    }
+
     pub fn latest_seq(&self, session_id: &str) -> Result<u64, StoreError> {
         let last: Option<i64> = self
             .tx

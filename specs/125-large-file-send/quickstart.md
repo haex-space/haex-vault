@@ -12,7 +12,7 @@ nix develop --command pnpm check:templates
 End to end: `scripts/e2e/scenarios/chat-share-large-file.test.ts` (two vaults) and
 `scripts/e2e/scenarios/files-copy-resume.test.ts`. They run on `main` or through `workflow_dispatch`.
 
-The end-to-end run uses a sparse file just above the chat limit, so it does not fill the disk of the runner.
+The end-to-end run uses a file just above the chat limit, so it does not fill the disk of the runner.
 
 ## By hand
 

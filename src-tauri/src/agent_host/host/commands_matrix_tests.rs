@@ -47,6 +47,8 @@ enum Prep {
     SentBefore(usize),
     /// Controller 2 answered `r1` first.
     AnsweredByOther,
+    /// Controller number `0` gave an instruction with basis 0 first.
+    InstructedBy(usize),
     /// The limit of parallel sessions is the one session already running.
     AtLimit,
     /// The store refuses writes when the command arrives.
@@ -90,7 +92,7 @@ fn start() -> Value {
 }
 
 fn text() -> Value {
-    json!({ "text": "go on" })
+    json!({ "text": "go on", "basis": 0 })
 }
 
 // One row per line: the matrix is read as a table.
@@ -145,8 +147,15 @@ fn rows() -> Vec<Row> {
         rows.push(Row { name, kind, target, body, issued_ago: 0, validity: MIN, prep, expect });
     };
     with("the same command again", Instruction, Live, text(), Prep::SentBefore(0), Refused("replay"));
-    with("the same nonce from another sender", Instruction, Live, text(), Prep::SentBefore(1), Calls);
+    // An instruction would be outdated by the first copy's input: an interrupt has no basis.
+    with("the same nonce from another sender", Interrupt, Live, json!({}), Prep::SentBefore(1), Calls);
     with("an answer after another controller's", Answer, Live, json!({ "requestId": "r1", "text": "x" }), Prep::AnsweredByOther, Refused("alreadyAnswered"));
+    // Outdated instructions (amendment 2026-12-22).
+    with("an instruction after another controller's", Instruction, Live, text(), Prep::InstructedBy(2), Refused("outdated"));
+    with("an instruction after the own", Instruction, Live, text(), Prep::InstructedBy(0), Calls);
+    with("an interrupt after another controller's instruction", Interrupt, Live, json!({}), Prep::InstructedBy(2), Calls);
+    with("an instruction with a basis beyond the latest", Instruction, Live, json!({ "text": "go on", "basis": 99 }), Prep::None, Refused("rangeBeyondLatest"));
+    with("an instruction without a basis", Instruction, Live, json!({ "text": "go on" }), Prep::None, Refused("malformed"));
     with("start over the limit", MessageType::Start, Control, start(), Prep::AtLimit, Refused("limitReached"));
     with("start while the store refuses writes", MessageType::Start, Control, start(), Prep::StoreRefuses, Refused("storeUnavailable"));
     rows
@@ -222,6 +231,16 @@ async fn run(row: &Row) {
                 MessageType::Answer,
                 Some(&live),
                 json!({ "requestId": "r1", "text": "first" }),
+            );
+            host.settle().await;
+        }
+        Prep::InstructedBy(from) => {
+            host.send_command(from, MessageType::Instruction, Some(&live), text());
+            assert_eq!(
+                host.last_result(from)["outcome"],
+                "accepted",
+                "{}",
+                row.name
             );
             host.settle().await;
         }

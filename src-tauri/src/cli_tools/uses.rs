@@ -14,6 +14,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use super::catalog::VendorDefinition;
 use super::installed;
 use super::platform::PlatformKey;
+use crate::locks::lock_or_recover;
 
 /// Told which vendor's installed state changed, so open windows refresh its row.
 pub type ChangeNotifier = Arc<dyn Fn(&str) + Send + Sync>;
@@ -28,7 +29,7 @@ fn registry() -> &'static Mutex<Counts> {
 
 fn counts() -> std::sync::MutexGuard<'static, Counts> {
     // The state is a map of counters, so a poisoned lock holds nothing half-written.
-    registry().lock().unwrap_or_else(|e| e.into_inner())
+    lock_or_recover(registry())
 }
 
 /// Whether a run uses `version` of the tool in `vendor_dir`.

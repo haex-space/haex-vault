@@ -5,7 +5,7 @@
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use tokio::sync::{mpsc, Semaphore};
@@ -24,6 +24,7 @@ use super::prompts::{
 };
 use crate::error::HaexError;
 use crate::instances::passphrase::Passphrase;
+use crate::locks::lock_or_recover;
 use crate::prompt_park::PromptEnd;
 use crate::vault_gate::VaultDb;
 use crate::Result;
@@ -146,11 +147,11 @@ impl BridgeCore {
     }
 
     pub(super) fn session(&self) -> MutexGuard<'_, SessionDecisions> {
-        self.session.lock().unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.session)
     }
 
     fn hub(&self) -> MutexGuard<'_, Hub> {
-        self.hub.lock().unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.hub)
     }
 
     /// Registers a connection; its id and the channel it hears [`Control`] on.

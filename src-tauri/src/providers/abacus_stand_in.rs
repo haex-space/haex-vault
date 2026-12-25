@@ -7,6 +7,7 @@
 use std::sync::RwLock;
 
 use crate::error::{HaexError, Result};
+use crate::locks::{read_or_recover, write_or_recover};
 
 static STAND_IN: RwLock<Option<String>> = RwLock::new(None);
 
@@ -34,14 +35,13 @@ fn install(base_url: &str, allowed: bool) -> Result<()> {
             reason: "the stand-in address must be http on this device with a port".to_string(),
         });
     }
-    *STAND_IN.write().unwrap_or_else(|e| e.into_inner()) =
-        Some(base_url.trim_end_matches('/').to_string());
+    *write_or_recover(&STAND_IN) = Some(base_url.trim_end_matches('/').to_string());
     Ok(())
 }
 
 /// The stand-in address; none outside an e2e run.
 pub fn active() -> Option<String> {
-    STAND_IN.read().unwrap_or_else(|e| e.into_inner()).clone()
+    read_or_recover(&STAND_IN).clone()
 }
 
 #[cfg(test)]

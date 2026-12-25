@@ -12,9 +12,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use tokio::sync::Notify;
 
-use super::agent::AgentControl;
 use super::log::LogOutcome;
-use super::sessions::Sessions;
+use super::sessions::{HeldSettlement, Sessions};
 use super::store::{StoreError, Tx};
 
 /// What a command asks of the agent.
@@ -45,6 +44,8 @@ struct Lanes {
     priority: VecDeque<Job>,
     /// An `answer` or `instruct` call is with the agent.
     running: bool,
+    /// The request of the `answer` that is with the agent, if that call is an answer.
+    running_answer: Option<String>,
     /// An `interrupt` or `stop` call is with the agent.
     priority_running: bool,
     /// A stop has entered its write transaction but has not committed or rolled back yet.
@@ -69,6 +70,8 @@ pub struct Queue {
 }
 
 impl Queue {
+    // Not `crate::locks`: agent_host/host imports nothing of the app (ADR 0033).
+    #[allow(clippy::disallowed_methods)]
     fn lanes(&self) -> MutexGuard<'_, Lanes> {
         self.lanes.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -152,6 +155,39 @@ impl Queue {
     pub fn stop_delivered(&self) -> bool {
         self.lanes().stop_delivered
     }
+
+    /// Where the controller's `answer` to `request_id` is when the person answered the request at
+    /// the machine: one still waiting is taken out of the queue and never delivered.
+    pub(crate) fn overtake_answer(&self, request_id: &str) -> Overtaken {
+        let mut lanes = self.lanes();
+        let waiting = lanes.waiting.iter().position(
+            |job| matches!(&job.call, Call::Answer { request_id: r, .. } if r == request_id),
+        );
+        if let Some(job) = waiting.and_then(|at| lanes.waiting.remove(at)) {
+            return Overtaken::Waiting(job);
+        }
+        if lanes.running_answer.as_deref() == Some(request_id) {
+            return Overtaken::Running;
+        }
+        Overtaken::None
+    }
+
+    /// Puts back a job [`Self::overtake_answer`] took out whose cancellation could not be
+    /// written: it is never delivered, and the end of the session cancels it.
+    pub(crate) fn keep_cancelled(&self, job: Job) {
+        self.lanes().cancelled.push(job);
+    }
+}
+
+/// What [`Queue::overtake_answer`] found.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Overtaken {
+    /// The answer waited; it is out of the queue now and has to be logged `cancelled`.
+    Waiting(Job),
+    /// The answer's call is with the agent; what it returns settles it.
+    Running,
+    /// No answer to the request is on its way: none was given, or it was delivered.
+    None,
 }
 
 pub(super) enum LaunchDecision {
@@ -181,6 +217,8 @@ impl Default for ControlQueues {
 }
 
 impl ControlQueues {
+    // Not `crate::locks`: agent_host/host imports nothing of the app (ADR 0033).
+    #[allow(clippy::disallowed_methods)]
     fn map(&self) -> MutexGuard<'_, QueueMap> {
         self.by_session
             .lock()
@@ -376,16 +414,13 @@ impl Sessions {
             super::log::settle_in(tx, stop.log_id, LogOutcome::Accepted)
         });
         if let Err(error) = settled {
-            self.held_settlements
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .insert(
-                    id.to_owned(),
-                    vec![
-                        (start_log_id, LogOutcome::Cancelled),
-                        (stop.log_id, LogOutcome::Accepted),
-                    ],
-                );
+            self.hold_settlements(
+                id,
+                [
+                    HeldSettlement::Log(start_log_id, LogOutcome::Cancelled),
+                    HeldSettlement::Log(stop.log_id, LogOutcome::Accepted),
+                ],
+            );
             ::log::error!("agent host: session {id}: the log could not be settled: {error}");
         }
         if let Err(error) = self.end(id, "done", Some("stopped")) {
@@ -395,99 +430,10 @@ impl Sessions {
             }
         }
     }
-
-    /// The worker of one lane of session `id`; it ends when the session ends.
-    pub(super) async fn work(
-        &self,
-        id: &str,
-        queue: &Queue,
-        control: &Arc<dyn AgentControl>,
-        priority: bool,
-    ) {
-        loop {
-            let next = {
-                let mut lanes = queue.lanes();
-                let job = if priority {
-                    lanes.priority.pop_front()
-                } else {
-                    lanes.waiting.pop_front()
-                };
-                match job {
-                    Some(job) if priority => {
-                        lanes.overtaken += 1;
-                        lanes.priority_running = true;
-                        lanes.stop_delivered |= job.call == Call::Stop;
-                        let overtaken: Vec<Job> = lanes.waiting.drain(..).collect();
-                        Some((job, overtaken, lanes.overtaken))
-                    }
-                    Some(job) => {
-                        lanes.running = true;
-                        Some((job, Vec::new(), lanes.overtaken))
-                    }
-                    None if lanes.closed => return,
-                    None => None,
-                }
-            };
-            let Some((job, overtaken, mark)) = next else {
-                if priority {
-                    queue.priority_ready.notified().await;
-                } else {
-                    queue.waiting_ready.notified().await;
-                }
-                continue;
-            };
-            let reason = if job.call == Call::Interrupt {
-                "interrupted"
-            } else {
-                "sessionEnded"
-            };
-            self.cancel(id, overtaken, reason);
-            let delivered = match &job.call {
-                Call::Answer { request_id, text } => control.answer(request_id, text).await,
-                Call::Instruct(text) => control.instruct(text).await,
-                Call::Interrupt => control.interrupt().await,
-                Call::Stop => control.stop().await,
-            };
-            let was_overtaken = {
-                let mut lanes = queue.lanes();
-                if !priority {
-                    lanes.running = false;
-                } else {
-                    lanes.priority_running = false;
-                }
-                lanes.overtaken != mark || (lanes.stop_delivered && job.call != Call::Stop)
-            };
-            let outcome = match &delivered {
-                Ok(()) => LogOutcome::Accepted,
-                Err(_) => LogOutcome::DeliveryUncertain,
-            };
-            if let Err(error) = super::log::settle(self.store(), job.log_id, outcome) {
-                ::log::error!("agent host: session {id}: the log could not be settled: {error}");
-            }
-            if let Err(error) = delivered {
-                if was_overtaken {
-                    ::log::warn!("agent host: session {id}: an overtaken call failed: {error}");
-                } else {
-                    ::log::error!(
-                        "agent host: session {id}: the agent did not take a call: {error}"
-                    );
-                    self.fail_control(id, control).await;
-                }
-            }
-        }
-    }
-
-    /// The agent did not take a call: the session ends `error`, `agentControlFailed`, and the
-    /// agent is told to stop; nothing is retried.
-    async fn fail_control(&self, id: &str, control: &Arc<dyn AgentControl>) {
-        if let Err(error) = self.end(id, "error", Some("agentControlFailed")) {
-            ::log::error!("agent host: session {id}: the end could not be written: {error}");
-        }
-        if let Err(error) = control.stop().await {
-            ::log::warn!("agent host: session {id}: the agent could not be stopped: {error}");
-        }
-    }
 }
+
+#[path = "control_worker.rs"]
+mod control_worker;
 
 #[cfg(test)]
 #[path = "control_queue_tests.rs"]

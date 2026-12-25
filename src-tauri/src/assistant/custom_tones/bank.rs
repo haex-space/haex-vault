@@ -3,6 +3,7 @@
 use super::super::tones::ToneId;
 use super::{decode_stored, parse_assigned, sound_of, Sound, PREF_CUSTOM};
 use crate::error::Result;
+use crate::locks::{read_or_recover, write_or_recover};
 use crate::state::AppState;
 use crate::state_utils::active_database;
 use crate::storage::preferences::{self, PrefScope};
@@ -20,15 +21,11 @@ pub struct ToneBank {
 impl ToneBank {
     /// The own sound for `tone`, if one is assigned and exists.
     pub fn get(&self, tone: ToneId) -> Option<Arc<Sound>> {
-        self.sounds
-            .read()
-            .unwrap_or_else(|e| e.into_inner())
-            .get(&tone)
-            .cloned()
+        read_or_recover(&self.sounds).get(&tone).cloned()
     }
 
     pub(super) fn replace(&self, sounds: HashMap<ToneId, Arc<Sound>>) {
-        *self.sounds.write().unwrap_or_else(|e| e.into_inner()) = sounds;
+        *write_or_recover(&self.sounds) = sounds;
     }
 
     /// Forgets every sound (the vault closed).

@@ -4,7 +4,7 @@
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use serde_json::{json, Value};
@@ -14,6 +14,7 @@ use super::mail::MailRequest;
 use crate::extensions::bridge::dispatch::Emit;
 use crate::extensions::bridge::events::emit_to_frames;
 use crate::extensions::host::ExtensionHost;
+use crate::locks::lock_or_recover;
 
 /// How long a parked request waits for its extension.
 pub const TAKE_TIMEOUT: Duration = Duration::from_secs(15);
@@ -56,7 +57,7 @@ impl OpenRequests {
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<Uuid, (u64, MailRequest)>> {
-        self.parked.lock().unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.parked)
     }
 }
 

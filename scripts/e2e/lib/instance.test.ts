@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  chmodSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -21,7 +22,9 @@ import {
   prepareRoot,
   removeRoot,
   removeRootSettled,
+  startInstance,
 } from './instance.ts'
+import { findByMarker, newMarker } from './processes.ts'
 import { WebDriverClient } from './webdriver.ts'
 import { startFakeDriver } from './fake-driver.testlib.ts'
 import type { FakeDriver } from './fake-driver.testlib.ts'
@@ -283,6 +286,44 @@ describe('newSessionWithRetry', () => {
       /session not created/,
     )
     assert.equal(calls, 1)
+  })
+})
+
+describe('startInstance', () => {
+  it('stops the driver it started when the start is aborted before the driver listens', async () => {
+    const dir = scratch()
+    try {
+      // Stands in for `xvfb-run`: starts, carries the marker, and never listens on a port.
+      const neverListens = join(dir, 'never-listens')
+      writeFileSync(neverListens, '#!/bin/sh\nexec sleep 60\n')
+      chmodSync(neverListens, 0o755)
+      const marker = newMarker()
+      const controller = new AbortController()
+      setTimeout(() => controller.abort(), 300)
+      const startedAt = Date.now()
+      await assert.rejects(
+        startInstance({
+          app: neverListens,
+          tools: {
+            xvfbRun: neverListens,
+            tauriDriver: '/t/tauri-driver',
+            webKitWebDriver: '/t/WebKitWebDriver',
+          },
+          root: join(dir, 'root'),
+          marker,
+          logFile: join(dir, 'driver.log'),
+          startLimitMs: 30_000,
+          signal: controller.signal,
+        }),
+      )
+      assert.ok(
+        Date.now() - startedAt < 10_000,
+        'the start ended with the abort, not with its own limit',
+      )
+      assert.deepEqual(findByMarker(marker), [])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })
 

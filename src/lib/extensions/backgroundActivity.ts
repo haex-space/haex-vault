@@ -108,6 +108,18 @@ export function countByKind(items: ActivityItem[]): Map<ActivityKind, number> {
   return new Map([...counts.entries()].sort(([a], [b]) => a.localeCompare(b)))
 }
 
+/** The items by kind, kinds in the order of `countByKind`, the longest running first in each. */
+export function groupByKind(
+  items: ActivityItem[],
+): Array<{ kind: ActivityKind; items: ActivityItem[] }> {
+  return [...countByKind(items).keys()].map((kind) => ({
+    kind,
+    items: items
+      .filter((item) => item.kind === kind)
+      .sort((a, b) => a.startedAt - b.startedAt || a.id.localeCompare(b.id)),
+  }))
+}
+
 export type CloseQuestionOptions = {
   state: ActivityState
   /** The extension's own unsaved-changes guard is active (the `closeGuard` effect). */
