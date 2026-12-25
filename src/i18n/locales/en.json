@@ -40,9 +40,6 @@
       "passphrase": "Passphrase",
       "submit": "Unlock"
     },
-    "lock": {
-      "submit": "Lock"
-    },
     "wizard": {
       "loadingDeviceInfo": "Loading device info…"
     },
@@ -104,7 +101,6 @@
       }
     },
     "import": {
-      "button": "Open vault file",
       "title": "Open vault file",
       "passphrase": "Passphrase",
       "submit": "Open",
@@ -196,8 +192,11 @@
       "delete": "Del",
       "enter": "Enter"
     },
+    "preferencesLoadFailed": "Some settings could not be read.",
     "dock": {
       "label": "Dock",
+      "saveFailed": "The dock could not be saved.",
+      "loadFailed": "The dock could not be read.",
       "pin": "Pin to dock",
       "unpin": "Unpin from dock",
       "newWindow": "New window",
@@ -253,8 +252,6 @@
     "header": {
       "overflow": "More actions",
       "active": "active",
-      "untitled": "Window",
-      "clearSearch": "Clear search",
       "editPath": "Edit path"
     },
     "windowOverview": {
@@ -321,17 +318,12 @@
       "cudaJitWarmup": "Optimising GPU for the first run of {modelName}, one-off ~30 seconds…",
       "checking": "Checking {modelName} before first use…",
       "skipChecks": "Skip",
-      "ready": "Ready",
       "error": "Model could not be loaded",
-      "retry": "Try loading again",
-      "idle": "No local model preloaded"
+      "retry": "Try loading again"
     },
-    "noModel": "No model available",
     "model": {
       "choose": "Choose a model …",
       "local": "Local models",
-      "notLoaded": "No model loaded",
-      "none": "None",
       "delegate": {
         "claude": "Claude Code",
         "codex": "Codex",
@@ -404,7 +396,6 @@
     },
     "composer": {
       "placeholder": "Message HaexVault …",
-      "newlineHint": "Shift + Enter for a new line",
       "settingsLabel": "Chat settings",
       "settingsButton": "Open model and effort settings",
       "modelPicker": {
@@ -437,8 +428,7 @@
         "filterName": "Attachments",
         "remove": "Remove {name}",
         "preview": "Preview {name}",
-        "loadingPreview": "Loading the preview",
-        "excluded": "Could not attach: {names}"
+        "loadingPreview": "Loading the preview"
       }
     },
     "effort": {
@@ -453,13 +443,7 @@
       "unknown": "Not yet known — refresh models in Settings"
     },
     "reasoning": {
-      "label": "Reasoning",
-      "title": "Show reasoning",
-      "auto": "Auto",
-      "on": "On",
-      "off": "Off",
-      "show": "Show reasoning",
-      "hide": "Hide reasoning"
+      "title": "Show reasoning"
     },
     "retry": "Try again",
     "retrying": "Retrying…",
@@ -999,8 +983,6 @@
       "untested": "Newer than the versions HaexVault has tested. It is still used.",
       "outdated": "Older than the versions HaexVault has tested. Update to get a tested one.",
       "statusUnavailable": "Tool status unavailable",
-      "info": "Details",
-      "actions": "Actions",
       "remove": "Remove",
       "removeTitle": "Remove {name}?",
       "removeBody": "The program is deleted from this vault and the connection to your subscription is cut. You can install it again and sign in again at any time.",
@@ -1992,8 +1974,6 @@
       "readFailed": "“{name}” was added, but its models could not be read: {reason}. You can change the address and the key in the server’s view.",
       "changeReadFailed": "Saved, but the models of “{name}” could not be read: {reason}. The models read before stay.",
       "missing": "This server no longer exists.",
-      "withKey": "With a key",
-      "withoutKey": "Without a key",
       "refresh": "Read models again",
       "refreshing": "Reading …",
       "statementsIntro": "State here what the server does not report; it stays after the next read. What it does report, HaexVault takes as it is.",
@@ -2003,7 +1983,6 @@
         "audio": "Audio models",
         "other": "Other models"
       },
-      "modelsTitle": "Models",
       "noModels": "The server named no models.",
       "images": {
         "unstated": "Images: not stated",
@@ -2020,7 +1999,6 @@
       "keyStored": "A key is stored. It is not shown; enter a new one to replace it.",
       "keyNone": "No key is stored.",
       "keyReplace": "New key",
-      "keyReplaceHint": "Enter takes the key and reads the models again.",
       "keyClear": "Remove key",
       "cancel": "Cancel",
       "remove": "Remove"
@@ -2119,9 +2097,7 @@
       "previewFailed": "Sample failed: {reason}",
       "saveFailed": "Not saved: {reason}",
       "model": {
-        "downloading": "Downloading …",
         "available": "{size} · {fit}",
-        "download": "Download",
         "downloadFailed": "Download failed: {reason}"
       },
       "voicesOf": "Voices · {language}",
@@ -2623,9 +2599,7 @@
       "more": "Load more",
       "empty": "No results.",
       "tooShort": "Please enter at least 2 characters.",
-      "error": "Search failed.",
       "retry": "Retry",
-      "offline": "Could not reach Hugging Face — previous results stay visible.",
       "filters": {
         "title": "Filter results",
         "all": "All",
@@ -2649,7 +2623,6 @@
       "licenseUnknown": "License not specified",
       "catalogMatch": "Already in catalog",
       "filesCount": "{count} GGUF file | {count} GGUF files",
-      "select": "Select",
       "noGgufFiles": "No installable GGUF files in this repository."
     },
     "downloadConfirm": {
@@ -2677,20 +2650,16 @@
       },
       "tooBigWarning": "This file is expected to significantly exceed the available memory.",
       "tooBigConfirm": "Install anyway",
-      "tokenizerRequired": "Tokenizer repository required",
       "tokenizerRepoLabel": "Tokenizer repository",
       "tokenizerRepoPlaceholder": "owner/repo",
       "tokenizerHint": "No safe tokenizer repository could be determined for this file. Please provide one manually.",
       "revision": "Commit",
       "revisionRef": "Tracked branch/tag",
       "install": "Install",
-      "installing": "Installing …",
       "cancel": "Cancel",
-      "downloadProgress": "{done} of {total}",
-      "installFailed": "Installation failed."
+      "downloadProgress": "{done} of {total}"
     },
     "installed": {
-      "title": "Installed models",
       "empty": "No models installed yet.",
       "source": {
         "catalog": "Catalog",
@@ -2705,18 +2674,14 @@
       },
       "delete": "Remove",
       "deleteConfirm": "Really remove this model? Only the local file is deleted. If it is active, it is unloaded first.",
-      "deleteFailed": "Failed to remove.",
       "activate": "Activate",
       "unload": "Unload",
-      "active": "Active",
-      "catalogLink": "View catalog entry"
+      "active": "Active"
     },
     "update": {
-      "checking": "Checking for updates …",
       "checkNow": "Check for updates",
       "available": "Update available",
       "install": "Install update",
-      "installing": "Installing update …",
       "upToDate": "Up to date",
       "notTrackable": "Pinned directly — no automatic update check possible.",
       "error": "Update check failed.",
@@ -3340,8 +3305,7 @@
     "empty": "No entries yet. Use “New” to add the first one.",
     "search": {
       "label": "Search entries",
-      "placeholder": "Title, username, address, tag",
-      "clear": "Clear search"
+      "placeholder": "Title, username, address, tag"
     },
     "sidebar": {
       "show": "Show sidebar",
@@ -3543,7 +3507,6 @@
       "name": "Tag name",
       "rename": "Rename",
       "delete": "Delete tag",
-      "count": "no entries | {count} entry | {count} entries",
       "deleteTitle": "Delete tag?",
       "deleteBody": "The tag “{name}” is removed from {count} entries. The entries stay.",
       "errors": {
@@ -3638,8 +3601,6 @@
       "done": "Moved to the trash."
     },
     "history": {
-      "open": "History",
-      "title": "History",
       "states": "States (newest first)",
       "restore": "Restore this state",
       "skipped": "Restored, but these attachments are missing and were not taken over: {files}",
@@ -3789,6 +3750,9 @@
       "done": "Import finished",
       "report": {
         "imported": "Entries read",
+        "folders": "Folders created",
+        "attachments": "Attachments",
+        "passkeys": "Passkeys",
         "trashed": "of them in the trash",
         "historyStates": "History states",
         "skippedDuplicates": "Skipped duplicates",
@@ -4298,6 +4262,7 @@
       "clear": "Clear search",
       "count": "{count} hit | {count} hits",
       "truncated": "– only the first, search more precisely for more",
+      "incomplete": "– some folders could not be searched",
       "none": "No hits.",
       "dirs": "· {count} folder searched | · {count} folders searched",
       "reveal": "Show in folder"
@@ -4394,7 +4359,8 @@
       "rename": "Rename",
       "label": "Name",
       "create": "Create",
-      "renameAction": "Rename"
+      "renameAction": "Rename",
+      "invalid": "This name does not work on every system (Windows, macOS, Linux, Android)."
     },
     "conflict": {
       "title": "Name already taken",
@@ -4499,7 +4465,6 @@
       "unpinDrop": "Drag here to remove from Places",
       "drives": "Drives",
       "free": "{size} free",
-      "used": "{size} used",
       "spaceOf": "Space of {name}",
       "spaceUsed": "Used",
       "spaceFree": "Free",
@@ -4582,7 +4547,7 @@
       "exists": "This name exists already.",
       "intoItself": "A folder cannot go into itself.",
       "noSpace": "Not enough space.",
-      "invalidName": "This name is not allowed.",
+      "invalidName": "This name does not work on every system (Windows, macOS, Linux, Android). Rename the file first.",
       "credentials": "The cloud storage's credentials are missing or were refused.",
       "unreachable": "The cloud storage cannot be reached.",
       "conflict": "The file changed in the meantime.",
@@ -4595,7 +4560,8 @@
       "newerFormat": "This needs a newer version of HaexVault.",
       "needsNotice": "This needs the notice first.",
       "sameFolder": "Source and target are the same folder.",
-      "noOtherPanel": "There is no second panel open."
+      "noOtherPanel": "There is no second panel open.",
+      "ambiguous": "A file and a folder share this name. Rename one of them with another tool first."
     },
     "allAccess": {
       "title": "Access to all files",
@@ -4672,16 +4638,16 @@
           "pending": "Change waiting for {device}",
           "sourceMissing": "Source missing",
           "sourceUnavailable": "Source unavailable"
-        },
-        "confirm": {
-          "titleNew": "New file share by the agent",
-          "titleMore": "More access by the agent",
-          "body": "The agent wants to share “{name}” from {device}. Only your confirmation gives the files away.",
-          "noContacts": "Not for any contact yet.",
-          "allow": "Share",
-          "deny": "Decline",
-          "thisDevice": "this device"
         }
+      },
+      "confirm": {
+        "titleNew": "New file share by the agent",
+        "titleMore": "More access by the agent",
+        "body": "The agent wants to share “{name}” from {device}. Only your confirmation gives the files away.",
+        "noContacts": "Not for any contact yet.",
+        "allow": "Share",
+        "deny": "Decline",
+        "thisDevice": "this device"
       }
     },
     "syncRules": {
@@ -4922,7 +4888,7 @@
     }
   },
   "marketplace": {
-    "title": "Discover extensions",
+    "remove": "Remove",
     "loading": "Loading the catalog …",
     "search": {
       "placeholder": "Search extensions",
@@ -4991,7 +4957,6 @@
       "version": "Version {version}",
       "noChangelog": "No change note.",
       "compatible": "compatible",
-      "missing": "This extension is no longer offered by {source}.",
       "unavailable": "The details could not be loaded.",
       "choose": "Install this version"
     },
@@ -4999,8 +4964,7 @@
       "title": "Downloading {name} {version} …",
       "cancel": "Cancel",
       "percent": "{percent} %",
-      "busy": "Another installation is already running.",
-      "done": "{name} is installed."
+      "busy": "Another installation is already running."
     },
     "errors": {
       "generic": "The marketplace could not be used.",
@@ -5224,7 +5188,6 @@
       "clear": "Same person",
       "clearHint": "Same name and a same number or address. Ticked groups merge.",
       "uncertain": "Maybe the same person",
-      "into": "into",
       "mergeDirection": "{loser} will be merged into {winner}",
       "later": "Decide later",
       "merge": "Merge",
@@ -5652,7 +5615,6 @@
     },
     "log": {
       "title": "Log",
-      "hint": "What the agent called, without secrets",
       "empty": "No calls yet.",
       "target": "target {target}",
       "asked": "Asked",
@@ -5984,7 +5946,6 @@
     },
     "on": "Voice assistant: on",
     "off": "Voice assistant: off",
-    "name": "Voice assistant",
     "failed": "Voice assistant: {reason}",
     "missing": {
       "title": "The voice assistant still needs: {items}",
@@ -6080,7 +6041,6 @@
     "members": {
       "title": "Agents",
       "none": "No agent in this agent profile yet",
-      "remove": "Remove",
       "removeNamed": "Remove {name} from the agent profile",
       "addLabel": "Add an agent",
       "moveFrom": "{name} (leaves “{from}”)",
@@ -6149,7 +6109,6 @@
     "filters": {
       "label": "Sort and filter",
       "sort": "Sort",
-      "kind": "Kind",
       "allKinds": "All kinds",
       "hideExpired": "Hide expired",
       "sorts": {

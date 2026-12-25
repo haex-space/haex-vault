@@ -7,10 +7,30 @@ import * as clipboard from '../src/lib/files/clipboard.ts'
 import * as encrypted from '../src/lib/files/encrypted.ts'
 import * as menus from '../src/lib/files/menus.ts'
 import * as registry from '../src/lib/files/registry.ts'
+import * as staying from '../src/lib/files/staying.ts'
 import * as syncRules from '../src/lib/files/syncRules.ts'
 import * as walletOffer from '../src/lib/files/walletOffer.ts'
 import type { SourceRef } from '../src/types/bindings/SourceRef.ts'
 
+const imports = {
+  '~/composables/useFiles': { asFilesError: () => null },
+  '~/composables/useErrorString': {
+    useErrorString: () => ({ errString: String }),
+  },
+  '~/lib/files/clipboard': clipboard,
+  '~/lib/files/encrypted': encrypted,
+  '~/lib/files/menus': menus,
+  '~/lib/files/registry': registry,
+  '~/lib/files/staying': staying,
+  '~/lib/files/syncRules': syncRules,
+  '~/lib/files/walletOffer': walletOffer,
+  'vue-sonner': { toast: { error: assert.fail } },
+  '@tauri-apps/api/core': { invoke: assert.fail },
+}
+const requireModule = (name: string) => {
+  assert.ok(Object.hasOwn(imports, name), `unexpected import: ${name}`)
+  return imports[name as keyof typeof imports]
+}
 test('open-folder sync rules require current, successful and eligible folder facts', async (t) => {
   const plain = {
     name: 'folder',
@@ -30,24 +50,6 @@ test('open-folder sync rules require current, successful and eligible folder fac
       new Promise<typeof plain>((resolve, reject) => {
         pending.push({ resolve, reject })
       }),
-  }
-  const imports = {
-    '~/composables/useFiles': { asFilesError: () => null },
-    '~/composables/useErrorString': {
-      useErrorString: () => ({ errString: String }),
-    },
-    '~/lib/files/clipboard': clipboard,
-    '~/lib/files/encrypted': encrypted,
-    '~/lib/files/menus': menus,
-    '~/lib/files/registry': registry,
-    '~/lib/files/syncRules': syncRules,
-    '~/lib/files/walletOffer': walletOffer,
-    'vue-sonner': { toast: { error: assert.fail } },
-    '@tauri-apps/api/core': { invoke: assert.fail },
-  }
-  const requireModule = (name: string) => {
-    assert.ok(Object.hasOwn(imports, name), `unexpected import: ${name}`)
-    return imports[name as keyof typeof imports]
   }
   const globals = { ref, computed, watch, useFiles: () => files }
   const { useFilesFolderFacts } = runComposable(
@@ -184,4 +186,79 @@ test('open-folder sync rules require current, successful and eligible folder fac
     false,
     'unmounted panels discard in-flight results',
   )
+})
+
+test('a delete is dropped when the panel moves while the other device answers', async (t) => {
+  let answer!: (toTrash: boolean) => void
+  const started: unknown[] = []
+  const { useFilesManage } = runComposable(
+    composablePath('useFilesManage'),
+    requireModule,
+    {
+      ref,
+      computed,
+      watch,
+      useFiles: () => ({
+        peerTrashAsync: () =>
+          new Promise<boolean>((resolve) => {
+            answer = resolve
+          }),
+      }),
+      useFilesFolderFacts: () => ({
+        folderEntry: ref(null),
+        folderOwned: ref(false),
+        folderEncrypted: ref(false),
+        folderForeign: ref(0),
+      }),
+      useFilesPlacement: () => ({
+        startAsync: async (...args: unknown[]) => started.push(args),
+      }),
+      useFilesTransfersStore: () => ({ clipboard: null }),
+      useDeviceCapabilities: () => ({ isAndroid: ref(false) }),
+      useFilesOpenSystem: () => ({}),
+    },
+  )
+  const peer: SourceRef = { kind: 'storage', storageId: 'peer:other' }
+  assert.ok(registry.isRemoteStorage('peer:other'))
+  const source = ref<SourceRef>(peer)
+  const scope = effectScope()
+  t.after(() => scope.stop())
+  const manage = scope.run(() =>
+    useFilesManage({
+      source,
+      path: ref('/folder'),
+      shown: ref([{ name: 'a', path: '/folder/a', kind: 'file' }]),
+      tabId: 'test',
+      reload: assert.fail,
+      activate: assert.fail,
+    }),
+  ) as {
+    runBar: (command: menus.FilesCommand) => void
+    onBand: (next: clipboard.Selection) => void
+    pendingDelete: { value: string[] }
+    deleting: { value: boolean }
+  }
+  const remove = () => {
+    manage.onBand({ paths: ['/folder/a'], anchor: null })
+    manage.runBar('delete')
+  }
+
+  remove()
+  source.value = { kind: 'device' }
+  answer(true)
+  await flush()
+  assert.deepEqual(started, [], 'nothing is deleted on the device moved to')
+  assert.deepEqual(manage.pendingDelete.value, [])
+  assert.equal(manage.deleting.value, false)
+
+  source.value = peer
+  remove()
+  answer(true)
+  await flush()
+  assert.equal(started.length, 1)
+  assert.deepEqual((started[0] as unknown[]).slice(0, 3), [
+    'delete',
+    peer,
+    ['/folder/a'],
+  ])
 })

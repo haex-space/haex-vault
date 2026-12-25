@@ -109,22 +109,6 @@ export function problemMessageKey(
   return plain
 }
 
-/** This device first, then the others by name ignoring case, devices without a name last. The
- * backend sorts the same way; this keeps a list sorted after a local update. */
-export function sortDevices<T extends DeviceFacts>(devices: readonly T[]): T[] {
-  const key = (device: T) =>
-    [
-      device.isCurrent ? 0 : 1,
-      device.alias === null || device.alias.trim() === '' ? 1 : 0,
-      (device.alias ?? '').toLowerCase(),
-    ] as const
-  return [...devices].sort((a, b) => {
-    const [a0, a1, a2] = key(a)
-    const [b0, b1, b2] = key(b)
-    return a0 - b0 || a1 - b1 || (a2 < b2 ? -1 : a2 > b2 ? 1 : 0)
-  })
-}
-
 /** FR-035: only a main device links, admits and removes devices. */
 export function canManageDevices(
   thisDevice: 'main' | 'linked' | 'awaiting_admission' | 'removed' | null,

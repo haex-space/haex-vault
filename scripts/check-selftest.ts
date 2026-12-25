@@ -66,12 +66,17 @@ function status(overrides: Partial<SelfTestStatus> = {}): SelfTestStatus {
 const SUITES: SuiteInfo[] = [
   {
     id: 'platform',
+    label: null,
     checks: [
       { id: 'os', name: 'Operating system', dependsOn: [] },
       { id: 'webview', name: 'Web view', dependsOn: [] },
     ],
   },
-  { id: 'files', checks: [{ id: 'big', name: 'Big file', dependsOn: [] }] },
+  {
+    id: 'files',
+    label: null,
+    checks: [{ id: 'big', name: 'Big file', dependsOn: [] }],
+  },
 ]
 
 function localeTree(locale: 'de' | 'en'): unknown {
@@ -121,6 +126,24 @@ test('a result no suite listed gets a row under its own suite, after the known o
   )
   assert.equal(platform[2]!.name, 'Extra')
   assert.equal(platform[2]!.status, 'failed')
+})
+
+test('a result of an extension goes under its listed suite, not the app one of that name', () => {
+  const listed = [
+    ...SUITES,
+    { id: 'ext-1/files', label: 'Test: Files', checks: [] },
+  ]
+  const rows = rowsOf(listed, [
+    result('files', 'tool', 'passed', { source: 'ext-1' }),
+  ])
+  assert.deepEqual(
+    rows.map((suite) => [suite.id, suite.rows.length]),
+    [
+      ['platform', 2],
+      ['files', 1],
+      ['ext-1/files', 1],
+    ],
+  )
 })
 
 test('the counts follow the outcomes and a measurement is neither a pass nor a fail', () => {

@@ -32,7 +32,6 @@ import {
   problemMessageKey,
   roleLabelKey,
   schemaDiff,
-  sortDevices,
 } from '../src/lib/sync/deviceStatus.ts'
 import {
   phasedOutEntries,
@@ -378,26 +377,6 @@ test('elapsed time reads in the largest whole unit, and the future as just now',
     value: 2,
   })
   assert.deepEqual(elapsedSince(now + 99_000, now), { unit: 'justNow' })
-})
-
-test('devices sort this one first, then by name ignoring case, unnamed last', () => {
-  const device = (alias: string | null, isCurrent = false) => ({
-    alias,
-    isCurrent,
-    online: false,
-    lastSeen: null,
-  })
-  const sorted = sortDevices([
-    device(null),
-    device('beta'),
-    device('Zeta', true),
-    device('Alpha'),
-    device('  '),
-  ])
-  assert.deepEqual(
-    sorted.map((d) => d.alias),
-    ['Zeta', 'Alpha', 'beta', null, '  '],
-  )
 })
 
 test('roles and problems name texts that exist in German and English (FR-037)', () => {

@@ -132,16 +132,20 @@ onBeforeUnmount(() => {
   })
 })
 
-// Leaving the tab or window with unsaved changes is guarded by the window manager.
+// Leaving the tab or window with unsaved changes is guarded by the window manager. The guard
+// stays registered while a draft is stashed; the next editor of this tab replaces it.
 const unregister = tab.registerCloseGuard(() =>
-  dirty.value
+  dirty.value || drafts.holds(tab.tabId)
     ? {
         reasonKey: 'passwords.unsaved.reason',
         confirmAsync: async () => {},
       }
     : null,
 )
-onBeforeUnmount(() => unregister())
+// Registered after the stash above, so it sees the draft that was just kept.
+onBeforeUnmount(() => {
+  if (!drafts.holds(tab.tabId)) unregister()
+})
 
 /** A navigation the guard below held back, run once the user has decided. */
 let pendingNavigation: (() => void) | null = null

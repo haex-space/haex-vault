@@ -35,6 +35,7 @@ const appearance = useAppearance()
 const language = useLanguage()
 const background = useWorkspaceBackground()
 const dock = useDock()
+const { errString } = useErrorString()
 
 // The permission dialog must have its event listener before Rust can publish an agent request.
 let resolvePermissionDialogReady!: () => void
@@ -86,6 +87,14 @@ const instanceName = computed(() => {
       ? (raw[0] ?? '')
       : ''
 })
+
+/** A vault preference that could not be read; the defaults stay. One toast for all of them. */
+function preferenceReadFailed(error: unknown) {
+  toast.error(t('wm.preferencesLoadFailed'), {
+    id: 'workspace-preferences-load-failed',
+    description: errString(error),
+  })
+}
 
 /** A link, a share or a pass that cannot be opened; one toast however many arrive at once. */
 function openFailed(reason: string) {
@@ -161,23 +170,13 @@ onMounted(async () => {
   // Spec 023 (FR-014): the vault's color scheme; a read error leaves the system's. Spec 035: the
   // vault's appearance, a read error leaves the defaults. Both are started before the session is
   // restored, so the windows are not first painted in the default colors.
-  void colorScheme.loadAsync().catch((error: unknown) => {
-    console.error('[settings] reading the color scheme failed', error)
-  })
-  void appearance.loadAsync().catch((error: unknown) => {
-    console.error('[settings] reading the appearance failed', error)
-  })
+  void colorScheme.loadAsync().catch(preferenceReadFailed)
+  void appearance.loadAsync().catch(preferenceReadFailed)
   // Spec 042: normally applied by the start page already; again for a direct or reloaded load.
-  void language.loadAsync().catch((error: unknown) => {
-    console.error('[settings] reading the language failed', error)
-  })
-  void background.loadAsync().catch((error: unknown) => {
-    console.error('[settings] reading the background failed', error)
-  })
+  void language.loadAsync().catch(preferenceReadFailed)
+  void background.loadAsync().catch(preferenceReadFailed)
   // Spec 045: a read error leaves the default dock.
-  void dock.loadAsync().catch((error: unknown) => {
-    console.error('[dock] reading the dock failed', error)
-  })
+  void dock.loadAsync().catch(preferenceReadFailed)
   // The extension list first: a restored tab of an extension unknown at that moment is dropped.
   await extensionHost.startAsync().catch((error: unknown) => {
     console.error('[extensions] loading the extension list failed', error)

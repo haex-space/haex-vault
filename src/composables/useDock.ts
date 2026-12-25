@@ -6,6 +6,7 @@ import {
   ref,
   type InjectionKey,
 } from 'vue'
+import { toast } from 'vue-sonner'
 import { usePreferences, type PrefScope } from '~/composables/usePreferences'
 import {
   DEFAULT_DOCK_ITEMS,
@@ -76,6 +77,8 @@ export function useDock() {
   const { getPrefAsync, setPrefAsync } = usePreferences()
   const { currentDeviceInfoAsync } = useDevice()
   const wm = useWindowManagerStore()
+  const { t } = useI18n()
+  const { errString } = useErrorString()
 
   /** Normalized against the apps of this moment, so an extension installed or removed shows or
    * hides its entry at once (FR-037). */
@@ -132,7 +135,11 @@ export function useDock() {
       placement.value = next.placement
   }
 
-  /** Runs `write` after the writes before it. A failed write is logged and the stored values are
+  function reportFailure(key: string, error: unknown) {
+    toast.error(t(key), { id: key, description: errString(error) })
+  }
+
+  /** Runs `write` after the writes before it. A failed write is reported and the stored values are
    * read again, so what the dock shows does not drift from what is stored. */
   function enqueue(write: () => Promise<void>): Promise<void> {
     pendingWrites += 1
@@ -140,7 +147,7 @@ export function useDock() {
     const done = writes
       .then(write)
       .catch((error: unknown) => {
-        console.error('[dock] saving the dock failed', error)
+        reportFailure('wm.dock.saveFailed', error)
         failed = true
       })
       .finally(() => {
@@ -148,7 +155,7 @@ export function useDock() {
         if (failed && pendingWrites === 0) {
           failed = false
           void refreshAsync().catch((error: unknown) => {
-            console.error('[dock] reading the dock failed', error)
+            reportFailure('wm.dock.loadFailed', error)
           })
         }
       })

@@ -189,6 +189,7 @@ const threadSidebar = useThreadSidebar(
   scrollToBottom,
   streams,
   queue,
+  errString,
 )
 refreshThreadsForTranscript = threadSidebar.refreshThreads
 
@@ -295,7 +296,6 @@ const {
   errString,
   resetTextarea,
   input,
-  busy,
   pendingSend,
   turnSetupPending,
   lastError,
@@ -579,7 +579,7 @@ onBeforeUnmount(() => {
           v-model:voice-recording="voiceRecording"
           :send-disabled="sendDisabled && !queue.canQueue.value"
           :streaming-message-id="streamingMessageId"
-          :turn-setup-pending="turnSetupPending"
+          :turn-setup-pending="streams.isSettingUp(activeThreadId)"
           :busy="busy"
           :attachments="attachments"
           :active-agent-count="activeAgentCount"

@@ -8,7 +8,6 @@ import { filterContacts, sortByName } from '../src/lib/contacts/search.ts'
 import {
   SELF_CONTACT_ID,
   contactTitle,
-  selfFirst,
   splitSelf,
 } from '../src/lib/contacts/self.ts'
 
@@ -53,11 +52,10 @@ test('the own contact is first whatever its name', () => {
       own(name),
       other('2', 'Carl'),
     ])
-    assert.equal(selfFirst(sorted)[0]?.id, SELF_CONTACT_ID, name)
+    const { own: first, others } = splitSelf(sorted)
+    assert.equal(first?.id, SELF_CONTACT_ID, name)
     assert.deepEqual(
-      selfFirst(sorted)
-        .slice(1)
-        .map((contact) => contact.id),
+      others.map((contact) => contact.id),
       sorted.filter((contact) => !contact.isSelf).map((contact) => contact.id),
     )
   }

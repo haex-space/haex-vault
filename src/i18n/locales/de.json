@@ -40,9 +40,6 @@
       "passphrase": "Passwort",
       "submit": "Entsperren"
     },
-    "lock": {
-      "submit": "Sperren"
-    },
     "wizard": {
       "loadingDeviceInfo": "Geräteinformationen werden geladen…"
     },
@@ -104,7 +101,6 @@
       }
     },
     "import": {
-      "button": "Tresor-Datei öffnen",
       "title": "Tresor-Datei öffnen",
       "passphrase": "Passwort",
       "submit": "Öffnen",
@@ -196,8 +192,11 @@
       "delete": "Entf",
       "enter": "Eingabe"
     },
+    "preferencesLoadFailed": "Einige Einstellungen konnten nicht gelesen werden.",
     "dock": {
       "label": "Dock",
+      "saveFailed": "Das Dock konnte nicht gespeichert werden.",
+      "loadFailed": "Das Dock konnte nicht gelesen werden.",
       "pin": "An Dock anheften",
       "unpin": "Vom Dock lösen",
       "newWindow": "Neues Fenster",
@@ -253,8 +252,6 @@
     "header": {
       "overflow": "Weitere Funktionen",
       "active": "aktiv",
-      "untitled": "Fenster",
-      "clearSearch": "Suche leeren",
       "editPath": "Pfad bearbeiten"
     },
     "windowOverview": {
@@ -321,17 +318,12 @@
       "cudaJitWarmup": "Optimiere GPU für erste Nutzung von {modelName}, dauert einmalig etwa 30 Sekunden…",
       "checking": "{modelName} wird vor der ersten Nutzung geprüft…",
       "skipChecks": "Überspringen",
-      "ready": "Bereit",
       "error": "Modell konnte nicht geladen werden",
-      "retry": "Erneut laden",
-      "idle": "Kein lokales Modell vorgeladen"
+      "retry": "Erneut laden"
     },
-    "noModel": "Kein Modell verfügbar",
     "model": {
       "choose": "Modell wählen …",
       "local": "Lokale Modelle",
-      "notLoaded": "Kein Modell geladen",
-      "none": "Keins",
       "delegate": {
         "claude": "Claude Code",
         "codex": "Codex",
@@ -404,7 +396,6 @@
     },
     "composer": {
       "placeholder": "Nachricht an HaexVault …",
-      "newlineHint": "Shift + Enter für eine neue Zeile",
       "settingsLabel": "Chat-Einstellungen",
       "settingsButton": "Modell- und Aufwandseinstellungen öffnen",
       "modelPicker": {
@@ -437,8 +428,7 @@
         "filterName": "Anhänge",
         "remove": "{name} entfernen",
         "preview": "Vorschau von {name}",
-        "loadingPreview": "Vorschau wird geladen",
-        "excluded": "Konnte nicht angehängt werden: {names}"
+        "loadingPreview": "Vorschau wird geladen"
       }
     },
     "effort": {
@@ -453,13 +443,7 @@
       "unknown": "Noch nicht bekannt – Modelle in den Einstellungen aktualisieren"
     },
     "reasoning": {
-      "label": "Reasoning",
-      "title": "Reasoning anzeigen",
-      "auto": "Automatisch",
-      "on": "An",
-      "off": "Aus",
-      "show": "Denkschritte anzeigen",
-      "hide": "Denkschritte ausblenden"
+      "title": "Reasoning anzeigen"
     },
     "retry": "Erneut versuchen",
     "retrying": "Wird erneut versucht…",
@@ -999,8 +983,6 @@
       "untested": "Neuer als die Versionen, die HaexVault getestet hat. Sie wird weiter benutzt.",
       "outdated": "Älter als die Versionen, die HaexVault getestet hat. Aktualisiere auf eine getestete.",
       "statusUnavailable": "Programmstatus nicht verfügbar",
-      "info": "Details",
-      "actions": "Aktionen",
       "remove": "Entfernen",
       "removeTitle": "{name} entfernen?",
       "removeBody": "Das Programm wird aus diesem Vault gelöscht und die Verbindung zu deinem Abo getrennt. Du kannst es jederzeit wieder installieren und dich neu anmelden.",
@@ -1992,8 +1974,6 @@
       "readFailed": "„{name}“ ist angelegt, aber seine Modelle ließen sich nicht lesen: {reason}. Adresse und Schlüssel kannst du in der Ansicht des Servers ändern.",
       "changeReadFailed": "Gespeichert, aber die Modelle von „{name}“ ließen sich nicht lesen: {reason}. Die bisherigen Modelle bleiben.",
       "missing": "Diesen Server gibt es nicht mehr.",
-      "withKey": "Mit Schlüssel",
-      "withoutKey": "Ohne Schlüssel",
       "refresh": "Modelle neu lesen",
       "refreshing": "Wird gelesen …",
       "statementsIntro": "Was der Server nicht meldet, gibst du hier an; es bleibt auch nach dem nächsten Lesen erhalten. Was er meldet, übernimmt HaexVault selbst.",
@@ -2003,7 +1983,6 @@
         "audio": "Audiomodelle",
         "other": "Weitere Modelle"
       },
-      "modelsTitle": "Modelle",
       "noModels": "Der Server hat keine Modelle genannt.",
       "images": {
         "unstated": "Bilder: nicht angegeben",
@@ -2020,7 +1999,6 @@
       "keyStored": "Ein Schlüssel ist gespeichert. Er wird nicht angezeigt; gib einen neuen ein, um ihn zu ersetzen.",
       "keyNone": "Es ist kein Schlüssel gespeichert.",
       "keyReplace": "Neuer Schlüssel",
-      "keyReplaceHint": "Enter übernimmt den Schlüssel und liest die Modelle neu.",
       "keyClear": "Schlüssel entfernen",
       "cancel": "Abbrechen",
       "remove": "Entfernen"
@@ -2119,9 +2097,7 @@
       "previewFailed": "Probe fehlgeschlagen: {reason}",
       "saveFailed": "Nicht gespeichert: {reason}",
       "model": {
-        "downloading": "Lädt …",
         "available": "{size} · {fit}",
-        "download": "Laden",
         "downloadFailed": "Laden fehlgeschlagen: {reason}"
       },
       "voicesOf": "Stimmen · {language}",
@@ -2623,9 +2599,7 @@
       "more": "Mehr laden",
       "empty": "Keine Treffer.",
       "tooShort": "Bitte mindestens 2 Zeichen eingeben.",
-      "error": "Suche fehlgeschlagen.",
       "retry": "Erneut versuchen",
-      "offline": "Keine Verbindung zu Hugging Face — vorherige Treffer bleiben sichtbar.",
       "filters": {
         "title": "Treffer filtern",
         "all": "Alle",
@@ -2649,7 +2623,6 @@
       "licenseUnknown": "Lizenz nicht angegeben",
       "catalogMatch": "Bereits im Katalog",
       "filesCount": "{count} GGUF-Datei | {count} GGUF-Dateien",
-      "select": "Auswählen",
       "noGgufFiles": "Keine installierbaren GGUF-Dateien in diesem Repository."
     },
     "downloadConfirm": {
@@ -2677,20 +2650,16 @@
       },
       "tooBigWarning": "Diese Datei überschreitet den verfügbaren Speicher voraussichtlich deutlich.",
       "tooBigConfirm": "Trotzdem installieren",
-      "tokenizerRequired": "Tokenizer-Repository erforderlich",
       "tokenizerRepoLabel": "Tokenizer-Repository",
       "tokenizerRepoPlaceholder": "owner/repo",
       "tokenizerHint": "Für diese Datei konnte kein sicheres Tokenizer-Repository ermittelt werden. Bitte manuell angeben.",
       "revision": "Commit",
       "revisionRef": "Verfolgter Branch/Tag",
       "install": "Installieren",
-      "installing": "Wird installiert …",
       "cancel": "Abbrechen",
-      "downloadProgress": "{done} von {total}",
-      "installFailed": "Installation fehlgeschlagen."
+      "downloadProgress": "{done} von {total}"
     },
     "installed": {
-      "title": "Installierte Modelle",
       "empty": "Noch keine Modelle installiert.",
       "source": {
         "catalog": "Katalog",
@@ -2705,18 +2674,14 @@
       },
       "delete": "Entfernen",
       "deleteConfirm": "Dieses Modell wirklich entfernen? Nur die lokale Datei wird gelöscht. Ist es aktiv, wird es dabei entladen.",
-      "deleteFailed": "Entfernen fehlgeschlagen.",
       "activate": "Aktivieren",
       "unload": "Entladen",
-      "active": "Aktiv",
-      "catalogLink": "Katalogeintrag anzeigen"
+      "active": "Aktiv"
     },
     "update": {
-      "checking": "Prüfe auf Updates …",
       "checkNow": "Auf Updates prüfen",
       "available": "Update verfügbar",
       "install": "Update installieren",
-      "installing": "Update wird installiert …",
       "upToDate": "Aktuell",
       "notTrackable": "Direkt gepinnt — kein automatischer Update-Check möglich.",
       "error": "Update-Prüfung fehlgeschlagen.",
@@ -3340,8 +3305,7 @@
     "empty": "Noch keine Einträge. Lege mit „Neu“ den ersten an.",
     "search": {
       "label": "Einträge suchen",
-      "placeholder": "Titel, Benutzername, Adresse, Tag",
-      "clear": "Suche leeren"
+      "placeholder": "Titel, Benutzername, Adresse, Tag"
     },
     "sidebar": {
       "show": "Seitenleiste einblenden",
@@ -3543,7 +3507,6 @@
       "name": "Tagname",
       "rename": "Umbenennen",
       "delete": "Tag löschen",
-      "count": "kein Eintrag | {count} Eintrag | {count} Einträge",
       "deleteTitle": "Tag löschen?",
       "deleteBody": "Der Tag „{name}“ wird von {count} Einträgen entfernt. Die Einträge bleiben.",
       "errors": {
@@ -3638,8 +3601,6 @@
       "done": "In den Papierkorb verschoben."
     },
     "history": {
-      "open": "Verlauf",
-      "title": "Verlauf",
       "states": "Stände (neueste zuerst)",
       "restore": "Diesen Stand wiederherstellen",
       "skipped": "Wiederhergestellt, aber diese Anhänge fehlen und wurden nicht übernommen: {files}",
@@ -3789,6 +3750,9 @@
       "done": "Import beendet",
       "report": {
         "imported": "Eingelesene Einträge",
+        "folders": "Angelegte Ordner",
+        "attachments": "Anhänge",
+        "passkeys": "Passkeys",
         "trashed": "davon im Papierkorb",
         "historyStates": "Verlaufsstände",
         "skippedDuplicates": "Übersprungene Doppelte",
@@ -4298,6 +4262,7 @@
       "clear": "Suche leeren",
       "count": "{count} Treffer | {count} Treffer",
       "truncated": "– nur die ersten, genauer suchen für mehr",
+      "incomplete": "– einige Ordner ließen sich nicht durchsuchen",
       "none": "Keine Treffer.",
       "dirs": "· {count} Ordner durchsucht | · {count} Ordner durchsucht",
       "reveal": "Im Ordner zeigen"
@@ -4394,7 +4359,8 @@
       "rename": "Umbenennen",
       "label": "Name",
       "create": "Anlegen",
-      "renameAction": "Umbenennen"
+      "renameAction": "Umbenennen",
+      "invalid": "Dieser Name funktioniert nicht auf jedem System (Windows, macOS, Linux, Android)."
     },
     "conflict": {
       "title": "Name schon vorhanden",
@@ -4499,7 +4465,6 @@
       "unpinDrop": "Hierher ziehen, um aus Favoriten zu entfernen",
       "drives": "Laufwerke",
       "free": "{size} frei",
-      "used": "{size} belegt",
       "spaceOf": "Speicherplatz von {name}",
       "spaceUsed": "Belegt",
       "spaceFree": "Frei",
@@ -4582,7 +4547,7 @@
       "exists": "Diesen Namen gibt es schon.",
       "intoItself": "Ein Ordner kann nicht in sich selbst.",
       "noSpace": "Nicht genug Platz.",
-      "invalidName": "Dieser Name ist nicht erlaubt.",
+      "invalidName": "Dieser Name funktioniert nicht auf jedem System (Windows, macOS, Linux, Android). Benenne die Datei zuerst um.",
       "credentials": "Die Zugangsdaten des Cloud-Speichers fehlen oder wurden abgelehnt.",
       "unreachable": "Der Cloud-Speicher ist nicht erreichbar.",
       "conflict": "Die Datei wurde inzwischen geändert.",
@@ -4595,7 +4560,8 @@
       "newerFormat": "Dafür braucht es eine neuere Version von HaexVault.",
       "needsNotice": "Das geht erst nach dem Hinweis.",
       "sameFolder": "Quelle und Ziel sind derselbe Ordner.",
-      "noOtherPanel": "Es ist kein zweites Panel offen."
+      "noOtherPanel": "Es ist kein zweites Panel offen.",
+      "ambiguous": "Eine Datei und ein Ordner haben hier denselben Namen. Benenne eines davon zuerst mit einem anderen Werkzeug um."
     },
     "allAccess": {
       "title": "Zugriff auf alle Dateien",
@@ -4672,16 +4638,16 @@
           "pending": "Änderung wartet auf {device}",
           "sourceMissing": "Quelle fehlt",
           "sourceUnavailable": "Quelle nicht verfügbar"
-        },
-        "confirm": {
-          "titleNew": "Neue Dateifreigabe durch den Agent",
-          "titleMore": "Mehr Zugriff durch den Agent",
-          "body": "Der Agent möchte „{name}“ von {device} freigeben. Erst deine Bestätigung gibt die Dateien weiter.",
-          "noContacts": "Noch für keinen Kontakt.",
-          "allow": "Freigeben",
-          "deny": "Ablehnen",
-          "thisDevice": "diesem Gerät"
         }
+      },
+      "confirm": {
+        "titleNew": "Neue Dateifreigabe durch den Agent",
+        "titleMore": "Mehr Zugriff durch den Agent",
+        "body": "Der Agent möchte „{name}“ von {device} freigeben. Erst deine Bestätigung gibt die Dateien weiter.",
+        "noContacts": "Noch für keinen Kontakt.",
+        "allow": "Freigeben",
+        "deny": "Ablehnen",
+        "thisDevice": "diesem Gerät"
       }
     },
     "syncRules": {
@@ -4922,7 +4888,7 @@
     }
   },
   "marketplace": {
-    "title": "Erweiterungen entdecken",
+    "remove": "Entfernen",
     "loading": "Der Katalog wird geladen …",
     "search": {
       "placeholder": "Erweiterungen suchen",
@@ -4991,7 +4957,6 @@
       "version": "Version {version}",
       "noChangelog": "Keine Änderungsnotiz.",
       "compatible": "kompatibel",
-      "missing": "Diese Erweiterung wird von {source} nicht mehr angeboten.",
       "unavailable": "Die Details konnten nicht geladen werden.",
       "choose": "Diese Version installieren"
     },
@@ -4999,8 +4964,7 @@
       "title": "{name} {version} wird geladen …",
       "cancel": "Abbrechen",
       "percent": "{percent} %",
-      "busy": "Eine andere Installation läuft bereits.",
-      "done": "{name} ist installiert."
+      "busy": "Eine andere Installation läuft bereits."
     },
     "errors": {
       "generic": "Der Marketplace konnte nicht genutzt werden.",
@@ -5224,7 +5188,6 @@
       "clear": "Dieselbe Person",
       "clearHint": "Gleicher Name und eine gleiche Nummer oder Adresse. Angehakte Gruppen werden zusammengeführt.",
       "uncertain": "Vielleicht dieselbe Person",
-      "into": "in",
       "mergeDirection": "{loser} wird in {winner} übernommen",
       "later": "Später entscheiden",
       "merge": "Zusammenführen",
@@ -5652,7 +5615,6 @@
     },
     "log": {
       "title": "Protokoll",
-      "hint": "Was der Agent aufgerufen hat, ohne Geheimnisse",
       "empty": "Noch keine Aufrufe.",
       "target": "Ziel {target}",
       "asked": "Rückfrage",
@@ -5984,7 +5946,6 @@
     },
     "on": "Sprachassistent: an",
     "off": "Sprachassistent: aus",
-    "name": "Sprachassistent",
     "failed": "Sprachassistent: {reason}",
     "missing": {
       "title": "Für den Sprachassistenten fehlt noch: {items}",
@@ -6080,7 +6041,6 @@
     "members": {
       "title": "Agenten",
       "none": "Noch kein Agent in diesem Agentenprofil",
-      "remove": "Entfernen",
       "removeNamed": "{name} aus dem Agentenprofil entfernen",
       "addLabel": "Agent hinzufügen",
       "moveFrom": "{name} (verlässt „{from}“)",
@@ -6149,7 +6109,6 @@
     "filters": {
       "label": "Sortieren und filtern",
       "sort": "Sortierung",
-      "kind": "Art",
       "allKinds": "Alle Arten",
       "hideExpired": "Abgelaufene ausblenden",
       "sorts": {
