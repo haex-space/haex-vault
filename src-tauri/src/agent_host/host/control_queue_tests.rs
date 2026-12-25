@@ -10,7 +10,7 @@ fn instruct(host: &HostHarness, id: &str, text: &str) -> Value {
         0,
         MessageType::Instruction,
         Some(id),
-        json!({ "text": text }),
+        json!({ "text": text, "basis": 0 }),
     );
     host.last_result(0)
 }
@@ -134,7 +134,8 @@ async fn a_cancelled_answer_closes_its_request() {
     host.settle().await;
 
     let events = host.store.events_after(&id, 0, u32::MAX).expect("events");
-    let tail: Vec<(&str, &Value)> = events[3..]
+    // After `created`, `request`, `state` and the `input` of the instruction.
+    let tail: Vec<(&str, &Value)> = events[4..]
         .iter()
         .map(|e| (e.kind.as_str(), &e.body))
         .collect();

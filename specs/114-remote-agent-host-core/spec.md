@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-05
 
-**Status**: Implemented (steps 0 and 1 of the design; steps 2 to 6 are their own specs); the amendment of 2026-12-22 (FR-012a, FR-012b) is specified, not built
+**Status**: Implemented (steps 0 and 1 of the design; steps 2 to 6 are their own specs), including the amendment of 2026-12-22 (FR-012a, FR-012b)
 
 **Input**: User description (operator, 2026-12-05): steps 0 and 1 of
 [the remote agent host design](../../docs/plans/2026-12-05-remote-agent-host-design.md). Step 0 is the spikes that settle the

@@ -238,6 +238,10 @@ without desktop control, and on the phone.
 - **FR-014**: At most one desktop session MUST run per device.
 - **FR-015**: A session MUST end when the vault closes, the screen locks, the profile loses the right or the system ends the
   sharing.
+- **FR-015a**: Where the system asks the user before every access to the screen, an agent profile MUST offer a right to keep
+  that access while the vault is open. It MUST be off until the user gives it, and the access MUST be given up when the vault
+  closes, the screen locks or the profile loses this right or the one for desktop control. It MUST NOT replace the user's yes
+  to a session (FR-009). There is no setting for it beside the profile (operator, 2026-12-25).
 
 **Limits that keep the rights meaningful**
 
@@ -367,7 +371,8 @@ story 6, since none needs the other (`plan.md`, "Delivery").
 - **021 FR-016** (guardrails are locked for every agent): stays for tool calls and clicks; added is the way over the user's
   own answer.
 - **066 FR-024**: covers approvals of the running conversation; FR-029 extends it to every kind of consent question.
-- **102**: a subscription agent keeps its own computer use today, unnoticed by HaexVault (research R7). FR-016c limits it.
+- **102**: a subscription agent keeps its own computer use today, unnoticed by HaexVault (research R7). FR-016c limits it: it is
+  switched off, and the agent gets HaexVault's tools instead (research R18; operator, 2026-12-25).
 
 ## Clarifications
 

@@ -267,6 +267,10 @@ async function launchDriver(
         if (started.child.pid !== undefined) await stopGroup(started.child.pid)
         throw new PortInUseError(ports.native)
       }
+      if (options.signal?.aborted) {
+        if (started.child.pid !== undefined) await stopGroup(started.child.pid)
+        options.signal.throwIfAborted()
+      }
       if ((await portOpen(ports.driver)) && (await portOpen(ports.native)))
         return { ...started, ports }
       if (Date.now() >= end) {
@@ -295,8 +299,10 @@ export const NEW_SESSION_ATTEMPTS = 16
 export async function newSessionWithRetry(
   client: WebDriverClient,
   app: string | Record<string, unknown>,
+  signal?: AbortSignal,
 ): Promise<void> {
   for (let attempt = 1; ; attempt++) {
+    signal?.throwIfAborted()
     try {
       await client.newSession(app)
       return
@@ -358,7 +364,7 @@ export async function startInstance(
 
   let pid: number | undefined
   try {
-    await newSessionWithRetry(client, options.app)
+    await newSessionWithRetry(client, options.app, options.signal)
     // ponytail: a poll with a fixed deadline; the application appears within milliseconds of the session.
     const end = Date.now() + 5000
     while (pid === undefined && Date.now() < end) {
@@ -373,6 +379,8 @@ export async function startInstance(
       throw new Error(
         'the application process did not appear after the session started',
       )
+    // A scenario that ended while the instance started has nobody left to stop it.
+    options.signal?.throwIfAborted()
   } catch (error) {
     await stop()
     throw new Error(

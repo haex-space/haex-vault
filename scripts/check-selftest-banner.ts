@@ -15,6 +15,7 @@ function status(overrides: Partial<SelfTestStatus>): SelfTestStatus {
     referenceDevice: false,
     published: false,
     activeRun: null,
+    testExtensions: [],
     ...overrides,
   }
 }

@@ -111,7 +111,8 @@ sent again after its refusal was appended is evaluated anew (see "Nonces").
 `malformed`, `clockSkew`, `expired`, `validityTooLong`, `replay`, `unknownSession`, `rangeBeyondLatest`, `notOpen`, `alreadyAnswered`,
 `notAllowed` (sender not accepted), `unknownProject`, `unknownAgent`, `startFieldNotAllowed`, `storeUnavailable`, `limitReached` (the limit of
 parallel sessions, or a session's full delivery queue), `blobUnavailable` (the upload of an output failed), `hostRestarted`
-(the host restarted before the upload of an output ended).
+(the host restarted before the upload of an output ended), `outdated` (an instruction written before someone else's
+input, see "Outdated instructions").
 
 ### Outdated instructions
 
@@ -123,10 +124,6 @@ session's latest event is `rangeBeyondLatest`; a missing `basis` is `malformed`.
 `request`, `state`, `closed`, `linked`) do not count. `interrupt` and `stop` carry no basis and are never outdated. An
 `outdated` instruction spends its nonce like every refusal (see "Nonces"); the controller sends the wish again
 as a new command with a fresh basis.
-
-The amendment adds the reason `outdated` (an instruction written before someone else's input). It is not in the list
-above yet, because a test holds that list equal to the built reasons; T079 adds it there together with
-`Reason::Outdated`.
 
 ### Nonces
 
@@ -204,7 +201,7 @@ the intake does not wait for the agent.
   `stopped` without launching the agent; its log row becomes `accepted`, and that of the `start` `cancelled`.
 - When a control call returns, its log row becomes `accepted`. When it fails, it becomes `delivery-uncertain`, the session
   ends `error` with reason `agentControlFailed` and nothing is retried, unless an `interrupt` or `stop` was delivered while
-  the call ran: then the error is logged and the session goes on (or ends `done`, `stopped`). An `answer` that fails with `AgentError::AlreadyAnswered` (the question was answered at the machine first, spec FR-012a) becomes `cancelled`, its request stays answered by the machine, and the session goes on. An answer counts as delivered once its control call returned without an error.
+  the call ran: then the error is logged and the session goes on (or ends `done`, `stopped`). An `answer` that fails with `AgentError::AlreadyAnswered` (the question was answered at the machine first, spec FR-012a) becomes `cancelled`, its request stays answered by the machine, and the session goes on. If that correction cannot be written, the host keeps it and writes it once the store can be written; a host that restarts first loses it, and the command becomes `delivery-uncertain`. An answer counts as delivered once its control call returned without an error.
 - An accepted `instruction` appends an `input` event (`kind: "instruction"`, its text) and an accepted `interrupt` one
   with `kind: "interrupt"`, each in the transaction that accepts the command, so every controller sees them and their `basis` counts them. The event stays and counts also when the command is cancelled or its delivery is uncertain afterwards. An `interrupt` appends its `input` before the `closed` events of the requests it closes.
 - An `answered` line of the agent (contracts/seams.md) for a request answered by a controller whose `answer` is not delivered yet marks the request answered by the machine and appends `answered` with `by: "machine"` in one transaction; an `answer` still waiting in the queue is cancelled in it (logged `cancelled`, never delivered), and one whose call is running is settled by that call (`cancelled` on `AlreadyAnswered`). A controller takes the last `answered` of a request.

@@ -221,6 +221,14 @@ const FROZEN_DIGESTS: &[(&str, &str)] = &[
         "0007_page_text_merge_indexes.sql",
         "34d060bab48bcb533119a22f6c44c0c0db3633904b06c896aac9e58a1aecdaa5",
     ),
+    (
+        "0008_triggers_allow_sync.sql",
+        "22aaf0fc822694f165d99330bba4482f9a3f1e74b671f4a46dea1387c285bec9",
+    ),
+    (
+        "0009_free_text_position.sql",
+        "2a2afb803a59c5ad0b1d3537c15d37ef5f96d09e2b1c28d838a33c085908e19d",
+    ),
 ];
 
 #[test]

@@ -28,6 +28,9 @@ pub enum StartError {
 pub enum AgentError {
     #[error("the agent did not take the call: {0}")]
     Failed(String),
+    /// `answer` only: the question was answered at the machine first (spec FR-012a).
+    #[error("the question was answered at the machine")]
+    AlreadyAnswered,
 }
 
 /// The output of one agent, one line at a time.
@@ -95,6 +98,14 @@ pub enum Line {
     Copy {
         parent_session: String,
     },
+    /// The person answered `request` at the machine (amendment 2026-12-22).
+    Answered {
+        request: String,
+    },
+    /// The person typed `text` at the machine, outside a question (amendment 2026-12-22).
+    Input {
+        text: String,
+    },
     /// A line that is not part of the format; kept as it came and recorded as a `raw` step.
     Raw(String),
 }
@@ -127,6 +138,12 @@ enum Wire {
     Copy {
         parent_session: String,
     },
+    Answered {
+        request: String,
+    },
+    Input {
+        text: String,
+    },
 }
 
 /// Reads one line. A line that does not parse, or does not match the format, is `Raw`: the session
@@ -152,6 +169,8 @@ pub fn parse_line(line: &str) -> Line {
         },
         Ok(Wire::Finish) => Line::Finish,
         Ok(Wire::Copy { parent_session }) => Line::Copy { parent_session },
+        Ok(Wire::Answered { request }) => Line::Answered { request },
+        Ok(Wire::Input { text }) => Line::Input { text },
         Err(_) => Line::Raw(line.to_owned()),
     }
 }

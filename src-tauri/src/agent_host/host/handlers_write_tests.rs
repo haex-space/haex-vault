@@ -135,7 +135,7 @@ async fn instruction_interrupt_and_stop_reach_the_agent_once_each() {
         0,
         MessageType::Instruction,
         Some(&id),
-        json!({ "text": "go on" }),
+        json!({ "text": "go on", "basis": 0 }),
     );
     host.settle().await;
     host.send_command(0, MessageType::Interrupt, Some(&id), json!({}));
@@ -170,7 +170,7 @@ async fn the_state_event_of_a_failed_call_is_published() {
         0,
         MessageType::Instruction,
         Some(&id),
-        json!({ "text": "x" }),
+        json!({ "text": "x", "basis": 0 }),
     );
     host.settle().await;
 
@@ -192,7 +192,7 @@ async fn the_state_event_of_a_failed_call_is_published() {
 async fn a_session_command_needs_a_known_session() {
     let host = HostHarness::new([], 1, 4);
     let cases = [
-        (MessageType::Instruction, json!({ "text": "x" })),
+        (MessageType::Instruction, json!({ "text": "x", "basis": 0 })),
         (MessageType::Interrupt, json!({})),
         (MessageType::Stop, json!({})),
         (
@@ -244,7 +244,7 @@ async fn an_instruction_right_after_start_waits_for_the_agent_and_reaches_it() {
     let (id, instructed) = start_then(
         &host,
         MessageType::Instruction,
-        json!({ "text": "also this" }),
+        json!({ "text": "also this", "basis": 0 }),
     );
     assert_eq!(instructed["outcome"], "accepted", "{instructed}");
     host.settle().await;

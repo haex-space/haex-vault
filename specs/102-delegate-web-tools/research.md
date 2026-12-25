@@ -38,9 +38,10 @@ AskUserQuestion, SendUserMessage`; on Windows `PowerShell` takes the place of or
 ## R2. Codex: features off at start, confirmed through the app-server
 
 **Decision**: start every Codex delegate with `-c web_search="disabled"` and `--disable` for `browser_use`,
-`browser_use_external`, `browser_use_full_cdp_access`, `browser_annotation_api` and `in_app_browser`. `computer_use` stays
-on (operator decision 3). After `initialize`, call `config/read` and `experimentalFeature/list` and end the request if
-`web_search` is not `disabled` or one of the five features is enabled.
+`browser_use_external`, `browser_use_full_cdp_access`, `browser_annotation_api` and `in_app_browser`. `computer_use`
+stays on (operator decision 3; spec 126 research R18 changes it). After `initialize`, call `config/read` and
+`experimentalFeature/list` and end the request if `web_search` is not `disabled` or one of the five features is
+enabled.
 
 **Rationale**:
 

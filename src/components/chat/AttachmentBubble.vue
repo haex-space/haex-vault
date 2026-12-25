@@ -9,6 +9,7 @@
  */
 import type { ChatPeerAttachment } from '@bindings/ChatPeerAttachment'
 import { textControl } from '~/lib/chat/longText'
+import { mimeIcon } from '~/lib/files/mimeIcon'
 import { viewerKind } from '~/lib/files/viewerKind'
 import { formatFileSize } from '~/lib/passwords/format'
 
@@ -34,16 +35,6 @@ const { capabilities } = useDeviceCapabilities()
 const control = computed(() =>
   props.own && props.file.state === null ? null : textControl(props.file),
 )
-/** The type icon: the media type tells images, audio, video and text apart; the rest is a file. */
-const icon = computed(() => {
-  const mime = props.file.mime ?? ''
-  if (mime.startsWith('image/')) return 'lucide:image'
-  if (mime.startsWith('video/')) return 'lucide:film'
-  if (mime.startsWith('audio/')) return 'lucide:music'
-  if (mime.startsWith('text/') || mime === 'application/pdf')
-    return 'lucide:file-text'
-  return 'lucide:file'
-})
 /** The copy is on this device. */
 const here = computed(
   () => control.value === null || control.value.kind === 'toggle',
@@ -74,7 +65,11 @@ const error = computed(() => {
     data-testid="chat-attachment-bubble"
     :data-state="file.state ?? undefined"
   >
-    <Icon :name="icon" class="h-6 w-6 shrink-0" aria-hidden="true" />
+    <Icon
+      :name="mimeIcon(file.mime)"
+      class="h-6 w-6 shrink-0"
+      aria-hidden="true"
+    />
     <div class="min-w-0 flex-1">
       <p
         class="truncate text-sm"

@@ -43,6 +43,7 @@ pub enum MessageType {
     Answered,
     Closed,
     Linked,
+    Input,
     // The host's answer to a command.
     Result,
 }
@@ -56,7 +57,7 @@ pub enum Class {
 }
 
 impl MessageType {
-    pub const ALL: [MessageType; 17] = [
+    pub const ALL: [MessageType; 18] = [
         Self::Start,
         Self::List,
         Self::ResultHistory,
@@ -73,6 +74,7 @@ impl MessageType {
         Self::Answered,
         Self::Closed,
         Self::Linked,
+        Self::Input,
         Self::Result,
     ];
 
@@ -94,6 +96,7 @@ impl MessageType {
             Self::Answered => "answered",
             Self::Closed => "closed",
             Self::Linked => "linked",
+            Self::Input => "input",
             Self::Result => "result",
         }
     }
@@ -120,7 +123,8 @@ impl MessageType {
             | Self::Request
             | Self::Answered
             | Self::Closed
-            | Self::Linked => Class::Event,
+            | Self::Linked
+            | Self::Input => Class::Event,
             Self::Result => Class::Result,
         }
     }
@@ -147,10 +151,11 @@ pub enum Reason {
     LimitReached,
     BlobUnavailable,
     HostRestarted,
+    Outdated,
 }
 
 impl Reason {
-    pub const ALL: [Reason; 17] = [
+    pub const ALL: [Reason; 18] = [
         Self::Malformed,
         Self::ClockSkew,
         Self::Expired,
@@ -168,6 +173,7 @@ impl Reason {
         Self::LimitReached,
         Self::BlobUnavailable,
         Self::HostRestarted,
+        Self::Outdated,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -189,6 +195,7 @@ impl Reason {
             Self::StartFieldNotAllowed => "startFieldNotAllowed",
             Self::BlobUnavailable => "blobUnavailable",
             Self::HostRestarted => "hostRestarted",
+            Self::Outdated => "outdated",
         }
     }
 }
@@ -379,6 +386,8 @@ pub struct AnswerBody {
 #[serde(rename_all = "camelCase")]
 pub struct InstructionBody {
     pub text: String,
+    /// The number of the last event of the session the sender knew (amendment 2026-12-22).
+    pub basis: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]

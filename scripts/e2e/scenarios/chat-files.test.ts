@@ -12,11 +12,11 @@ import {
   wmSnapshot,
 } from '../lib/settings.ts'
 
-// Spec 072 US3 (quickstart A13, tasks T071, T070, T106): a contact conversation offers files only
-// with a Blossom-Server and otherwise shows the hint to the chat settings; a file sent with a message
-// arrives on the other vault, below the automatic download limit by itself and above it after a tap on
-// "Herunterladen". The native file dialog cannot be driven, so the files are handed to the same
-// command the window calls with the dialog's choice.
+// Spec 072 US3 (quickstart A13, tasks T071, T070, T106): a contact conversation without a
+// Blossom-Server shows the hint to the chat settings and offers files only as shares (spec 125
+// FR-001a); a file sent with a message arrives on the other vault, below the automatic download limit
+// by itself and above it after a tap on "Herunterladen". The native file dialog cannot be driven, so
+// the files are handed to the same command the window calls with the dialog's choice.
 
 const SMALL = 5 * 1024 * 1024
 /** Above the automatic limit of 25 MB (FR-036). */
@@ -84,6 +84,12 @@ scenario('chat-files', { timeoutMs: 420_000 }, async (ctx) => {
     }),
   ).threadId
 
+  /** The attach button shows with and without a server, so only the hint tells the two apart. */
+  const hintGone = () =>
+    ctx.waitFor(
+      'the hint about the missing Blossom-Server to be gone',
+      async () => (await count(anna, 'chat-peer-no-server-hint')) === 0,
+    )
   await openChat(anna)
   const annaChatWindow = (await wmSnapshot(anna)).windows.find((window) =>
     window.tabs.some((tab) => tab.appId === 'system.chat'),
@@ -91,7 +97,7 @@ scenario('chat-files', { timeoutMs: 420_000 }, async (ctx) => {
   assert.ok(annaChatWindow, 'Anna should have an open chat window')
   await anna.click('chat-peer')
   await anna.waitForDisplayed('chat-peer-attach')
-  assert.equal(await count(anna, 'chat-peer-no-server-hint'), 0)
+  await hintGone()
   ctx.step('without a choice the default server offers the attach button')
 
   const chatSettings = await runAction(anna, 'wm.app.open', {
@@ -108,9 +114,9 @@ scenario('chat-files', { timeoutMs: 420_000 }, async (ctx) => {
   await anna.waitForDisplayed('chat-sidebar-toggle')
   await anna.click('chat-peer')
   await anna.waitForDisplayed('chat-peer-no-server-hint')
-  assert.equal(await count(anna, 'chat-peer-attach'), 0)
+  await anna.waitForDisplayed('chat-peer-attach')
   ctx.step(
-    'with the server cleared on purpose the conversation shows the hint, not the attach button',
+    'with the server cleared on purpose the conversation shows the hint and still offers files, as shares (spec 125 FR-001a)',
   )
 
   const chatSettingsAgain = await runAction(anna, 'wm.app.open', {
@@ -150,8 +156,8 @@ scenario('chat-files', { timeoutMs: 420_000 }, async (ctx) => {
     }),
   )
   await anna.waitForDisplayed('chat-peer-attach')
-  assert.equal(await count(anna, 'chat-peer-no-server-hint'), 0)
-  ctx.step('adding the server swaps the hint for the attach button')
+  await hintGone()
+  ctx.step('adding the server takes the hint away')
 
   const folder = deviceFiles('haex-chat-files-')
   ctx.onTeardown(() => folder.remove())

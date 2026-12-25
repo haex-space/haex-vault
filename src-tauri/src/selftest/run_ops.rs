@@ -2,6 +2,7 @@
 //! `contracts/commands.md`): list the suites, admit and start a run, read and save a report, delete
 //! a run. Kept free of the app handle so each can be tested on its own.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -163,11 +164,12 @@ pub struct Chosen {
 /// are written. Opening the frame has limits of its own (`frame_request.rs`).
 pub const EXTENSION_SUITE_DEADLINE: Duration = Duration::from_secs(120);
 
-/// What the runner needs for the extensions that were chosen: the call goes through `links`, the
-/// results are read from `db`.
+/// What the runner needs for the extensions that were chosen: the call goes through `links` and
+/// names the test `files` of the run, the results are read from `db`.
 pub fn extension_plans(
     db: &VaultDb,
     links: &Arc<dyn Links>,
+    files: &BTreeMap<String, String>,
     choices: Vec<ExtensionChoice>,
 ) -> Vec<ExtensionPlan> {
     choices
@@ -178,11 +180,10 @@ pub fn extension_plans(
                 name: choice.extension.title.clone(),
             },
             suites: choice.suites,
-            backend: Arc::new(VaultExtensionBackend::new(
-                db.clone(),
-                Arc::clone(links),
-                choice.extension,
-            )),
+            backend: Arc::new(
+                VaultExtensionBackend::new(db.clone(), Arc::clone(links), choice.extension)
+                    .with_files(files.clone()),
+            ),
             deadline: EXTENSION_SUITE_DEADLINE,
         })
         .collect()
