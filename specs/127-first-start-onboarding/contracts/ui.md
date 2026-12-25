@@ -57,7 +57,28 @@ what does not work because of it, the button "Zur Berechtigung" and a button to 
 
 Test ids: `permission-hint-<feature>`, `permission-hint-<feature>-open`, `permission-hint-<feature>-dismiss`.
 
-## Link form
+## Linking this device
 
-The field "Name dieses Geräts" (`link-device-name`) stands above the passphrase, outside the accordion, prefilled. Empty, it
-shows "Gib diesem Gerät einen Namen" under the field when the form is submitted.
+`OnboardingLinkSheet` shows one of three steps. Each has its own title, so a change of step reads as a new drawer.
+
+| Step       | Title                 | Content                                                                                       | Actions                                                     |
+| ---------- | --------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `start`    | Mit Vault verknüpfen  | one sentence on where the other device shows the code; on a desktop the preview while it runs | QR-Code scannen; below it the link "Daten manuell eingeben" |
+| `form`     | Passphrase festlegen  | see below                                                                                     | Verknüpfen; a back button to `start`                        |
+| `progress` | Vault wird verknüpft  | the states of spec 024 and spec 106; at the end "Vault wird geöffnet …"                       | Abbrechen while it runs; Erneut versuchen after a failure   |
+
+- The fields of `form`, in this order: the code (only when entered by hand), name of the vault, name of this device, passphrase
+  with the hint that it is only for this device, passphrase again. Below them the accordion "Server", closed; after a scan
+  it reads as the one line of spec 085. It opens by itself when servers were dropped.
+- The focus is on the passphrase after a scan, on the name of the vault when the code brought none, and on the code when
+  entered by hand.
+- A scan that reads a valid code leads to `form`. Any other code is a toast, and `start` stays.
+- Going back to `start` clears the code, the name of the vault, the servers and the passphrase, and keeps the name of this device.
+- "Erneut versuchen" leads to `start`: a code is good for one link only.
+- An empty name of this device shows "Gib diesem Gerät einen Namen" under its field, a taken name of the vault "Diesen Namen gibt
+  es auf diesem Gerät schon" under its own, both on submitting.
+- `done` has no button and no toast. The sheet calls `link_join_open` and goes to the workspace. If that fails, a toast says why,
+  the sheet closes and `OnboardingUnlockSheet` opens for the vault.
+
+Test ids that stay: `link-scan`, `link-code`, `link-vault-name`, `link-device-name`, `link-submit`, `link-progress`. New:
+`link-manual`, `link-form-back`, `link-servers`. Gone: `link-more`, `link-open-vault`.

@@ -10,10 +10,13 @@ A new route `/onboarding` holds the pages before a vault exists: welcome, permis
 shows the pages for the names and the finish page over itself, in the place of the drawer of spec 104. Both parts use one
 page frame and one pure function that says which pages this person gets, so the progress indicator goes on across them.
 
+Linking this device from the start page becomes three steps: scan, passphrase, transfer. When the transfer is finished the
+backend opens the vault with the passphrase it was given at the start.
+
 All system permissions go through one Rust module, which is drawn out of the local network code of spec 106. One list in
 the window gives each permission its group, texts and features; the onboarding, the settings page and the hints read it.
 
-The decisions are in [research.md](research.md) (R1 to R13).
+The decisions are in [research.md](research.md) (R1 to R15).
 
 ## Technical Context
 
@@ -69,6 +72,9 @@ the design, with the same result._
   `src-tauri/plugins/haex-android/src/android.rs`
 - `hostname::suggested_alias`: the suggested name of this device, used by `src-tauri/src/device/commands.rs`
 - `usePreferences` with the device scope: `src/composables/usePreferences.ts`
+- `useLinkFormText`, `useLinkJoinState`, `withLinkText` and `OnboardingLinkScanner` for reading a code and following a link:
+  `src/composables/`, `src/lib/sync/linkForm.ts`, `src/components/onboarding/LinkScanner.vue`
+- `Passphrase`, which erases itself: `src-tauri/src/instances/passphrase.rs`
 - `ask_in_turn` of the plugin, which lets one question through at a time: `src-tauri/plugins/haex-android/src/asking.rs`. It
   comes with #1591 and is used by `HaexAndroid::request_permission` and by `SystemNotifier::allowed` (R5).
 
@@ -83,6 +89,14 @@ the design, with the same result._
   aliases in `HaexAndroidPlugin.kt`. `localNetworkRequired` becomes `permissionKnown`, which answers for any permission.
 - `ensureCameraAsync` in `src/composables/useQrScan.ts` asks through `system_permission_request` on Android, so that the
   scanner waits its turn like every other question (R5). Elsewhere it keeps the scanner plugin's own request.
+- `LinkJoin` keeps the passphrase of the running link (R14): `src-tauri/src/sync/link/join_task.rs`. `LinkVault::create` and
+  `reopen` take it shared instead of owned: `src-tauri/src/instances/link_vault.rs`. Callers: `start` and
+  `resume_after_restart`, and their tests.
+- `open_instance` gives its body to a function that `link_join_open` calls too: `src-tauri/src/instances/open.rs`
+- `useLinkJoinState` no longer shows a toast for a finished link: `src/composables/useLinkJoinState.ts`
+- `submitLinkForm` goes through the new steps, and `openLinkedVault` only waits for the workspace: `scripts/e2e/lib/sync-ui.ts`.
+  Callers: `link-pause.ts` and the scenarios `sync-link`, `sync-link-pause`, `sync-link-restart`, `link-qr` and
+  `link-sheet-servers`.
 - `useLocalNetwork().ensureAskedAsync` asks only while the state is `undecided`, so not after a first refusal (R3).
 - `useColorScheme` gains `show`, the counterpart of `useLanguage().showAsync`, and `loadAsync` stores a scheme chosen
   before the vault was open when the vault has none: `src/composables/useColorScheme.ts`. Callers: the start page and the
@@ -114,6 +128,8 @@ the design, with the same result._
   `src/pages/index.vue` and used by the start page and the onboarding.
 - `device_suggested_name`, `src-tauri/src/device/commands.rs`: the name for the link form. `current_device_info` needs an
   open vault.
+- `link_join_open`, `src-tauri/src/sync/commands/link.rs`: opens the vault of the finished link. `open_instance` was looked at:
+  it needs the passphrase from the window, which no longer has it (R14).
 - `leaveApp` in `HaexAndroidPlugin.kt`, with the command `platform_leave_app` in `src-tauri/src/platform/commands.rs`:
   puts HaexVault in the background. `end_process` was looked at: it ends the app, which back must not do.
 
@@ -133,8 +149,9 @@ the design, with the same result._
 
 - `OnboardingCreateSheet` (`src/components/onboarding/CreateSheet.vue`): its form moves to `OnboardingCreateForm`
   (`CreateForm.vue`), which the sheet and the vault page show.
-- `OnboardingLinkSheet` (`src/components/onboarding/LinkSheet.vue`): the field for the name of this device moves out of the
-  accordion, holds the suggested name and shows its error under the field.
+- `OnboardingLinkSheet` (`src/components/onboarding/LinkSheet.vue`): shows the steps `start`, `form` and `progress` (R15). Its
+  fields move to `OnboardingLinkForm`; the name of this device leaves the accordion, holds the suggested name and shows its
+  error under the field. The button "Vault öffnen" goes.
 - `ChatFlagSetting`, `SettingsFileDeviceAccessSetting`, `SettingsAssistantSetting`, `SettingsFederationView` and
   `ContactsSync` show the hint above themselves.
 
@@ -144,6 +161,9 @@ the design, with the same result._
   another view and has no progress or way back. Line for `DESIGN.md`, section 5: "Onboarding page: one topic per page on the
   first start and for the names; progress on top, title, one short text, content, the main button and at most one quiet
   second way always visible at the bottom; one column on every window".
+- `OnboardingLinkStart`, `src/components/onboarding/LinkStart.vue`, and `OnboardingLinkForm`, `src/components/onboarding/LinkForm.vue`:
+  two steps of the link sheet, drawn out of it. The quiet way to enter the data by hand is `UiButton` with the variant
+  `link`, which the chat uses already.
 - `OnboardingFirstOpenPages`, `src/components/onboarding/FirstOpenPages.vue`: the names and the finish page over the
   workspace. It replaces `OnboardingFirstOpenSheet`, which goes.
 - `PermissionsList`, `src/components/permissions/List.vue`: the groups of permissions, built from `SettingsGroup` and
@@ -182,14 +202,15 @@ src-tauri/
 ├── plugins/haex-android/            # permissions, permissionKnown, leaveApp
 └── src/
     ├── system_permissions/          # new, from local_network.rs: mod.rs, commands.rs and tests
-    ├── instances/onboarding.rs      # new: due, leave
+    ├── instances/                   # onboarding.rs (new): due, leave; open.rs, link_vault.rs
+    ├── sync/                        # link/join_task.rs, commands/link.rs
     ├── device/commands.rs
     ├── local_data/folders.rs
     ├── notifications/system.rs
     └── platform/commands.rs
 src/
 ├── pages/                           # onboarding.vue (new); index.vue, workspace/[instance].vue
-├── components/onboarding/           # Page, CreateForm, FirstOpenPages (new); CreateSheet, LinkSheet
+├── components/onboarding/           # Page, CreateForm, FirstOpenPages, LinkStart, LinkForm (new); CreateSheet, LinkSheet
 ├── components/permissions/          # List, Hint (new)
 ├── components/settings/             # PermissionsView (new); OverviewView and the settings with a hint
 ├── composables/                     # useOnboarding, usePermissions, useVaultOpening, useAppReturn (new)
@@ -203,15 +224,17 @@ scripts/e2e/scenarios/               # onboarding-first-start, android-permissio
 
 ## Delivery
 
-| PR  | Content                                                                                              | Stories |
-| --- | ---------------------------------------------------------------------------------------------------- | ------- |
-| A   | Rust and plugin: one module for all permissions; local network and camera use it                     | 2, 3    |
-| B   | The list of permissions and its page in the settings                                                 | 3       |
-| C   | The page frame; names as pages instead of the drawer; the device name open and required when linking | 1       |
-| D   | The onboarding: marker, welcome, permissions, vault, finish, back gesture                            | 1, 2    |
-| E   | The hints above settings                                                                             | 4       |
+| PR  | Content                                                                          | Stories |
+| --- | -------------------------------------------------------------------------------- | ------- |
+| A   | Rust and plugin: one module for all permissions; local network and camera use it | 2, 3    |
+| B   | The list of permissions and its page in the settings                             | 3       |
+| C   | The page frame; names as pages instead of the drawer                             | 1       |
+| D   | The onboarding: marker, welcome, permissions, vault, finish, back gesture        | 1, 2    |
+| E   | The hints above settings                                                         | 4       |
+| F   | Linking this device: scan first, the form after it, straight into the vault      | 5       |
 
-A needs #1591. B needs A. C needs none of them and can be built beside A and B. D needs B and C. E needs B. Each pull
-request goes against `main` after the ones it needs have landed, so none is stacked.
+A needs #1591. B needs A. C needs none of them and can be built beside A and B. D needs B and C. E needs B. F needs none of
+them and comes first, because it helps everyone who links a device today. Each pull request goes against `main` after the
+ones it needs have landed, so none is stacked.
 
 Until D lands, a new installation shows the start page as today; no intermediate state leaves a person without a way in.

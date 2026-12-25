@@ -160,3 +160,26 @@ does. In the link form of the new device the field moves out of the accordion, s
 `link_join_start` refuses an empty name too.
 
 **Why**: FR-007. The fallback let every device linked in a hurry be called the same.
+
+## R14. The backend keeps the passphrase until the vault is open
+
+**Decision**: `LinkJoin` holds the passphrase from `link_join_start` or `link_join_resume_after_restart` on, as the existing
+type `Passphrase`, which erases itself and never prints. `link_join_open` takes it out and opens the vault. It is dropped when
+the link fails or is cancelled, when a new link starts and when any vault opens. The window clears its field as soon as the
+link has started, as today.
+
+**Why**: the finished vault is closed and opened again, because opening does more than the link needs: the vault's services,
+the repairs after opening, the active instance (`open_instance`). That needs the passphrase. While the link runs, the
+database is open under it anyway, so keeping it adds only the moment between the end of the link and the opening.
+
+**Alternatives**: keeping it in the window: text there cannot be erased, and it would stay for the whole transfer. Making the
+database of the link the active one without closing it: a second way into a vault beside `open_instance`, which every
+later change to opening would have to remember.
+
+## R15. One sheet with steps for linking
+
+**Decision**: `OnboardingLinkSheet` keeps the state of the link and shows `start`, `form` or `progress`; `start` and `form` become
+components of their own. The step after a scan has its own title and a way back.
+
+**Why**: the person sees a new drawer, and a transfer, a paused link and closing the sheet still have one owner. A second
+`UiDrawerModal` would close the first, and closing it is what cancels a link today.

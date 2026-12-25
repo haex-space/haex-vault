@@ -3,7 +3,7 @@
 ## Automated
 
 ```sh
-nix develop --command cargo test --manifest-path src-tauri/Cargo.toml -j 4 -p haex --lib -- system_permissions instances::onboarding local_data::folders
+nix develop --command cargo test --manifest-path src-tauri/Cargo.toml -j 4 -p haex --lib -- system_permissions instances::onboarding instances::link_vault sync::link::join local_data::folders
 nix develop --command pnpm check:onboarding
 nix develop --command pnpm check:permissions
 nix develop --command pnpm check:settings
@@ -24,13 +24,18 @@ Taking a permission away with `pm revoke` ends the app, so the scenario starts i
 2. **Create**: create a vault, give a name, accept the suggested device name, open. The vault has the chosen language and
    color scheme. Close and start again: the start page shows.
 3. **Leave**: with an empty data folder choose "I already use HaexVault on another device". The start page shows, also after a
-   restart. The link form shows the name of the device openly and refuses an empty one.
+   restart.
 4. **Open a file**: with an empty data folder open a vault file that has its own language and color scheme. They win; the
    own name is not asked if it was asked before.
 5. **Break off**: close the app on the page about the vault: the onboarding starts again. Close it on the page for the device
    name: the start page shows the vault, and opening it asks for the device name.
 6. **Update**: start with a data folder that has a vault: no page of the onboarding shows. Delete all vaults and start again:
    the start page shows.
+
+7. **Link by hand**: on the start page choose to link. Only the button to scan and the small link show. Choose the link, paste
+   the copied link text: the names are filled in and the servers are one line. An empty name of the device is refused under
+   its field. Enter the passphrase and confirm on the main device: the workspace opens by itself.
+8. **Vault ready, then restart**: close the app and open the linked vault with the passphrase from step 7.
 
 ## By hand, phone with Android 17
 
@@ -47,3 +52,8 @@ Taking a permission away with `pm revoke` ends the app, so the scenario starts i
    nothing happens.
 7. **Small screen**: with the largest font and the keyboard open the main button of each page is reachable.
 8. **Waiting link**: open a link to a contact before the onboarding is done; it is offered once the vault is open.
+9. **Link by scan**: choose to link, scan the code of the main device, enter only the passphrase, confirm there. The workspace
+   opens by itself, with the screen switched off during the transfer too once it is on again.
+10. **Link in two parts**: end the app during the transfer, start it, go on with the paused link. The passphrase is asked once,
+    and the workspace opens by itself.
+11. **Camera refused**: refuse the camera. A toast says so, and the small link still leads to the fields.

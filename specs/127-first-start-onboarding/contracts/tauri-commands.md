@@ -79,6 +79,17 @@ The name the system knows for this device, without an open vault.
 
 An empty or blank `deviceName` is refused with `InvalidInput` before a vault is created.
 
+### `link_join_open`
+
+```ts
+() → InstanceInfo
+```
+
+Opens the vault of the link that just finished, with the passphrase it was started or continued with, and does everything
+`open_instance` does. The passphrase is taken out for this one call, so a second call, or one without a finished link, fails
+with `InvalidInput`; so does a call after another vault was opened. Otherwise it fails as `open_instance` does. The
+passphrase is never part of an answer or an event.
+
 ### `platform_leave_app`
 
 ```ts
