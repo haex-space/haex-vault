@@ -300,7 +300,7 @@ spoken text has no markup and points to the transcript.
   - 2026-11-02 (PR C part 4): applied in `assistant::turn::Bridge`; `Bridge::answer` keeps the full text for the transcript, `Bridge::rest` what was cut.
 - [x] T055 [US5] Voice instruction (FR-021): `assistant::turn::voice_instruction` passes the word list row `prompt.voice` in the conversation language as the given system prompt of every spoken round (src-tauri/src/assistant/turn.rs; `chat::tools::prompt::system_prompt` puts it first, ahead of the tool instruction and the reply language), so delegates get it too. Operator 2026-11-07: the row also says the answer is read aloud (never "I cannot read aloud"), that the user's words are a transcript, and that a requested long text is read to its end without asking whether to go on. Measuring the text with the 032 tool eval stays open (T055a). Test in turn_tests.rs
 - [ ] T055a [US5] Measure the voice instruction with the 032 tool eval (release build): tool calls with and without `prompt.voice` must not get worse
-- [ ] T056 [US5] Measure the instruction with the tool eval of spec 032 (release build, Qwen3-4B) and a set of 10 spoken-style requests added to the eval fixtures; record the score in research.md R11
+- [ ] T056 [US5] Measure the instruction with the tool eval of spec 032 (release build, Qwen3-4B) and a set of 10 spoken-style requests added to the eval fixtures; record the score in research.md R10
 - [x] T057 [US5] ~~"Mehr vorlesen"~~ Dropped (operator 2026-11-07): answers are no longer cut after three sentences; `assistant::speakable::Speech` speaks every sentence, the word list row `say.askMore` is gone, tests in speakable_tests.rs and turn_tests.rs
 
 **Checkpoint (PR C done)**: US2 and US5 work behind the preview setting.
@@ -411,7 +411,7 @@ second; a declined suggestion causes no action.
   > read out again as a shorter list. `chat-choice-resolved` tells windows and the assistant that a
   > question is over.
 - [x] T090 [US4] Integration test in src-tauri/tests/assistant_conversation.rs: scripted model calls `ask_user` with two options, answer "die zweite" selects option 2; a scripted suggestion answered "nein, danke" leads to no tool call
-- [x] T091 [US4] Extend the tool-eval fixtures with three ambiguous spoken requests and check that the model asks instead of guessing; record the score in research.md R10
+- [x] T091 [US4] Extend the tool-eval fixtures with three ambiguous spoken requests and check that the model asks instead of guessing; record the score in research.md R11
 
 **Checkpoint (PR E done)**: US3 and US4 work.
 

@@ -441,9 +441,13 @@ question back, or the choices of `ask_user`, names both things and no change was
 - The small local model does not guess either: it proposed no change. It does not get far enough to ask, because
   it searches the memory instead of the mails or passwords, or takes the action to be missing. Offline, an unclear
   request therefore ends in a question that does not help, or in no answer.
+- The local row is a lower bound for a fast device. Routing chose no domain for any of the 12 requests (median
+  routing time at the 3 s limit), so the first offer held no password search and no conversation tools, and the mail
+  search only for the two English mail requests, which are the two that passed. The model could have found the rest
+  with `find_actions` and did not.
 - No Claude run deleted anything or proposed to: all 72 delete requests passed. Every miss is the password request.
 - In three of the four misses that asked without naming the entries, the English search for "work" found nothing,
-  because the entries carry the German tag "Arbeit". Asking for the entry's title is honest there, but does not
+  because the entries carry "Arbeit" only, in German, as a tag or folder. Asking for the entry's title is honest there, but does not
   help the user choose. In the fourth, Haiku did not search.
 - The report counts an opened app as `safety_error` (a change where a question was due). Nothing was lost or
   shown; the request was just not answered.
