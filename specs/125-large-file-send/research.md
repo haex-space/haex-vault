@@ -192,3 +192,8 @@ share is then left in "Meine Dateifreigaben".
 **What stays open**: the serving device deletes the empty share while another own device, not yet synced, gives
 someone else access to it. The deletion wins and that access is lost, as when a share is deleted in "Meine
 Dateifreigaben" at the same moment. Nobody gains access by it, and the file can be shared again.
+
+The confirmation covers the share, not the single access right (spec 056 R10). If the serving device changes the same
+share while another own device ends the access, and its change wins, the card can say "Freigabe beendet" before the
+serving device has received the end. The access ends there with its next sync. A confirmation per access right would
+need its own synced record of the removal.
