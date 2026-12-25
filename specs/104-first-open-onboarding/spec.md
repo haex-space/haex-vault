@@ -26,6 +26,11 @@ beim teilen des Kontaktes die anderen nutzer wissen, wie er heißt." and "bitte 
   settings offer the same choices (models, speech recognition, voice). This amends spec 002 US1 (model choice in
   the wizard) and spec 081 FR-012a / US5 (voice step in the onboarding).
 
+### Session 2026-12-25 (operator)
+
+- Q: Do the questions stay in a drawer? → A: No. Spec 127 moves them onto pages of the first-start onboarding (its
+  FR-006). When they are asked, and that only the own name can be skipped, stays as written here.
+
 ## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - A new device is named (Priority: P1)
