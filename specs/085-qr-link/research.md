@@ -32,6 +32,14 @@
   closed).
 - **Alternatives**: the desktop path on phones (rejected: needs `WebChromeClient` camera grants that spec 043 leaves closed).
 
+**Amended 2026-12-25: phones use the desktop path, the plugin is gone.** On Android the plugin reads codes with Google's ML
+Kit, which sends device and usage data to Google for "diagnostics and usage analytics", so the app was not free of analytics.
+`LinkScanner` now opens on phones too: the webview's camera, link texts read by `jsqr`, the codes of a pass by `rxing` in the
+backend. The reason against it no longer holds: the camera gate (R5) answers the web view's request on Android as well, and
+allows the camera only while the scanner is open. The app's own Android plugin asks for the system's permission before the
+gate opens, because the system's dialog takes the focus from the window, which otherwise closes the scanner. `useQrScan`,
+`useScanSession` and `ScanOverlay` are removed.
+
 ## R4 Desktop: webview camera + `jsqr`, native fallback
 
 - **Decision**: open the camera with `navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } })` into a

@@ -189,6 +189,35 @@ test('a camera that cannot do the back camera is asked again without the wish', 
   assert.equal(scan.running, true)
 })
 
+test('a refused permission of the system is told as it is, and no camera is opened', async () => {
+  const camera = fakeCamera()
+  const scan = createCameraScan({
+    ...camera.deps,
+    begin: () => Promise.reject(new CameraError('denied')),
+  })
+
+  await assert.rejects(
+    scan.start(camera.video, async () => false),
+    (error: unknown) => error instanceof CameraError && error.kind === 'denied',
+  )
+  assert.equal(camera.opens(), 0)
+  assert.equal(camera.log.at(-1), 'gate closed')
+})
+
+// The Android app sends nothing to Google: no backup to an account, no statistics and no address
+// checks of the web view, no scanner that sends usage data (ML Kit).
+test('the Android app keeps its data away from Google', () => {
+  const read = (path: string) =>
+    readFileSync(new URL(`../src-tauri/${path}`, import.meta.url), 'utf8')
+
+  const manifest = read('gen/android/app/src/main/AndroidManifest.xml')
+
+  assert.match(manifest, /android:allowBackup="false"/)
+  assert.match(manifest, /WebView\.MetricsOptOut"\s+android:value="true"/)
+  assert.match(manifest, /WebView\.EnableSafeBrowsing"\s+android:value="false"/)
+  assert.doesNotMatch(read('Cargo.lock'), /tauri-plugin-barcode-scanner/)
+})
+
 test('error names map to the cases a person can act on', () => {
   assert.equal(cameraErrorKind({ name: 'NotFoundError' }), 'noCamera')
   assert.equal(cameraErrorKind({ name: 'NotReadableError' }), 'busy')

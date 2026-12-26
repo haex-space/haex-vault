@@ -2,14 +2,14 @@
 /**
  * The first step of linking this device (spec 127, FR-017): the button to scan the code of the main
  * device and, quieter below it, the way to enter the data by hand. No field shows before one of the
- * two was chosen. On a desktop the camera shows in the place of the button.
+ * two was chosen. The camera shows in the place of the button.
  */
 defineProps<{
   /** Takes a text the camera read; `true` ends the scan. */
   accept: (text: string) => Promise<boolean>
 }>()
 const emit = defineEmits<{ scan: []; manual: [] }>()
-/** The camera preview of a desktop is showing. */
+/** The camera preview is showing. */
 const scannerOpen = defineModel<boolean>('scannerOpen', { required: true })
 
 const { t } = useI18n()

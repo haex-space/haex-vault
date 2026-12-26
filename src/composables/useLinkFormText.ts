@@ -37,7 +37,6 @@ export function useLinkFormText(
   } = form
   const { t } = useI18n()
   const { errString } = useErrorString()
-  const { usesPreview, scanAsync } = useQrScan()
 
   let parseRun = 0
   let parsePending: Promise<boolean> | null = null
@@ -149,18 +148,8 @@ export function useLinkFormText(
     document.querySelector<HTMLElement>('[data-testid="link-scan"]')?.focus()
   })
 
-  /** Scans on a phone, or opens the preview of a desktop; `true` once a code filled the form. */
-  async function onScan(): Promise<boolean> {
-    if (usesPreview.value) {
-      scannerOpen.value = true
-      return false
-    }
-    try {
-      return await applyLinkTextAsync(await scanAsync())
-    } catch (e: unknown) {
-      if (!isScanCancelled(e)) toast.error(errString(e), { id: 'link-scan' })
-      return false
-    }
+  function onScan() {
+    scannerOpen.value = true
   }
 
   /**

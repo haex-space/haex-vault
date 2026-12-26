@@ -77,7 +77,8 @@ class ShortcutArgs {
 /**
  * haex-vault's Android platform code (spec 043, ADR-0010); the core calls it directly. The core asks for
  * the microphone (FR-029), before API 30 the storage (spec 044 FR-039), the address book (spec
- * 051 FR-017) and the local network (spec 106 FR-021) through the plugin's own `checkPermissions`/`requestPermissions`.
+ * 051 FR-017), the local network (spec 106 FR-021) and the camera (spec 085) through the plugin's own
+ * `checkPermissions`/`requestPermissions`.
  */
 @TauriPlugin(
     permissions = [
@@ -94,6 +95,7 @@ class ShortcutArgs {
             alias = "contacts",
         ),
         Permission(strings = [ACCESS_LOCAL_NETWORK], alias = "localNetwork"),
+        Permission(strings = [Manifest.permission.CAMERA], alias = "camera"),
     ]
 )
 class HaexAndroidPlugin(private val activity: Activity) : Plugin(activity) {

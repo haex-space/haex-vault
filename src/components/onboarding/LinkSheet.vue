@@ -142,13 +142,6 @@ function onManual() {
   step.value = 'form'
 }
 
-async function onScanStart() {
-  if (!(await onScan())) return
-  // The sheet was closed while the camera was open: nothing of the scan stays.
-  if (props.open) step.value = 'form'
-  else reset()
-}
-
 async function onScanned(text: string): Promise<boolean> {
   const taken = await acceptScanned(text)
   if (taken) step.value = 'form'
@@ -287,7 +280,7 @@ const title = computed(() => {
         v-if="state === null && step === 'start'"
         v-model:scanner-open="scannerOpen"
         :accept="onScanned"
-        @scan="onScanStart"
+        @scan="onScan"
         @manual="onManual"
       />
       <OnboardingLinkForm

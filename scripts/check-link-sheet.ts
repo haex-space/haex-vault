@@ -28,7 +28,6 @@ interface Sheet {
   deviceNameError: Ref<string | undefined>
   title: Ref<string>
   onManual: () => void
-  onScanStart: () => Promise<void>
   onScanned: (text: string) => Promise<boolean>
   onSubmit: () => Promise<void>
   reset: () => void
@@ -40,6 +39,8 @@ interface Doubles {
   suggested?: string | null
   /** What a scan reads; `false` when it read no link code. */
   scan?: boolean
+  /** Runs while the scanned text is being read. */
+  whileReading?: () => Promise<void>
 }
 
 const PASSPHRASE = 'zz-link-sheet-marker-zz'
@@ -49,6 +50,7 @@ function load(doubles: Doubles = {}) {
   const events: string[] = []
   const toasts: string[] = []
   let cancelled = 0
+  let discarded = 0
   const taken = (form: { code: Ref<string>; vaultName: Ref<string> }) => {
     if (doubles.scan === false) return false
     form.code.value = 'ABCD-EFGH-IJKL-MNOP-QRST-UV'
@@ -69,7 +71,6 @@ function load(doubles: Doubles = {}) {
       'deviceNameError',
       'title',
       'onManual',
-      'onScanStart',
       'onScanned',
       'onSubmit',
       'reset',
@@ -116,11 +117,17 @@ function load(doubles: Doubles = {}) {
           vaultName: Ref<string>
         }) => ({
           fields: () => ({}),
-          discardPendingRead: () => {},
+          discardPendingRead: () => {
+            discarded += 1
+          },
           readLinkText: async () => true,
           onFocusOut: () => {},
-          onScan: async () => taken(form),
-          acceptScanned: async () => taken(form),
+          onScan: () => {},
+          acceptScanned: async () => {
+            const before = discarded
+            await doubles.whileReading?.()
+            return before === discarded && taken(form)
+          },
         }),
       },
     },
@@ -131,7 +138,7 @@ function load(doubles: Doubles = {}) {
 /** A sheet whose form is ready to be sent, as after a scan and with the passphrase entered. */
 async function filled(doubles: Doubles = {}) {
   const loaded = load(doubles)
-  await loaded.sheet.onScanStart()
+  await loaded.sheet.onScanned('haex-vault://link')
   loaded.sheet.passphrase.value = PASSPHRASE
   loaded.sheet.passphraseConfirm.value = PASSPHRASE
   return loaded
@@ -145,34 +152,33 @@ test('linking begins with the scan: the form is not there yet', () => {
 })
 
 test('a scan leads to the form without a field for the code', async () => {
-  const phone = load()
-  await phone.sheet.onScanStart()
-  const desktop = load()
-  assert.equal(await desktop.sheet.onScanned('haex-vault://link'), true)
+  const { sheet } = load()
 
-  for (const { sheet } of [phone, desktop]) {
-    assert.equal(sheet.step.value, 'form')
-    assert.equal(sheet.byHand.value, false)
-    assert.equal(sheet.vaultName.value, 'Privat')
-    assert.equal(sheet.title.value, 'onboarding.link.formTitle')
-  }
+  assert.equal(await sheet.onScanned('haex-vault://link'), true)
+
+  assert.equal(sheet.step.value, 'form')
+  assert.equal(sheet.byHand.value, false)
+  assert.equal(sheet.vaultName.value, 'Privat')
+  assert.equal(sheet.title.value, 'onboarding.link.formTitle')
 })
 
 test('a scan that read no link code stays on the first step', async () => {
   const { sheet } = load({ scan: false })
 
-  await sheet.onScanStart()
   assert.equal(await sheet.onScanned('something else'), false)
 
   assert.equal(sheet.step.value, 'start')
 })
 
 test('a scan that ends after the sheet was closed leaves nothing behind', async () => {
-  const { sheet } = load()
-  sheet.props.open = false
-  await nextTick()
+  const { sheet } = load({
+    whileReading: async () => {
+      sheet.props.open = false
+      await nextTick()
+    },
+  })
 
-  await sheet.onScanStart()
+  await sheet.onScanned('haex-vault://link')
 
   assert.equal(sheet.step.value, 'start')
   assert.equal(sheet.code.value, '')
