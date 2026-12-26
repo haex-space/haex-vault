@@ -102,7 +102,7 @@ pub async fn files_interrupted_list(
 }
 
 /// Goes on with the copy `id`; its progress comes through `channel`. Its folder is checked as at the
-/// start, and there must be room for the rest.
+/// start, must be there and have room for the rest.
 #[tauri::command]
 pub async fn files_interrupted_continue(
     app: AppHandle,
@@ -127,14 +127,7 @@ pub async fn files_interrupted_continue(
         }
         Ok(())
     };
-    let copy = blocking(move || match crate::files::local::drives::space(&folder) {
-        Some((_, free)) if !copy.fits(free, check)? => Err(FilesError::new(
-            FilesErrorCode::NoSpace,
-            "not enough free space at the target",
-        )),
-        _ => Ok(copy),
-    })
-    .await?;
+    let copy = blocking(move || copy.may_go_on(&folder, check).map(|()| copy)).await?;
     let target = target.to_string_lossy().into_owned();
     transfers.go_on(state.gate(), copy, from, target, kept, channel)
 }

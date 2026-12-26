@@ -20,9 +20,10 @@ use super::remote_plan::Item;
 use super::TransferManager;
 use crate::error::Result;
 use crate::file_sync::place_device::hex;
+use crate::files::local::drives::space;
 use crate::files::local::no_follow::{of_file, without_following};
 use crate::files::local::ops::io_error;
-use crate::files::FilesError;
+use crate::files::{FilesError, FilesErrorCode};
 use crate::storage::query::Query;
 use crate::vault_gate::VaultDb;
 
@@ -153,7 +154,7 @@ impl Interrupted {
     /// Whether the rest has room in `free` bytes. What the part file takes up is there already, also
     /// when its file has to start again; a file that got its name needs nothing. An error of `check`
     /// ends it.
-    pub fn fits(
+    fn fits(
         &self,
         free: u64,
         check: impl Fn() -> std::result::Result<(), FilesError>,
@@ -172,6 +173,29 @@ impl Interrupted {
         match &file.last_step {
             Some(step) if after <= free => step.is_at(&step.path, check),
             _ => Ok(false),
+        }
+    }
+
+    /// Whether the copy can go on into `target`, the folder it began in: it is still there and has room
+    /// for the rest. A missing one is not made anew, as its drive may only be unplugged. An error of
+    /// `check` ends it.
+    pub fn may_go_on(
+        &self,
+        target: &Path,
+        check: impl Fn() -> std::result::Result<(), FilesError>,
+    ) -> std::result::Result<(), FilesError> {
+        if !target.is_dir() {
+            return Err(FilesError::new(
+                FilesErrorCode::NotFound,
+                "the target folder is not there",
+            ));
+        }
+        match space(target) {
+            Some((_, free)) if !self.fits(free, check)? => Err(FilesError::new(
+                FilesErrorCode::NoSpace,
+                "not enough free space at the target",
+            )),
+            _ => Ok(()),
         }
     }
 

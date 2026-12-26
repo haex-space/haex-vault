@@ -173,12 +173,14 @@ as it was read, bound to one version all along, just as if the rename had come a
 before they read its row, so none of them deletes what another has begun.
 
 **A target that is not there**: its drive may only be unplugged, with the part file on it. The sweep and a copy that
-ends then keep the row, so the partial data can still go later. Only "Verwerfen" forgets it, as the folder may be
+ends then keep the row, so the partial data can still go later. "Fortsetzen" is refused, instead of making the folder
+anew where the drive belongs. Only "Verwerfen" forgets it, as the folder may be
 deleted for good. The sweep looks at the age again once it has taken the copy: it may have gone on since.
 
 **A part file that cannot be deleted**: a copy that no longer needs it, because its file was left out or has its name
 already, fails with that reason and keeps its row. Without the row nothing could find the part file again. When the
-failed transfer is dismissed, the copy is listed as interrupted again.
+failed transfer is dismissed, or a cancelled one has ended, the copy is listed as interrupted again. For the same reason
+a closing vault keeps only a part file its row names: if that could not be written, the file starts again later.
 
 **Room for the rest**: the part file counts with the bytes it takes up now, not with its checkpoint, and a file that
 has its name already counts as complete only when its hash matches.

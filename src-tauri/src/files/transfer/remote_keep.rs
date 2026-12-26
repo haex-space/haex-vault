@@ -42,6 +42,8 @@ pub(super) struct Keeper {
     keep: Keep,
     target: PathBuf,
     state: State,
+    /// Whether the row names the part file of the current file.
+    noted: bool,
 }
 
 /// How far a part file of an earlier session is of use.
@@ -96,6 +98,8 @@ impl Keeper {
         Some(Self {
             keep,
             target: PathBuf::from(&job.target),
+            // What was read from the row is in it.
+            noted: state.is_some(),
             state: state.unwrap_or_default(),
         })
     }
@@ -110,13 +114,14 @@ impl Keeper {
         self.keep.closing.is_cancelled() && !self.keep.given_up.is_cancelled()
     }
 
-    fn save(&self) {
+    fn save(&mut self) {
         let written = self
             .keep
             .db
             .write_blocking(|tx| interrupted::save(tx, &self.keep.id, &self.state, now_ms()));
-        if let Err(error) = written {
-            log::warn!("files: could not note how far a copy is: {error}");
+        match written {
+            Ok(()) => self.noted = true,
+            Err(error) => log::warn!("files: could not note how far a copy is: {error}"),
         }
     }
 
@@ -144,6 +149,7 @@ impl Keeper {
             part_sha256: None,
             last_step: None,
         });
+        self.noted = false;
         self.save();
     }
 
@@ -173,7 +179,7 @@ impl Keeper {
 
     /// The end of the copy: only a closed vault leaves the row and the part file. A copy can end with
     /// a part file before its download began, at the question about a taken name.
-    pub(super) fn end(self, complete: bool) {
+    pub(super) fn end(mut self, complete: bool) {
         if !complete && self.closing() {
             self.save();
             // Cancelled while the row was written, it is not wanted any more.
@@ -220,9 +226,16 @@ impl Run<'_, '_> {
         new
     }
 
-    /// Whether what is there of a file stays although its copy stopped.
-    pub(super) fn keeps_part(&self) -> bool {
-        self.keeper.as_ref().is_some_and(Keeper::closing)
+    /// Whether what is there of a file stays although its copy stopped: only a part file the row names,
+    /// as nothing could find another one again.
+    pub(super) fn keeps_part(&mut self) -> bool {
+        let Some(keeper) = self.keeper.as_mut().filter(|keeper| keeper.closing()) else {
+            return false;
+        };
+        if !keeper.noted {
+            keeper.save();
+        }
+        keeper.noted
     }
 
     /// Deletes the part file of a file that needs it no longer. A copy that is noted fails when it

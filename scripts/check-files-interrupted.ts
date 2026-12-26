@@ -14,6 +14,7 @@ import { runComposable } from './lib/composable-sandbox.ts'
 type TransferEvent =
   | { kind: 'waiting'; waiting: boolean }
   | { kind: 'done' }
+  | { kind: 'cancelled' }
   | { kind: 'failed'; error: { code: string; message: string } }
 
 const film: InterruptedCopy = {
@@ -162,4 +163,36 @@ test('a dismissed failure lists the copy again if its data could not go', async 
   await store.cancelAsync(store.transfers[0].key)
   assert.deepEqual(calls, ['list', 'continue film', 'cancel film', 'list'])
   assert.deepEqual(listed(), ['film', 'fotos'], 'it can be discarded')
+})
+
+test('a cancelled copy is listed again once it has ended and its data could not go', async () => {
+  const { store, calls, listed, tell } = storeWith()
+  await store.loadInterruptedAsync()
+  await store.continueAsync(film, 'tab')
+  await store.cancelAsync(store.transfers[0].key)
+  assert.deepEqual(calls, ['list', 'continue film', 'cancel film'])
+  tell({ kind: 'cancelled' })
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.deepEqual(calls.at(-1), 'list')
+  assert.deepEqual(listed(), ['film', 'fotos'])
+})
+
+test('a list that was read before a copy was discarded does not bring it back', async () => {
+  const answers: ((copies: InterruptedCopy[]) => void)[] = []
+  const { store, listed, tell } = storeWith({
+    interruptedAsync: () =>
+      new Promise<InterruptedCopy[]>((resolve) => answers.push(resolve)),
+  })
+  const first = store.loadInterruptedAsync()
+  answers[0]!([film, photos])
+  await first
+  await store.continueAsync(film, 'tab')
+  tell({ kind: 'failed', error: { code: 'noAccess', message: '' } })
+  const dismissed = store.cancelAsync(store.transfers[0].key)
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(answers.length, 2, 'asked before the other one is discarded')
+  await store.discardAsync(photos)
+  answers[1]!([film, photos])
+  await dismissed
+  assert.deepEqual(listed(), ['film'])
 })

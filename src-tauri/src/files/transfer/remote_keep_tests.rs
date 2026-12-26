@@ -442,6 +442,26 @@ async fn cancelled_at_the_question_nothing_of_it_stays() {
     assert!(copy.row().is_none());
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn a_part_file_the_row_does_not_name_does_not_stay() {
+    let (copy, _) = film(Some("v1"));
+    // A trigger is schema, which the CRDT write path does not create.
+    #[allow(clippy::disallowed_methods)]
+    let schema = |sql: &str| {
+        let run = |conn: &mut haex_crdt::rusqlite::Connection| Ok(conn.execute_batch(sql)?);
+        copy.db.with_connection(run).expect("schema");
+    };
+    schema(
+        "CREATE TRIGGER refused BEFORE UPDATE ON haex_files_interrupted_no_sync \
+         BEGIN SELECT RAISE(ABORT, 'refused'); END;",
+    );
+    copy.closed_at(300_000).await;
+    assert!(copy.files().is_empty(), "nothing could find it again");
+    schema("DROP TRIGGER refused");
+    assert_eq!(copy.go_on().await.outcome, Outcome::Done);
+    copy.is_complete();
+}
+
 /// A folder in the place of the part file is what cannot be deleted on every system.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_part_file_that_cannot_go_keeps_the_row() {

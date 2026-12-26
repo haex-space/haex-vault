@@ -6,7 +6,6 @@ use std::path::Path;
 use uuid::Uuid;
 
 use super::*;
-use crate::files::FilesErrorCode;
 use crate::remote_storage::test_support::vault;
 
 const DAY: i64 = 24 * 60 * 60 * 1000;
@@ -213,6 +212,18 @@ fn a_target_that_is_not_there_keeps_the_row_until_the_user_discards_it() {
     std::fs::remove_dir(&target).unwrap();
     discard(&db, &copy).expect("the user gives it up");
     assert!(ids(&db, device).is_empty());
+}
+
+#[test]
+fn a_copy_does_not_go_on_into_a_folder_that_is_not_there() {
+    let folder = tempfile::tempdir().unwrap();
+    let target = folder.path().join("stick");
+    let copy = copy("1", &target);
+    let refused = copy.may_go_on(&target, || Ok(()));
+    assert_eq!(refused.unwrap_err().code, FilesErrorCode::NotFound);
+    assert!(!target.exists(), "it is not made anew");
+    std::fs::create_dir(&target).unwrap();
+    copy.may_go_on(&target, || Ok(())).expect("it is back");
 }
 
 fn fits(copy: &Interrupted, free: u64) -> bool {
