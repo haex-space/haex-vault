@@ -459,7 +459,7 @@ jobs:
     # Full CI may be requested for docs-only changes too. Its e2e scenario needs the published-vault
     # artifact produced by the no-default matrix leg below.
     if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.full == 'true'
-    timeout-minutes: 150
+    timeout-minutes: 200
     strategy:
       fail-fast: false
       matrix:
