@@ -99,7 +99,8 @@ pub struct Received {
     /// Groups held earlier that this page let apply.
     pub released_groups: usize,
     /// Wire bytes of the groups this page stored, applied or held; a group still continuing on
-    /// the next page counts once it is complete, a refused or rejected group never.
+    /// the next page counts once it is complete, a refused or rejected group never. A group kept
+    /// without its cells of an unknown signer counts whole.
     pub stored_bytes: u64,
     /// This was the last page of the pull.
     pub done: bool,
@@ -131,8 +132,8 @@ pub struct Inbox {
 struct Snapshot {
     rows: HashSet<RowKey>,
     served: Vector,
-    /// Origins with a group haex-crdt refused for its scope's limit: their progress stays below
-    /// it, so the snapshot does not cover them.
+    /// Origins with a group haex-crdt refused for its scope's limit, or with cells of an unknown
+    /// signer left out: their progress stays below it, so the snapshot does not cover them.
     refused: HashSet<Uuid>,
 }
 
@@ -328,12 +329,17 @@ impl Inbox {
         let groups_of = &outcome.groups;
         crate::sync::security_log::refused_groups(&groups_of.refused, self.sender());
         for (origin, hlc, wire, tables) in sent {
-            let refused = groups_of
+            let mut refused_whole = false;
+            for refused in groups_of
                 .refused
                 .iter()
-                .find(|r| r.origin == origin && r.hlc == hlc);
-            if let Some(refused) = refused {
+                .filter(|r| r.origin == origin && r.hlc == hlc)
+            {
                 self.note_refusal(refused);
+                // Only the cells of an unknown signer were left out; the rest is held or applied.
+                refused_whole |= refused.reason != RefusalReason::UnknownSigner;
+            }
+            if refused_whole {
                 continue;
             }
             received.stored_bytes = received.stored_bytes.saturating_add(wire);
@@ -359,11 +365,15 @@ impl Inbox {
 
     /// Notes a group haex-crdt refused. At the limit of its extension the origin's progress stays
     /// below it, so the next pull sends it again, and the extension shows the limit
-    /// (FR-009). A group without a valid signature is a security event (spec 118, FR-017),
+    /// (FR-009). It also stays below the cells of an unknown signer that were left out beside a
+    /// held group. A group without a valid signature is a security event (spec 118, FR-017),
     /// logged by [`crate::sync::security_log`]; haex-crdt lets the progress pass it.
     fn note_refusal(&mut self, refused: &haex_crdt::Refused) {
         if let Some(snapshot) = &mut self.snapshot {
-            if refused.reason == RefusalReason::Limit {
+            if matches!(
+                refused.reason,
+                RefusalReason::Limit | RefusalReason::UnknownSigner
+            ) {
                 snapshot.refused.insert(refused.origin);
             }
         }

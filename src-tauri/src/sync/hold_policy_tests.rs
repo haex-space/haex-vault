@@ -27,6 +27,8 @@ mod removal;
 mod scope;
 #[path = "hold_policy_serve_tests.rs"]
 mod serve;
+#[path = "hold_policy_unknown_signer_tests.rs"]
+mod unknown_signer;
 
 const PAGES: &str = "CREATE TABLE t:pages (id TEXT PRIMARY KEY NOT NULL, body TEXT)";
 

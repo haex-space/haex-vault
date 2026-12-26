@@ -125,6 +125,7 @@ pub const TABLES: &[(&str, &str)] = &[
     ("haex_crdt_configs_no_sync", "crdt-state"),
     ("haex_crdt_dirty_tables_no_sync", "crdt-state"),
     ("haex_crdt_resend_no_sync", "crdt-state"),
+    ("haex_crdt_dropped_columns_no_sync", "crdt-state"),
 ];
 
 /// The definition of a kind of the app, `None` for an extension's kind or an unknown id.

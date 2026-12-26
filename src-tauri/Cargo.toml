@@ -213,10 +213,13 @@ subtle = "2.6"
 
 # haex-crdt, pinned by release tag (spec 118): v0.6 brought derived row keys, signed changes,
 # and crate-owned holds and progress; v0.7 added composite/foreign-key keys and conflict reporting;
-# v0.8 added row merges; v0.9 tightens sync integrity for ambiguous keys and merge writes; v0.9.1 is the release the brain crates build on.
+# v0.8 added row merges; v0.9 tightens sync integrity for ambiguous keys and merge writes;
+# v0.10 hardens merges, signing, held changes and migrations; v0.11 keeps synced values through
+# dropped columns, renamed tables and updates in migrations. The brain crates build on the same
+# release.
 # `raw-connection` stays for the few statements that cannot run in a CRDT transaction
 # (PRAGMA, VACUUM in `storage::maintenance`); `clippy.toml` bans it everywhere else.
-haex-crdt = { git = "https://github.com/haexmas/haex-crdt", tag = "v0.9.1", features = ["raw-connection"] }
+haex-crdt = { git = "https://github.com/haexmas/haex-crdt", tag = "v0.11.2", features = ["raw-connection"] }
 
 # The bundle format of extensions (spec 017, research R3): its one implementation, shared with
 # the `haex` tool of the vault-sdk (which uses its WebAssembly build). Pinned to the merge commit
@@ -235,10 +238,10 @@ haex-passgen = { git = "https://github.com/haex-space/vault-sdk", rev = "7e2ea0c
 # the vault's haex-crdt transactions (its R17). brain-kb is the facade the vault's port adapters and
 # chat tools serve (haex-brain T067, T068). The vault is the brain's only host. The four crates share
 # one revision of haexhub/haex-brain.
-brain-sources = { git = "https://github.com/haexhub/haex-brain", rev = "5b803ab4f5ebc725b79b3338987011b877d495af" }
-brain-core = { git = "https://github.com/haexhub/haex-brain", rev = "5b803ab4f5ebc725b79b3338987011b877d495af" }
-brain-store = { git = "https://github.com/haexhub/haex-brain", rev = "5b803ab4f5ebc725b79b3338987011b877d495af" }
-brain-kb = { git = "https://github.com/haexhub/haex-brain", rev = "5b803ab4f5ebc725b79b3338987011b877d495af" }
+brain-sources = { git = "https://github.com/haexhub/haex-brain", rev = "a9b5d06f1756d4fd2677332ebf4eb8b4e4e7516e" }
+brain-core = { git = "https://github.com/haexhub/haex-brain", rev = "a9b5d06f1756d4fd2677332ebf4eb8b4e4e7516e" }
+brain-store = { git = "https://github.com/haexhub/haex-brain", rev = "a9b5d06f1756d4fd2677332ebf4eb8b4e4e7516e" }
+brain-kb = { git = "https://github.com/haexhub/haex-brain", rev = "a9b5d06f1756d4fd2677332ebf4eb8b4e4e7516e" }
 # Versions of bundles, compared as the format parses them (effective bundle = highest, R11).
 semver = "1"
 # Verifies the vendor's signature of a CLI tool release before it is installed (spec 122 research R2).
@@ -484,7 +487,7 @@ sherpa-onnx = { version = "=2.0.1", optional = true, default-features = false }
 # The PDF model the PDF extraction tests build their documents with (the version brain-sources uses).
 lopdf = "0.42"
 # Spec 118: tests keep the crate's no-op signature provider, which only `test-support` offers.
-haex-crdt = { git = "https://github.com/haexmas/haex-crdt", tag = "v0.9.1", features = ["raw-connection", "test-support"] }
+haex-crdt = { git = "https://github.com/haexmas/haex-crdt", tag = "v0.11.2", features = ["raw-connection", "test-support"] }
 # Mock runtime for IPC-level tests of the vault gateway (spec 013).
 tauri = { version = "2.12.0", features = ["test"] }
 # Additive to the `[dependencies]` nostr-sdk entry: an in-process relay for
