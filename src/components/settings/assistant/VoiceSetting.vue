@@ -167,8 +167,11 @@ async function chooseVoiceAsync(language: SpeechLanguage, ref: string) {
     confirming.value = voice
 }
 
-async function saveRateAsync() {
-  await saveAsync(SPEECH_RATE_KEY, String(rate.value))
+/** Takes the value from the event: on a key press the slider reports it before it updates the model. */
+async function saveRateAsync([value]: number[]) {
+  if (value === undefined) return
+  rate.value = value
+  await saveAsync(SPEECH_RATE_KEY, String(value))
 }
 
 async function playAsync(voice: VoiceOption) {
@@ -341,23 +344,24 @@ onVaultTablesChanged(['preferences'], () => {
       </SettingsGroup>
 
       <SettingsGroup>
-        <SettingsRow
-          :title="t(assistantLabelKey('assistant.speechRate'))"
-          :description="t('settings.deviceOnly')"
-          label-for="settings-voice-rate"
-        >
+        <SettingsRow :description="t('settings.deviceOnly')">
+          <template #title>
+            <span id="settings-voice-rate-label">{{
+              t(assistantLabelKey('assistant.speechRate'))
+            }}</span>
+          </template>
           <span class="flex items-center gap-3">
-            <input
-              id="settings-voice-rate"
-              v-model.number="rate"
-              type="range"
+            <ShadcnSlider
+              :model-value="[rate]"
               :min="SPEECH_RATE.min"
               :max="SPEECH_RATE.max"
               :step="SPEECH_RATE.step"
+              aria-labelledby="settings-voice-rate-label"
               :aria-valuetext="rateLabel"
-              class="w-36 accent-primary"
+              class="w-36"
               data-testid="settings-voice-rate"
-              @change="saveRateAsync"
+              @update:model-value="rate = $event?.[0] ?? rate"
+              @value-commit="saveRateAsync"
             />
             <span class="w-12 text-right text-sm tabular-nums">
               {{ rateLabel }}

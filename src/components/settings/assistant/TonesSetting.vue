@@ -153,8 +153,11 @@ async function toggleAsync(next: boolean) {
   await saveAsync(TONES_ENABLED_KEY, String(next))
 }
 
-async function saveVolumeAsync() {
-  await saveAsync(TONES_VOLUME_KEY, String(volume.value))
+/** Takes the value from the event: on a key press the slider reports it before it updates the model. */
+async function saveVolumeAsync([value]: number[]) {
+  if (value === undefined) return
+  volume.value = value
+  await saveAsync(TONES_VOLUME_KEY, String(value))
 }
 
 async function playAsync(tone: ToneId, customId: string | null = null) {
@@ -264,23 +267,24 @@ onVaultTablesChanged(['preferences', 'haex_assistant_tones'], () => {
             @update:model-value="toggleAsync($event === true)"
           />
         </SettingsRow>
-        <SettingsRow
-          :title="t(assistantLabelKey('assistant.tones.volume'))"
-          :description="t('settings.deviceOnly')"
-          label-for="settings-tones-volume"
-        >
+        <SettingsRow :description="t('settings.deviceOnly')">
+          <template #title>
+            <span id="settings-tones-volume-label">{{
+              t(assistantLabelKey('assistant.tones.volume'))
+            }}</span>
+          </template>
           <span class="flex items-center gap-3">
-            <input
-              id="settings-tones-volume"
-              v-model.number="volume"
-              type="range"
+            <ShadcnSlider
+              :model-value="[volume]"
               :min="TONES_VOLUME.min"
               :max="TONES_VOLUME.max"
               :step="TONES_VOLUME.step"
+              aria-labelledby="settings-tones-volume-label"
               :aria-valuetext="volumeLabel"
-              class="w-36 accent-primary"
+              class="w-36"
               data-testid="settings-tones-volume"
-              @change="saveVolumeAsync"
+              @update:model-value="volume = $event?.[0] ?? volume"
+              @value-commit="saveVolumeAsync"
             />
             <span class="w-12 text-right text-sm tabular-nums">
               {{ volumeLabel }}
