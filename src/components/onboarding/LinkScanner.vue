@@ -1,8 +1,7 @@
 <script setup lang="ts">
 /**
- * The camera of the link sheet on a desktop (spec 085, user story 2): a live preview inside the
- * sheet that reads the QR code of the main device. It opens when it is shown and gives the camera
- * back when it closes, the sheet closes, the window is left or an error ends it; nothing of the
+ * The camera of the link sheet (spec 085, user story 2): a live preview inside the sheet that reads
+ * the QR code of the main device. It opens when it is shown and gives the camera back when it closes, the sheet closes, the window is left or an error ends it; nothing of the
  * picture is kept. What a frame holds is handed to `accept`, which says whether it was a link text:
  * only then the scan ends, anything else keeps looking. A camera that cannot be used is a toast
  * with the way out; pasting and typing the code stay possible.
@@ -34,7 +33,10 @@ const props = defineProps<Props>()
 const emit = defineEmits<{ close: [] }>()
 
 const { t } = useI18n()
+const { isAndroid, readyAsync } = useDeviceCapabilities()
 const { scanImageAsync } = usePassCapture()
+const { tabId, windowId } = useWmTab()
+const wm = useWindowManagerStore()
 /** What is read: the code of a vault (QR, a text) or the codes of a pass (every format). */
 const codesMode = props.acceptCodes !== undefined
 /** Where the words of the hint and the failures are: a pass names other ways out than a link. */
@@ -68,9 +70,10 @@ const context = canvas.getContext('2d', { willReadFrequently: true })
 
 /**
  * The longest side of a looked-at frame: enough for a QR code at reading distance, cheap to decode.
- * A ticket's PDF417 or a thin bar code needs more pixels.
+ * A ticket's PDF417 or a thin bar code needs more pixels, and so does a long QR code on a phone,
+ * which is held upright and has only the short side for it.
  */
-const FRAME_SIDE = codesMode ? 1280 : 640
+const frameSide = () => (codesMode ? 1280 : isAndroid.value ? 960 : 640)
 
 /** What a frame gives: the text of a link code, or the codes of a pass. */
 type Found = string | FoundCode[]
@@ -92,8 +95,23 @@ function deliver(found: Found): Promise<boolean> {
     : (props.acceptCodes?.(found) ?? Promise.resolve(false))
 }
 
+/**
+ * Android asks for the camera in a dialog of its own, which takes the focus from the window: that
+ * must not close the scanner the question is for.
+ */
+let asking = false
+
 const deps: CameraDeps<Found> = {
-  begin: () => invoke('camera_scan_begin'),
+  begin: async () => {
+    asking = (await readyAsync())?.platform === 'android'
+    try {
+      await invoke('camera_scan_begin')
+    } catch (error) {
+      throw new CameraError(nativeKind(error), error)
+    } finally {
+      asking = false
+    }
+  },
   end: () => invoke('camera_scan_end'),
   hasCameraApi: () =>
     typeof navigator.mediaDevices?.getUserMedia === 'function',
@@ -108,7 +126,7 @@ const deps: CameraDeps<Found> = {
     if (!context || el.videoWidth === 0) return null
     const scale = Math.min(
       1,
-      FRAME_SIDE / Math.max(el.videoWidth, el.videoHeight),
+      frameSide() / Math.max(el.videoWidth, el.videoHeight),
     )
     canvas.width = Math.round(el.videoWidth * scale)
     canvas.height = Math.round(el.videoHeight * scale)
@@ -137,6 +155,7 @@ function system(): 'windows' | 'mac' | 'linux' {
 }
 
 function failure(kind: CameraErrorKind): string {
+  if (kind === 'denied' && isAndroid.value) return t('errors.cameraDenied')
   return kind === 'denied'
     ? t(`${words}.denied.${system()}`)
     : t(`${words}.${kind}`)
@@ -250,6 +269,11 @@ async function stopCamera() {
   await Promise.all([scan.stop(), stopNative()])
 }
 
+/** The window went away: the camera goes back, unless the system is only asking for it. */
+function onLeave() {
+  if (!asking) void release()
+}
+
 /** The picture, the sheet or the window went away: the camera goes back. */
 async function release() {
   await stopCamera()
@@ -267,8 +291,20 @@ async function begin() {
   else await open()
 }
 
+/**
+ * Tabs stay mounted behind `v-show` and a window can be minimized: the camera must not stay on
+ * while the tab or the window of the scanner is out of sight.
+ */
+const shown = computed(() => {
+  const window = wm.windows.find((candidate) => candidate.id === windowId)
+  return !window || (!window.minimized && window.activeTabId === tabId)
+})
+watch(shown, (visible) => {
+  if (!visible) void release()
+})
+
 function onVisibility() {
-  if (document.visibilityState === 'hidden') void release()
+  if (document.visibilityState === 'hidden') onLeave()
 }
 
 onMounted(() => {
@@ -278,13 +314,13 @@ onMounted(() => {
     ?.focus()
   void begin()
   hintTimer = setTimeout(() => (hint.value = true), 15_000)
-  window.addEventListener('blur', release)
+  window.addEventListener('blur', onLeave)
   document.addEventListener('visibilitychange', onVisibility)
 })
 onBeforeUnmount(() => {
   openRequest += 1
   clearTimeout(hintTimer)
-  window.removeEventListener('blur', release)
+  window.removeEventListener('blur', onLeave)
   document.removeEventListener('visibilitychange', onVisibility)
   void stopCamera()
 })
@@ -314,7 +350,8 @@ onBeforeUnmount(() => {
       <video
         v-else
         ref="video"
-        class="aspect-video w-full rounded bg-muted"
+        class="w-full rounded bg-muted"
+        :class="isAndroid ? 'aspect-square object-cover' : 'aspect-video'"
         muted
         playsinline
         :aria-label="t('onboarding.link.camera.preview')"

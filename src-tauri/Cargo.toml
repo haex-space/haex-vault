@@ -422,11 +422,6 @@ ndk-context = "0.1"
 # there is no OpenMP.
 llama-cpp-2 = { version = "=0.1.160", optional = true, default-features = false, features = ["android-static-stdcxx"] }
 
-# Spec 051 (research R13): vault addresses are scanned as QR codes on phones; the official plugin asks
-# for the camera itself. Desktops paste the link instead.
-[target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
-tauri-plugin-barcode-scanner = "2.5.3"
-
 # Spec 064 (research R1): the drives of a Linux desktop come from udisks2 over the system D-Bus.
 # zbus 5 is already in the build (notify-rust, the notification and opener plugins) with its
 # default features; the drives backend uses its blocking API, so no feature is added.
