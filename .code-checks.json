@@ -2,8 +2,7 @@
   "exclude": [
     "src/types/bindings/*",
     ".specify/*",
-    "src-tauri/tests/fixtures/extension_e2e/*/app.js",
-    "extensions/selftest/app.js"
+    "src-tauri/tests/fixtures/extension_e2e/*/app.js"
   ],
   "baseline": {
     "max-lines": {

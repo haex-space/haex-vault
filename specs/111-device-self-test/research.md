@@ -94,10 +94,12 @@ CI jobs and the Windows and macOS probes working while the suite grows; one impl
 
 **Decision**: The app calls the test extension as **a tool of the extension** (direction A of ADR 0004, spec 018): the
 extension declares the tool `selftest_run` in its manifest, the install confirms it, and the app, not an agent, invokes it
-with `{runId, suite, deadlineMs}`. The host opens the extension's window minimized when none is open (ADR 0004), which is
-how a real frame is obtained without new window code. The tool returns `{done, count}`; the results are the rows the
-extension wrote. The project's extension lives in `extensions/selftest/` and is built into a signed `.xt` with a key from
-a public seed (ADR 0012). The app embeds the bundle as a resource and offers to install it through the normal install
+with `{runId, suite, deadlineMs}`. The host opens the extension's window when none is open (ADR 0004), which is
+how a real frame is obtained. For an agent's call that window is minimized; for the self-test it is drawn behind the
+active window, because a video does not play in a frame that was never drawn (measured on Linux in T052). The tool returns `{done, count}`; the results are the rows the
+extension wrote. The project's extension lives in `apps/haex-selftest` of the
+repository haextension and is built into a signed `.xt` with a private
+key only the maintainers hold (A4). The app embeds the bundle as a resource and offers to install it through the normal install
 flow when no extension delivering suites is installed (FR-011).
 
 **Rationale**: The mechanism for "host asks an extension to do something and wait for it" exists and carries the window
@@ -282,6 +284,10 @@ row key, column, value, hlc, device; the delete log included), taken before and 
 groups themselves: they are received changes, kept in `sync_parked_groups_no_sync`, and never sent. The `_no_sync` tables
 of the self-test are outside it by name. T041-T042 cover the state in which a parked group holds the cap.
 
+The own contact card (`haex_contacts_own_card`) is outside it too: the app signs the card anew whenever the device list
+or a relay changes, so a run next to that failed the proof without having written anything (seen in T052). The limit: a
+check that wrote to that table itself would not be noticed.
+
 Two rules keep a sync that runs next to the self-test from failing a run that wrote nothing:
 
 - All synced tables are read in one hold of the database connection (`Database::with_connection`), so no commit falls
@@ -309,11 +315,13 @@ extension id and name, as required by FR-011.
 
 ### A4. Where the bundle of the test extension lives (R7, T007)
 
-As the e2e fixtures do (ADR 0012, `src-tauri/tests/extension_e2e_fixtures.rs`): a signed `selftest.xt` is committed under
-`src-tauri/src/selftest/bundle/`, signed with a key from a public seed that names its purpose, built from
-`extensions/selftest/` by a script (`HAEX_WRITE_SELFTEST_BUNDLE=1`), and embedded with `include_bytes!`. A test fails when
-the sources and the committed bundle differ. It adds the size of the bundle (tens of KiB, the e2e fixtures are 2 to 65 KiB)
-to every installer, and nothing else: no tauri `resources` entry is needed.
+Its sources, their tests and the signing are in the repository haextension (`apps/haex-selftest`), where all of the
+project's extensions live (operator, 2026-12-26). The signed `selftest.xt` is committed under
+`src-tauri/src/selftest/bundle/` and embedded with `include_bytes!`. It is signed with a private key only the maintainers
+hold: a key from a public seed, as the e2e fixtures have it (ADR 0012), would let anyone sign an update of an extension
+that the app offers to install. A test checks the signature, the public key and what the manifest declares. Anyone else
+writes their own test extension with their own key. The bundle adds tens of KiB to every installer and nothing else: no
+tauri `resources` entry is needed.
 
 ### A5. The files the test extension streams (T048, decided 2026-12-19)
 

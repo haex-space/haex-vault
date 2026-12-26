@@ -8,7 +8,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 
 use super::eligibility::{Eligibility, Refusal};
-use super::guard::RunGuard;
+use super::guard::{RunGuard, Running};
 use super::runner::{admit, run, start, RunHost, RunPlan};
 use super::store::{NewRun, ResultRow, RunEnd};
 use super::suite::{Check, CheckFuture, Outcome, Progress, Suite};
@@ -85,7 +85,9 @@ impl RunHost for FakeHost {
             Some(None) => Err(crate::error::HaexError::InvalidInput {
                 reason: "the vault cannot be scanned".to_owned(),
             }),
-            Some(Some(cells)) => Ok(SyncDigest::from_cells(cells)),
+            Some(Some(cells)) => Ok(SyncDigest::from_cells(
+                cells.into_iter().map(|cell| (cell, "notes".to_owned())),
+            )),
             None => Ok(SyncDigest::default()),
         }
     }
@@ -100,7 +102,7 @@ impl RunHost for FakeHost {
         self.told.lock().unwrap().push(Told::Record(row.clone()));
         Ok(())
     }
-    async fn finish(&self, _run_id: &str, end: &RunEnd) -> Result<()> {
+    async fn finish(&self, _run_id: &str, end: &RunEnd, _running: Running<'_>) -> Result<()> {
         self.told.lock().unwrap().push(Told::Finish(end.clone()));
         Ok(())
     }

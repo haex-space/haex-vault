@@ -82,20 +82,45 @@ const environment = computed(() => {
   return rows.map(([id, value]) => ({ id, value }))
 })
 
+/** The title of a suite: the name an extension gives it, the id for the app's. */
+function titleOf(id: string): string {
+  return suites.value.find((suite) => suite.id === id)?.name ?? id
+}
+
+function descriptionOf(suite: SuiteInfo): string {
+  return suite.extension === null
+    ? suite.checks.map((check) => check.name).join(', ')
+    : t('settings.selfTest.run.fromExtension', { title: suite.extension })
+}
+
 function toggle(id: string, on: boolean) {
   chosen.value = on
     ? [...chosen.value, id]
     : chosen.value.filter((candidate) => candidate !== id)
 }
 
+/** The test extensions installed now, and those the listed suites were read with. */
+const extensionIds = computed(() =>
+  props.status.testExtensions?.map((ext) => ext.id).join(','),
+)
+let loadedIds: string | undefined
+
 async function loadSuitesAsync() {
+  const ids = extensionIds.value
   try {
     suites.value = await invoke<SuiteInfo[]>('selftest_suites')
+    loadedIds = ids
     chosen.value = suites.value.map((suite) => suite.id)
   } catch (error: unknown) {
     toast.error(`${t('settings.selfTest.run.loadFailed')}: ${errString(error)}`)
   }
 }
+
+// An installed or removed test extension changes the suites on offer; during a run the list stays
+// and is read again when the run ends.
+watch([extensionIds, running], ([ids, busy]) => {
+  if (!busy && ids !== loadedIds) void loadSuitesAsync()
+})
 
 async function startAsync() {
   if (running.value || block.value !== null || chosen.value.length === 0) return
@@ -231,8 +256,8 @@ onBeforeUnmount(() => {
     <SettingsRow
       v-for="suite in suites"
       :key="suite.id"
-      :title="suite.id"
-      :description="suite.checks.map((check) => check.name).join(', ')"
+      :title="suite.name ?? suite.id"
+      :description="descriptionOf(suite)"
       :label-for="`selftest-suite-${suite.id}`"
       :data-testid="`selftest-suite-row-${suite.id}`"
     >
@@ -298,7 +323,7 @@ onBeforeUnmount(() => {
         class="px-4 pt-3 text-xs font-semibold uppercase text-muted-foreground"
         :data-testid="`selftest-suite-title-${suite.id}`"
       >
-        {{ suite.id }}
+        {{ titleOf(suite.id) }}
       </li>
       <SettingsRow
         v-for="row in suite.rows"

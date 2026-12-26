@@ -87,6 +87,9 @@ mod measurement_tests;
 #[path = "owner_tests.rs"]
 mod owner_tests;
 #[cfg(test)]
+#[path = "published_permission_tests.rs"]
+mod published_permission_tests;
+#[cfg(test)]
 #[path = "published_refusals_tests.rs"]
 mod published_refusals_tests;
 #[cfg(test)]

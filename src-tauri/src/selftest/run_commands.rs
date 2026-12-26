@@ -18,8 +18,8 @@ use super::host::{HostEvent, VaultHost};
 use super::report::{result_of, Environment, ReportResult};
 use super::run_log::DiagnosticLevel;
 use super::run_ops::{
-    begin_run, delete_run, extension_plans, read_report, save_report, select_all, suite_infos,
-    Chosen, SuiteInfo,
+    begin_run, delete_run, extension_plans, extension_suite_infos, read_report, save_report,
+    select_all, suite_infos, Chosen, SuiteInfo,
 };
 use super::runner::RunHost;
 use super::store::{self, RunSummary};
@@ -155,10 +155,14 @@ async fn roots(app: &AppHandle, state: &AppState) -> Result<Roots> {
     Roots::from_app(app, Some(&vault))
 }
 
-/// The suites and their checks.
+/// The suites and their checks, then the suites of the installed test extensions.
 #[tauri::command]
-pub async fn selftest_suites(state: State<'_, AppState>) -> Result<Vec<SuiteInfo>> {
-    active_database(&state)?;
+pub async fn selftest_suites(app: AppHandle, state: State<'_, AppState>) -> Result<Vec<SuiteInfo>> {
+    let db = active_database(&state)?;
+    let device = current_device_uuid(&app, &db)?;
+    let found = db
+        .read(move |q| find(q, device).map_err(Into::into))
+        .await?;
     // Only listed, never run: the window link here is never asked.
     let window = WindowLink::new(
         "listing",
@@ -175,7 +179,9 @@ pub async fn selftest_suites(state: State<'_, AppState>) -> Result<Vec<SuiteInfo
         window: Some(Arc::new(window)),
         ..Env::default()
     };
-    Ok(suite_infos(&suites::all(&env)))
+    let mut listed = suite_infos(&suites::all(&env));
+    listed.extend(extension_suite_infos(&found));
+    Ok(listed)
 }
 
 /// Starts a run of the chosen suites. A refusal (not eligible, developer mode off, a run is
@@ -273,7 +279,10 @@ pub async fn selftest_start(
         }
         remove_test_files();
     };
-    let links: Arc<dyn Links> = Arc::new(WindowLinks(app.clone()));
+    let links: Arc<dyn Links> = Arc::new(WindowLinks {
+        app: app.clone(),
+        drawn: true,
+    });
     let extensions = extension_plans(&db, &links, &files, chosen.extensions);
     let kind = if published { "published" } else { "custom" };
     if let Err(refused) = begin_run(
@@ -359,7 +368,7 @@ pub async fn selftest_report_save(
     run_id: String,
 ) -> Result<SavedReport> {
     let _saving = RUN
-        .begin("report-save")
+        .begin_work("report-save")
         .map_err(|_| HaexError::LocalDataBusy {
             kind_id: super::KIND.to_owned(),
             reason: "a self-test run or delete is active".to_owned(),

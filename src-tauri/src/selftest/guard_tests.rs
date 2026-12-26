@@ -15,3 +15,15 @@ fn a_second_run_is_refused_while_the_first_holds_the_guard() {
     assert_eq!(guard.active(), None);
     guard.begin("run-2").expect("free again after the end");
 }
+
+#[test]
+fn work_that_is_no_run_holds_the_guard_but_is_not_shown_as_a_run() {
+    let guard = RunGuard::new();
+    let saving = guard.begin_work("report-save").expect("free");
+    assert_eq!(guard.active_run(), None);
+    assert_eq!(guard.active().as_deref(), Some("report-save"));
+    assert!(guard.begin("run-1").is_err());
+    drop(saving);
+    let _run = guard.begin("run-1").expect("free again");
+    assert_eq!(guard.active_run().as_deref(), Some("run-1"));
+}

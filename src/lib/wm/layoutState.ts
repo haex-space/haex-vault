@@ -199,6 +199,32 @@ export function openAppInBackground(
   return newAppWindow(state, app, appId, true).activeTabId
 }
 
+/** Draws the tab without taking the focus (spec 111): its window is restored behind the active one,
+ * or comes to the front when no other window is active. A frame that was never drawn does not play
+ * a video. A tab hidden in the active window moves into a window of its own behind it, so what the
+ * person looks at stays visible; `true` then, because its frame loads anew there. */
+export function revealTab(state: WmState, tabId: string): boolean {
+  const window = state.windows.find((w) => w.tabs.some((t) => t.id === tabId))
+  if (!window) return false
+  const hidesActive =
+    window.id === state.activeWindowId && window.activeTabId !== tabId
+  if (hidesActive) {
+    state.windows.push({
+      ...window,
+      id: crypto.randomUUID(),
+      stack: ++state.nextStack,
+      tabs: window.tabs.filter((t) => t.id === tabId),
+      activeTabId: tabId,
+    })
+    window.tabs = window.tabs.filter((t) => t.id !== tabId)
+  } else {
+    window.activeTabId = tabId
+    window.minimized = false
+  }
+  focusWindow(state, state.activeWindowId ?? window.id)
+  return hidesActive
+}
+
 /** Removes the window (and its tabs) without asking anything — guard confirmation (FR-014) runs
  * at the store/UI layer before this is called (data-model.md). If it was active, the next
  * front-most *visible* window of its workspace becomes active, as after `minimizeWindow`: a

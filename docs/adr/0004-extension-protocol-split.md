@@ -20,7 +20,7 @@ each tool in the existing `ToolRegistry` with source `haextension`. The risk
 class follows the effect the signed manifest declares (`read`, `change`,
 `destructive`); MCP tool annotations are hints and are never read. A tool
 call needs an open window of the extension; haex-vault opens one minimized when none
-exists. A call invokes the extension's functions directly and need not be
+exists (the self-test's calls draw it behind the active window, spec 111). A call invokes the extension's functions directly and need not be
 visible in its UI.
 
 **Direction B.** The extension calls typed host methods (the protocol the

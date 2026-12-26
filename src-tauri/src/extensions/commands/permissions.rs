@@ -225,6 +225,19 @@ pub fn record(
     Ok(())
 }
 
+/// Spec 111 FR-004, FR-018: no answer becomes a row during a self-test run or in the published
+/// test vault. The row is in a synced table: it fails the run's proof that nothing synced, and it
+/// changes the published vault's content so that the next unlock no longer restricts it. The
+/// answer is held in memory instead.
+pub fn keepable(
+    mut args: PermissionResolveArgs,
+    published_vault_restricted: bool,
+    self_test_running: bool,
+) -> PermissionResolveArgs {
+    args.remember &= !published_vault_restricted && !self_test_running;
+    args
+}
+
 /// Answers an open question: remembered as a row or held in memory, then every frame of the
 /// extension hears `extension:permission-resolved` and the SDK repeats its call. A question that
 /// is gone (its frames closed) is ignored.
@@ -333,6 +346,11 @@ pub async fn extension_permission_resolve(
     let device = current_device_uuid(&app, &db)?;
     let host = state.extensions();
     let emitter = WindowEmitter(app.clone());
+    let args = keepable(
+        args,
+        state.published_vault_is_restricted(),
+        crate::selftest::guard::RUN.active_run().is_some(),
+    );
     tauri::async_runtime::spawn_blocking(move || {
         resolve(
             &db,

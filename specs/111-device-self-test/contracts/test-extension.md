@@ -1,6 +1,7 @@
 # Contract: an extension that delivers suites
 
-Any extension that follows this contract may deliver suites; the project's own is `extensions/selftest/`. The app labels
+Any extension that follows this contract may deliver suites; the project's own is `apps/haex-selftest` in the
+repository haextension. The app labels
 each result with the extension's id and name. That is information, not trust (spec FR-011).
 
 ## What the extension declares
@@ -37,7 +38,9 @@ unique across those calls without reading it back from the table: a row that rep
 
 ## What the app does
 
-1. Calls the tool for each chosen suite with a deadline; the host opens the extension's window minimized when none is open.
+1. Calls the tool for each chosen suite with a deadline; the host opens the extension's window when none is open and
+   draws it behind the active window, never minimized: a video does not play in a frame that was never drawn. The focus
+   stays where it is, so the page keeps showing the run.
 2. Reads the rows of `run_id` with the raw connection after the call ends or the deadline passes.
 3. Validates each row against the table above; keeps valid rows, counts the rest in `droppedRows` with the reason; stops at
    500 rows or 256 KiB per run and extension.
@@ -53,4 +56,4 @@ unique across those calls without reading it back from the table: a row that rep
 First suite: the file streams of spec 109 (open a stream, read ranges, play and seek a video, a refused address, close),
 with the checks of `scripts/e2e/scenarios/extension-file-streams.test.ts` so the real frame is checked on Windows and
 macOS too. One part stays with the e2e scenario: a frame cannot see whether another local listener was asked, so the suite
-tries only addresses of the media server outside the extension's own path. It is signed with a key from a public seed (ADR 0012) and embedded in the app as a resource.
+tries only addresses of the media server outside the extension's own path. It is signed with a private key only the maintainers hold (research A4) and embedded in the app as a resource.

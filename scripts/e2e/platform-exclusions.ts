@@ -275,6 +275,14 @@ export const EXCLUSIONS: PlatformExclusion[] = [
     counterCase: 'sync-link',
   },
   {
+    scenario: 'selftest-extension',
+    platform: 'android',
+    kind: 'excluded',
+    reason:
+      'the suite of the test extension streams files at free paths, which do not exist on Android (FR-016); there its checks are not applicable (spec 111 T048)',
+    counterCase: 'android-not-available',
+  },
+  {
     scenario: 'selftest-published-vault',
     platform: 'android',
     kind: 'harness-limited',

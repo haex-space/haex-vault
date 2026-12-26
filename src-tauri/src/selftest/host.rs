@@ -8,6 +8,7 @@ use uuid::Uuid;
 
 use super::declaration;
 use super::eligibility::{self, Eligibility};
+use super::guard::Running;
 use super::report::Environment;
 use super::run_log::{LogLevelControl, TARGET};
 use super::runner::RunHost;
@@ -143,7 +144,7 @@ impl RunHost for VaultHost {
         Ok(())
     }
 
-    async fn finish(&self, run_id: &str, end: &RunEnd) -> Result<()> {
+    async fn finish(&self, run_id: &str, end: &RunEnd, running: Running<'_>) -> Result<()> {
         let mut stored = end.clone();
         if stored.environment_json.is_none() {
             stored.environment_json = serde_json::to_string(&self.environment).ok();
@@ -156,6 +157,7 @@ impl RunHost for VaultHost {
         // Try both independent operations. A failed database write must not leave the log
         // verbose, and a failed restoration must not hide an already committed terminal state.
         let restored = self.restore_level().await;
+        drop(running);
         if stored.is_ok() {
             (self.emit)(HostEvent::State {
                 run_id: run_id.to_owned(),

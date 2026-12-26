@@ -85,7 +85,12 @@ fn a_new_row_in_a_table_that_syncs_changes_the_digest() {
 
     thread(&device, "t1", "one");
 
-    assert!(digest(&device).written_since(&before) > 0);
+    let after = digest(&device);
+    assert!(after.written_since(&before) > 0);
+    assert_eq!(
+        Vec::from_iter(after.tables_written_since(&before)),
+        ["chat_threads"]
+    );
 }
 
 #[test]
@@ -205,4 +210,19 @@ fn a_local_write_after_an_inbound_apply_is_still_a_write_of_the_run() {
     thread(&a, "t1", "mine");
 
     assert!(digest(&a).written_since(&before) > 0);
+}
+
+#[test]
+fn a_new_own_card_is_no_write_of_the_run() {
+    let device = Device::new();
+    write(&device, "DELETE FROM haex_contacts_own_card");
+    let before = digest(&device);
+
+    write(
+        &device,
+        "INSERT INTO haex_contacts_own_card (id, card, issued_at) VALUES (1, x'01', 1)",
+    );
+
+    let after = digest(&device);
+    assert_eq!(after.tables_written_since(&before).len(), 0);
 }
