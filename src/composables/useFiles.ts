@@ -14,6 +14,7 @@ import type { FilesError } from '@bindings/FilesError'
 import type { FilesPeerRoots } from '@bindings/FilesPeerRoots'
 import type { FilesSearchEvent } from '@bindings/FilesSearchEvent'
 import type { FolderChanged } from '@bindings/FolderChanged'
+import type { InterruptedCopy } from '@bindings/InterruptedCopy'
 import type { Opened } from '@bindings/Opened'
 import type { SearchFilters } from '@bindings/SearchFilters'
 import type { SourceRef } from '@bindings/SourceRef'
@@ -317,6 +318,26 @@ export function useFiles() {
     await invoke('files_transfer_retry', { transferId })
   }
 
+  /** The copies from other devices that the closing of the vault interrupted (spec 125 FR-016). */
+  async function interruptedAsync(): Promise<InterruptedCopy[]> {
+    return await invoke<InterruptedCopy[]>('files_interrupted_list')
+  }
+
+  /** Goes on with the interrupted copy `id`; `onEvent` hears it as from `transferStartAsync`. */
+  async function interruptedContinueAsync(
+    id: string,
+    onEvent: (event: TransferEvent) => void,
+  ): Promise<string> {
+    const channel = new Channel<TransferEvent>()
+    channel.onmessage = onEvent
+    return await invoke<string>('files_interrupted_continue', { id, channel })
+  }
+
+  /** Deletes the partial data of the interrupted copy `id`. */
+  async function interruptedDiscardAsync(id: string): Promise<void> {
+    await invoke('files_interrupted_discard', { id })
+  }
+
   /** Searches `path` and below; `onEvent` hears hits in batches and the end. Resolves to the
    * search id for `searchCancelAsync`. */
   async function searchStartAsync(
@@ -380,6 +401,9 @@ export function useFiles() {
     transferCancelAsync,
     transferPauseAsync,
     transferRetryAsync,
+    interruptedAsync,
+    interruptedContinueAsync,
+    interruptedDiscardAsync,
     searchStartAsync,
     searchCancelAsync,
   }

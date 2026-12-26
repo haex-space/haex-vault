@@ -155,11 +155,43 @@ the disk. 8 MiB between two checkpoints is what FR-015 allows.
 SHA-256 means the atomic rename succeeded; the app marks that item done. A missing destination retries the rename. A
 destination that does not match is treated as a real name conflict and is never silently skipped or overwritten.
 
+The part file is hashed while it is written; a continued copy hashes what is there once before it goes on. A name that
+is taken when the copy goes on asks again: the earlier answer was for what was there then. A part file without a usable
+checkpoint starts again from zero, and the transfer says so (FR-013). The same goes for one whose bytes up to the
+checkpoint do not have the hash noted with it: it lies in an ordinary folder, where others can change it. For the same
+reason it is opened without following a link, nothing of it is changed before its hash was compared, and a file that
+starts again gets a newly created part file. A part file with a second name (a hard link) starts again too: its bytes
+are shared with a file that is not the copy's own.
+
+A row counts a file as done only after the folder it lies in was synced, so a power loss cannot keep the row and lose
+the name. Windows and some file systems offer no such call; there the name is as safe as the system makes it.
+
+A part file that was complete when the vault closed only gets its name; the source is not asked again. It is the file
+as it was read, bound to one version all along, just as if the rename had come a moment earlier.
+
+**One action at a time**: "Fortsetzen", "Verwerfen" and the sweep after 30 days each take the copy for themselves
+before they read its row, so none of them deletes what another has begun.
+
+**A target that is not there**: its drive may only be unplugged, with the part file on it. The sweep and a copy that
+ends then keep the row, so the partial data can still go later. "Fortsetzen" is refused, instead of making the folder
+anew where the drive belongs. A running copy makes only folders below its target for the same reason; when the target
+goes away under it, it fails and keeps the row. Only "Verwerfen" forgets it, as the folder may be
+deleted for good. The sweep looks at the age again once it has taken the copy: it may have gone on since.
+
+**A part file that cannot be deleted**: a copy that no longer needs it, because its file was left out or has its name
+already, fails with that reason and keeps its row. Without the row nothing could find the part file again. When the
+failed transfer is dismissed, or a cancelled one has ended, the copy is listed as interrupted again. For the same reason
+a closing vault keeps only a part file its row names: if that could not be written, the file starts again later.
+
+**Room for the rest**: the part file counts with the bytes it takes up now, not with its checkpoint, and a file that
+has its name already counts as complete only when its hash matches.
+
 **Why the stored list**: listing the folder again could give another order, and finished files would ask about taken
 names.
 
 **Closing the vault and cancelling look the same to a transfer today** (one child token). The manager tells them apart
-by the gate's own token: closed means keep the part file and the row, cancelled means remove both.
+by the gate's own token: closed means keep the part file and the row, cancelled means remove both. A copy the user
+cancelled stays cancelled when the vault closes before its transfer has ended.
 
 **Limits**: copies into a storage or an encrypted folder are not listed after closing. Their partial data lies in an
 upload at the provider, which today is dropped when the vault closes. Moves are left out too: spec 044 removes the

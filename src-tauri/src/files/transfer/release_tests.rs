@@ -132,3 +132,82 @@ async fn a_cancelled_transfer_stays_known_until_its_worker_ends() {
     );
     assert!(manager.known().get(&id).is_none());
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_running_transfer_is_not_started_again() {
+    let (home, stick) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let gate = VaultGate::with_runtime(tokio::runtime::Handle::current());
+    gate.begin_session().unwrap();
+    let manager = TransferManager::default();
+    let (id, events) = waiting_copy(&manager, &gate, home.path(), stick.path());
+
+    let refused = manager.retry(&gate, &id, None).unwrap_err();
+    assert_eq!(refused.code, FilesErrorCode::Unsupported);
+
+    // The refusal left the one that runs alone: it can still be cancelled and waited for.
+    assert_eq!(manager.cancel_touching(stick.path()).await, 1);
+    let said: Vec<String> = events.try_iter().collect();
+    assert!(
+        said.iter().any(|event| event.contains("\"cancelled\"")),
+        "{said:?}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_failed_transfer_starts_again_and_nothing_takes_it_in_between() {
+    let (home, stick) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let gate = VaultGate::with_runtime(tokio::runtime::Handle::current());
+    gate.begin_session().unwrap();
+    let manager = TransferManager::default();
+    let (id, events) = waiting_copy(&manager, &gate, home.path(), stick.path());
+    std::fs::remove_file(home.path().join("a.txt")).unwrap();
+    let replace = TransferAnswer::Name(ConflictChoice::Replace);
+    let failed = |events: &mpsc::Receiver<String>| loop {
+        let event = events.recv_timeout(WAIT).expect("the failure");
+        if event.contains("\"failed\"") {
+            break;
+        }
+    };
+    manager.answer(&id, replace, false);
+    failed(&events);
+    assert!(manager.reserve(&id).is_none(), "it waits for a retry");
+
+    // A late retry of an earlier transfer with this id leaves this one alone.
+    let work = manager.known().get(&id).unwrap().work.clone();
+    let (_, old) = tokio::sync::watch::channel(true);
+    let late = manager.launch(&gate, &id, work, Channel::new(|_| Ok(())), None, Some(old));
+    assert_eq!(late.unwrap_err().code, FilesErrorCode::NotFound);
+
+    // At once after the window heard of it.
+    std::fs::write(home.path().join("a.txt"), "neu").unwrap();
+    manager.retry(&gate, &id, None).expect("it starts again");
+    assert!(manager.reserve(&id).is_none(), "it runs again");
+    manager.answer(&id, replace, false);
+    loop {
+        let event = events.recv_timeout(WAIT).expect("the end");
+        assert!(!event.contains("\"failed\""), "{event}");
+        if event.contains("\"done\"") {
+            break;
+        }
+    }
+    let copied = std::fs::read_to_string(stick.path().join("a.txt")).unwrap();
+    assert_eq!(copied, "neu");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_retry_does_not_bring_back_a_transfer_cancelled_meanwhile() {
+    let gate = VaultGate::with_runtime(tokio::runtime::Handle::current());
+    gate.begin_session().unwrap();
+    let manager = TransferManager::default();
+    let (_, old) = tokio::sync::watch::channel(true);
+    // What `retry` read before the cancel took the failed transfer away.
+    let work = Work::StorageDelete {
+        files: Arc::new(StorageFiles::new(Arc::new(FakeStore::new()), access("b"))),
+        paths: Vec::new(),
+    };
+    let gone = manager
+        .launch(&gate, "1", work, Channel::new(|_| Ok(())), None, Some(old))
+        .unwrap_err();
+    assert_eq!(gone.code, FilesErrorCode::NotFound);
+    assert!(!manager.knows("1"));
+}

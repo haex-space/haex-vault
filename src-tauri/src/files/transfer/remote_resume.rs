@@ -54,15 +54,26 @@ pub(super) struct ResumingRead<'f> {
 }
 
 impl<'f> ResumingRead<'f> {
-    pub(super) fn new(files: &'f StorageFiles, key: &'f str) -> Self {
+    /// Reads `key` from the byte `offset` of its version `etag` on; from the start, any version.
+    pub(super) fn new(
+        files: &'f StorageFiles,
+        key: &'f str,
+        offset: u64,
+        etag: Option<String>,
+    ) -> Self {
         Self {
             files,
             key,
-            offset: 0,
-            etag: None,
+            offset,
+            etag,
             reader: None,
             in_vain: 0,
         }
+    }
+
+    /// The version the bytes are of, once known.
+    pub(super) fn etag(&self) -> Option<&str> {
+        self.etag.as_deref()
     }
 
     /// The next bytes, after waiting for the device as long as it takes.
@@ -179,7 +190,7 @@ impl<'f> ResumingRead<'f> {
     }
 }
 
-fn tell(run: &mut Run<'_, '_>, news: WaitNews) {
+pub(super) fn tell(run: &mut Run<'_, '_>, news: WaitNews) {
     if let Some(waiting) = &mut run.hooks.waiting {
         (waiting.tell)(news);
     }
@@ -201,7 +212,7 @@ fn pause(run: &Run<'_, '_>, tries: usize) -> Result<(), Stop> {
 
 #[cfg(test)]
 #[path = "remote_resume_tests.rs"]
-mod tests;
+pub(super) mod tests;
 
 #[cfg(test)]
 #[path = "remote_resume_peer_tests.rs"]

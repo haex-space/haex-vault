@@ -1,6 +1,7 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import type { FilesError } from '@bindings/FilesError'
+import type { InterruptedCopy } from '@bindings/InterruptedCopy'
 import type { SourceRef } from '@bindings/SourceRef'
 import type { TransferAnswer } from '@bindings/TransferAnswer'
 import type { TransferEvent } from '@bindings/TransferEvent'
@@ -41,13 +42,26 @@ export type TransferView = {
 /**
  * haex-vault's clipboard of files and the running transfers (spec 044 FR-018, FR-019, T050). All file
  * browser tabs share them (one webview); a transfer runs on in Rust when its tab closes, and the
- * vault's close ends it (FR-026). Neither is restored with the session.
+ * vault's close ends it (FR-026). Neither is restored with the session, but a copy from another device
+ * is listed as interrupted (spec 125 US4).
  */
 export const useFilesTransfersStore = defineStore('filesTransfers', () => {
   const clipboard = ref<FilesClipboard | null>(null)
   const transfers = ref<TransferView[]>([])
+  /** Copies an earlier session left in the middle (spec 125 FR-016). */
+  const interrupted = ref<InterruptedCopy[]>([])
+  /** The interrupted copies the user just continues or discards: one action at a time for each. */
+  const settling = ref<string[]>([])
+  /** How many continued copies are through: the open folders load again, as not all are watched. */
+  const continued = ref(0)
   const running = computed(() => transfers.value.length > 0)
   let nextKey = 0
+  /** The interrupted copies are asked for once: a session only makes new ones when it ends, or
+   * when partial data cannot be deleted. */
+  let listed = false
+  /** The newest question for them, and the copies that went from the list since it was asked. */
+  let asked = 0
+  let gone = new Set<string>()
   /** Resolves a view's id once the command answered. */
   const ids = new Map<number, Promise<string | null>>()
 
@@ -128,6 +142,10 @@ export const useFilesTransfersStore = defineStore('filesTransfers', () => {
     from?: SourceRef,
   ): Promise<void> {
     const key = nextKey++
+    const remote =
+      from?.kind === 'storage' && isRemoteStorage(from.storageId)
+        ? from.storageId
+        : null
     transfers.value.push({
       key,
       id: null,
@@ -137,16 +155,18 @@ export const useFilesTransfersStore = defineStore('filesTransfers', () => {
       conflict: null,
       leaving: null,
       state: 'running',
-      remote:
-        from?.kind === 'storage' && isRemoteStorage(from.storageId)
-          ? from.storageId
-          : null,
+      remote,
       away: false,
       waitsFor: null,
       restarted: false,
       error: null,
     })
-    const started = begin((event) => onEvent(key, event, onDone))
+    const started = begin((event) => {
+      onEvent(key, event, onDone)
+      const ended = event.kind === 'cancelled' || event.kind === 'failed'
+      // Cancelled: now its worker has ended. The panel asks again if this fails.
+      if (remote && ended && !view(key)) relistAsync().catch(() => {})
+    })
     ids.set(
       key,
       started.catch(() => null),
@@ -211,8 +231,13 @@ export const useFilesTransfersStore = defineStore('filesTransfers', () => {
   /** Cancels a running transfer, or dismisses a failed one. */
   async function cancelAsync(key: number): Promise<void> {
     const id = await ids.get(key)
+    const transfer = view(key)
+    // Partial data that could not be deleted makes the copy an interrupted one again.
+    // A running one tells its end later.
+    const mayStay = transfer?.state === 'failed' && transfer.remote !== null
     drop(key)
     if (id) await files.transferCancelAsync(id)
+    if (mayStay) await relistAsync()
   }
 
   /** Holds a running transfer, or lets a paused one go on (the event moves the state). */
@@ -242,9 +267,76 @@ export const useFilesTransfersStore = defineStore('filesTransfers', () => {
     }
   }
 
+  /** Lists what an earlier session left in the middle; a failure is asked again the next time. */
+  async function loadInterruptedAsync(): Promise<void> {
+    if (listed) return
+    listed = true
+    const question = ++asked
+    gone = new Set()
+    try {
+      const copies = await files.interruptedAsync()
+      // The answer can be older than what was continued or discarded meanwhile.
+      if (question === asked)
+        interrupted.value = copies.filter(({ id }) => !gone.has(id))
+    } catch (error) {
+      if (question === asked) listed = false
+      throw error
+    }
+  }
+
+  /** Lists them again, after a copy of this session may have left partial data behind. */
+  function relistAsync(): Promise<void> {
+    listed = false
+    return loadInterruptedAsync()
+  }
+
+  /** Runs `act` on an interrupted copy, unless another action on it is still under way. */
+  async function settle(
+    { id }: InterruptedCopy,
+    act: () => Promise<void>,
+  ): Promise<void> {
+    if (settling.value.includes(id)) return
+    settling.value.push(id)
+    try {
+      await act()
+    } finally {
+      settling.value = settling.value.filter((other) => other !== id)
+    }
+  }
+
+  /** Goes on with an interrupted copy as a transfer of `tabId`; a refusal rejects and it stays. */
+  function continueAsync(copy: InterruptedCopy, tabId: string): Promise<void> {
+    return settle(copy, async () => {
+      await track(
+        'copy',
+        tabId,
+        (onEvent) => files.interruptedContinueAsync(copy.id, onEvent),
+        () => (continued.value += 1),
+        { kind: 'storage', storageId: copy.sourceId },
+      )
+      forget(copy)
+    })
+  }
+
+  /** Deletes the partial data of an interrupted copy and forgets it. */
+  function discardAsync(copy: InterruptedCopy): Promise<void> {
+    return settle(copy, async () => {
+      await files.interruptedDiscardAsync(copy.id)
+      forget(copy)
+    })
+  }
+
+  function forget(copy: InterruptedCopy) {
+    gone.add(copy.id)
+    interrupted.value = interrupted.value.filter(({ id }) => id !== copy.id)
+  }
+
   return {
     clipboard,
     transfers,
+    interrupted,
+    settling,
+    continued,
     running,
     startAsync,
     importAsync,
@@ -252,5 +344,8 @@ export const useFilesTransfersStore = defineStore('filesTransfers', () => {
     cancelAsync,
     pauseAsync,
     retryAsync,
+    loadInterruptedAsync,
+    continueAsync,
+    discardAsync,
   }
 })

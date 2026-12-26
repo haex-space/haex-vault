@@ -36,6 +36,8 @@ pub async fn start(app: &AppHandle, state: &AppState, chat: &ChatState) {
     // Spec 061: sync rules run on this device while the vault is open; other own devices are
     // reached through the sync just started.
     crate::file_sync::service::start_for_active_instance(app, state);
+    // Spec 125 FR-016: partial data of copies nobody continued for 30 days goes.
+    crate::files::browser_commands::interrupted::discard_expired(app, state);
     // Spec 049: the External Bridge, when this device turned it on.
     crate::browser_bridge::start_for_active_instance(app, state);
     // Spec 084: the tracker and DNS choices of this vault (and of the old files, once).
