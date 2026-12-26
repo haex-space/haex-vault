@@ -251,7 +251,8 @@ async function assertTicketPreview(
 // the e2e cannot pick the damaged haex-vault 2.x file of spec 098 in the system's file dialog).
 scenario(
   'message-history',
-  { needs: { closeBehavior: 'exit' } },
+  // Three starts and every filter: about 50 s on the Android emulator, too close to the default 60 s.
+  { needs: { closeBehavior: 'exit' }, timeoutMs: 180_000 },
   async (ctx) => {
     const { passphrase } = ctx.credentials()
     const changed = `${passphrase}-changed`
