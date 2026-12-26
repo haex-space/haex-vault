@@ -13,5 +13,10 @@ export function resolveChatStateModelImport(
     return run(resolvePath(repoRoot, 'src/lib/models/servers.ts'), req)
   if (specifier === '~/lib/models/loadPhase')
     return run(resolvePath(repoRoot, 'src/lib/models/loadPhase.ts'), req)
+  if (specifier === '~/lib/models/delegateQuestions')
+    return run(
+      resolvePath(repoRoot, 'src/lib/models/delegateQuestions.ts'),
+      req,
+    )
   return undefined
 }

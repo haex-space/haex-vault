@@ -3,10 +3,11 @@
 //! research.md §1, not invented fixtures.
 
 use super::autonomy::AutonomyMode;
-use super::claude::{build_command, parse_line, LineOutcome};
+use super::claude::{build_command, parse_line, spawn_claude_invocation, LineOutcome};
 use super::subagents::Tracker;
-use super::DelegateVendor;
+use super::{DelegateChatContext, DelegateVendor};
 use crate::adapters::types::{StreamChunk, StreamError};
+use crate::adapters::{AdapterError, ChatRequest};
 use crate::cli_tools::runtime::{DelegateRuntime, RunFolder};
 
 /// Convenience wrapper for tests that don't care about cross-line
@@ -405,4 +406,46 @@ fn the_web_block_sets_no_environment_variable() {
     let mut contained = std::process::Command::new(&runtime.executable);
     runtime.contain(&mut contained, &run);
     assert_eq!(envs(cmd.as_std()), envs(&contained));
+}
+
+/// Spec 122 FR-010: a version that is not tested starts only where nothing has to be asked.
+#[tokio::test]
+async fn an_untested_version_is_refused_before_anything_starts_where_the_profile_asks() {
+    for mode in [AutonomyMode::Standard, AutonomyMode::GatedPermissive] {
+        let (_dir, mut runtime, _run) = stub_runtime();
+        runtime.approvals_verified = false;
+        let request = ChatRequest {
+            sampling: Default::default(),
+            model_id: "claude-opus-5".to_string(),
+            thread_id: None,
+            system_prompt: None,
+            messages: Vec::new(),
+            reasoning_requested: false,
+            max_new_tokens: None,
+            tools: Vec::new(),
+            autonomy_mode: mode,
+            autonomy_deny: Default::default(),
+            reasoning_option: Default::default(),
+            capabilities: Default::default(),
+        };
+        let context = DelegateChatContext {
+            pending_tool_approvals: Default::default(),
+            emit: std::sync::Arc::new(|_event: &str, _payload: serde_json::Value| {}),
+            database: None,
+            children: Default::default(),
+            haex: None,
+            deny_rules: Vec::new(),
+            tools: None,
+        };
+
+        // Credentials that would not even decode: the refusal comes before them.
+        let started =
+            spawn_claude_invocation(runtime, Vec::new(), request, context, "claude".into()).await;
+
+        assert!(
+            matches!(&started, Err(AdapterError::Unavailable { reason })
+                if reason == "delegate.approvals_unverified: claude"),
+            "{mode:?}"
+        );
+    }
 }

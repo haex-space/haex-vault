@@ -61,7 +61,7 @@ pub struct DownloadProgress {
 pub async fn download_to_file<F>(
     url: &str,
     destination: PathBuf,
-    mut on_progress: F,
+    on_progress: F,
 ) -> Result<DownloadedFile>
 where
     F: FnMut(DownloadProgress),
@@ -72,7 +72,19 @@ where
         .user_agent(concat!("haex/", env!("CARGO_PKG_VERSION")))
         .build()
         .map_err(|e| download_err(format!("http client: {e}")))?;
+    download_with(client, url, destination, on_progress).await
+}
 
+/// [`download_to_file`] with the caller's client, for one that restricts where a redirect leads.
+pub async fn download_with<F>(
+    client: Client,
+    url: &str,
+    destination: PathBuf,
+    mut on_progress: F,
+) -> Result<DownloadedFile>
+where
+    F: FnMut(DownloadProgress),
+{
     let part_path = part_path(&destination);
 
     // Ensure the parent exists — the caller may have used a fresh slug.

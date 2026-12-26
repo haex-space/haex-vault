@@ -22,16 +22,17 @@ Order of judgement: blocked, below minimum, tested, untested. Approvals are veri
 
 ## Vault files (not synced)
 
-| File under `cli-tools/<vendor>/` | Content                                                                       |
-| -------------------------------- | ----------------------------------------------------------------------------- |
-| `latest.json`                    | `{ "version": "2.1.357", "checkedAt": "<RFC 3339>" }`; reused for one hour    |
-| `selected`                       | the version chosen by the user; written after a successful install or go back |
-| `<version>/install.json`         | unchanged; its artifact hash is what the rating compares                      |
+| File under `cli-tools/<vendor>/` | Content                                                                                                                                  |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `latest.json`                    | `{ "version": "2.1.357", "checkedAt": <seconds since 1970> }`; reused for one hour                                                       |
+| `selected`                       | the version chosen by the user; written after an install or choice while a higher version is installed, removed otherwise and on go back |
+| `<version>/install.json`         | unchanged; its artifact hash is what the rating compares                                                                                 |
 
 ## Status (additions to `CliToolStatus`)
 
-`rating`, `newestKnownVersion`, `checkedAt`, `newestKnownRating`, `approvalsUnverified`, `measured`
-(replaces nothing; `untested` and `outdated` are removed in favour of `rating`).
+`rating`, `newestKnownVersion`, `newestKnownRating`, `checkedAt`, `blockedReason`, `newestBlockedReason`, `checksUpdates`.
+`untested` and `outdated` are removed in favour of `rating`. "Not measured" (FR-009) and the unverified approvals of the
+version (FR-010) follow from `rating` being `untested`, so they are no fields of their own.
 
 ## Transitions
 

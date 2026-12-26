@@ -2,6 +2,7 @@
 
 use super::super::catalog::{Artifact, ArtifactKind};
 use super::super::unpack::{place_file, unpack_tar_gz, unpack_zip, UnpackError};
+use super::super::vendor_release;
 use super::{io_error, InstallContext, InstallError, Phase, Progress};
 use crate::error::HaexError;
 use crate::models::{download, hash};
@@ -19,13 +20,30 @@ where
     F: FnMut(Progress) + Send,
 {
     let total = ctx.artifact.size;
-    let transfer = download::download_to_file(&ctx.artifact.url, destination.to_path_buf(), |p| {
+    let report = |p: download::DownloadProgress| {
         progress(Progress {
             phase: Phase::Downloading,
             bytes_done: p.bytes_downloaded,
             bytes_total: p.bytes_total.unwrap_or(total),
         });
-    });
+    };
+    // A vendor whose versions come from its own release host is followed to no other host (spec
+    // 122 FR-007); the others (GitHub) redirect to their storage.
+    let client = match &ctx.vendor.updates {
+        Some(_) => Some(vendor_release::client(&ctx.vendor)?),
+        None => None,
+    };
+    let transfer = async {
+        let destination = destination.to_path_buf();
+        match client {
+            Some(client) => download::download_with(client, &ctx.artifact.url, destination, report)
+                .await
+                .map(drop),
+            None => download::download_to_file(&ctx.artifact.url, destination, report)
+                .await
+                .map(drop),
+        }
+    };
     let outcome = tokio::select! {
         () = cancel.cancelled() => None,
         result = transfer => Some(result),

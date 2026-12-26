@@ -352,6 +352,7 @@
       "delegateNotConnected": "Nicht verbunden — in den Einstellungen verbinden",
       "delegateNotInstalled": "Nicht in diesem Vault installiert — in den Einstellungen installieren",
       "delegateApprovalsUnverified": "Vorerst gesperrt — Freigaben nicht geprüft",
+      "delegateVersionRefused": "Version gesperrt oder zu alt — in den Einstellungen wechseln",
       "answeredByDelegate": "Beantwortet von {name}"
     },
     "newChat": "Neuer Chat",
@@ -1031,8 +1032,7 @@
       "downloadProgress": "{percent} % · {done} von {total}",
       "updateAvailable": "Version {version} ist verfügbar",
       "unconfirmed": "Diese Version hat noch keine Anfrage beendet. Version {previous} bleibt erhalten, bis sie es hat, und du kannst zu ihr zurückgehen.",
-      "untested": "Neuer als die Versionen, die HaexVault getestet hat. Sie wird weiter benutzt.",
-      "outdated": "Älter als die Versionen, die HaexVault getestet hat. Aktualisiere auf eine getestete.",
+      "untested": "Diese Version ist nicht mit HaexVault getestet. Ihre Rückfragen gelten als nicht geprüft.",
       "statusUnavailable": "Programmstatus nicht verfügbar",
       "info": "Details",
       "actions": "Aktionen",
@@ -1056,13 +1056,31 @@
       },
       "isolation": {
         "bestEffort": "Soweit das Programm es zulässt, in diesem Vault gehalten. Es wird nicht vom Rest dieses Geräts abgeschirmt.",
-        "enforced": "Vom Rest dieses Geräts abgeschirmt, solange es läuft."
+        "enforced": "Vom Rest dieses Geräts abgeschirmt, solange es läuft.",
+        "notMeasured": "Für diese Version nicht gemessen, wie weit sie in diesem Vault gehalten wird."
       },
       "phase": {
         "downloading": "Wird geladen",
         "verifying": "Download wird geprüft",
         "unpacking": "Wird entpackt",
         "publishing": "Wird abgeschlossen"
+      },
+      "belowMinimum": "Diese Version ist zu alt für HaexVault und wird nicht gestartet. Aktualisiere sie.",
+      "blocked": "Diese Version ist gesperrt und wird nicht gestartet: {reason}",
+      "newerBlocked": "Version {version} wird nicht angeboten: {reason}",
+      "updateAvailableUntested": "Version {version} ist verfügbar, aber nicht mit HaexVault getestet",
+      "checkUpdates": "Nach neuer Version suchen",
+      "checkedAt": "Zuletzt nach neuen Versionen gesucht: {time}",
+      "installUntested": "Version {version} installieren (nicht getestet)",
+      "useTested": "Neueste getestete Version {version} verwenden",
+      "untestedDialog": {
+        "title": "{name} {version} ist nicht getestet",
+        "body": "Diese Version ist nicht mit HaexVault getestet: Weder ihre Rückfragen noch ihre Abschirmung wurden geprüft. Ihre Rückfragen gelten als nicht geprüft.",
+        "restorable": "Du kannst jederzeit zur getesteten Version zurückwechseln.",
+        "notRestorable": "Du kannst jederzeit zur getesteten Version wechseln.",
+        "keep": "{version} behalten",
+        "install": "{version} installieren",
+        "installTested": "Getestete {version} installieren"
       }
     },
     "cliDelegate": {
@@ -2111,7 +2129,8 @@
         }
       },
       "row": {
-        "update": "Update"
+        "update": "Update",
+        "updateUntested": "Update (nicht getestet)"
       },
       "view": {
         "status": "Status",
@@ -2902,7 +2921,12 @@
       "nothing_to_revert": "Es gibt keine frühere Version, zu der du zurückgehen kannst.",
       "in_use": "Eine Anfrage dieses Programms läuft. Versuche es erneut, wenn sie beendet ist.",
       "io_error": "Das Programm konnte nicht in den Ordner dieses Vaults geschrieben werden.",
-      "failed": "Das Programm konnte nicht installiert werden."
+      "failed": "Das Programm konnte nicht installiert werden.",
+      "untested_not_accepted": "Diese Version ist nicht getestet und wurde nicht bestätigt.",
+      "below_minimum": "Diese Version ist zu alt für HaexVault.",
+      "blocked": "Diese Version ist gesperrt.",
+      "signature_invalid": "Die Signatur der Version ist ungültig. Sie wurde nicht installiert.",
+      "bad_answer": "Der Anbieter hat in einer Form geantwortet, die HaexVault nicht versteht."
     },
     "vaultAlreadyOpenElsewhere": "Diese Vault ist in einer anderen HaexVault-Instanz geöffnet.",
     "vaultAlreadyActive": "In diesem Fenster ist bereits eine Vault geöffnet.",

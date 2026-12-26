@@ -238,7 +238,10 @@ fn a_version_of_abacus_outside_the_list_is_shown_as_untested_and_the_extra_file_
 
     assert_eq!(shown.state, CliToolState::Installed);
     assert_eq!(shown.installed_version.as_deref(), Some("2.0.0"));
-    assert!(shown.untested);
+    assert_eq!(
+        shown.rating,
+        Some(crate::cli_tools::rating::Rating::Untested)
+    );
 
     let mut marker = InstallMarker::read(&version).expect("installed marker");
     let original_platform = marker.platform.clone();
