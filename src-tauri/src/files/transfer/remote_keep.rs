@@ -187,6 +187,11 @@ impl Keeper {
                 return;
             }
         }
+        // The drive may only be unplugged; what is there of the copy goes on once it is back.
+        if !complete && !self.keep.given_up.is_cancelled() && !self.target.is_dir() {
+            log::warn!("files: the target folder of a copy is gone; the copy stays listed");
+            return;
+        }
         if let Some(current) = self.current() {
             if let Err(error) = interrupted::remove_part(current, &self.target) {
                 log::warn!(
@@ -213,6 +218,25 @@ pub(super) struct Progress {
     safe: u64,
 }
 
+/// Makes the folders between `target` and `folder`, but never `target` itself.
+fn make_below(target: &Path, folder: &Path) -> std::io::Result<()> {
+    if !target.is_dir() {
+        return Err(ErrorKind::NotFound.into());
+    }
+    let below = folder
+        .strip_prefix(target)
+        .map_err(|_| ErrorKind::InvalidInput)?;
+    let mut at = target.to_path_buf();
+    for name in below {
+        at.push(name);
+        match std::fs::create_dir(&at) {
+            Err(error) if error.kind() == ErrorKind::AlreadyExists && at.is_dir() => {}
+            made => made?,
+        }
+    }
+    Ok(())
+}
+
 impl Run<'_, '_> {
     /// The part file for `place`: the one an earlier session began, or `new`, which is noted.
     pub(super) fn part_for(&mut self, place: &Path, new: PathBuf) -> PathBuf {
@@ -224,6 +248,16 @@ impl Run<'_, '_> {
         }
         keeper.begin_file(place, &new);
         new
+    }
+
+    /// Makes `folder` with those above it. A copy that is noted makes only those below its target: a
+    /// target that is not there is on a drive that is gone, and nothing belongs in its place.
+    pub(super) fn make_folders(&self, folder: &Path) -> Result<(), Stop> {
+        let made = match &self.keeper {
+            Some(keeper) => make_below(&keeper.target, folder),
+            None => std::fs::create_dir_all(folder),
+        };
+        made.map_err(|error| Stop::Failed(io_error(error, folder)))
     }
 
     /// Whether what is there of a file stays although its copy stopped: only a part file the row names,
@@ -260,6 +294,10 @@ impl Run<'_, '_> {
         let Some(step) = step else {
             return Ok(None);
         };
+        // One with a second name starts again: the finished file would share its bytes.
+        if open_part(File::options().read(true), part).is_none() {
+            return Ok(None);
+        }
         Ok(step.is_at(part, || self.check())?.then(|| Complete {
             size: step.size,
             sha256: step.sha256.clone(),

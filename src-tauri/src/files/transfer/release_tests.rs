@@ -172,6 +172,12 @@ async fn a_failed_transfer_starts_again_and_nothing_takes_it_in_between() {
     failed(&events);
     assert!(manager.reserve(&id).is_none(), "it waits for a retry");
 
+    // A late retry of an earlier transfer with this id leaves this one alone.
+    let work = manager.known().get(&id).unwrap().work.clone();
+    let (_, old) = tokio::sync::watch::channel(true);
+    let late = manager.launch(&gate, &id, work, Channel::new(|_| Ok(())), None, Some(old));
+    assert_eq!(late.unwrap_err().code, FilesErrorCode::NotFound);
+
     // At once after the window heard of it.
     std::fs::write(home.path().join("a.txt"), "neu").unwrap();
     manager.retry(&gate, &id, None).expect("it starts again");
@@ -193,13 +199,14 @@ async fn a_retry_does_not_bring_back_a_transfer_cancelled_meanwhile() {
     let gate = VaultGate::with_runtime(tokio::runtime::Handle::current());
     gate.begin_session().unwrap();
     let manager = TransferManager::default();
+    let (_, old) = tokio::sync::watch::channel(true);
     // What `retry` read before the cancel took the failed transfer away.
     let work = Work::StorageDelete {
         files: Arc::new(StorageFiles::new(Arc::new(FakeStore::new()), access("b"))),
         paths: Vec::new(),
     };
     let gone = manager
-        .launch(&gate, "1", work, Channel::new(|_| Ok(())), None, true)
+        .launch(&gate, "1", work, Channel::new(|_| Ok(())), None, Some(old))
         .unwrap_err();
     assert_eq!(gone.code, FilesErrorCode::NotFound);
     assert!(!manager.knows("1"));

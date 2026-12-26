@@ -161,8 +161,10 @@ struct Known {
     /// It has failed and waits for a retry; its worker does nothing more with it.
     failed: bool,
     /// Turns true when its worker has ended (also when it failed and waits for a retry).
-    done: tokio::sync::watch::Receiver<bool>,
+    done: Ended,
 }
+
+type Ended = tokio::sync::watch::Receiver<bool>;
 
 impl Known {
     fn give_up(&self) {
@@ -206,7 +208,7 @@ impl TransferManager {
             totals,
             removal,
         };
-        self.launch(gate, &id, work, channel, None, false)?;
+        self.launch(gate, &id, work, channel, None, None)?;
         Ok(id)
     }
 
@@ -223,7 +225,7 @@ impl TransferManager {
             files: Arc::new(files),
             paths,
         };
-        self.launch(gate, &id, work, channel, None, false)?;
+        self.launch(gate, &id, work, channel, None, None)?;
         Ok(id)
     }
 
@@ -242,7 +244,7 @@ impl TransferManager {
             job,
             plan: Arc::new(plan),
         };
-        self.launch(gate, &id, work, channel, kept, false)?;
+        self.launch(gate, &id, work, channel, kept, None)?;
         Ok(id)
     }
 
@@ -268,7 +270,7 @@ impl TransferManager {
             },
             plan: Arc::new(Plan::of_items(copy.items)),
         };
-        self.launch(gate, &copy.id, work, channel, Some(kept), false)?;
+        self.launch(gate, &copy.id, work, channel, Some(kept), None)?;
         Ok(copy.id)
     }
 
@@ -277,7 +279,8 @@ impl TransferManager {
         self.known().contains_key(id)
     }
 
-    /// Starts `work` as the transfer `id`; with `again` only one that has failed and is still known.
+    /// Starts `work` as the transfer `id`; with `again`, the `done` of a failed one, only
+    /// while that one is still known: a newer transfer can have its id.
     fn launch(
         &self,
         gate: &VaultGate,
@@ -285,7 +288,7 @@ impl TransferManager {
         work: Work,
         channel: Channel<TransferEvent>,
         kept: Option<KeptIn>,
-        again: bool,
+        again: Option<Ended>,
     ) -> Result<(), FilesError> {
         let cancel = gate.token().child_token();
         let pause = Pause::default();
@@ -293,15 +296,17 @@ impl TransferManager {
         let (ended, done) = tokio::sync::watch::channel(false);
         let given_up = CancellationToken::new();
         let mut known = self.known();
+        let found = known.get(id);
+        let same = |old: &Ended| found.is_some_and(|job| job.done.same_channel(old));
         // "Fortsetzen" or "Erneut versuchen" twice must not write one part file from two workers.
-        match known.get(id) {
+        match found {
             Some(job) if !job.failed => {
                 return Err(FilesError::new(
                     FilesErrorCode::Unsupported,
                     "the transfer is running already",
                 ));
             }
-            None if again => return Err(no_transfer()),
+            _ if !again.as_ref().is_none_or(same) => return Err(no_transfer()),
             _ => {}
         }
         known.insert(
@@ -474,9 +479,9 @@ impl TransferManager {
         let known = self
             .known()
             .get(id)
-            .map(|job| (job.work.clone(), job.channel.clone()));
-        let (work, channel) = known.ok_or_else(no_transfer)?;
-        self.launch(gate, id, work, channel, kept, true)
+            .map(|job| (job.work.clone(), job.channel.clone(), job.done.clone()));
+        let (work, channel, failed) = known.ok_or_else(no_transfer)?;
+        self.launch(gate, id, work, channel, kept, Some(failed))
     }
 }
 

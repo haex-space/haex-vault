@@ -281,7 +281,7 @@ impl Run<'_, '_> {
                 self.encrypted_folder(&rel)?;
             }
             Place::Device { path, .. } => {
-                std::fs::create_dir_all(&path).map_err(|error| io_error(error, &path))?;
+                self.make_folders(&path)?;
                 if let (true, Some(folder)) = (self.keeper.is_some(), path.parent()) {
                     sync_folder(folder);
                 }

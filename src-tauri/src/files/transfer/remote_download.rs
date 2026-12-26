@@ -47,7 +47,7 @@ impl Run<'_, '_> {
         let folder = path
             .parent()
             .ok_or_else(|| FilesError::invalid_path("no target folder"))?;
-        std::fs::create_dir_all(folder).map_err(|error| io_error(error, folder))?;
+        self.make_folders(folder)?;
         let name = path
             .file_name()
             .map(|name| name.to_string_lossy().into_owned())

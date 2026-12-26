@@ -174,7 +174,8 @@ before they read its row, so none of them deletes what another has begun.
 
 **A target that is not there**: its drive may only be unplugged, with the part file on it. The sweep and a copy that
 ends then keep the row, so the partial data can still go later. "Fortsetzen" is refused, instead of making the folder
-anew where the drive belongs. Only "Verwerfen" forgets it, as the folder may be
+anew where the drive belongs. A running copy makes only folders below its target for the same reason; when the target
+goes away under it, it fails and keeps the row. Only "Verwerfen" forgets it, as the folder may be
 deleted for good. The sweep looks at the age again once it has taken the copy: it may have gone on since.
 
 **A part file that cannot be deleted**: a copy that no longer needs it, because its file was left out or has its name
