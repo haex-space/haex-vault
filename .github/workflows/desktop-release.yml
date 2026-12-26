@@ -4,8 +4,9 @@ name: Desktop release
 # publishes the installers together with the Android APKs once the whole CI is green; this file
 # only builds and uploads them as artifacts (`haex-desktop-<platform>`). `workflow_dispatch`
 # builds them without a release. A pull request that changes this file, the packaging settings,
-# the program's library path (src-tauri/build.rs), the install methods or their tests builds and
-# installs them too, so such a change is tried before a tag depends on it.
+# the program's library path (src-tauri/build.rs), what gets linked (src-tauri/Cargo.toml, .cargo,
+# the sherpa-onnx download), the install methods or their tests builds and installs them too, so
+# such a change is tried before a tag depends on it.
 #
 # The installers are not signed yet: Windows SmartScreen and macOS Gatekeeper warn about them.
 # macOS signing and notarization switch on by themselves once the repository has the secrets
@@ -34,6 +35,10 @@ on:
       - '.github/workflows/desktop-release.yml'
       - '.github/workflows/release.yml'
       - 'src-tauri/build.rs'
+      - 'src-tauri/Cargo.toml'
+      - '.cargo/**'
+      - 'scripts/fetch-sherpa-onnx.ts'
+      - 'scripts/lib/sherpaOnnx*.ts'
       - 'src-tauri/tauri.conf.json'
       - 'src-tauri/tauri.linux-x86_64.conf.json'
       - 'src-tauri/tauri.windows.conf.json'

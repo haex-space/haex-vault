@@ -431,3 +431,35 @@ async fn a_changed_storage_is_tested_on_the_connection_it_belongs_to() {
     assert_eq!(changed.connection_id, connection.id, "the connection stays");
     assert_eq!(ops(&s.fake), before + 4, "the new bucket is tested");
 }
+
+#[tokio::test]
+async fn a_failed_test_of_a_change_leaves_the_storages_as_they_were() {
+    let s = setup();
+    let connection = s
+        .service
+        .save_connection(input(None, Some(typed())))
+        .await
+        .expect("save");
+    s.service
+        .save_storage(StorageInput {
+            id: None,
+            connection_id: connection.id.clone(),
+            name: "Fotos".to_owned(),
+            bucket: "haex-test".to_owned(),
+            create_folder: false,
+        })
+        .await
+        .expect("storage");
+
+    s.fake.fail(Op::Put, StorageError::AccessDenied);
+    s.service
+        .save_connection(input(Some(connection.id), Some(typed())))
+        .await
+        .expect_err("refused");
+
+    let overview = s.service.overview().await.expect("overview");
+    assert_eq!(
+        overview.storages[0].last_test.as_ref().map(|t| t.outcome),
+        Some(TestOutcome::Passed)
+    );
+}

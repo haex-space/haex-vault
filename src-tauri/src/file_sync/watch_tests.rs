@@ -101,3 +101,62 @@ fn a_write_to_a_sibling_does_not_wake_the_rule() {
     std::thread::sleep(Duration::from_secs(3));
     assert_eq!(count.load(Ordering::SeqCst), 0, "a sibling woke the rule");
 }
+
+// ---- the folders of a rule ----
+
+#[test]
+fn reading_a_watched_folder_does_not_wake_the_rule() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = std::fs::canonicalize(dir.path()).unwrap();
+    std::fs::create_dir(root.join("sub")).unwrap();
+    std::fs::write(root.join("sub/a.txt"), "eins").unwrap();
+    let count = Arc::new(AtomicUsize::new(0));
+    let seen = Arc::clone(&count);
+    let place = SyncRulePlace {
+        location: SourceRef::Device,
+        path: root.to_string_lossy().into_owned(),
+    };
+    let _watch = watch_place(
+        &place,
+        Arc::new(move || {
+            seen.fetch_add(1, Ordering::SeqCst);
+        }),
+    )
+    .expect("a folder of this device is watched");
+    std::fs::read_dir(&root).unwrap().count();
+    std::fs::read_dir(root.join("sub")).unwrap().count();
+    std::fs::read(root.join("sub/a.txt")).unwrap();
+    std::thread::sleep(Duration::from_secs(3));
+    assert_eq!(count.load(Ordering::SeqCst), 0, "a read woke the rule");
+}
+
+#[test]
+fn a_two_way_rule_with_a_missing_folder_counts_as_not_watched() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = std::fs::canonicalize(dir.path()).unwrap();
+    let place = |name: &str| SyncRulePlace {
+        location: SourceRef::Device,
+        path: root.join(name).to_string_lossy().into_owned(),
+    };
+    std::fs::create_dir(root.join("a")).unwrap();
+    let rule = SyncRule {
+        id: "r".to_owned(),
+        name: "r".to_owned(),
+        source: place("a"),
+        target: place("b"),
+        source_kind: crate::file_sync::model::SyncRuleSourceKind::Folder,
+        direction: SyncRuleDirection::Both,
+        delete_mode: crate::file_sync::model::SyncRuleDeleteMode::Keep,
+        interval_secs: 60,
+        enabled: true,
+        allow_decrypted: false,
+        created_at: String::new(),
+        updated_at: String::new(),
+        last_run_at: None,
+        last_outcome: None,
+        last_error: None,
+    };
+    assert!(watch_sides(&rule, Arc::new(|| {})).is_none());
+    std::fs::create_dir(root.join("b")).unwrap();
+    assert!(watch_sides(&rule, Arc::new(|| {})).is_some());
+}

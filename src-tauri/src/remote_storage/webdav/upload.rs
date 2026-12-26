@@ -34,7 +34,8 @@ struct Session {
     /// The key of the temporary file.
     part: String,
     sender: Option<mpsc::Sender<Chunk>>,
-    put: JoinHandle<Result<StatusCode, StorageError>>,
+    /// Taken once a failed part asked why.
+    put: Option<JoinHandle<Result<StatusCode, StorageError>>>,
     touched: Instant,
     /// A part failed; the body of the `PUT` is broken.
     broken: bool,
@@ -57,8 +58,8 @@ impl Sessions {
         let now = Instant::now();
         lock_or_recover(&self.open).retain(|_, session| {
             let alive = now.duration_since(session.touched) < IDLE;
-            if !alive {
-                session.put.abort();
+            if let Some(put) = session.put.as_ref().filter(|_| !alive) {
+                put.abort();
             }
             alive
         });
@@ -95,7 +96,7 @@ impl Sessions {
             Session {
                 part,
                 sender: Some(sender),
-                put,
+                put: Some(put),
                 touched: Instant::now(),
                 broken: false,
             },
@@ -119,17 +120,32 @@ impl Sessions {
             session.touched = Instant::now();
             session.sender.clone().ok_or(StorageError::Network)?
         };
-        let sent = match tokio::time::timeout_at(deadline, sender.send(Ok(body))).await {
-            Ok(Ok(())) => Ok(()),
-            Ok(Err(_)) => Err(StorageError::Network),
-            Err(_) => Err(StorageError::TimedOut),
-        };
-        if sent.is_err() {
-            if let Some(session) = lock_or_recover(&self.open).get_mut(id) {
-                session.broken = true;
-            }
+        let sent = tokio::time::timeout_at(deadline, sender.send(Ok(body))).await;
+        if matches!(sent, Ok(Ok(()))) {
+            return Ok(());
         }
-        sent
+        let put = lock_or_recover(&self.open).get_mut(id).and_then(|session| {
+            session.broken = true;
+            session.put.take().map(|put| (put, sent.is_ok()))
+        });
+        match put {
+            // The server closed the body: its answer says why.
+            Some((mut put, true)) => Err(match tokio::time::timeout_at(deadline, &mut put).await {
+                Ok(Ok(Ok(status))) if !status.is_success() => status_error(&Method::PUT, status),
+                Ok(Ok(Err(error))) => error,
+                Ok(_) => StorageError::Network,
+                Err(_) => {
+                    put.abort();
+                    StorageError::TimedOut
+                }
+            }),
+            Some((put, false)) => {
+                put.abort();
+                Err(StorageError::TimedOut)
+            }
+            None if sent.is_err() => Err(StorageError::TimedOut),
+            None => Err(StorageError::Network),
+        }
     }
 
     /// Ends the body of session `id` and waits for the server to take the temporary file. Returns
@@ -141,18 +157,21 @@ impl Sessions {
         deadline: Instant,
     ) -> Option<(String, Result<(), StorageError>)> {
         let mut session = self.take(id)?;
+        let Some(mut put) = session.put.take() else {
+            return Some((session.part, Err(StorageError::Network)));
+        };
         if session.broken {
-            session.put.abort();
+            put.abort();
             return Some((session.part, Err(StorageError::Network)));
         }
         drop(session.sender.take());
-        let outcome = match tokio::time::timeout_at(deadline, &mut session.put).await {
+        let outcome = match tokio::time::timeout_at(deadline, &mut put).await {
             Ok(Ok(Ok(status))) if status.is_success() => Ok(()),
             Ok(Ok(Ok(status))) => Err(status_error(&Method::PUT, status)),
             Ok(Ok(Err(error))) => Err(error),
             Ok(Err(_)) => Err(StorageError::Network),
             Err(_) => {
-                session.put.abort();
+                put.abort();
                 Err(StorageError::TimedOut)
             }
         };
@@ -162,7 +181,13 @@ impl Sessions {
     /// Ends session `id` without a file; returns the key of its temporary file to delete.
     pub(super) fn abort(&self, id: &str) -> Option<String> {
         let session = self.take(id)?;
-        session.put.abort();
+        if let Some(put) = session.put {
+            put.abort();
+        }
         Some(session.part)
     }
 }
+
+#[cfg(test)]
+#[path = "upload_tests.rs"]
+mod tests;
