@@ -25,11 +25,12 @@ const { errString } = useErrorString()
 const router = useTabRouter()
 const store = useContactsStore()
 const instances = useInstancesStore()
-const { canScan, scanAsync: scanQrAsync } = useQrScan()
+const { isAndroid } = useDeviceCapabilities()
 const { sharePreviewAsync, shareAcceptAsync } = useContactShare()
 const { blockAsync } = useContactCards()
 
 const text = ref('')
+const scannerOpen = ref(false)
 const preview = ref<ContactSharePreview | null>(null)
 const decisions = ref<Decisions>(new Map())
 const previewedText = ref('')
@@ -103,15 +104,13 @@ async function checkAsync() {
   await previewAsync()
 }
 
-async function scanAsync() {
-  try {
-    text.value = await scanQrAsync()
-    await nextTick()
-    await checkAsync()
-  } catch (cause) {
-    if (isScanCancelled(cause)) return
-    toast.error(errString(cause))
-  }
+/** The camera read a QR code: it is checked like a pasted text, and the camera is given back. */
+async function acceptScannedAsync(scanned: string): Promise<boolean> {
+  scannerOpen.value = false
+  text.value = scanned
+  await nextTick()
+  await checkAsync()
+  return true
 }
 
 function pickTarget(value: string) {
@@ -220,16 +219,21 @@ function onReplace(itemId: number, valueId: string) {
           {{ t('contacts.import.check') }}
         </UiButton>
         <UiButton
-          v-if="canScan"
+          v-if="isAndroid && !scannerOpen"
           type="button"
           variant="outline"
           data-testid="contacts-import-scan"
-          @click="scanAsync"
+          @click="scannerOpen = true"
         >
           <Icon name="lucide:scan-qr-code" class="size-4" />
           {{ t('contacts.import.scan') }}
         </UiButton>
       </div>
+      <OnboardingLinkScanner
+        v-if="scannerOpen"
+        :accept="acceptScannedAsync"
+        @close="scannerOpen = false"
+      />
     </form>
 
     <template v-if="preview">
