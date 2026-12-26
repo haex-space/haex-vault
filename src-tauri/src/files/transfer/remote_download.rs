@@ -56,8 +56,12 @@ impl Run<'_, '_> {
         let part = self.part_for(path, part);
         let result = fetch(self, &part)
             .and_then(|complete| self.publish(&part, path, replace, complete.as_ref()));
-        if result.is_err() && (matches!(result, Err(Stop::Skipped)) || !self.keeps_part()) {
-            let _ = std::fs::remove_file(&part);
+        match &result {
+            Err(Stop::Skipped) => self.drop_part(&part)?,
+            Err(_) if !self.keeps_part() => {
+                let _ = std::fs::remove_file(&part);
+            }
+            _ => {}
         }
         result
     }

@@ -175,6 +175,12 @@ before they read its row, so none of them deletes what another has begun.
 ends then keep the row, so the partial data can still go later. Only "Verwerfen" forgets it, as the folder may be
 deleted for good. The sweep looks at the age again once it has taken the copy: it may have gone on since.
 
+**A part file that cannot be deleted**: a copy that no longer needs it, because its file was left out or has its name
+already, fails with that reason and keeps its row. Without the row nothing could find the part file again.
+
+**Room for the rest**: the part file counts with the bytes it takes up now, not with its checkpoint, and a file that
+has its name already counts as complete only when its hash matches.
+
 **Why the stored list**: listing the folder again could give another order, and finished files would ask about taken
 names.
 

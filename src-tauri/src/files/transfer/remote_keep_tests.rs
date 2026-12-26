@@ -438,6 +438,26 @@ async fn cancelled_at_the_question_nothing_of_it_stays() {
     assert!(copy.row().is_none());
 }
 
+/// A folder in the place of the part file is what cannot be deleted on every system.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_part_file_that_cannot_go_keeps_the_row() {
+    for placed in [true, false] {
+        let (copy, paths) = before_the_name().await;
+        std::fs::remove_file(&paths.part).unwrap();
+        std::fs::create_dir(&paths.part).unwrap();
+        let there = if placed { body() } else { b"anderes".to_vec() };
+        std::fs::write(&paths.place, there).unwrap();
+        let skip = Some(ConflictChoice::Skip);
+        let session = copy.session(None, skip).await;
+        assert!(matches!(session.outcome, Outcome::Failed(_)), "{placed}");
+        assert_eq!(copy.state().part, paths.part, "it can still be found");
+
+        std::fs::remove_dir(&paths.part).unwrap();
+        assert_eq!(copy.session(None, skip).await.outcome, Outcome::Done);
+        assert!(copy.row().is_none());
+    }
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn left_out_for_its_name_nothing_of_it_stays() {
     let (copy, paths) = before_the_name().await;

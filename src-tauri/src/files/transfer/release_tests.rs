@@ -187,3 +187,20 @@ async fn a_failed_transfer_starts_again_and_nothing_takes_it_in_between() {
     let copied = std::fs::read_to_string(stick.path().join("a.txt")).unwrap();
     assert_eq!(copied, "neu");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_retry_does_not_bring_back_a_transfer_cancelled_meanwhile() {
+    let gate = VaultGate::with_runtime(tokio::runtime::Handle::current());
+    gate.begin_session().unwrap();
+    let manager = TransferManager::default();
+    // What `retry` read before the cancel took the failed transfer away.
+    let work = Work::StorageDelete {
+        files: Arc::new(StorageFiles::new(Arc::new(FakeStore::new()), access("b"))),
+        paths: Vec::new(),
+    };
+    let gone = manager
+        .launch(&gate, "1", work, Channel::new(|_| Ok(())), None, true)
+        .unwrap_err();
+    assert_eq!(gone.code, FilesErrorCode::NotFound);
+    assert!(!manager.knows("1"));
+}

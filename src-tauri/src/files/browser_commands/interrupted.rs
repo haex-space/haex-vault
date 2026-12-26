@@ -118,7 +118,7 @@ pub async fn files_interrupted_continue(
     let from = window_storage(&app, &state, &files, &copy.source_id).await?;
     let folder = target.clone();
     let copy = blocking(move || match crate::files::local::drives::space(&folder) {
-        Some((_, free)) if copy.bytes_to_write() > free => Err(FilesError::new(
+        Some((_, free)) if !copy.fits(free) => Err(FilesError::new(
             FilesErrorCode::NoSpace,
             "not enough free space at the target",
         )),

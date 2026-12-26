@@ -112,8 +112,16 @@ pub(super) fn place_new(
 /// as they make it.
 pub(super) fn sync_folder(folder: &Path) {
     #[cfg(unix)]
-    if let Err(error) = std::fs::File::open(folder).and_then(|folder| folder.sync_all()) {
-        log::debug!("files: a folder could not be synced: {error}");
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        // What took the folder's place meanwhile, like a FIFO, is refused instead of waited for.
+        let opened = std::fs::File::options()
+            .read(true)
+            .custom_flags(libc::O_DIRECTORY | libc::O_NONBLOCK)
+            .open(folder);
+        if let Err(error) = opened.and_then(|folder| folder.sync_all()) {
+            log::debug!("files: a folder could not be synced: {error}");
+        }
     }
     #[cfg(not(unix))]
     let _ = folder;

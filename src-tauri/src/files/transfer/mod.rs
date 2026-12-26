@@ -206,7 +206,7 @@ impl TransferManager {
             totals,
             removal,
         };
-        self.launch(gate, &id, work, channel, None)?;
+        self.launch(gate, &id, work, channel, None, false)?;
         Ok(id)
     }
 
@@ -223,7 +223,7 @@ impl TransferManager {
             files: Arc::new(files),
             paths,
         };
-        self.launch(gate, &id, work, channel, None)?;
+        self.launch(gate, &id, work, channel, None, false)?;
         Ok(id)
     }
 
@@ -242,7 +242,7 @@ impl TransferManager {
             job,
             plan: Arc::new(plan),
         };
-        self.launch(gate, &id, work, channel, kept)?;
+        self.launch(gate, &id, work, channel, kept, false)?;
         Ok(id)
     }
 
@@ -268,7 +268,7 @@ impl TransferManager {
             },
             plan: Arc::new(Plan::of_items(copy.items)),
         };
-        self.launch(gate, &copy.id, work, channel, Some(kept))?;
+        self.launch(gate, &copy.id, work, channel, Some(kept), false)?;
         Ok(copy.id)
     }
 
@@ -277,6 +277,7 @@ impl TransferManager {
         self.known().contains_key(id)
     }
 
+    /// Starts `work` as the transfer `id`; with `again` only one that has failed and is still known.
     fn launch(
         &self,
         gate: &VaultGate,
@@ -284,6 +285,7 @@ impl TransferManager {
         work: Work,
         channel: Channel<TransferEvent>,
         kept: Option<KeptIn>,
+        again: bool,
     ) -> Result<(), FilesError> {
         let cancel = gate.token().child_token();
         let pause = Pause::default();
@@ -292,11 +294,15 @@ impl TransferManager {
         let given_up = CancellationToken::new();
         let mut known = self.known();
         // "Fortsetzen" or "Erneut versuchen" twice must not write one part file from two workers.
-        if known.get(id).is_some_and(|job| !job.failed) {
-            return Err(FilesError::new(
-                FilesErrorCode::Unsupported,
-                "the transfer is running already",
-            ));
+        match known.get(id) {
+            Some(job) if !job.failed => {
+                return Err(FilesError::new(
+                    FilesErrorCode::Unsupported,
+                    "the transfer is running already",
+                ));
+            }
+            None if again => return Err(no_transfer()),
+            _ => {}
         }
         known.insert(
             id.to_owned(),
@@ -469,14 +475,13 @@ impl TransferManager {
             .known()
             .get(id)
             .map(|job| (job.work.clone(), job.channel.clone()));
-        let Some((work, channel)) = known else {
-            return Err(FilesError::new(
-                FilesErrorCode::NotFound,
-                "no such transfer",
-            ));
-        };
-        self.launch(gate, id, work, channel, kept)
+        let (work, channel) = known.ok_or_else(no_transfer)?;
+        self.launch(gate, id, work, channel, kept, true)
     }
+}
+
+fn no_transfer() -> FilesError {
+    FilesError::new(FilesErrorCode::NotFound, "no such transfer")
 }
 
 #[cfg(test)]

@@ -6,15 +6,23 @@
 //! A row belongs to the device that wrote it: in a vault file copied to another device it is neither
 //! listed nor cleaned up.
 
+use std::fs::{File, OpenOptions};
+use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use haex_crdt::rusqlite::{params, types::Type, Row};
 use haex_crdt::CrdtTransaction;
+use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
+use super::local::CHUNK;
 use super::remote_plan::Item;
 use super::TransferManager;
 use crate::error::Result;
+use crate::file_sync::place_device::hex;
+use crate::files::local::no_follow::without_following;
+use crate::files::local::ops::io_error;
+use crate::files::FilesError;
 use crate::storage::query::Query;
 use crate::vault_gate::VaultDb;
 
@@ -69,6 +77,45 @@ pub(super) struct LastStep {
     pub(super) sha256: String,
 }
 
+impl LastStep {
+    /// Whether the complete file is at `path`, by its size and its hash; an error of `check` ends it.
+    pub(super) fn is_at<E: From<FilesError>>(
+        &self,
+        path: &Path,
+        check: impl Fn() -> std::result::Result<(), E>,
+    ) -> std::result::Result<bool, E> {
+        let Some((mut file, size)) = open_regular(File::options().read(true), path) else {
+            return Ok(false);
+        };
+        Ok(size == self.size && hex(&hash_of(&mut file, path, check)?.finalize()) == self.sha256)
+    }
+}
+
+/// The hash of `file` from where it stands; `path` is for its errors, and one of `check` ends it.
+pub(super) fn hash_of<E: From<FilesError>>(
+    file: &mut impl Read,
+    path: &Path,
+    check: impl Fn() -> std::result::Result<(), E>,
+) -> std::result::Result<Sha256, E> {
+    let mut hasher = Sha256::new();
+    let mut buf = vec![0u8; CHUNK];
+    loop {
+        check()?;
+        let read = file.read(&mut buf).map_err(|error| io_error(error, path))?;
+        if read == 0 {
+            return Ok(hasher);
+        }
+        hasher.update(&buf[..read]);
+    }
+}
+
+/// The file at `path` with its size, if a regular file is there; a link is not one.
+pub(super) fn open_regular(options: &mut OpenOptions, path: &Path) -> Option<(File, u64)> {
+    let file = without_following(options).open(path).ok()?;
+    let meta = file.metadata().ok().filter(std::fs::Metadata::is_file)?;
+    Some((file, meta.len()))
+}
+
 impl Interrupted {
     /// The name of the file or folder it copies; of several, the first.
     pub fn name(&self) -> String {
@@ -97,20 +144,26 @@ impl Interrupted {
                 .map_or(0, |file| file.checkpoint)
     }
 
-    /// The bytes the disk still needs room for: none for a file that was complete already, though its
-    /// checkpoint is behind.
-    pub fn bytes_to_write(&self) -> u64 {
-        let left = self.bytes_total().saturating_sub(self.bytes_done());
-        let complete = self.state.current.as_ref().and_then(|file| {
-            let step = file.last_step.as_ref()?;
-            let there = |path: &Path| {
-                std::fs::symlink_metadata(path)
-                    .is_ok_and(|meta| meta.is_file() && meta.len() == step.size)
-            };
-            (there(&step.path) || there(&file.part))
-                .then(|| step.size.saturating_sub(file.checkpoint))
-        });
-        left.saturating_sub(complete.unwrap_or(0))
+    /// Whether the rest has room in `free` bytes. What the part file takes up is there already, also
+    /// when its file has to start again; a file that got its name needs nothing.
+    pub fn fits(&self, free: u64) -> bool {
+        let mut left = self.items.iter().skip(self.state.items_done);
+        let Some(file) = &self.state.current else {
+            return left.map(|item| item.size).sum::<u64>() <= free;
+        };
+        let size = left.next().map_or(0, |item| item.size);
+        let after: u64 = left.map(|item| item.size).sum();
+        let part = std::fs::symlink_metadata(&file.part)
+            .ok()
+            .filter(std::fs::Metadata::is_file)
+            .map_or(0, |meta| meta.len());
+        // Reading the whole file is left for when it decides.
+        after + size.saturating_sub(part) <= free
+            || after <= free
+                && file.last_step.as_ref().is_some_and(|step| {
+                    step.is_at(&step.path, || Ok::<_, FilesError>(()))
+                        .unwrap_or(false)
+                })
     }
 
     /// Deletes the part file, see [`remove_part`].

@@ -215,14 +215,30 @@ fn a_target_that_is_not_there_keeps_the_row_until_the_user_discards_it() {
 }
 
 #[test]
-fn a_complete_file_needs_no_more_room() {
+fn only_what_is_there_needs_no_more_room() {
     let target = tempfile::tempdir().unwrap();
     let part = part_in(target.path());
     let mut copy = copy("1", target.path());
     copy.state = at(&part);
-    assert_eq!(copy.bytes_to_write(), 15, "its part file is gone");
+    let step = copy.state.current.as_mut().unwrap().last_step.as_mut();
+    step.unwrap().sha256 = hex(&Sha256::digest([0; 20]));
+    assert!(
+        copy.fits(20) && !copy.fits(19),
+        "its part file is gone, so its checkpoint is of no use"
+    );
+    std::fs::write(&part, [0; 5]).unwrap();
+    assert!(copy.fits(15) && !copy.fits(14));
     std::fs::write(&part, [0; 20]).unwrap();
-    assert_eq!(copy.bytes_to_write(), 0);
-    std::fs::rename(&part, target.path().join("b (2)")).unwrap();
-    assert_eq!(copy.bytes_to_write(), 0, "it got its name already");
+    assert!(copy.fits(0));
+
+    let named = target.path().join("b (2)");
+    std::fs::rename(&part, &named).unwrap();
+    assert!(copy.fits(0), "it got its name already");
+    std::fs::write(&named, [1; 20]).unwrap();
+    assert!(!copy.fits(19), "another file of the same size");
+
+    // The files after it need their room in any case.
+    copy.items.push(item("c", 7));
+    std::fs::write(&named, [0; 20]).unwrap();
+    assert!(copy.fits(7) && !copy.fits(6));
 }

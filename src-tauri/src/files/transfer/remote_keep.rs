@@ -5,25 +5,25 @@
 //! Only the closing of the vault leaves the partial data and the row. When the copy is done, cancelled
 //! or failed, both go. A write of the row that fails never stops the copy: then less is kept.
 
-use std::fs::{File, OpenOptions};
-use std::io::{Read, Seek, SeekFrom};
+use std::fs::File;
+use std::io::{ErrorKind, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
 use sha2::{Digest, Sha256};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
-use super::super::interrupted::{self, Current, Interrupted, LastStep, State};
+use super::super::interrupted::{
+    self, hash_of, open_regular, Current, Interrupted, LastStep, State,
+};
 use super::super::local::WaitNews;
 use super::super::remote_plan::{Item, Plan, RemoteJob, Side};
 use super::super::{ConflictChoice, TransferOp};
 use super::{resume, Place, Run, Stop, PART};
 use crate::diagnostic_log::now_ms;
 use crate::file_sync::place_device::hex;
-use crate::files::local::no_follow::without_following;
 use crate::files::local::ops::io_error;
 use crate::files::transfer::entries::{entry_name, free_name, sync_folder};
-use crate::files::transfer::local::CHUNK;
 use crate::remote_storage::Protocol;
 use crate::vault_gate::VaultDb;
 
@@ -224,6 +224,17 @@ impl Run<'_, '_> {
         self.keeper.as_ref().is_some_and(Keeper::closing)
     }
 
+    /// Deletes the part file of a file that needs it no longer. A copy that is noted fails when it
+    /// cannot go: only while its row names the part file can it still be deleted later.
+    pub(super) fn drop_part(&self, part: &Path) -> Result<(), Stop> {
+        match std::fs::remove_file(part) {
+            Err(error) if self.keeper.is_some() && error.kind() != ErrorKind::NotFound => {
+                Err(Stop::Failed(io_error(error, part)))
+            }
+            _ => Ok(()),
+        }
+    }
+
     /// What an earlier session noted of `part`, if it had read all of it. The source is not asked
     /// again: this is the file as it was read, and only its name is missing.
     pub(super) fn complete_part(&self, part: &Path) -> Result<Option<Complete>, Stop> {
@@ -235,7 +246,7 @@ impl Run<'_, '_> {
         let Some(step) = step else {
             return Ok(None);
         };
-        Ok(self.is_whole(part, step)?.then(|| Complete {
+        Ok(step.is_at(part, || self.check())?.then(|| Complete {
             size: step.size,
             sha256: step.sha256.clone(),
         }))
@@ -258,7 +269,9 @@ impl Run<'_, '_> {
             return Ok(None);
         };
         // Nothing of the file is changed before its bytes are known to be the copy's own.
-        let hasher = self.hash(&mut (&mut file).take(current.checkpoint), part)?;
+        let hasher = hash_of(&mut (&mut file).take(current.checkpoint), part, || {
+            self.check()
+        })?;
         if current.part_sha256 != Some(hex(&hasher.clone().finalize())) {
             resume::tell(self, WaitNews::Restarted);
             return Ok(None);
@@ -286,7 +299,7 @@ impl Run<'_, '_> {
             let name = entry_name(&path)?.to_string_lossy().into_owned();
             match self.choose(&name)? {
                 ConflictChoice::Skip => {
-                    let _ = std::fs::remove_file(&current.part);
+                    self.drop_part(&current.part)?;
                     return Err(Stop::Skipped);
                 }
                 ConflictChoice::Replace => replace = true,
@@ -298,49 +311,22 @@ impl Run<'_, '_> {
         self.send(item, &Place::Device { path, replace })
     }
 
-    /// The hash of `file` from where it stands; a cancel ends it.
-    fn hash(&self, file: &mut impl Read, path: &Path) -> Result<Sha256, Stop> {
-        let mut hasher = Sha256::new();
-        let mut buf = vec![0u8; CHUNK];
-        loop {
-            self.check()?;
-            let read = file
-                .read(&mut buf)
-                .map_err(|error| Stop::Failed(io_error(error, path)))?;
-            if read == 0 {
-                return Ok(hasher);
-            }
-            hasher.update(&buf[..read]);
-        }
-    }
-
     /// Whether the file already has its name: the app ended between the two last steps. A leftover
     /// part file then goes.
     fn already_placed(&mut self, current: &Current) -> Result<bool, Stop> {
         let Some(step) = &current.last_step else {
             return Ok(false);
         };
-        if !self.is_whole(&step.path, step)? {
+        if !step.is_at(&step.path, || self.check())? {
             return Ok(false);
         }
-        let _ = std::fs::remove_file(&current.part);
+        self.drop_part(&current.part)?;
+        // The app may have ended before it did this, and the row counts the file as done next.
+        if let Some(folder) = step.path.parent() {
+            sync_folder(folder);
+        }
         Ok(true)
     }
-
-    /// Whether the file at `path` has the size and the hash of the complete file `step` tells of.
-    fn is_whole(&self, path: &Path, step: &LastStep) -> Result<bool, Stop> {
-        let Some((mut file, size)) = open_regular(File::options().read(true), path) else {
-            return Ok(false);
-        };
-        Ok(size == step.size && hex(&self.hash(&mut file, path)?.finalize()) == step.sha256)
-    }
-}
-
-/// The file at `path` with its size, if a regular file is there; a link is not one.
-fn open_regular(options: &mut OpenOptions, path: &Path) -> Option<(File, u64)> {
-    let file = without_following(options).open(path).ok()?;
-    let meta = file.metadata().ok().filter(std::fs::Metadata::is_file)?;
-    Some((file, meta.len()))
 }
 
 impl Progress {
