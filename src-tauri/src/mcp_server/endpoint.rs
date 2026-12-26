@@ -66,7 +66,7 @@ pub(crate) fn preferred_socket_dir(base: &Path) -> PathBuf {
 #[cfg(unix)]
 pub use unix::{bind, connect, discover, socket_path, Listener};
 #[cfg(windows)]
-pub use windows::{bind, connect, discover, pipe_name, Listener};
+pub use windows::{bind, connect, discover, listen, pipe_name, Listener};
 
 #[cfg(unix)]
 mod unix {
@@ -188,12 +188,16 @@ mod windows {
             .create(name)
     }
 
-    /// Creates the first instance; it fails when another process holds the name, so nobody can
-    /// sit on the pipe before haex-vault (research R1). The default DACL admits only this user, the
-    /// system and administrators.
+    /// Creates the first instance of the pipe `name`; it fails when another process holds the
+    /// name, so nobody can sit on the pipe before haex-vault (research R1). The default DACL admits
+    /// only this user, the system and administrators.
+    pub fn listen(name: String) -> io::Result<Listener> {
+        let next = server(&name, true)?;
+        Ok(Listener { name, next })
+    }
+
     pub async fn bind(_dir: &Path, device: Uuid) -> io::Result<Listener> {
-        let name = pipe_name(&endpoint_name(device));
-        let next = server(&name, true).map_err(|error| {
+        listen(pipe_name(&endpoint_name(device))).map_err(|error| {
             // ERROR_ACCESS_DENIED: another process owns the first instance of this name.
             if error.raw_os_error() == Some(5) {
                 io::Error::new(
@@ -203,8 +207,7 @@ mod windows {
             } else {
                 error
             }
-        })?;
-        Ok(Listener { name, next })
+        })
     }
 
     impl Listener {

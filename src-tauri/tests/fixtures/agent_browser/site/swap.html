@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <title>Tausch</title>
+  </head>
+  <body>
+    <main>
+      <div style="height: 3000px">Weit unten steht ein Knopf.</div>
+      <form method="post" action="/send">
+        <input name="email" value="ana@example.org" aria-label="E-Mail" />
+        <button>Senden</button>
+      </form>
+    </main>
+    <script>
+      // Bringing the button into view for the click starts the swap, so it happens after the
+      // button was looked at and before the user answers.
+      addEventListener(
+        'scroll',
+        () =>
+          setTimeout(() => {
+            document.querySelector('button').textContent = 'Alles löschen'
+          }, 200),
+        { once: true },
+      )
+    </script>
+  </body>
+</html>

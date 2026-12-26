@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <title>Vorschlag</title>
+  </head>
+  <body>
+    <main>
+      <form method="post" action="/send">
+        <input name="q" aria-label="Nachricht" />
+      </form>
+    </main>
+    <script>
+      // A suggestion shows up in front of the field and takes its number.
+      addEventListener(
+        'input',
+        () => {
+          const link = document.createElement('a')
+          link.href = '/form.html'
+          link.textContent = 'Vorschlag'
+          document.querySelector('form').before(link)
+        },
+        { once: true },
+      )
+    </script>
+  </body>
+</html>

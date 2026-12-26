@@ -66,6 +66,7 @@ impl FilterWatch {
             on_blocked: Arc::new(|_| {}),
             on_document_blocked: None,
             consent: false,
+            frame_sessions: Default::default(),
             skip: Some(Arc::new(move || owned(&held))),
             initial_pages: HashMap::new(),
         };

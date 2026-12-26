@@ -44,8 +44,10 @@ impl Site {
         if !url.username().is_empty() || url.password().is_some() {
             return Err(SiteError::UserInfo);
         }
+        // `host.` names the same server as `host`, so no rule may tell them apart.
         let host = url
             .host_str()
+            .map(|host| host.trim_end_matches('.'))
             .filter(|host| !host.is_empty())
             .ok_or(SiteError::NoHost)?;
         let port = url

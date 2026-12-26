@@ -218,6 +218,20 @@ async fn a_hundred_connects_of_one_agent_show_one_dialog() {
     server.stop(CloseReason::Disabled).await;
 }
 
+/// A pending agent holds a registration place, so one that never sends `initialize` is cut off.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_agent_that_never_initializes_loses_its_connection() {
+    let mut fx = fixture();
+    fx.limits.initialize_deadline = Duration::from_millis(200);
+    let server = fx.server().await;
+    let (reply, mut stream) = fx.greet_raw("silent", None).await;
+    assert_eq!(reply["status"], "pending");
+    let mut rest = Vec::new();
+    let ended = tokio::time::timeout(Duration::from_secs(5), stream.read_to_end(&mut rest)).await;
+    assert!(ended.is_ok(), "the server closed the connection");
+    server.stop(CloseReason::Disabled).await;
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_message_longer_than_the_limit_ends_the_connection() {
     let fx = fixture();

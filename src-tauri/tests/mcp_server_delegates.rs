@@ -17,6 +17,7 @@ use uuid::Uuid;
 use haex_lib::adapters::cli_delegate::haex_mcp::HaexAccess;
 use haex_lib::adapters::cli_delegate::DelegateVendor;
 use haex_lib::agent_profiles::{store, Subject};
+use haex_lib::chat::tools::cli::CliTool;
 use haex_lib::chat::tools::native_action::{NativeCall, NativeError, NativeExecutor, NativeReply};
 use haex_lib::mcp_server::delegates::{model_delegate_id, DelegatePass};
 use haex_lib::mcp_server::grants::{default_rights, BrowserRights, OperateLevel, Rights};
@@ -25,6 +26,7 @@ use haex_lib::mcp_server::helper::exit;
 use haex_lib::mcp_server::prompts::CallDecision;
 use haex_lib::mcp_server::registry::AgentKind;
 use haex_lib::mcp_server::session::INSTRUCTIONS_REGISTERED;
+use haex_lib::storage::chat_threads::{self, insert_thread, ChatThread};
 use haex_lib::storage::models::{self, IntegrityStatus, ModelRow, SourceKind};
 use haex_lib::storage::providers::{self, Provider, ProviderCapability, ProviderKind};
 use mcp_fixture::*;
@@ -189,6 +191,61 @@ async fn a_model_of_standard_has_the_factory_rights_and_needs_no_registration() 
         "Standard gives no write tool of the settings"
     );
     fx.no_question().await;
+    server.stop(CloseReason::Disabled).await;
+}
+
+/// Spec 097 FR-019: what a command printed before it failed reaches the model, so the chat's
+/// conversation is marked like after a successful one.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_failed_command_of_a_delegate_marks_its_conversation() {
+    let mut fx = fixture();
+    fx.command_tool = Some(Arc::new(CliTool::default()));
+    fx.db
+        .write(|tx| {
+            insert_thread(
+                tx,
+                &ChatThread {
+                    id: THREAD,
+                    title: "Claude".into(),
+                    last_provider_id: None,
+                    last_model_id: None,
+                    created_at: 1,
+                    updated_at: 1,
+                    origin: None,
+                },
+            )
+        })
+        .await
+        .expect("thread");
+    let server = fx.server().await;
+    let rights = Rights {
+        commands: true,
+        ..Default::default()
+    };
+    active_profile_with(&fx, MODEL, rights).await;
+    let haex = fx
+        .delegates
+        .server_for(DelegateVendor::Claude, Some(THREAD), MODEL)
+        .await
+        .expect("a model of the active profile gets HaexVault");
+    let (agent, _helper) = fx.delegate(&haex.args).await.expect("connected");
+    wait_for_tools(&agent).await;
+
+    let asking = tokio::spawn({
+        let peer = agent.peer().clone();
+        async move { call_with(&peer, "run_command", json!({ "command": "exit 1" })).await }
+    });
+    let (id, _question) = fx.next_call().await;
+    fx.answer_call(&id, CallDecision::Allow);
+    let failed = asking.await.expect("the call");
+    assert_eq!(error_code(&failed).as_deref(), Some("command_failed"));
+
+    let marked = fx
+        .db
+        .read(move |q| chat_threads::memory_foreign_at(q, THREAD))
+        .await
+        .expect("the mark");
+    assert!(marked.is_some());
     server.stop(CloseReason::Disabled).await;
 }
 

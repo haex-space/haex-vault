@@ -27,7 +27,7 @@ use super::filters::LiveFilter;
 use super::frames::FrameSlice;
 use super::marker::{self, MarkerTexts, Signal};
 use super::sites::Verdict;
-use super::tab_watch::{watch, Reports};
+use super::tab_watch::{watch, FrameSessions, Reports};
 use super::view::View;
 use crate::locks::lock_or_recover;
 
@@ -107,7 +107,8 @@ pub struct Tab {
     pub target: String,
     pub session: String,
     connection: Arc<Connection>,
-    /// The last document the guard refused in this tab, as the code an agent sees.
+    /// The last document the guard refused in this tab, or a file chooser an action tried to
+    /// open, as the code an agent sees.
     refused: Arc<Mutex<Option<&'static str>>>,
     page: Mutex<PageInfo>,
     /// Which element numbers of the last reading belong to which frame (FR-053).
@@ -115,6 +116,7 @@ pub struct Tab {
     /// What the last screenshot showed; positions of tools are checked against it (FR-058).
     view: Mutex<Option<View>>,
     texts: MarkerTexts,
+    frame_sessions: FrameSessions,
     guard_task: JoinHandle<()>,
 }
 
@@ -161,6 +163,8 @@ impl Tab {
         let on_target = Arc::clone(&hooks.on_target);
         let blocking = filter.is_some();
         let consent = hooks.consent;
+        let paused = Arc::clone(&hooks.paused);
+        let frame_sessions = FrameSessions::default();
         let guard_task = tokio::spawn(watch(
             Arc::clone(connection),
             session.clone(),
@@ -178,6 +182,7 @@ impl Tab {
                 on_blocked: hooks.on_blocked,
                 on_document_blocked: hooks.on_document_blocked,
                 consent,
+                frame_sessions: Arc::clone(&frame_sessions),
                 skip: None,
             },
         ));
@@ -193,6 +198,7 @@ impl Tab {
             // The browser holds these until the page that is loading has committed; the marker
             // then also shows in the document already there.
             page::enable(connection, &session).await?;
+            page::intercept_file_chooser(connection, &session, !paused()).await?;
             marker::install(connection, &session, &hooks.texts).await?;
             if consent {
                 consent::install(connection, &session).await?;
@@ -215,6 +221,7 @@ impl Tab {
             frames: Mutex::default(),
             view: Mutex::default(),
             texts: hooks.texts,
+            frame_sessions,
             guard_task,
         })
     }
@@ -276,6 +283,19 @@ impl Tab {
     /// Shows the marker of the current document as paused while the user has the tab, or as
     /// steered by the agent. A page waiting for a slow document answers only once it is there.
     pub async fn show_marker(&self, paused: bool) -> Result<()> {
+        // The user's own clicks open the file chooser; the agent's never do.
+        let mut sessions: Vec<String> = lock_or_recover(&self.frame_sessions)
+            .iter()
+            .cloned()
+            .collect();
+        sessions.push(self.session.clone());
+        for session in sessions {
+            if let Err(error) =
+                page::intercept_file_chooser(&self.connection, &session, !paused).await
+            {
+                log::debug!("agent browser: changing the file chooser: {error}");
+            }
+        }
         marker::update(&self.connection, &self.session, None, &self.texts, paused).await
     }
 

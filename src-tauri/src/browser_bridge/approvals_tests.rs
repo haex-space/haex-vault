@@ -257,3 +257,22 @@ fn a_session_no_to_writing_marks_the_approval_and_forget_clears_it() {
     session.forget("fp");
     assert_eq!(session.effective("fp", read_web()), read_web());
 }
+
+#[test]
+fn a_new_session_decision_drops_the_earlier_answers_about_writing() {
+    let mut session = SessionDecisions::default();
+    let approval = || SessionApproval {
+        identity: identity("K"),
+        approval: read_web(),
+        decided_at: 1,
+    };
+    session.allow_write("fp", None);
+    session.allow(approval());
+    assert_eq!(session.effective("fp", read_web()), read_web());
+    session.deny_write("fp");
+    session.allow(approval());
+    assert_eq!(session.effective("fp", read_web()), read_web());
+    session.allow_write("fp", None);
+    session.block(identity("K"), 2);
+    assert_eq!(session.effective("fp", read_web()), read_web());
+}

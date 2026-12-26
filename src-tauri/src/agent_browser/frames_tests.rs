@@ -52,6 +52,16 @@ fn a_number_of_a_frame_is_rewritten_to_its_own() {
 }
 
 #[test]
+fn the_file_field_and_the_link_of_a_frame_are_routed() {
+    let slices = [slice(11, 5, "f1")];
+    for key in ["fileOf", "fileElement", "hrefOf"] {
+        let mut args = json!({ key: 12 });
+        assert_eq!(route(&slices, &mut args).expect(key).frame, "f1");
+        assert_eq!(args[key], 2, "{key}");
+    }
+}
+
+#[test]
 fn a_number_past_every_frame_is_not_routed() {
     let slices = [slice(11, 5, "f1")];
     let mut args = json!({ "target": 99 });
