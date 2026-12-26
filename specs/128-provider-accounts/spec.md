@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-26
 
-**Status**: Draft (open questions below are for the operator)
+**Status**: Draft
 
 **Input**: User description (operator, 2026-12-26): "außerdem sollte es möglich sein, mehrere accounts bei einem provider
 haben zu können"
@@ -21,7 +21,7 @@ haben zu können"
   connection, signing out clears every connection of the vendor, removing the program deletes one of them, the
   credential of Abacus AI is found by the vendor's tag, and the settings show one row and one view per vendor.
 
-## Decisions proposed
+## Decisions
 
 - **An account is a provider of its own.** It has its own name, sign-in, on/off switch, models, favorites, hidden models,
   grants and profile. Nothing is shared between two accounts except the program.
@@ -31,15 +31,14 @@ haben zu können"
   for Abacus AI, and the others are ignored for Claude Code and Codex. With several accounts allowed, HaexVault cannot
   know whether two connections are the same account, so both stay and the person removes the one they do not want.
 
-## Open questions
+## Clarifications
 
-1. **Settings list**: one row per account, with the vendor's icon and the account's name (proposed, the same as for
-   servers), or one row per vendor with the accounts inside its view?
-2. **Limit reached**: when an account's usage limit is reached, the chat shows the error and the person picks a model of
-   the other account (proposed), or should HaexVault switch to the next account by itself? Switching by itself would be
-   a spec of its own and needs a look at the vendors' terms.
+### Session 2026-12-26 (operator)
 
-The requirements below follow the proposed answers.
+- Q: One row per account in the settings list, or one row per vendor with the accounts inside? → A: One row per account,
+  with the vendor's icon and the account's name, the same as for servers.
+- Q: What happens when an account's usage limit is reached? → A: The error is shown and nothing else changes. HaexVault
+  switches neither the model nor the account; the user does that.
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -121,6 +120,8 @@ Both accounts appear on Mara's other linked devices as one account does today.
 - **The same account is connected twice**: allowed; it uses the same quota. HaexVault does not compare accounts.
 - **A vault that already holds two connections of one vendor**, one of them hidden until now: both are listed after the
   update, the second with a number.
+- **The usage limit of an account is reached** while another account of the vendor has quota left: the chat shows the error
+  and keeps its model; the user picks a model of the other account.
 - **A signed-out account** keeps its row; "Sign in" on that row signs in this account and never creates another.
 - **Two sign-ins of one vendor at the same time**: the second is refused until the first ends.
 - **Phones**, where the programs do not run (094 FR-016): unchanged.
@@ -135,7 +136,8 @@ Both accounts appear on Mara's other linked devices as one account does today.
   existing account by the vendor alone.
 - **FR-003**: A sign-in that does not finish MUST leave every existing account unchanged and MUST NOT leave a new one.
 - **FR-004**: A request, a model refresh and an extension's model job MUST use the credential of the account the model
-  belongs to, and MUST NOT fall back to another account when it is missing or rejected.
+  belongs to, and MUST NOT fall back to another account when it is missing, rejected or out of
+  quota. The error MUST be shown, and the chosen model and account MUST stay as they are until the user changes them.
 - **FR-005**: The credential of an account in the password manager (096) MUST be found by the account, not by the vendor.
   An entry stored before this feature MUST stay usable without a new sign-in.
 - **FR-006**: Sign out and remove MUST affect one account only. Removing the program MUST be a separate action.
