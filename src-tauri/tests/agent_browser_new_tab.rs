@@ -43,6 +43,20 @@ fn asked(scene: &Scene) -> Vec<(BrowserPromptKind, String)> {
         .collect()
 }
 
+/// Waits up to five seconds until the user was asked `count` questions. On a busy machine a new tab
+/// asks several hundred milliseconds after the page opened it.
+async fn questions(scene: &Scene, count: usize) -> Vec<(BrowserPromptKind, String)> {
+    let until = Instant::now() + Duration::from_secs(5);
+    loop {
+        let questions = asked(scene);
+        if questions.len() == count || Instant::now() >= until {
+            assert_eq!(questions.len(), count, "{questions:?}");
+            return questions;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+}
+
 /// The agent's tabs: id, website and title.
 async fn tabs(scene: &Scene) -> Vec<Value> {
     let listed = action("list tabs", scene.auto("browser.tabs.list", json!({})))
@@ -213,7 +227,10 @@ async fn a_tab_a_page_opens_is_checked_before_it_loads() {
         .replace("127.0.0.1", "localhost");
     let _ = element(&page, "Fenster öffnen");
     action("open popup", open_from_page(&scene, &partner, false)).await;
-    assert_eq!(asked(&scene), [(BrowserPromptKind::NewTab, partner)]);
+    assert_eq!(
+        questions(&scene, 1).await,
+        [(BrowserPromptKind::NewTab, partner)]
+    );
     assert!(partner_requests(&scene).is_empty());
     tab_count(&scene, 1).await;
 
@@ -225,7 +242,10 @@ async fn a_tab_a_page_opens_is_checked_before_it_loads() {
         .replace("127.0.0.1", "localhost");
     let _ = element(&page, "Partner im neuen Tab");
     action("open partner link", open_from_page(&scene, &partner, true)).await;
-    assert_eq!(asked(&scene)[1], (BrowserPromptKind::NewTab, partner));
+    assert_eq!(
+        questions(&scene, 2).await[1],
+        (BrowserPromptKind::NewTab, partner)
+    );
     let listed = tab_count(&scene, 2).await;
     let joined = listed
         .iter()
