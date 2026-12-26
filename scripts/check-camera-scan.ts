@@ -215,6 +215,10 @@ test('the Android app keeps its data away from Google', () => {
   assert.match(manifest, /android:allowBackup="false"/)
   assert.match(manifest, /WebView\.MetricsOptOut"\s+android:value="true"/)
   assert.match(manifest, /WebView\.EnableSafeBrowsing"\s+android:value="false"/)
+  assert.match(
+    read('gen/android/app/src/main/java/space/haex/vault/MainActivity.kt'),
+    /keepWebViewFromGoogle\(\)\n[\s\S]*super\.onCreate/,
+  )
   assert.doesNotMatch(read('Cargo.lock'), /tauri-plugin-barcode-scanner/)
 })
 
