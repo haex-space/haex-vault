@@ -15,7 +15,7 @@ const modelStore = useModelsStore()
 const { installedModels: installed, catalogEntries } = storeToRefs(modelStore)
 
 const loading = ref(true)
-const busyModelId = ref<string | null>(null)
+const busyModelIds = ref(new Set<string>())
 
 /** A HuggingFace failure: its i18n message, with the raw reason underneath when there is one. */
 function toastHfError(e: unknown) {
@@ -69,7 +69,7 @@ function confirmed() {
 }
 
 async function downloadAsync(entry: CatalogEntryWithFit) {
-  busyModelId.value = entry.id
+  busyModelIds.value.add(entry.id)
   try {
     await downloadCatalog({ entryId: entry.id })
     await reloadAsync()
@@ -77,7 +77,7 @@ async function downloadAsync(entry: CatalogEntryWithFit) {
     // A cancelled download is what the person asked for, not an error.
     if (!isDownloadCancelled(e)) toastHfError(e)
   } finally {
-    busyModelId.value = null
+    busyModelIds.value.delete(entry.id)
     downloads.clearDownload(entry.id)
   }
 }
@@ -152,7 +152,7 @@ onMounted(reloadAsync)
           </span>
         </template>
         <UiButton
-          v-if="busyModelId === entry.id"
+          v-if="busyModelIds.has(entry.id)"
           type="button"
           size="sm"
           variant="outline"

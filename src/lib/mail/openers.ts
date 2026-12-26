@@ -33,12 +33,3 @@ export function mailTargetBehavior(
 ): 'system' | 'menu' {
   return rows.length === 0 ? 'system' : 'menu'
 }
-
-/** Where a request comes from: the person's tap on the button, or a link from another app. */
-export type MailSource = 'button' | 'external'
-
-/** A link from outside never goes to the system's mail program, whatever the person picks next
- * (FR-018): haex-vault would hand an unvetted link on. */
-export function systemAllowed(source: MailSource): boolean {
-  return source === 'button'
-}

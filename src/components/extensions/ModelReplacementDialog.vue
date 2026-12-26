@@ -18,6 +18,8 @@ const store = useExtensionModelReplacementStore()
 const modelId = ref('')
 const effort = ref('none')
 const makeDefault = ref(false)
+/** The buttons rest for a moment when another question takes this one's place. */
+const swapping = useSwapDelay(() => store.shown?.requestId)
 
 // The model was not asked: it cannot take the step or is not available (any more).
 const beforeStart = computed(
@@ -139,6 +141,7 @@ async function answerAsync(use: boolean) {
         <UiButton
           size="sm"
           variant="outline"
+          :disabled="swapping"
           data-testid="extension-model-replacement-cancel"
           @click="answerAsync(false)"
         >
@@ -146,7 +149,7 @@ async function answerAsync(use: boolean) {
         </UiButton>
         <UiButton
           size="sm"
-          :disabled="!chosen"
+          :disabled="swapping || !chosen"
           data-testid="extension-model-replacement-use"
           @click="answerAsync(true)"
         >

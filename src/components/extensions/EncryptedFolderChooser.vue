@@ -30,6 +30,8 @@ const queue = ref<ChooseRequest[]>([])
 const shown = computed(() => queue.value[0])
 const chosen = ref('')
 const remember = ref(false)
+/** The buttons rest for a moment when another question takes this one's place. */
+const swapping = useSwapDelay(() => shown.value?.requestId)
 
 watch(
   () => shown.value?.requestId,
@@ -160,7 +162,7 @@ onBeforeUnmount(() => {
           size="sm"
           variant="outline"
           data-testid="extension-encrypted-chooser-deny"
-          :disabled="!chosen"
+          :disabled="swapping || !chosen"
           @click="decide('deny')"
         >
           {{ t('extensions.encryptedChooser.deny') }}
@@ -170,7 +172,7 @@ onBeforeUnmount(() => {
           size="sm"
           variant="outline"
           data-testid="extension-encrypted-chooser-read"
-          :disabled="!chosen"
+          :disabled="swapping || !chosen"
           @click="decide('read')"
         >
           {{ t('extensions.encryptedChooser.allowRead') }}
@@ -180,7 +182,7 @@ onBeforeUnmount(() => {
           type="button"
           size="sm"
           data-testid="extension-encrypted-chooser-read-write"
-          :disabled="!chosen"
+          :disabled="swapping || !chosen"
           @click="decide('readWrite')"
         >
           {{ t('extensions.encryptedChooser.allowReadWrite') }}

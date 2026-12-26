@@ -20,7 +20,7 @@ pnpm test:e2e --platform android --apk app-x86_64-debug.apk --grep files-basic
 ```
 
 `--grep` takes part of a scenario name. When only tests change, the debug APK of a CI run (artifact
-`haex-android-debug`) saves the Android build. Outside the devShell, name chromedriver by
+`haex-android-debug-ci`) saves the Android build. Outside the devShell, name chromedriver by
 `E2E_CHROMEDRIVER` (Chrome for Testing, the major version of the device's web view) and `iroh-relay`
 by `E2E_IROH_RELAY` (`cargo install iroh-relay --version <its version in src-tauri/Cargo.lock>
 --features server --locked`). The run also needs the Linux tools of a Linux run: it builds the Linux

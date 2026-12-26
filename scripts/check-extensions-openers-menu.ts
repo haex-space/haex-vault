@@ -9,7 +9,6 @@ import {
   MAIL_COMPOSE,
   mailTargetBehavior,
   openerRows,
-  systemAllowed,
 } from '../src/lib/mail/openers.ts'
 
 function summary(
@@ -61,11 +60,6 @@ test('a switched-off extension is not offered', () => {
 test('the order is the same however the list comes', () => {
   const list = [summary('2', 'Mail'), summary('1', 'Mail'), summary('3', 'Abc')]
   assert.deepEqual(openerRows(list), openerRows([...list].reverse()))
-})
-
-test('a link from outside never goes to the system, the button may', () => {
-  assert.equal(systemAllowed('button'), true)
-  assert.equal(systemAllowed('external'), false)
 })
 
 test('the choice for a link from outside never reaches the system', () => {

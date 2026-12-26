@@ -27,6 +27,7 @@ import {
   withdraw,
   withdrawalAnswered,
   type Draft,
+  type NewEntry,
   type QueueEntry,
   type QueueState,
 } from '~/lib/chat/messageQueue'
@@ -218,6 +219,14 @@ export function useMessageQueue(deps: {
     }
   }
 
+  /** Names the attachments a message went without (spec 011 FR-018). */
+  function reportLeftOut(names: string[] = []) {
+    if (names.length === 0) return
+    toast.error(
+      deps.t('chat.queue.attachmentLeftOut', { names: names.join(', ') }),
+    )
+  }
+
   /** The turn stored an entry: its chip goes and the message shows in the transcript, before the
    * answer still being written (FR-096). */
   function onInjected(e: MessageInjectedEvent) {
@@ -226,13 +235,7 @@ export function useMessageQueue(deps: {
     // report (its transcript reloads when the turn ends).
     if (!entry) return
     state.value = consumed(state.value, e.idempotencyKey)
-    if (e.excludedAttachments.length > 0) {
-      toast.error(
-        deps.t('chat.queue.attachmentLeftOut', {
-          names: e.excludedAttachments.join(', '),
-        }),
-      )
-    }
+    reportLeftOut(e.excludedAttachments)
     const list = deps.messagesByThread.value[e.threadId] ?? []
     if (list.some((m) => m.id === e.userMessageId)) return
     const placeholder = list.findIndex(
@@ -297,18 +300,23 @@ export function useMessageQueue(deps: {
     }
   }
 
-  /** An entry of a conversation that is not open could not be sent: it has no retry button there, so
-   * its text and attachments are held with the conversation by the rule of FR-107 and come back into
-   * the field when it is opened, instead of being lost. */
-  function giveBack(entry: QueueEntry<ComposerAttachment>) {
+  /** A message did not reach the host: its conversation is not open and has no retry button, or it
+   * was cancelled before the turn started. Text and attachments, and whatever waits behind it, are
+   * held with the conversation by the rule of FR-107 and come back into the field, instead of being
+   * lost. */
+  function giveBack(entry: NewEntry<ComposerAttachment> & { seq?: number }) {
+    // `seq` 0: a message that was never queued is older than everything queued behind it.
+    const returned = {
+      seq: 0,
+      promoting: false,
+      withdrawing: false,
+      ...entry,
+    }
     const result = turnEnded(
-      { ...state.value, entries: [...state.value.entries, entry] },
+      { ...state.value, entries: [...state.value.entries, returned] },
       entry.threadId,
       'error',
-      {
-        isOpen: deps.activeThreadId.value === entry.threadId,
-        draft: currentDraft(),
-      },
+      { isOpen: openKey() === entry.threadId, draft: currentDraft() },
     )
     state.value = result.state
     if (result.kind === 'return') putInField(result.draft)
@@ -350,5 +358,6 @@ export function useMessageQueue(deps: {
     discard,
     giveBack,
     adoptNew,
+    reportLeftOut,
   }
 }
