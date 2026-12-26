@@ -1019,7 +1019,7 @@ dependencies = [
 [[package]]
 name = "brain-core"
 version = "0.1.0"
-source = "git+https://github.com/haexhub/haex-brain?rev=ce7bfccd2d7e96652a4f65b04bd70b197deff420#ce7bfccd2d7e96652a4f65b04bd70b197deff420"
+source = "git+https://github.com/haexhub/haex-brain?rev=a9b5d06f1756d4fd2677332ebf4eb8b4e4e7516e#a9b5d06f1756d4fd2677332ebf4eb8b4e4e7516e"
 dependencies = [
  "pulldown-cmark",
  "regex",
@@ -1035,7 +1035,7 @@ dependencies = [
 [[package]]
 name = "brain-kb"
 version = "0.1.0"
-source = "git+https://github.com/haexhub/haex-brain?rev=ce7bfccd2d7e96652a4f65b04bd70b197deff420#ce7bfccd2d7e96652a4f65b04bd70b197deff420"
+source = "git+https://github.com/haexhub/haex-brain?rev=a9b5d06f1756d4fd2677332ebf4eb8b4e4e7516e#a9b5d06f1756d4fd2677332ebf4eb8b4e4e7516e"
 dependencies = [
  "brain-core",
  "brain-sources",
@@ -1049,7 +1049,7 @@ dependencies = [
 [[package]]
 name = "brain-sources"
 version = "0.1.0"
-source = "git+https://github.com/haexhub/haex-brain?rev=ce7bfccd2d7e96652a4f65b04bd70b197deff420#ce7bfccd2d7e96652a4f65b04bd70b197deff420"
+source = "git+https://github.com/haexhub/haex-brain?rev=a9b5d06f1756d4fd2677332ebf4eb8b4e4e7516e#a9b5d06f1756d4fd2677332ebf4eb8b4e4e7516e"
 dependencies = [
  "brain-core",
  "flate2",
@@ -1069,7 +1069,7 @@ dependencies = [
 [[package]]
 name = "brain-store"
 version = "0.1.0"
-source = "git+https://github.com/haexhub/haex-brain?rev=ce7bfccd2d7e96652a4f65b04bd70b197deff420#ce7bfccd2d7e96652a4f65b04bd70b197deff420"
+source = "git+https://github.com/haexhub/haex-brain?rev=a9b5d06f1756d4fd2677332ebf4eb8b4e4e7516e#a9b5d06f1756d4fd2677332ebf4eb8b4e4e7516e"
 dependencies = [
  "brain-core",
  "haex-crdt",
@@ -5111,8 +5111,8 @@ dependencies = [
 
 [[package]]
 name = "haex-crdt"
-version = "0.11.1"
-source = "git+https://github.com/haexmas/haex-crdt?tag=v0.11.1#ef51090ae4ae0439342bf06d308ed4db3c193284"
+version = "0.11.2"
+source = "git+https://github.com/haexmas/haex-crdt?tag=v0.11.2#cbfe1473f890e70c8a80bdd07581de20a767dacf"
 dependencies = [
  "fs2",
  "rusqlite",
