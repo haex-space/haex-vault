@@ -10,14 +10,15 @@ import {
   install,
   openFromLauncher,
   probeRequest,
-  type BridgeAnswer,
   type InstalledExtension,
 } from '../lib/extensions.ts'
+import { ready, untilAllowed } from '../lib/extension-backend.ts'
 
 // Spec 110, T057 part 2 (quickstart §4a, research R15): closing the last tab of an extension with a
 // backend and running background activity asks once what to do with it. "End" ends the shell and
 // the folder watch, "keep" closes the tab and lists both under the extension's background
-// activity (ending them from there works), "stay" leaves the tab and everything running. An
+// activity (ending them from there works), "stay" leaves the tab and everything running, also when
+// the page is reloaded after it. An
 // extension without a backend that runs a shell closes without a question, as before.
 
 type Instance = Page & FlowInstance
@@ -37,27 +38,6 @@ async function running(page: Instance, extension: InstalledExtension) {
   return items.filter((item) => item.extensionId === extension.id)
 }
 
-/** Repeats `request` after every answer of the permission question, as the SDK's client does. */
-async function untilAllowed(
-  page: Instance,
-  request: () => Promise<BridgeAnswer>,
-): Promise<BridgeAnswer> {
-  const seen: string[] = []
-  for (let asked = 0; asked < 6; asked++) {
-    const answer = await request()
-    if (answer.error?.code !== 1004) return answer
-    seen.push(JSON.stringify(answer.error?.details))
-    await page.waitForDisplayed('extension-permission-request', 10_000)
-    // One request may need two permissions (the folder, then the shell), asked one per repeat. An
-    // answer for once is used up by the next repeat, which then asks again: remember it.
-    await page.click(
-      '[data-testid="extension-permission-request"] [role="checkbox"]',
-    )
-    await page.click('extension-permission-allow')
-  }
-  throw new Error(`the permission was asked for six times: ${seen.join(' | ')}`)
-}
-
 async function tabsOf(page: Instance, extension: InstalledExtension) {
   const snapshot = await wmSnapshot(page)
   return snapshot.windows.flatMap((w) =>
@@ -71,24 +51,6 @@ async function startClose(page: Instance, tabId: string) {
     `${WM}.runAction('wm.tab.close', { tabId: arguments[0] }).then((o) => { window.closeOutcome = JSON.stringify(o) })`,
     [tabId],
   )
-}
-
-async function ready(page: Instance, extension: InstalledExtension) {
-  await page.waitForDisplayed(
-    `[data-testid="extension-frame"][data-extension-id="${extension.id}"]`,
-    20_000,
-  )
-  const until = Date.now() + 20_000
-  while (Date.now() < until) {
-    const done = await inFrame<boolean>(
-      page,
-      extension,
-      `return document.documentElement.dataset.probeReady === '1'`,
-    ).catch(() => false)
-    if (done) return
-    await new Promise((resolve) => setTimeout(resolve, 200))
-  }
-  throw new Error(`${extension.title} was not ready`)
 }
 
 scenario('extension-backend-close', { timeoutMs: 420_000 }, async (ctx) => {
@@ -202,6 +164,32 @@ scenario('extension-backend-close', { timeoutMs: 420_000 }, async (ctx) => {
   assert.equal((await tabsOf(page, backend)).length, 1, 'the tab stays')
   assert.equal((await running(page, backend)).length, 2, 'nothing ended')
   ctx.step('"stay": the tab and both activities remain')
+
+  // A reload of the page is no close: no question, and what the user may keep runs on (FR-030).
+  await inFrame(
+    page,
+    backend,
+    `window.oldPage = true; setTimeout(() => location.reload(), 0)`,
+  )
+  await ctx.waitFor(
+    'the reloaded page to be ready',
+    () =>
+      inFrame<boolean>(
+        page,
+        backend,
+        `return !window.oldPage && document.documentElement.dataset.probeReady === '1'`,
+      ).catch(() => false),
+    { timeoutMs: 20_000 },
+  )
+  assert.equal(
+    await page.exec<boolean>(
+      `return !!document.querySelector('[data-testid="wm-close-confirm"]')`,
+    ),
+    false,
+    'a reload asks nothing',
+  )
+  assert.equal((await running(page, backend)).length, 2, 'the reload ends none')
+  ctx.step('a reload after "stay" asks nothing and ends nothing')
 
   // Step 4: an extension without a backend that runs a shell closes without a question.
   await openFromLauncher(page, plain)

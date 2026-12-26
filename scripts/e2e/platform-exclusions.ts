@@ -147,6 +147,14 @@ export const EXCLUSIONS: PlatformExclusion[] = [
     counterCase: 'android-not-available',
   },
   {
+    scenario: 'extension-backend-lock',
+    platform: 'android',
+    kind: 'excluded',
+    reason:
+      'the scene starts a folder watch and a shell from the backend, which a phone does not offer (FR-016, spec 043 FR-016); closing the vault itself is covered by `lock-while-streaming`',
+    counterCase: 'android-not-available',
+  },
+  {
     scenario: 'cli-tools-install',
     platform: 'android',
     kind: 'excluded',
