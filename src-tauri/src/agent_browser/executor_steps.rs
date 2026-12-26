@@ -16,7 +16,6 @@ use crate::agent_browser::session::Session;
 use crate::caller::Caller;
 use crate::chat::tools::native_action::{NativeError, NativeReply};
 use crate::mcp_server::redact::SECRET_PLACEHOLDER;
-use crate::prompt_park::PromptEnd;
 
 /// A field whose value holds something filled from the password manager shows `•••`; so does such
 /// a value in the question's label.
@@ -104,10 +103,6 @@ impl BrowserTools {
                 Ok(_) => Err(NativeError::new(
                     "user_declined",
                     "The user declined this action.",
-                )),
-                Err(PromptEnd::Expired) => Err(NativeError::new(
-                    "no_answer",
-                    "The user did not answer in time.",
                 )),
                 Err(_) => Err(NativeError::new(
                     "unavailable",

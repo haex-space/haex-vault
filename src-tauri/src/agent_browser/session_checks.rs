@@ -149,7 +149,6 @@ impl Session {
         };
         let answer = match self.ask_for_page(&question).await {
             Ok(answer) => answer,
-            Err(PromptEnd::Expired) => return Verdict::Refuse("no_answer"),
             Err(_) => return Verdict::Refuse("stopped"),
         };
         let allowed = answer.decision == BrowserDecision::Allow;

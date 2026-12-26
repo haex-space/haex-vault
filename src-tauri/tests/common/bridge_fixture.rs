@@ -92,7 +92,7 @@ pub fn fixture_with_prompt_timeout(timeout: Duration) -> Fixture {
     let db = VaultGate::new()
         .vault_db(Arc::new(database))
         .expect("open the gate");
-    let prompts: BridgePrompts = PromptPark::new(timeout);
+    let prompts: BridgePrompts = PromptPark::with_patience(timeout);
     let (tell, asked) = mpsc::unbounded_channel();
     prompts.set_emitter(Arc::new(move |id: &str, question: &BridgeQuestion| {
         tell.send((id.to_owned(), question.clone())).is_ok()
@@ -111,6 +111,7 @@ pub fn fixture_with_prompt_timeout(timeout: Duration) -> Fixture {
 pub fn short_deadline() -> Limits {
     Limits {
         handshake_deadline: Duration::from_millis(400),
+        client_absence: Duration::from_secs(2),
         ..Limits::default()
     }
 }

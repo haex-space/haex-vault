@@ -46,6 +46,7 @@ use self::prompts::{
 use self::runtime::{now_millis, BridgeCore, Limits, Notice, Notifier};
 use self::server::{Running, StartArgs, StartError};
 use self::settings::BridgeSettings;
+use crate::consent::Parked;
 use crate::locks::lock_or_recover;
 use crate::state::AppState;
 
@@ -97,8 +98,10 @@ impl BrowserBridge {
     pub fn attach<R: Runtime>(&self, app: &AppHandle<R>) {
         let handle = app.clone();
         self.prompts.set_emitter(Arc::new(move |id, question| {
-            let expires_at =
-                now_millis() + i64::try_from(PROMPT_TIMEOUT.as_millis()).unwrap_or(i64::MAX);
+            let patience = i64::try_from(PROMPT_TIMEOUT.as_millis()).unwrap_or(i64::MAX);
+            let expires_at = question
+                .asker_gives_up()
+                .then(|| now_millis().saturating_add(patience));
             let event = BridgePromptEvent {
                 prompt_id: id.to_owned(),
                 expires_at,

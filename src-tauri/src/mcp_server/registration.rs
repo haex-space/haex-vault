@@ -106,19 +106,18 @@ pub(super) async fn register(context: RegistrationContext) {
         .await;
     let reason = match &answer {
         Ok(_) => PromptClosedReason::Answered,
-        Err(PromptEnd::Expired) => PromptClosedReason::Timeout,
         Err(_) => PromptClosedReason::Cancelled,
     };
     (core.notify)(Notice::PromptClosed(PromptClosed { request_id, reason }));
     let answer = match answer {
         Ok(answer) => answer,
-        // No window, no answer in time: as if declined once (US1 scenario 4).
-        Err(PromptEnd::Expired | PromptEnd::NoWindow) => {
+        // No window: as if declined once (US1 scenario 4).
+        Err(PromptEnd::NoWindow) => {
             core.decline(&slug, Transport::Ipc);
             link.end(CloseReason::Denied);
             return;
         }
-        Err(PromptEnd::Cancelled) => return,
+        Err(_) => return,
     };
     let device = core.device;
     if answer.decision == RegistrationDecision::Deny {

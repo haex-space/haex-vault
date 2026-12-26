@@ -2,52 +2,19 @@
 /**
  * The confirmation before an agent gives files away (spec 056 FR-045, research R17): a new share, a
  * contact added or a level raised names the folder or file, the device that serves it and each
- * contact with its level. Only "Freigeben" lets it through; there is nothing to remember, and
- * without an answer in 120 s Rust refuses. Confirmations that arrive together wait in line. Only
+ * contact with its level. Only "Freigeben" lets it through; there is nothing to remember,
+ * and it waits as long as the agent does. Confirmations that arrive together wait in line. Only
  * its buttons answer it; Escape does nothing (spec 065 FR-042).
  */
 import { invoke } from '@tauri-apps/api/core'
 import { toast } from 'vue-sonner'
-import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import type { FileShareConfirmRequest } from '@bindings/FileShareConfirmRequest'
 
 const { t } = useI18n()
 const { errString } = useErrorString()
-const queue = ref<FileShareConfirmRequest[]>([])
-const current = computed(() => queue.value[0])
-const CONFIRM_TIMEOUT_MS = 120_000
-const timeouts = new Map<string, ReturnType<typeof setTimeout>>()
-let unlisten: UnlistenFn | undefined
-
-function remove(requestId: string) {
-  clearTimeout(timeouts.get(requestId))
-  timeouts.delete(requestId)
-  queue.value = queue.value.filter((request) => request.requestId !== requestId)
-}
-
-onMounted(async () => {
-  try {
-    unlisten = await listen<FileShareConfirmRequest>(
-      'file-share-confirm-request',
-      (event) => {
-        const request = event.payload
-        queue.value.push(request)
-        timeouts.set(
-          request.requestId,
-          setTimeout(() => remove(request.requestId), CONFIRM_TIMEOUT_MS),
-        )
-      },
-    )
-  } catch (error) {
-    console.error('[files] listening for share confirmations failed', error)
-  }
-})
-
-onBeforeUnmount(() => {
-  unlisten?.()
-  for (const timeout of timeouts.values()) clearTimeout(timeout)
-  timeouts.clear()
-})
+const { current, remove } = useConsentQueue<FileShareConfirmRequest>(
+  'file-share-confirm-request',
+)
 
 async function answerAsync(confirmed: boolean) {
   const request = current.value

@@ -6,7 +6,6 @@
 
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -21,9 +20,6 @@ use crate::chat::tools::RiskClass;
 use crate::consent::{Asker, Consent, ConsentKind, Effect, Facts, Lasts, Missing, Parked, Yes};
 use crate::locks::lock_or_recover;
 use crate::prompt_park::PromptPark;
-
-/// How long a registration dialog waits (data-model.md, "Registrierungsdialog").
-pub const REGISTRATION_TIMEOUT: Duration = Duration::from_secs(5 * 60);
 
 /// How many registration dialogs may be open at once (FR-011).
 pub const MAX_OPEN_REGISTRATIONS: usize = 3;
@@ -83,8 +79,6 @@ pub struct RegistrationAnswer {
 #[ts(export, export_to = "../../src/types/bindings/")]
 pub struct RegistrationPromptEvent {
     pub request_id: String,
-    /// Unix milliseconds.
-    pub expires_at: i64,
     pub question: RegistrationQuestion,
 }
 
@@ -94,7 +88,6 @@ pub struct RegistrationPromptEvent {
 #[ts(export, export_to = "../../src/types/bindings/")]
 pub enum PromptClosedReason {
     Answered,
-    Timeout,
     Cancelled,
 }
 
@@ -142,11 +135,8 @@ impl Parked<RegistrationAnswer> for RegistrationQuestion {
 pub type RegistrationPrompts = PromptPark<RegistrationQuestion, RegistrationAnswer>;
 
 pub fn new_registration_prompts() -> RegistrationPrompts {
-    PromptPark::new(REGISTRATION_TIMEOUT)
+    PromptPark::new()
 }
-
-/// How long a call prompt waits (FR-023).
-pub const CALL_TIMEOUT: Duration = Duration::from_secs(5 * 60);
 
 /// The scope whose actions hand out a secret; they ask in every approval mode (FR-021).
 pub const SECRET_SCOPE: &str = "passwords.secret";
@@ -258,8 +248,6 @@ pub enum CallDecision {
 #[ts(export, export_to = "../../src/types/bindings/")]
 pub struct CallPromptEvent {
     pub request_id: String,
-    /// Unix milliseconds.
-    pub expires_at: i64,
     pub question: CallQuestion,
 }
 
@@ -292,7 +280,7 @@ impl Parked<CallDecision> for CallQuestion {
 pub type CallPrompts = PromptPark<CallQuestion, CallDecision>;
 
 pub fn new_call_prompts() -> CallPrompts {
-    PromptPark::new(CALL_TIMEOUT)
+    PromptPark::new()
 }
 
 /// Keeps the count of open registration dialogs (FR-011). Cheap to clone.

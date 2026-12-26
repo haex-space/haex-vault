@@ -305,3 +305,22 @@ fn a_clients_name_becomes_a_slug() {
     assert!(slug_of(Some(&"x".repeat(80))).len() <= 32);
     assert!(super::hello::valid_slug(&slug_of(Some("Ünïcödé Agent"))));
 }
+
+/// Its page asks again and again; one that stopped is closed, and nobody waits for the dialog.
+#[test]
+fn an_authorization_whose_page_fell_silent_is_given_up() {
+    let oauth = OAuthState::default();
+    let (start, silence) = (Instant::now(), Duration::from_secs(180));
+    let client = oauth
+        .register_client(None, vec![REDIRECT.into()])
+        .expect("registered");
+    let (id, _) = oauth
+        .begin(request(&client.id, REDIRECT), start)
+        .expect("open");
+    let later = start + Duration::from_secs(170);
+    assert!(!oauth.page_gone(&id, silence, later));
+    assert_eq!(oauth.collect(&id, later), Ok(Collected::Waiting));
+    assert!(!oauth.page_gone(&id, silence, later + Duration::from_secs(170)));
+    assert!(oauth.page_gone(&id, silence, later + silence));
+    assert!(oauth.page_gone("unknown", silence, start));
+}

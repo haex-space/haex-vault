@@ -42,7 +42,7 @@ async fn an_answer_given_after_the_profile_changed_holds_for_the_call_only() {
         .unwrap();
     // The user moves the agent to another profile while the question is open, then answers. (The
     // active profile is not the agent's own, so switching it would change nothing for the agent.)
-    let prompt = PermissionPrompt::with_timeout(Duration::from_secs(5));
+    let prompt = PermissionPrompt::default();
     let (db, answering) = (v.db.clone(), prompt.clone());
     prompt.set_emitter(Arc::new(move |request| {
         let (db, answering, id) = (db.clone(), answering.clone(), request.request_id.clone());

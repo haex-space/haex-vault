@@ -3,6 +3,7 @@
 //! a grant registers the agent with a fresh refresh token as its credential, handed out once by the
 //! code exchange; a refresh rotates it; an expired, revoked or blocked agent gets no token.
 
+use std::future::Future;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -27,16 +28,28 @@ pub(super) async fn decide(
     pending: String,
     client: Client,
 ) {
-    let (decision, refresh) = match ask(&core, &client).await {
+    let (decision, refresh) = match ask(&core, &client, page_gone(&core, &oauth, &pending)).await {
         Some((agent, refresh)) => (Decision::Granted { agent }, Some(refresh)),
         None => (Decision::Denied, None),
     };
     oauth.settle(&pending, decision, refresh);
 }
 
+/// Resolves when the browser page that waits for the dialog is gone (spec 126 FR-032).
+async fn page_gone(core: &Core, oauth: &OAuthState, pending: &str) {
+    let silence = core.limits.page_silence;
+    while !oauth.page_gone(pending, silence, Instant::now()) {
+        tokio::time::sleep(silence / 10).await;
+    }
+}
+
 /// The registered agent and its credential, or `None` when the user or a block declined or the
 /// dialog ended without an answer.
-async fn ask(core: &Arc<Core>, client: &Client) -> Option<(Uuid, Credential)> {
+async fn ask(
+    core: &Arc<Core>,
+    client: &Client,
+    gone: impl Future<Output = ()>,
+) -> Option<(Uuid, Credential)> {
     let slug = oauth_rows::slug_of(client.name.as_deref());
     let client_name = client.name.clone().unwrap_or_else(|| slug.clone());
     let device = core.device;
@@ -89,13 +102,17 @@ async fn ask(core: &Arc<Core>, client: &Client) -> Option<(Uuid, Credential)> {
         profile_id: choices.selected.to_string(),
     };
     let mut request_id = String::new();
-    let answer = core
-        .prompts
-        .ask(&question, &core.token, |id| request_id = id.to_owned())
-        .await;
+    let answer = {
+        let asking = core
+            .prompts
+            .ask(&question, &core.token, |id| request_id = id.to_owned());
+        tokio::select! {
+            answer = asking => answer,
+            () = gone => Err(PromptEnd::Cancelled),
+        }
+    };
     let reason = match &answer {
         Ok(_) => PromptClosedReason::Answered,
-        Err(PromptEnd::Expired) => PromptClosedReason::Timeout,
         Err(_) => PromptClosedReason::Cancelled,
     };
     (core.notify)(Notice::PromptClosed(PromptClosed { request_id, reason }));

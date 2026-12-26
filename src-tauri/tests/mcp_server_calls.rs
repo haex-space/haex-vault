@@ -7,7 +7,7 @@ mod mcp_fixture;
 
 use std::time::Duration;
 
-use mcp_fixture::{call, error_code, fixture, fixture_with};
+use mcp_fixture::{call, error_code, fixture};
 
 use haex_lib::mcp_server::agent_log::Outcome;
 use haex_lib::mcp_server::grants::{OperateLevel, Rights};
@@ -135,26 +135,6 @@ async fn refused_calls_are_logged_too() {
     assert_eq!(log[0].tool, "no_such_tool");
     assert_eq!(log[0].effect, "", "an unknown tool has no effect");
     assert_eq!(log[1].effect, "write");
-    server.stop(CloseReason::Disabled).await;
-}
-
-/// FR-023: a prompt nobody answers ends without running the call.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn an_unanswered_prompt_ends_with_no_answer() {
-    let mut fx = fixture_with(Duration::from_millis(300));
-    let server = fx.server().await;
-    let (agent, _helper) = fx.registered("slow", all_rights()).await;
-    let pending = tokio::spawn({
-        let agent = agent.peer().clone();
-        async move { call(&agent, "chat_thread_delete").await }
-    });
-    fx.next_call().await;
-    let result = pending.await.expect("call");
-    assert_eq!(error_code(&result).as_deref(), Some("no_answer"));
-    assert!(ran(&fx).is_empty());
-    let log = fx.log_of("slow").await;
-    assert_eq!(log[0].outcome, Outcome::NoAnswer);
-    assert!(log[0].asked);
     server.stop(CloseReason::Disabled).await;
 }
 

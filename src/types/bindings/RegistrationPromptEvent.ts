@@ -4,8 +4,4 @@ import type { RegistrationQuestion } from "./RegistrationQuestion";
 /**
  * The payload of [`EVENT_REGISTRATION_REQUEST`].
  */
-export type RegistrationPromptEvent = { requestId: string,
-/**
- * Unix milliseconds.
- */
-expiresAt: bigint, question: RegistrationQuestion, };
+export type RegistrationPromptEvent = { requestId: string, question: RegistrationQuestion, };

@@ -92,3 +92,21 @@ fn every_change_is_told() {
     assert!(changes.has_changed().expect("the register lives"));
     assert_eq!(*changes.borrow_and_update(), 0);
 }
+
+/// The window takes a question away once, whether it was answered or its asker left.
+#[test]
+fn the_end_of_a_question_is_told_once() {
+    let register = ConsentRegister::default();
+    let told = Arc::new(Mutex::new(Vec::new()));
+    let log = Arc::clone(&told);
+    register.on_closed(Arc::new(move |id| {
+        log.lock().expect("log").push(id.to_owned());
+    }));
+    let answers = Arc::new(AtomicUsize::new(0));
+    let answered = register.enter("answered", facts(), None, counting(&answers));
+    let left = register.enter("left", facts(), None, counting(&answers));
+    register.close("answered");
+    drop(answered);
+    drop(left);
+    assert_eq!(*told.lock().expect("log"), ["answered", "left"]);
+}

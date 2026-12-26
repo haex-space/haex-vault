@@ -154,6 +154,10 @@ impl Parked<ActionReply> for ActionCall {
     fn consent(&self) -> Option<Consent<ActionReply>> {
         None
     }
+
+    fn asker_gives_up(&self) -> bool {
+        true
+    }
 }
 
 /// Shared by every `ActionTool` and by the two commands. Cheap to clone.
@@ -175,7 +179,7 @@ impl ActionBridge {
     /// The timeout starts after a call acquires the execution lock and emits its request.
     pub fn with_timeout(timeout: Duration) -> Self {
         Self {
-            park: PromptPark::new(timeout),
+            park: PromptPark::with_patience(timeout),
             run_lock: Arc::new(tokio::sync::Mutex::new(())),
         }
     }

@@ -5,7 +5,6 @@
 //! refuse this one call; the caller stores only real answers.
 
 use std::sync::Arc;
-use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
@@ -17,9 +16,6 @@ use crate::prompt_park::PromptPark;
 
 /// Event the question goes out on (contracts/tauri-commands.md).
 pub const EVENT_PERMISSION_REQUEST: &str = "files-agent-permission-request";
-
-/// How long the question waits for the user.
-pub const PROMPT_TIMEOUT: Duration = Duration::from_secs(60);
 
 /// What the agent wants to do with the storage.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
@@ -147,27 +143,14 @@ impl Parked<FilesAgentAnswer> for FilesAgentPermissionRequest {
 pub type PromptEmitter = Arc<dyn Fn(&FilesAgentPermissionRequest) -> bool + Send + Sync>;
 
 /// Shared by the executors and the answer command; a Tauri managed state. Cheap to clone.
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub struct PermissionPrompt {
     park: PromptPark<FilesAgentPermissionRequest, FilesAgentAnswer>,
     /// One question at a time: two calls for one storage or folder must not ask twice.
     asking: Arc<tokio::sync::Mutex<()>>,
 }
 
-impl Default for PermissionPrompt {
-    fn default() -> Self {
-        Self::with_timeout(PROMPT_TIMEOUT)
-    }
-}
-
 impl PermissionPrompt {
-    pub fn with_timeout(timeout: Duration) -> Self {
-        Self {
-            park: PromptPark::new(timeout),
-            asking: Arc::new(tokio::sync::Mutex::new(())),
-        }
-    }
-
     /// Set from `setup()`, where the `AppHandle` exists. The question goes out with the id it is
     /// parked under as its `request_id`.
     pub fn set_emitter(&self, emitter: PromptEmitter) {

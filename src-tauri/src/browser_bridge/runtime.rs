@@ -2,11 +2,12 @@
 //! keys, the vault, the decisions of this session, the open connections per client and the
 //! approval questions, at most one per client (FR-007).
 
-use std::collections::{HashMap, HashSet};
+use std::collections::hash_map::Entry;
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use tokio::sync::{mpsc, Semaphore};
 use tokio_util::sync::CancellationToken;
@@ -29,13 +30,16 @@ use crate::prompt_park::PromptEnd;
 use crate::vault_gate::VaultDb;
 use crate::Result;
 
-/// The bounds of the bridge (research R1, R4); tests shorten the deadline.
+/// The bounds of the bridge (research R1, R4); tests shorten the times.
 #[derive(Debug, Clone, Copy)]
 pub struct Limits {
     pub handshake_deadline: Duration,
     pub max_connections: usize,
     pub max_message_bytes: usize,
     pub max_in_flight: usize,
+    /// How long the question about a client outlives its last connection, so that one that comes
+    /// straight back does not swap the dialog under the user's hand.
+    pub client_absence: Duration,
 }
 
 impl Default for Limits {
@@ -45,6 +49,7 @@ impl Default for Limits {
             max_connections: 16,
             max_message_bytes: 64 * 1024,
             max_in_flight: 4,
+            client_absence: Duration::from_secs(10),
         }
     }
 }
@@ -78,12 +83,27 @@ struct ConnEntry {
     control: mpsc::UnboundedSender<Control>,
 }
 
+/// An open approval question.
+struct Asking {
+    end: CancellationToken,
+    /// When the last connection of the client ended.
+    left: Option<Instant>,
+}
+
 #[derive(Default)]
 struct Hub {
     next_id: u64,
     connections: HashMap<u64, ConnEntry>,
     /// Clients with an open approval question.
-    asking: HashSet<String>,
+    asking: HashMap<String, Asking>,
+}
+
+impl Hub {
+    fn is_connected(&self, client_id: &str) -> bool {
+        self.connections
+            .values()
+            .any(|entry| entry.client_id.as_deref() == Some(client_id))
+    }
 }
 
 pub struct BridgeCore {
@@ -178,23 +198,51 @@ impl BridgeCore {
         self.notify(Notice::Changed);
     }
 
-    pub(super) fn unregister(&self, conn: u64) {
-        let bound = self
-            .hub()
-            .connections
-            .remove(&conn)
-            .is_some_and(|entry| entry.client_id.is_some());
-        if bound {
-            self.notify(Notice::Changed);
+    pub(super) fn unregister(self: &Arc<Self>, conn: u64) {
+        let mut hub = self.hub();
+        let Some(client) = hub.connections.remove(&conn).and_then(|c| c.client_id) else {
+            return;
+        };
+        let connected = hub.is_connected(&client);
+        let asking = hub.asking.get_mut(&client).filter(|_| !connected);
+        if let Some(asking) = asking {
+            asking.left = Some(Instant::now());
+            let core = Arc::clone(self);
+            tokio::spawn(async move {
+                // The end of the bridge ends the question itself, and nothing may hold the vault.
+                tokio::select! {
+                    () = core.token.cancelled() => {}
+                    () = tokio::time::sleep(core.limits.client_absence) => {
+                        core.end_question_of_absent(&client);
+                    }
+                }
+            });
+        }
+        drop(hub);
+        self.notify(Notice::Changed);
+    }
+
+    /// Ends the question about a client that has been away for [`Limits::client_absence`].
+    fn end_question_of_absent(&self, client_id: &str) {
+        let mut hub = self.hub();
+        if hub.is_connected(client_id) {
+            return;
+        }
+        let absent = |asking: &Asking| {
+            let left = asking.left.map(|at| at.elapsed());
+            left.is_some_and(|away| away >= self.limits.client_absence)
+        };
+        // Back and gone again in between: the timer of the later end decides.
+        if hub.asking.get(client_id).is_some_and(absent) {
+            if let Some(asking) = hub.asking.remove(client_id) {
+                asking.end.cancel();
+            }
         }
     }
 
     /// Whether a client has an open connection.
     pub fn is_connected(&self, client_id: &str) -> bool {
-        self.hub()
-            .connections
-            .values()
-            .any(|entry| entry.client_id.as_deref() == Some(client_id))
+        self.hub().is_connected(client_id)
     }
 
     /// Tells every connection of a client.
@@ -259,8 +307,15 @@ impl BridgeCore {
     /// Asks the user about a client, unless a question for it is already open (FR-007). The
     /// answer reaches every connection of the client.
     pub(super) fn request_approval(self: &Arc<Self>, identity: ClientIdentity, declared: Declared) {
-        if !self.hub().asking.insert(identity.client_id.clone()) {
-            return;
+        let gone = self.token.child_token();
+        match self.hub().asking.entry(identity.client_id.clone()) {
+            Entry::Occupied(_) => return,
+            Entry::Vacant(free) => {
+                free.insert(Asking {
+                    end: gone.clone(),
+                    left: None,
+                });
+            }
         }
         let core = Arc::clone(self);
         tokio::spawn(async move {
@@ -278,7 +333,7 @@ impl BridgeCore {
             let mut prompt_id = String::new();
             let answer = core
                 .prompts
-                .ask(&question, &core.token, |id| prompt_id = id.to_owned())
+                .ask(&question, &gone, |id| prompt_id = id.to_owned())
                 .await;
             let control = match answer {
                 Ok(BridgeAnswer::Approval(answer)) => {
@@ -289,6 +344,11 @@ impl BridgeCore {
                 Err(end) => {
                     if end != PromptEnd::NoWindow {
                         core.notify(Notice::PromptCancelled(prompt_id));
+                    }
+                    // Nobody is there to tell; should the client be back already, it is asked
+                    // about anew and this end is none of its business.
+                    if gone.is_cancelled() {
+                        return;
                     }
                     Control::Denied
                 }

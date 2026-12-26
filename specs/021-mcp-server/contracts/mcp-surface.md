@@ -42,7 +42,6 @@ Fehler: `isError: true`, `structuredContent` = `{ "code": <code>, "message": <te
 | `not_allowed`    | Rechte decken den Aufruf nicht (FR-014); verrät nie, ob ein Ziel existiert   | –                  |
 | `plan_mode`      | Freigabestufe Plan, Aufruf nicht lesend                                      | –                  |
 | `user_declined`  | Rückfrage abgelehnt                                                          | –                  |
-| `no_answer`      | Rückfrage nach 5 Minuten ohne Antwort                                        | –                  |
 | `needs_choice`   | Aktion verlangt Auswahl (046)                                                | `field`, `options` |
 | `invalid_input`  | Eingabe passt nicht zum Schema                                               | `field`            |
 | `unavailable`    | Werkzeug weg (Erweiterung entfernt), Vault schließt, Webview antwortet nicht | –                  |

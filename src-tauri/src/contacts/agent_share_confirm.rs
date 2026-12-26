@@ -5,7 +5,6 @@
 //! no answer in [`CONFIRM_TIMEOUT`], a "no" or a cancelled turn refuse it and give the agent nothing.
 
 use std::sync::Arc;
-use std::time::Duration;
 
 use serde::Serialize;
 use tauri::State;
@@ -18,9 +17,6 @@ use crate::prompt_park::PromptPark;
 
 /// Event the confirmation goes out on (contracts/tauri-commands.md).
 pub const EVENT_CONTACT_SHARE_CONFIRM: &str = "contact-share-confirm-request";
-
-/// How long the confirmation waits for the user.
-pub const CONFIRM_TIMEOUT: Duration = Duration::from_secs(120);
 
 /// The payload of [`EVENT_CONTACT_SHARE_CONFIRM`]: which contact the agent wants to share, and
 /// what of it. `options` is what the share dialog offers; `proposed` is the agent's proposal inside
@@ -59,24 +55,12 @@ impl Parked<Option<ContactShareSelection>> for ContactShareConfirmRequest {
 pub type ConfirmEmitter = Arc<dyn Fn(&ContactShareConfirmRequest) -> bool + Send + Sync>;
 
 /// Shared by the executor and the answer command; a Tauri managed state. Cheap to clone.
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub struct ContactShareConfirm {
     park: PromptPark<ContactShareConfirmRequest, Option<ContactShareSelection>>,
 }
 
-impl Default for ContactShareConfirm {
-    fn default() -> Self {
-        Self::with_timeout(CONFIRM_TIMEOUT)
-    }
-}
-
 impl ContactShareConfirm {
-    pub fn with_timeout(timeout: Duration) -> Self {
-        Self {
-            park: PromptPark::new(timeout),
-        }
-    }
-
     /// Set from `setup()`; the request goes out with the id it is parked under.
     pub fn set_emitter(&self, emitter: ConfirmEmitter) {
         self.park.set_emitter(Arc::new(

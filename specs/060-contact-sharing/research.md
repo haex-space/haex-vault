@@ -153,7 +153,7 @@ Geprüft in `chat/tools/*`, `files/agent/share_confirm.rs`, `contacts/agent.rs`:
   „Kontakte lesen“, FR-029), liest den Kontakt über den Dienst mit `hidden()` (keine Auskunft über
   Existenz, Spec 051 FR-031), fragt über ein neues `ContactShareConfirm` (ein `PromptPark<Request,
 Option<ShareSelection>>`, Ereignis `contact-share-confirm-request`, Befehl
-  `contact_share_confirm_answer`, 120 s) und baut die Weitergabe erst mit der bestätigten Auswahl.
+  `contact_share_confirm_answer`, ohne Frist) und baut die Weitergabe erst mit der bestätigten Auswahl.
   Ablehnung, Abbruch oder Ablauf: `denied_by_user` ohne Inhalt (FR-032).
 - **Eine Abfrage, nicht zwei**: Heute fragt der Chat bei `Risky` im Modus „Manuell“ und „Automatisch“
   selbst (`chat/tools/permission.rs`, `tool_round.rs`), im Modus „Plan“ lehnt er ab. Ein neues

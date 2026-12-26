@@ -279,19 +279,12 @@ pub async fn call(
                     };
                     (error_result("user_declined", message, None), false)
                 }
-                Err(PromptEnd::Expired) => {
-                    entry.asked = true;
-                    entry.outcome = Outcome::NoAnswer;
-                    let result =
-                        error_result("no_answer", "The user did not answer in time.", None);
-                    (result, false)
-                }
                 // A revocation ends the prompt with a refusal (FR-027).
                 Err(PromptEnd::Cancelled) if link.reason() == Some(CloseReason::Revoked) => {
                     entry.outcome = Outcome::DeniedRights;
                     (not_allowed(), false)
                 }
-                Err(PromptEnd::Cancelled | PromptEnd::NoWindow) => {
+                Err(_) => {
                     entry.outcome = Outcome::Unavailable;
                     (unavailable(), false)
                 }
@@ -352,7 +345,6 @@ async fn ask(
         .await;
     let reason = match &answer {
         Ok(_) => PromptClosedReason::Answered,
-        Err(PromptEnd::Expired) => PromptClosedReason::Timeout,
         Err(_) => PromptClosedReason::Cancelled,
     };
     (core.notify)(Notice::PromptClosed(PromptClosed { request_id, reason }));
