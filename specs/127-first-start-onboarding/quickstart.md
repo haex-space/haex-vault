@@ -21,8 +21,8 @@ Taking a permission away with `pm revoke` ends the app, so the scenario starts i
 
 1. **First start**: start with an empty data folder. Choose the other language and "Dark" on the first page; both apply at
    once. There is no page about permissions, and the progress counts 5 steps.
-2. **Create**: create a vault, give a name, accept the suggested device name, open. The vault has the chosen language and
-   color scheme. Close and start again: the start page shows.
+2. **Create**: create a vault, give a name, accept the suggested device name, open; the progress counts 5 steps on every
+   page. The vault has the chosen language and color scheme. Close and start again: the start page shows.
 3. **Leave**: with an empty data folder choose "I already use HaexVault on another device". The start page shows, also after a
    restart.
 4. **Open a file**: with an empty data folder open a vault file that has its own language and color scheme. They win; the
@@ -57,3 +57,5 @@ Taking a permission away with `pm revoke` ends the app, so the scenario starts i
 10. **Link in two parts**: end the app during the transfer, start it, go on with the paused link. The passphrase is asked once,
     and the workspace opens by itself.
 11. **Camera refused**: refuse the camera. A toast says so, and the small link still leads to the fields.
+12. **Assistant without the microphone**: switch the voice assistant on, take the microphone away in the system settings,
+    start HaexVault and open the vault: the system asks nothing and the assistant is off. A tap on its toggle asks.

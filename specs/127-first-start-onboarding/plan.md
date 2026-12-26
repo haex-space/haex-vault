@@ -24,8 +24,8 @@ The decisions are in [research.md](research.md) (R1 to R15).
 
 **Primary Dependencies**: what the repository has: Tauri 2, `ts-rs`, `haex-ui`, `@vueuse/core`. **No new dependency.**
 
-**Storage**: one empty marker file beside the vaults (R1) and one device-scoped preference per dismissed hint (R10). No
-migration. See [data-model.md](data-model.md).
+**Storage**: one empty marker file beside the vaults (R1) and one device-scoped preference per dismissed hint (R10; its
+scope is an open question of the spec). No migration. See [data-model.md](data-model.md).
 
 **Testing**: targeted `cargo test`, `node --test scripts/check-*.ts`, end-to-end scenarios on the desktop and on the
 Android emulator (API 35), and a phone with Android 17 for the local network.
@@ -98,6 +98,9 @@ the design, with the same result._
   Callers: `link-pause.ts` and the scenarios `sync-link`, `sync-link-pause`, `sync-link-restart`, `link-qr` and
   `link-sheet-servers`.
 - `useLocalNetwork().ensureAskedAsync` asks only while the state is `undecided`, so not after a first refusal (R3).
+- The restore of the voice assistant at vault open reads `system_permissions_list` and switches on only when the
+  microphone is granted or not listed, so it never asks (R3): `src/stores/assistant.ts`, the rule in
+  `src/lib/assistant/indicator.ts`.
 - `useColorScheme` gains `show`, the counterpart of `useLanguage().showAsync`, and `loadAsync` stores a scheme chosen
   before the vault was open when the vault has none: `src/composables/useColorScheme.ts`. Callers: the start page and the
   workspace.

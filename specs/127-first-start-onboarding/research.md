@@ -38,9 +38,12 @@ open names are asked, without the finish page, which is what the spec's edge cas
 ## R3. A first refusal is a state of its own
 
 **Decision**: the states are `granted`, `undecided` (never answered), `refused` (answered once, the system would ask again),
-`denied` (only the system's settings help) and absent (not in the list). The two questions HaexVault raises by itself, the
-local network before a link and the notifications, come only for `undecided`. The button on the permissions page asks for
-`undecided` and `refused`, and opens the settings for `denied`.
+`denied` (only the system's settings help) and absent (not in the list). HaexVault raises three questions by itself. The
+local network (before a link and for the sync of the own devices) and the notifications come only for `undecided`. The
+third is the microphone: at vault open `restoreAsync` in `src/stores/assistant.ts` switches an enabled assistant on again,
+which ends in `request_permission(Microphone)` and asks whenever it is not granted. The restore now only checks the state
+and never asks; without the permission the assistant stays off, the stored `assistant.enabled` stays, and a tap on the
+toggle asks. The button on the permissions page asks for `undecided` and `refused`, and opens the settings for `denied`.
 
 **Why**: FR-012 says that what was answered in the onboarding is not asked again. The enum of #1591 joins the first two
 states, so linking would ask again after one refusal. The notifications already treat a first refusal as an answer.
@@ -98,9 +101,12 @@ as with the language.
 
 ## R8. Which pages, and what the progress counts
 
-**Decision**: a pure function gives the pages from three facts: whether the system has permissions to grant, whether this is
-an onboarding, and the open steps of `firstOpenSteps`. Before the vault is open, both names are counted. After opening an
-existing vault the count follows what is really left. The indicator is `UiProgress` with "Step 2 of 6" as its text.
+**Decision**: a pure function gives the pages from three facts: whether the system has permissions to grant, whether
+this is an onboarding, and the open steps of `firstOpenSteps`. Before the vault is open, both names are counted. When a
+vault opens, the list is made once from the steps open at that moment and then kept: saving or skipping a name changes
+the current page, not the list, although `firstOpenSteps` no longer gives that step. So an existing vault may count
+fewer pages than before it was opened, once, and the count does not change after that. The indicator is `UiProgress`
+with "Step 2 of 6" as its text.
 
 **Why**: FR-002 counts only the pages this person gets. Before the vault is open nobody can know its names; both is right
 for everyone who creates one.
@@ -118,19 +124,21 @@ device" are quiet ways below it.
 
 **Decision**: a feature of the list has a hint when it is on and its permission is missing:
 
-| Feature             | On when                                        | Permission    | Place                             |
-| ------------------- | ---------------------------------------------- | ------------- | --------------------------------- |
-| `contactsSync`      | the sync with the phone is switched on         | Contacts      | `ContactsSync`                    |
-| `chatNotifications` | the switch for chat notifications is on        | Notifications | the chat settings                 |
-| `deviceFiles`       | the other devices may open this device's files | All files     | `SettingsFileDeviceAccessSetting` |
-| `deviceSync`        | the vault has a second device                  | Local network | the federation settings           |
-| `voiceAssistant`    | the voice assistant is on                      | Microphone    | the assistant's settings          |
+| Feature             | On when                                         | Permission    | Place                             |
+| ------------------- | ----------------------------------------------- | ------------- | --------------------------------- |
+| `contactsSync`      | the sync with the phone is switched on          | Contacts      | `ContactsSync`                    |
+| `chatNotifications` | the switch for chat notifications is on         | Notifications | the chat settings                 |
+| `deviceFiles`       | the other devices may open this device's files  | All files     | `SettingsFileDeviceAccessSetting` |
+| `deviceSync`        | the vault has a second device                   | Local network | the federation settings           |
+| `voiceAssistant`    | the assistant was left on (`assistant.enabled`) | Microphone    | the assistant's settings          |
 
-The camera has no setting that is on, so it has no hint. The hint opens `/general/permissions/for/<feature>`, where that
-permission stands on top under "Needed for ‹setting›".
+For the voice assistant the stored preference counts, not the running state: without the microphone the restore leaves
+the assistant off (R3). The camera has no setting that is on, so it has no hint. The hint opens
+`/general/permissions/for/<feature>`, where that permission stands on top under "Needed for ‹setting›".
 
-Dismissing stores the missing permissions in the device-scoped preference `permissions.hint.<feature>`. The hint shows when
-a permission is missing that is not in it (FR-015).
+Dismissing stores the missing permissions in the device-scoped preference `permissions.hint.<feature>`. Such a
+preference is kept in the vault, so it holds per vault and device; whether that is wanted is an open question of the
+spec. The hint shows when a permission is missing that is not in it (FR-015).
 
 **Why a preference**: hints show only inside an open vault, and the device scope exists. A file beside the vaults would need
 a format of its own.

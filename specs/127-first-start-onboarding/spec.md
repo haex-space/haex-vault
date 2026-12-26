@@ -37,6 +37,13 @@ gerne", with the Android app Gadgetbridge as the model.
   work without their permission, so a tap there may ask again after a first refusal (research R3).
 - SC-002: the agreed pages take 5 taps on a desktop and 7 on Android, not 6 (research R9).
 
+## Open questions
+
+- **Scope of a dismissed hint** (operator): this spec says "on this device" (Key Entities), but the plan stores it as a
+  device-scoped preference, which lives inside one vault. A hint dismissed in one vault shows again in another vault on
+  the same device. Should a dismissal hold per vault and device (as planned; then this spec's wording changes) or for
+  the whole device (then it needs storage outside the vaults)? To be answered before the hints are built (PR E).
+
 ## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - A new user is led from the first start into their vault (Priority: P1)
@@ -204,7 +211,7 @@ device; the workspace of the vault opens by itself with the data of the main dev
   show the onboarding instead of the start page. This state belongs to the device and MUST NOT sync.
 - **FR-002**: The pages MUST come in this order: welcome, permissions (only where the system has any to grant), vault, own
   name, device name, finish. Each page has one topic and one main button, and a progress indicator counts only the
-  pages this person gets.
+  pages this person gets. Once a vault is open, that number MUST NOT change.
 - **FR-003**: The welcome page MUST offer language and color scheme, effective at once. A vault created in the onboarding
   MUST store both; an opened vault that has its own keeps them.
 - **FR-004**: The vault page MUST offer creating a vault and opening a vault file, by the same rules as the start page.
@@ -224,10 +231,10 @@ device; the workspace of the vault opens by itself with the data of the main dev
 - **FR-010**: The state of a permission MUST come from the system each time a page shows and when the person returns to the
   app; HaexVault MUST NOT remember an answer in its place.
 - **FR-011**: "Allow recommended" MUST ask only for the missing permissions of the group "Recommended", one after the other.
-- **FR-012**: No page MUST require a permission. Without the answer in the onboarding, features MUST ask when first used, as
-  before (spec 106 FR-021 for the local network). HaexVault MUST NOT raise a question by itself for a permission that was
-  answered; only a tap on something that cannot work without the permission, such as scanning or recording, may ask again
-  after a first refusal.
+- **FR-012**: No page MUST require a permission. Without the answer in the onboarding, features MUST ask when first
+  used, as before (spec 106 FR-021 for the local network, which this requirement amends: not again after a first
+  refusal). HaexVault MUST NOT raise a question by itself for a permission that was answered; only a tap on something
+  that cannot work without the permission, such as scanning or recording, may ask again after a first refusal.
 - **FR-013**: Where the system no longer asks, the button MUST open HaexVault's page of the system settings.
 - **FR-014**: The settings MUST have the permissions page on Android, and not where the system has no such permissions.
 - **FR-015**: A setting or feature that is on and lacks its permission MUST show a hint directly above it that leads to the

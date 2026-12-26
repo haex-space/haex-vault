@@ -5,9 +5,10 @@ matters.
 
 ## Frame of a page
 
-Progress with "Schritt 2 von 6" on top, a back button where a page before can be reached, title, one short text, content.
-The main button and at most one quiet second way stay visible at the bottom, also with the keyboard open and a large font;
-only the content scrolls. The first field has the focus on a desktop. Enter submits a page with a form.
+Progress with "Schritt 2 von 6" on top (the total does not change once a vault is open), a back button where a page
+before can be reached, title, one short text, content. The main button and at most one quiet second way stay visible at
+the bottom, also with the keyboard open and a large font; only the content scrolls. The first field has the focus on a
+desktop. Enter submits a page with a form.
 
 Test ids: `onboarding-page` with `data-page`, `onboarding-progress`, `onboarding-back`, `onboarding-next`.
 

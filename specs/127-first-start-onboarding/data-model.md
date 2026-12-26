@@ -16,7 +16,8 @@ An empty file `onboarding-done` in the app's local data folder, beside `installa
 ## Onboarding session (memory of the window)
 
 `useOnboarding`: `running` (from the welcome page until the finish page is left or the person goes to the start page) and
-`page`. Lost on a restart, on purpose (research R2).
+`page`, and the list of pages, which is made once when the vault opens and the names were read, and not again after a name
+was saved or skipped (research R8). Lost on a restart, on purpose (research R2).
 
 Pages, in order: `welcome`, `permissions`, `vault`, `contact`, `device`, `finish`.
 
@@ -25,7 +26,7 @@ Pages, in order: `welcome`, `permissions`, `vault`, `contact`, `device`, `finish
 | the list of permissions is empty | no `permissions`                                      |
 | not an onboarding                | only what `firstOpenSteps` gives: `contact`, `device` |
 | onboarding, no vault open yet    | `contact` and `device` are counted                    |
-| onboarding, vault open           | `contact` and `device` only as `firstOpenSteps` says  |
+| onboarding, vault open           | `contact` and `device` as open when the vault opened  |
 
 ## Permission
 
@@ -47,9 +48,9 @@ reason. Order of the rows as in the spec's table.
 
 Features, in the same file: `id`, the permissions it needs, and the key of the setting's name (research R10).
 
-## Dismissed hint (device)
+## Dismissed hint (vault and device)
 
-Preference in the device scope, key `permissions.hint.<feature>`, value: the ids of the permissions that were missing when
+Preference in the device scope (stored in the vault; see the spec's open question), key `permissions.hint.<feature>`, value: the ids of the permissions that were missing when
 the hint was dismissed, as a JSON list. A value that cannot be read counts as not dismissed.
 
 ## Preferences written by the onboarding

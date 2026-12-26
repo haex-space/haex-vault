@@ -292,6 +292,10 @@ starting a link on either device, and starting the synchronization of own device
 and extension channels have no prompt of their own: the answer is the same for the whole app, and the info shows the
 blocked state (FR-022).
 
+> _Amended by [spec 127](../127-first-start-onboarding/research.md) (R3, R4): the three answers become the states of its
+> permission module, which tells a first refusal apart, and after one the app no longer asks by itself. Its onboarding
+> page also asks at the first start, with the reason on the page._
+
 **Why**: the person understands the question when they have just started something that needs it; asked at start-up it
 is a question about nothing, and a refusal there is the likelier answer. A flag in the app would go stale the moment
 the person changes the setting in the system, so the system is asked each time.

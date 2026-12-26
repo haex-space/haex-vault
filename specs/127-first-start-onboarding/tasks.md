@@ -56,8 +56,9 @@ No setup: the feature adds no dependency and no project structure.
 - [ ] T010 In `plugin/`: aliases `notifications` (`POST_NOTIFICATIONS`) and `camera` (`CAMERA`) and `permissionKnown` instead of `localNetworkRequired` in `HaexAndroidPlugin.kt`; `Permission` in `plugin/src/lib.rs` with `Notifications` and `Camera`; the callers in `plugin/src/android.rs` and `other.rs`.
 - [ ] T011 Turn `rs/local_network.rs` into `rs/system_permissions/` with the states "granted, undecided, refused, denied, unknown" and the three commands of `contracts/tauri-commands.md` (needs T010). Move its callers: `rs/app_setup.rs`, `rs/sync/link/path_watch.rs`, `rs/command_list.rs`. A permission whose state cannot be read is listed as `unknown` and the reason is logged. Tests in files of their own: the mapping of every state, an unknown permission is not listed, one failure does not hide the others.
 - [ ] T012 `src/composables/useLocalNetwork.ts` and `src/components/connection/ConnectionInfo.vue` use the new commands; `ensureAskedAsync` asks only for `undecided`. `ensureCameraAsync` in `src/composables/useQrScan.ts` asks through `system_permission_request` on Android (needs T011). Adapt `scripts/check-connection-info.ts`.
+- [ ] T033 `restoreAsync` in `src/stores/assistant.ts` only checks the state of the microphone: it switches the assistant on when the permission is granted or not listed by `system_permissions_list`, and else leaves it off and keeps `assistant.enabled` (needs T011; research R3, FR-012). No question and no toast. The rule goes into `restoreWanted` in `src/lib/assistant/indicator.ts`, with cases in `scripts/check-assistant-ui.ts`: granted, not listed, `undecided`, `refused`, `denied`, `unknown`. A tap on the toggle asks as before.
 
-**Checkpoint**: linking, scanning and the connection info behave as before, except that a first refusal is not asked again by itself.
+**Checkpoint**: linking, scanning, the voice assistant and the connection info behave as before, except that HaexVault no longer raises a question by itself for a permission that was answered, and opening a vault never raises the microphone's.
 
 ---
 
@@ -84,16 +85,16 @@ No setup: the feature adds no dependency and no project structure.
 
 ### PR C: the page frame and the names
 
-- [ ] T019 [P] [US1] `onboardingPages` in `src/lib/onboarding/pages.ts`, by the table in `data-model.md`, with tests in `scripts/check-onboarding-pages.ts`, part of `check:onboarding`.
+- [ ] T019 [P] [US1] `onboardingPages` in `src/lib/onboarding/pages.ts`, by the table in `data-model.md`, with tests in `scripts/check-onboarding-pages.ts`, part of `check:onboarding`: among them, the list made at vault open keeps `contact` after the name was saved or skipped.
 - [ ] T020 [US1] `src/components/onboarding/Page.vue` with its line in `DESIGN.md`, as in `contracts/ui.md`: progress, back, one main button, at most one quiet second way, always reachable.
-- [ ] T021 [US1] `src/components/onboarding/FirstOpenPages.vue` over `src/pages/workspace/[instance].vue`, `inert` below, in place of `FirstOpenSheet.vue`, which goes (needs T019, T020). The `done` event of #1591 for the local network stays. Adapt `scripts/check-first-open.ts` and `answerFirstOpen` in `scripts/e2e/lib/flows.ts`.
+- [ ] T021 [US1] `src/components/onboarding/FirstOpenPages.vue` over `src/pages/workspace/[instance].vue`, `inert` below, in place of `FirstOpenSheet.vue`, which goes (needs T019, T020). The list of pages is made once, when the names were read, and not from the current `steps` of `useFirstOpen`, which drop a saved name (research R8). The `done` event of #1591 for the local network stays. Adapt `scripts/check-first-open.ts` and `answerFirstOpen` in `scripts/e2e/lib/flows.ts`.
 
 ### PR D: the onboarding
 
 - [ ] T022 [P] [US1] `onboarding_due` and `onboarding_leave` in `rs/instances/onboarding.rs`, the marker `onboarding-done` in `rs/local_data/folders.rs`. Tests: each row of the table in `data-model.md`; a mark that cannot be written changes no answer.
 - [ ] T023 [P] [US1] `show` in `src/composables/useColorScheme.ts`; `loadAsync` stores a scheme chosen before the vault was open when the vault has none. Extend `scripts/check-appearance.ts`.
 - [ ] T024 [P] [US1] `src/composables/useVaultOpening.ts`, drawn out of `src/pages/index.vue`, and `src/components/onboarding/CreateForm.vue`, drawn out of `CreateSheet.vue`. Adapt `scripts/check-vault-passphrase-lifetime.ts`.
-- [ ] T025 [US1] `src/composables/useOnboarding.ts` and `src/pages/onboarding.vue` with the pages welcome and vault; `src/pages/index.vue` goes there when `onboarding_due` says so (needs T019 to T024). The quiet way to the start page calls `onboarding_leave`.
+- [ ] T025 [US1] `src/composables/useOnboarding.ts`, which keeps the list of pages made at vault open, and `src/pages/onboarding.vue` with the pages welcome and vault; `src/pages/index.vue` goes there when `onboarding_due` says so (needs T019 to T024). The quiet way to the start page calls `onboarding_leave`.
 - [ ] T026 [US1] The finish page in `FirstOpenPages.vue`, with "KI einrichten" as the second way to `/ai` (needs T025).
 - [ ] T027 [US1] Back: `leaveApp` in `plugin/` and `platform_leave_app` in `rs/platform/commands.rs`; `src/plugins/actions.client.ts` asks the onboarding first (needs T025).
 - [ ] T028 [US1] `openStartPage` in `scripts/e2e/lib/flows.ts` for every scenario that uses the start page, and the scenario `scripts/e2e/scenarios/onboarding-first-start.test.ts` (needs T026).
@@ -116,7 +117,7 @@ No setup: the feature adds no dependency and no project structure.
 
 **Independent test**: quickstart, phone step 5.
 
-- [ ] T030 [P] [US4] The five features of research R10 in `src/lib/permissions/registry.ts`, and when a hint shows: "a permission is missing that is not in" `permissions.hint.<feature>`; a value that cannot be read counts as not dismissed. Extend `scripts/check-permissions.ts`.
+- [ ] T030 [P] [US4] Blocked until the spec's open question on the scope of a dismissal is answered. The five features of research R10 in `src/lib/permissions/registry.ts`, and when a hint shows: "a permission is missing that is not in" `permissions.hint.<feature>`; `voiceAssistant` counts as on by `assistant.enabled`, not by the running state (research R10); a value that cannot be read counts as not dismissed. Extend `scripts/check-permissions.ts`.
 - [ ] T031 [US4] `src/components/permissions/Hint.vue` with its line in `DESIGN.md`, above the five settings named in the plan (needs T030).
 
 ---

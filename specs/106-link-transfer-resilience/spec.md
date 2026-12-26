@@ -295,6 +295,11 @@ the path; the target is in the Success Criteria.
   person starts a link (both devices) and when the synchronization of own devices starts, while the permission is
   neither granted nor refused for good. The system is asked every time; no flag of the app stands in for the answer,
   because the person can change it in the system settings at any moment.
+
+  > _Amended by [spec 127](../127-first-start-onboarding/spec.md) (FR-012), effective with its permission module: the
+  > app asks by itself only while the permission was never answered, so not again after a first refusal. The permission
+  > can then be allowed from the connection info or spec 127's permissions page._
+
 - **FR-022**: Without the permission nothing stops: link, synchronization, file access and extension channels run
   through the iroh-Relay. The connection info (FR-005) says that the local network is blocked because HaexVault is
   not allowed to use it, and offers to open the app's page of the system settings. This is a standing state, shown
