@@ -1,9 +1,10 @@
 <script setup lang="ts">
 /**
  * One model in the list of a provider's view (spec 121 FR-020, FR-023): the star of the picker's
- * favorites, the name with the identifier the provider knows it under, and the switch that shows
- * or hides it in every offer. A model the person added can be renamed (saved when the field is
- * left) and removed; for a model of an endpoint the capability statements sit below (055 FR-019).
+ * favorites (yellow when set), the name with a badge for what the model produces and the identifier
+ * the provider knows it under, and the switch that shows or hides it in every offer. A model the
+ * person added can be renamed (saved when the field is left) and removed; for a model of an endpoint
+ * the capability statements sit below (055 FR-019).
  * Only a text model can be starred: the picker offers no other.
  */
 import { toast } from 'vue-sonner'
@@ -45,7 +46,8 @@ watch(
 )
 const busy = ref(false)
 
-const starrable = computed(() => kindOf(props.model.capabilities) === 'text')
+const kind = computed(() => kindOf(props.model.capabilities))
+const starrable = computed(() => kind.value === 'text')
 const identifier = computed(() => remoteId(props.model.id))
 const showsCapabilities = computed(() => props.endpoint)
 
@@ -75,7 +77,6 @@ function commitName() {
 
 <template>
   <SettingsRow
-    :title="model.name"
     :description="
       model.userAdded
         ? `${identifier} · ${t('settings.providers.models.added')}`
@@ -85,7 +86,16 @@ function commitName() {
     "
     data-testid="provider-model-row"
     :data-model="model.name"
+    :data-kind="kind"
   >
+    <template #title>
+      <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span class="min-w-0 break-words">{{ model.name }}</span>
+        <ShadcnBadge variant="outline">
+          {{ t(`settings.modelServers.kind.${kind}`) }}
+        </ShadcnBadge>
+      </span>
+    </template>
     <UiButtonIcon
       v-if="starrable"
       :label="
@@ -107,7 +117,7 @@ function commitName() {
       <Icon
         name="lucide:star"
         class="size-4"
-        :class="favorite ? '[&_g]:fill-current' : ''"
+        :class="favorite ? 'text-favorite [&_g]:fill-current' : ''"
         :aria-hidden="true"
       />
     </UiButtonIcon>

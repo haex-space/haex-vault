@@ -10,6 +10,19 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* The star of a favorite: yellow in both schemes, darker on a light surface so it stays visible. */
+:root {
+  --favorite: oklch(0.72 0.155 88);
+}
+
+.dark {
+  --favorite: oklch(0.85 0.17 92);
+}
+
+@theme inline {
+  --color-favorite: var(--favorite);
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

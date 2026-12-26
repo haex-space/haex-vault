@@ -5,7 +5,7 @@ import { createAndUnlock, unwrap } from '../lib/flows.ts'
 import { runAction, waitForLocation } from '../lib/settings.ts'
 
 // Spec 121 FR-020 to FR-023 (quickstart step 10): the Models part of a provider's view. A model is
-// hidden by its switch and stays in the list, in a group of its own; a refresh does not bring it
+// hidden by its switch and stays in the list; neither the switch nor a star moves it; a refresh does not bring it
 // back; a model is added by its identifier and kept through a refresh; an identifier that is listed
 // already is explained under its field; "Disable all" and "Enable all" act on every model listed.
 scenario('provider-models', {}, async (ctx) => {
@@ -65,14 +65,43 @@ scenario('provider-models', {}, async (ctx) => {
   assert.match(counts, /2/, `the summary counts two models: ${counts}`)
   ctx.step('the view lists the endpoint models with their counts')
 
+  /** The models as the view lists them, top to bottom. */
+  const rows = () =>
+    instance.exec<string[]>(
+      `return [...document.querySelectorAll('[data-testid="provider-models-list"] [data-testid="provider-model-row"]')].map((r) => r.dataset.model)`,
+      [],
+    )
+  const attribute = (hook: string, name: string) =>
+    instance.exec<string | null>(
+      `return document.querySelector('[data-testid="' + arguments[0] + '"]')?.getAttribute(arguments[1]) ?? null`,
+      [hook, name],
+    )
+  assert.deepEqual(await rows(), ['alpha-one', 'beta-two'])
+
+  await instance.click('provider-model-star-beta-two')
+  await ctx.waitFor(
+    'the model is starred',
+    async () =>
+      (await attribute('provider-model-star-beta-two', 'aria-pressed')) ===
+      'true',
+  )
+  assert.deepEqual(await rows(), ['alpha-one', 'beta-two'])
+  ctx.step('a star does not move the model')
+
   await instance.click('provider-model-switch-alpha-one')
   await ctx.waitFor(
     'the model is hidden',
     async () => (await byName('alpha-one')).hidden,
   )
-  await instance.waitForDisplayed('provider-models-hidden')
+  await ctx.waitFor(
+    'the view shows the model as switched off',
+    async () =>
+      (await attribute('provider-model-switch-alpha-one', 'aria-checked')) ===
+      'false',
+  )
+  assert.deepEqual(await rows(), ['alpha-one', 'beta-two'])
   assert.equal((await models()).length, 2, 'hiding deletes nothing')
-  ctx.step('the switch hides a model; it stays listed in a group of its own')
+  ctx.step('the switch hides a model; it stays listed in its place')
 
   await instance.click('model-server-refresh')
   await ctx.waitFor('the refresh ended', async () => {

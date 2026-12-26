@@ -2059,10 +2059,11 @@
       "refreshing": "Reading …",
       "statementsIntro": "State here what the server does not report; it stays after the next read. What it does report, HaexVault takes as it is.",
       "kind": {
-        "text": "Text models",
-        "image": "Image models",
-        "audio": "Audio models",
-        "other": "Other models"
+        "text": "Text",
+        "image": "Image",
+        "video": "Video",
+        "audio": "Audio",
+        "other": "Other"
       },
       "modelsTitle": "Models",
       "noModels": "The server named no models.",
@@ -2104,8 +2105,6 @@
         "endpoint": "OpenAI-compatible server endpoint address key models Ollama vLLM llama.cpp OpenRouter"
       },
       "models": {
-        "favorites": "Favorites",
-        "hiddenGroup": "Hidden",
         "favoritesCount": "no favorites | one favorite | {n} favorites",
         "hiddenCount": "none hidden | one hidden | {n} hidden",
         "enableAll": "Enable all",
