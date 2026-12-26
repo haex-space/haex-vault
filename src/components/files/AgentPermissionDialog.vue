@@ -39,10 +39,11 @@ watch(
   },
 )
 const emit = defineEmits<{
-  ready: []
+  /** Whether the dialog hears the questions of an agent. */
+  ready: [listening: boolean]
 }>()
 
-void ready.then(() => emit('ready'))
+void ready.then((listening) => emit('ready', listening))
 
 const contacts = computed(() => current.value?.kind === 'contacts')
 const external = computed(

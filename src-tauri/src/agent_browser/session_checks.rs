@@ -20,7 +20,68 @@ use crate::locks::lock_or_recover;
 use crate::mcp_server::grants::{RequestRule, SiteLevel};
 use crate::prompt_park::PromptEnd;
 
+/// A call of the agent that runs. Unless it finished, its end halts the session, also when the
+/// call is dropped halfway.
+pub(in crate::agent_browser) struct RunningCall {
+    session: Arc<Session>,
+    finished: bool,
+}
+
+impl RunningCall {
+    pub fn finish(mut self) {
+        self.finished = true;
+    }
+}
+
+impl Drop for RunningCall {
+    fn drop(&mut self) {
+        if !self.finished {
+            self.session.halt();
+        }
+    }
+}
+
 impl Session {
+    pub(in crate::agent_browser) fn call_starts(self: &Arc<Self>) -> RunningCall {
+        self.halted.send_replace(false);
+        RunningCall {
+            session: Arc::clone(self),
+            finished: false,
+        }
+    }
+
+    /// The agent was stopped: the questions its pages set off end, and no new one comes until its
+    /// next call (spec 126 FR-032).
+    pub(in crate::agent_browser) fn halt(&self) {
+        self.halted.send_replace(true);
+    }
+
+    /// Asks a question that a page set off, for as long as the agent is not stopped.
+    async fn ask_unless_halted(
+        &self,
+        question: &BrowserQuestion,
+    ) -> Result<prompts::BrowserAnswer, PromptEnd> {
+        let mut halted = self.halted.subscribe();
+        if *halted.borrow() {
+            return Err(PromptEnd::Cancelled);
+        }
+        let stopped = async move {
+            let _ = halted.wait_for(|halted| *halted).await;
+        };
+        let ended = self.cancel.child_token();
+        let asking = prompts::ask(&self.prompts, &self.closed, question, &ended);
+        tokio::pin!(asking);
+        tokio::select! {
+            biased;
+            answer = &mut asking => answer,
+            () = stopped => {
+                ended.cancel();
+                // It tells the window that the question is over.
+                asking.await
+            }
+        }
+    }
+
     /// The guard of this session's tab `tab`.
     pub fn guard(self: &Arc<Self>, tab: String) -> Guard {
         let subject = crate::chat::tools::agent_task::current().and_then(|task| task.subject);
@@ -198,7 +259,7 @@ impl Session {
         let mut question = question.clone();
         crate::agent_browser::executor::hide_filled(&self.filled(), &mut question);
         self.questions.fetch_add(1, Ordering::SeqCst);
-        let answer = prompts::ask(&self.prompts, &self.closed, &question, &self.cancel).await;
+        let answer = self.ask_unless_halted(&question).await;
         self.questions.fetch_sub(1, Ordering::SeqCst);
         answer
     }
@@ -261,7 +322,7 @@ impl Session {
             mapping: Vec::new(),
             grants_site: false,
         };
-        match prompts::ask(&self.prompts, &self.closed, &question, &self.cancel).await {
+        match self.ask_unless_halted(&question).await {
             Ok(answer) if answer.decision == BrowserDecision::Allow => {
                 if answer.remember.is_some()
                     && self

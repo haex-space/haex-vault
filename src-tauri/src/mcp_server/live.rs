@@ -113,6 +113,12 @@ impl Live {
         !self.of(agent).is_empty()
     }
 
+    /// What `agent` may do now, when it holds a connection.
+    pub fn rights(&self, agent: Uuid) -> Option<Rights> {
+        let (session, _) = self.of(agent).into_iter().next()?;
+        session.agent().map(|known| known.rights)
+    }
+
     /// Gives the connections of `agent` new rights and tells them their tool list changed.
     pub async fn set_rights(&self, agent: Uuid, rights: &Rights) {
         for (session, peer) in self.of(agent) {

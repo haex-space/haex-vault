@@ -318,14 +318,23 @@ impl OAuthState {
             .is_none_or(|pending| now.duration_since(pending.seen) >= silence)
     }
 
-    /// What the page of authorization `id` shows; a decided one is collected once.
-    pub fn collect(&self, id: &str, now: Instant) -> Result<Collected, OAuthError> {
+    /// What the page of authorization `id` shows; a decided one is collected once. A page that was
+    /// silent for `silence` comes back too late: its authorization is over, not revived.
+    pub fn collect(
+        &self,
+        id: &str,
+        silence: Duration,
+        now: Instant,
+    ) -> Result<Collected, OAuthError> {
         let mut inner = self.inner();
         match inner.pending.get_mut(id) {
             None => return Ok(Collected::Unknown),
             Some(pending) if pending.decision.is_none() => {
-                pending.seen = now;
-                return Ok(Collected::Waiting);
+                if now.duration_since(pending.seen) < silence {
+                    pending.seen = now;
+                    return Ok(Collected::Waiting);
+                }
+                pending.decision = Some((Decision::Denied, None));
             }
             Some(_) => {}
         }

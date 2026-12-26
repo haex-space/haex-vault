@@ -94,9 +94,32 @@ test('a question leaves the queue when nobody waits for it any more', async () =
   listeners.asked!({ payload: { ...request, requestId: 'r2' } })
   assert.equal(current.value.requestId, 'r1', 'the oldest first')
   listeners['consent-question-closed']!({ payload: 'r1' })
+  assert.equal(
+    current.value,
+    undefined,
+    'the next one does not slip under a click on the first',
+  )
+  await new Promise((resolve) => setTimeout(resolve, 700))
   assert.equal(current.value.requestId, 'r2')
   listeners['consent-question-closed']!({ payload: 'r2' })
   assert.equal(current.value, undefined)
+})
+
+test('a queue says whether it hears the questions', async () => {
+  const without = async (broken: string) => {
+    const { listeners, imports } = failing()
+    const real = imports['@tauri-apps/api/event'].listen
+    imports['@tauri-apps/api/event'].listen = async (event, listener) => {
+      if (event === broken) throw new Error('no listener')
+      return real(event, listener)
+    }
+    const listening = await consentQueue(imports)('asked').ready
+    return [listening, 'asked' in listeners]
+  }
+  assert.deepEqual(await without('nothing'), [true, true])
+  assert.deepEqual(await without('asked'), [false, false])
+  // It still hears the questions; one may stay until it is answered.
+  assert.deepEqual(await without('consent-question-closed'), [true, true])
 })
 
 test('a failed answer to a contact share confirmation is a toast', async () => {

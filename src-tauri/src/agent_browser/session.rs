@@ -85,6 +85,8 @@ pub struct Session {
     /// Questions a page set off that are open now (submitting, a new tab); an action waits for
     /// them before it reports.
     questions: AtomicUsize,
+    /// The agent's last call was cancelled: until the next one nobody waits for an answer.
+    halted: tokio::sync::watch::Sender<bool>,
     /// Popup targets claimed from the browser but not yet adopted or closed.
     pending_opened_tabs: AtomicUsize,
     opened_tabs_changed: Notify,
@@ -174,6 +176,7 @@ impl Session {
             consent: AtomicU8::new(0),
             armed: Mutex::default(),
             questions: AtomicUsize::new(0),
+            halted: tokio::sync::watch::Sender::new(false),
             pending_opened_tabs: AtomicUsize::new(0),
             opened_tabs_changed: Notify::new(),
             numbered: AtomicU32::new(0),

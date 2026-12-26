@@ -79,6 +79,32 @@ async fn a_destroying_call_asks_and_a_declined_one_never_runs() {
     server.stop(CloseReason::Disabled).await;
 }
 
+/// The question may wait for long (spec 126 FR-032): what the agent lost meanwhile does not run.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_yes_does_not_bring_back_a_right_taken_away_while_the_question_was_open() {
+    let mut fx = fixture();
+    let server = fx.server().await;
+    let (agent, _helper) = fx.registered("claude-code", all_rights()).await;
+    let pending = tokio::spawn({
+        let agent = agent.peer().clone();
+        async move { call(&agent, "chat_thread_delete").await }
+    });
+    let (id, _) = fx.next_call().await;
+    let agent_id = fx.agent_id("claude-code").await;
+    let live = &server.core().live;
+    live.set_rights(agent_id, &Rights::default()).await;
+    fx.answer_call(&id, CallDecision::Allow);
+    let result = pending.await.expect("call");
+    assert_eq!(error_code(&result).as_deref(), Some("not_allowed"));
+    assert!(ran(&fx).is_empty(), "{:?}", ran(&fx));
+    let log = fx.log_of("claude-code").await;
+    assert_eq!(
+        (log[0].outcome, log[0].asked),
+        (Outcome::DeniedRights, true)
+    );
+    server.stop(CloseReason::Disabled).await;
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn auto_runs_reading_and_changing_and_asks_before_destroying() {
     let mut fx = fixture();

@@ -16,6 +16,7 @@ use super::registry::Credential;
 
 const VERIFIER: &str = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
 const REDIRECT: &str = "http://127.0.0.1:33418/callback";
+const SILENCE: Duration = Duration::from_secs(180);
 
 fn challenge(verifier: &str) -> String {
     URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()))
@@ -38,17 +39,17 @@ fn granted(oauth: &OAuthState, agent: Uuid, redirect_uri: &str, now: Instant) ->
     let (id, _) = oauth
         .begin(request(&client.id, redirect_uri), now)
         .expect("begun");
-    assert_eq!(oauth.collect(&id, now), Ok(Collected::Waiting));
+    assert_eq!(oauth.collect(&id, SILENCE, now), Ok(Collected::Waiting));
     oauth.settle(
         &id,
         Decision::Granted { agent },
         Some(Credential::generate().expect("random")),
     );
-    let Ok(Collected::Redirect(location)) = oauth.collect(&id, now) else {
+    let Ok(Collected::Redirect(location)) = oauth.collect(&id, SILENCE, now) else {
         panic!("no redirect");
     };
     assert_eq!(
-        oauth.collect(&id, now),
+        oauth.collect(&id, SILENCE, now),
         Ok(Collected::Unknown),
         "collected once"
     );
@@ -206,7 +207,7 @@ fn a_denied_authorization_redirects_with_access_denied() {
         .begin(request(&client.id, REDIRECT), now)
         .expect("open");
     oauth.settle(&id, Decision::Denied, None);
-    let Ok(Collected::Redirect(location)) = oauth.collect(&id, now) else {
+    let Ok(Collected::Redirect(location)) = oauth.collect(&id, SILENCE, now) else {
         panic!("no redirect");
     };
     assert!(location.starts_with(REDIRECT), "{location}");
@@ -319,8 +320,17 @@ fn an_authorization_whose_page_fell_silent_is_given_up() {
         .expect("open");
     let later = start + Duration::from_secs(170);
     assert!(!oauth.page_gone(&id, silence, later));
-    assert_eq!(oauth.collect(&id, later), Ok(Collected::Waiting));
+    assert_eq!(oauth.collect(&id, silence, later), Ok(Collected::Waiting));
     assert!(!oauth.page_gone(&id, silence, later + Duration::from_secs(170)));
     assert!(oauth.page_gone(&id, silence, later + silence));
     assert!(oauth.page_gone("unknown", silence, start));
+    // Back after the limit, before anybody looked: it is over all the same.
+    let Ok(Collected::Redirect(location)) = oauth.collect(&id, silence, later + silence) else {
+        panic!("the authorization is over");
+    };
+    assert!(location.contains("error=access_denied"), "{location}");
+    assert!(
+        oauth.page_gone(&id, silence, later + silence),
+        "its dialog ends"
+    );
 }

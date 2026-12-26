@@ -5,7 +5,7 @@
 
 use std::future::Future;
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use uuid::Uuid;
 
@@ -35,11 +35,12 @@ pub(super) async fn decide(
     oauth.settle(&pending, decision, refresh);
 }
 
-/// Resolves when the browser page that waits for the dialog is gone (spec 126 FR-032).
+/// Resolves when nobody waits for the dialog any more (spec 126 FR-032): the browser page is gone,
+/// or the user turned the access from outside off.
 async fn page_gone(core: &Core, oauth: &OAuthState, pending: &str) {
     let silence = core.limits.page_silence;
-    while !oauth.page_gone(pending, silence, Instant::now()) {
-        tokio::time::sleep(silence / 10).await;
+    while core.external() && !oauth.page_gone(pending, silence, Instant::now()) {
+        tokio::time::sleep((silence / 10).min(Duration::from_secs(1))).await;
     }
 }
 
@@ -136,6 +137,9 @@ async fn ask(
         }
         core.decline(&slug, Transport::Http);
         (core.notify)(Notice::Changed);
+        return None;
+    }
+    if !core.external() {
         return None;
     }
     let refresh = match Credential::generate() {

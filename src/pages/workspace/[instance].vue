@@ -39,8 +39,8 @@ const { listVaultDevicesAsync } = useDevice()
 const { ensureAskedAsync } = useLocalNetwork()
 
 // The permission dialog must have its event listener before Rust can publish an agent request.
-let resolvePermissionDialogReady!: () => void
-const permissionDialogReady = new Promise<void>((resolve) => {
+let resolvePermissionDialogReady!: (listening: boolean) => void
+const permissionDialogReady = new Promise<boolean>((resolve) => {
   resolvePermissionDialogReady = resolve
 })
 
@@ -205,7 +205,9 @@ onMounted(async () => {
   // like the sync listener; without it the chat simply has no haex-vault tools. Wait for the initial
   // registration so the first chat turn cannot race the action list being installed in Rust.
   try {
-    await permissionDialogReady
+    // A question nobody sees waits as long as the agent does, so without the dialog it gets none.
+    if (!(await permissionDialogReady))
+      throw new Error('the permission dialog does not hear the questions')
     await agentActions.startAsync()
   } catch (error: unknown) {
     console.error('[agent] offering the actions to the model failed', error)

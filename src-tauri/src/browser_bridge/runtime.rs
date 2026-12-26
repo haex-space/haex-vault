@@ -88,6 +88,8 @@ struct Asking {
     end: CancellationToken,
     /// When the last connection of the client ended.
     left: Option<Instant>,
+    /// The user answered; the answer is being stored.
+    answered: bool,
 }
 
 #[derive(Default)]
@@ -230,7 +232,7 @@ impl BridgeCore {
         }
         let absent = |asking: &Asking| {
             let left = asking.left.map(|at| at.elapsed());
-            left.is_some_and(|away| away >= self.limits.client_absence)
+            !asking.answered && left.is_some_and(|away| away >= self.limits.client_absence)
         };
         // Back and gone again in between: the timer of the later end decides.
         if hub.asking.get(client_id).is_some_and(absent) {
@@ -314,6 +316,7 @@ impl BridgeCore {
                 free.insert(Asking {
                     end: gone.clone(),
                     left: None,
+                    answered: false,
                 });
             }
         }
@@ -335,6 +338,19 @@ impl BridgeCore {
                 .prompts
                 .ask(&question, &gone, |id| prompt_id = id.to_owned())
                 .await;
+            // From here on the entry is this task's to remove, unless the absence of the client took
+            // it away before: then an entry under this name belongs to a newer question.
+            let ours = {
+                let mut hub = core.hub();
+                let entry = hub.asking.get_mut(&client_id);
+                match entry.filter(|_| !gone.is_cancelled()) {
+                    Some(entry) => {
+                        entry.answered = true;
+                        true
+                    }
+                    None => false,
+                }
+            };
             let control = match answer {
                 Ok(BridgeAnswer::Approval(answer)) => {
                     core.apply_approval(&identity, &declared, answer).await
@@ -347,13 +363,15 @@ impl BridgeCore {
                     }
                     // Nobody is there to tell; should the client be back already, it is asked
                     // about anew and this end is none of its business.
-                    if gone.is_cancelled() {
+                    if !ours {
                         return;
                     }
                     Control::Denied
                 }
             };
-            core.hub().asking.remove(&client_id);
+            if ours {
+                core.hub().asking.remove(&client_id);
+            }
             core.broadcast(&client_id, control);
             core.notify(Notice::Changed);
         });

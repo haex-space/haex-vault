@@ -133,6 +133,24 @@ async fn a_registration_dialog_whose_page_is_closed_mutes_nobody() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_registration_dialog_ends_when_the_access_from_outside_is_turned_off() {
+    let mut fx = fixture();
+    let (mut server, base) = http_server(&mut fx).await;
+    authorize(&base).await;
+    fx.next_question().await;
+    server.set_external(false, None).await.expect("turned off");
+    let ended = async {
+        while fx.prompts.waiting() > 0 {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    };
+    tokio::time::timeout(WAIT, ended)
+        .await
+        .expect("nobody waits for the dialog any more");
+    server.stop(CloseReason::Disabled).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_registration_no_window_heard_mutes_nobody() {
     let mut fx = fixture();
     let (server, base) = http_server(&mut fx).await;
