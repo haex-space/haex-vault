@@ -56,7 +56,19 @@ pub async fn open_instance_core<R: Runtime>(
     state: &AppState,
     chat: &ChatState,
     name: &str,
-    passphrase: impl Into<Arc<Passphrase>>,
+    passphrase: Passphrase,
+) -> Result<PathBuf> {
+    open_with_shared(app, state, chat, name, Arc::new(passphrase)).await
+}
+
+/// [`open_instance_core`] for a passphrase that is already shared: the one of a finished link is
+/// still held by its [`LinkJoin`](crate::sync::link::join_task::LinkJoin) (spec 127, FR-019).
+async fn open_with_shared<R: Runtime>(
+    app: &AppHandle<R>,
+    state: &AppState,
+    chat: &ChatState,
+    name: &str,
+    passphrase: Arc<Passphrase>,
 ) -> Result<PathBuf> {
     state.gate().ensure_can_open()?;
     let _operation = chat.acquire_operation()?;
@@ -95,7 +107,6 @@ pub async fn open_instance_core<R: Runtime>(
     // memory for however many attempts this open takes. `db_path` itself is cloned once here so
     // the retry closure can own its copy while the outer `db_path` still returns below.
     let retry_path = db_path.clone();
-    let passphrase: Arc<Passphrase> = passphrase.into();
     let token = state.gate().token();
     let candidate = retry_while_locked(
         &token,
@@ -183,7 +194,7 @@ pub(crate) async fn open_and_start(
     name: String,
     passphrase: Arc<Passphrase>,
 ) -> Result<InstanceInfo> {
-    let db_path = open_instance_core(&app, state, chat, &name, passphrase).await?;
+    let db_path = open_with_shared(&app, state, chat, &name, passphrase).await?;
     // Spec 043 FR-011a: the screen capture protection of this device, before anything shows.
     if let Ok(db) = state.database() {
         crate::privacy::screen_capture::apply_for_vault(&app, &db).await;
