@@ -3,8 +3,12 @@ package space.haex.vault
 import android.content.Intent
 import android.os.Bundle
 import android.system.Os
+import android.util.Log
 import android.view.KeyEvent
 import androidx.activity.enableEdgeToEdge
+import androidx.webkit.ProxyConfig
+import androidx.webkit.ProxyController
+import androidx.webkit.WebViewFeature
 
 class MainActivity : TauriActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -13,8 +17,23 @@ class MainActivity : TauriActivity() {
     // while no other thread reads the environment.
     Os.setenv("TMPDIR", cacheDir.absolutePath, true)
     enableEdgeToEdge()
+    keepWebViewFromGoogle()
     mailLinkAsView(intent)
     super.onCreate(savedInstanceState)
+  }
+
+  // The WebView asks Google's autofill service about every form it shows, and has no setting against
+  // it. Requests to Google go to a local port where nothing listens; all others stay direct.
+  private fun keepWebViewFromGoogle() {
+    if (!WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE_REVERSE_BYPASS)) {
+      Log.w("HaexVault", "this WebView cannot keep its own requests from Google")
+      return
+    }
+    val proxy = ProxyConfig.Builder().addProxyRule("127.0.0.1:9").setReverseBypassEnabled(true)
+    for (host in listOf("googleapis.com", "google.com", "gstatic.com")) {
+      proxy.addBypassRule(host).addBypassRule("*.$host")
+    }
+    ProxyController.getInstance().setProxyOverride(proxy.build(), Runnable::run) {}
   }
 
   override fun onNewIntent(intent: Intent) {
