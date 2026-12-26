@@ -9,6 +9,7 @@ use tauri::{Manager, Runtime};
 
 #[cfg(target_os = "android")]
 mod android;
+mod asking;
 pub mod contacts;
 #[cfg(not(target_os = "android"))]
 mod other;
@@ -29,6 +30,7 @@ pub struct Insets {
 #[cfg(not(target_os = "android"))]
 pub use other::HaexAndroid;
 
+pub use asking::ask_in_turn;
 pub use tauri::plugin::PermissionState;
 
 /// A runtime permission the app asks the person for (research R12).
@@ -41,6 +43,9 @@ pub enum Permission {
     Storage,
     /// Reading and writing the phone's address book (spec 051 FR-017).
     Contacts,
+    /// Reaching devices on the local network, from Android 17 on (spec 106 FR-021). Ask
+    /// [`HaexAndroid::local_network_required`] first: an older system does not know it.
+    LocalNetwork,
 }
 
 impl Permission {
@@ -50,6 +55,7 @@ impl Permission {
             Permission::Microphone => "microphone",
             Permission::Storage => "storage",
             Permission::Contacts => "contacts",
+            Permission::LocalNetwork => "localNetwork",
         }
     }
 }

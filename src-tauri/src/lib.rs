@@ -40,6 +40,7 @@ pub mod instances;
 pub mod link_camera;
 pub mod llm;
 pub mod local_data;
+pub mod local_network;
 pub mod local_time;
 pub mod locks;
 pub mod marketplace;
@@ -55,6 +56,8 @@ pub mod openers;
 pub mod panic_report;
 pub mod passwords;
 pub mod patch;
+#[cfg(test)]
+mod permission_turn_tests;
 pub mod platform;
 #[cfg(feature = "platform-probe")]
 pub mod platform_probe;

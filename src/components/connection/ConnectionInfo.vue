@@ -20,7 +20,43 @@ const { errString } = useErrorString()
 const { entries, error, readAsync } = useConnectionPaths(
   computed(() => props.remoteId),
 )
-const blocks = computed(() => connectionBlocks(entries.value))
+const { stateAsync, openSettingsAsync } = useLocalNetwork()
+const localNetworkBlocked = ref(false)
+const blocks = computed(() =>
+  connectionBlocks(entries.value, localNetworkBlocked.value),
+)
+
+const shown = ref(false)
+
+function onOpenChange(open: boolean) {
+  shown.value = open
+  if (open) void refreshAsync()
+}
+
+// The person comes back from the system's settings, where "open settings" led them.
+useEventListener(document, 'visibilitychange', () => {
+  if (shown.value && document.visibilityState === 'visible') void refreshAsync()
+})
+
+/** Read anew every time: the person may have changed the permission in the system's settings. */
+async function refreshAsync() {
+  void readAsync()
+  try {
+    const state = await stateAsync()
+    localNetworkBlocked.value = state === 'denied' || state === 'undecided'
+  } catch (failure) {
+    toast.error(errString(failure), { id: 'connection-info-read' })
+  }
+}
+
+// action-exempt: leads the person to the system's settings, which an agent cannot use.
+async function onOpenSettings() {
+  try {
+    await openSettingsAsync()
+  } catch (failure) {
+    toast.error(errString(failure), { id: 'connection-info-settings' })
+  }
+}
 
 // Errors are toasts, never inline text; one fixed id so a repeated failure shows once.
 watch(error, (failure) => {
@@ -30,7 +66,7 @@ watch(error, (failure) => {
 </script>
 
 <template>
-  <ShadcnPopover @update:open="(open: boolean) => open && void readAsync()">
+  <ShadcnPopover @update:open="onOpenChange">
     <ShadcnPopoverTrigger as-child>
       <UiButtonInfo
         :label="t('connection.info.open')"
@@ -62,6 +98,21 @@ watch(error, (failure) => {
             t(`connection.info.${block.kind}.text`, { host: block.host ?? '' })
           }}
         </p>
+        <div
+          v-if="block.localNetworkBlocked"
+          class="mt-2 space-y-2"
+          data-testid="connection-info-blocked"
+        >
+          <p>{{ t('connection.info.localNetworkBlocked.text') }}</p>
+          <UiButton
+            type="button"
+            variant="outline"
+            data-testid="connection-info-open-settings"
+            @click="onOpenSettings"
+          >
+            {{ t('connection.info.localNetworkBlocked.open') }}
+          </UiButton>
+        </div>
       </div>
     </ShadcnPopoverContent>
   </ShadcnPopover>

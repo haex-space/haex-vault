@@ -55,6 +55,11 @@ app for the other devices of a group, and its preflight stops without them.
   scenario hands to a device is staged on the phone only for the device that runs there
   (`onDevice`). A vault file copies from the phone to a Linux device; the other way is not needed
   yet.
+- **Local network permission** (spec 106): API 35 has no `ACCESS_LOCAL_NETWORK`, so nothing is asked and nothing is
+  granted in the setup. On an image of API 37 or later the permission is missing at every start without `reuse`,
+  because `prepareDevice` runs `pm clear`, which revokes it. A scenario that links or syncs there needs an option in
+  `prepareDevice` that grants it after the clear, as `notificationsAllowed` does; a scenario that tests the question
+  leaves it out.
 - **CI**: three shards on an API 35 x86_64 emulator (`android-e2e` in `.github/workflows/ci.yml`,
   [`../ci/android-e2e.sh`](../ci/android-e2e.sh)), split with `--shard i/n`.
 

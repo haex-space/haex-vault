@@ -103,12 +103,13 @@ fn classes(addrs: &[&str]) -> AddressClasses {
 #[test]
 fn a_relay_that_persists_gives_the_counts_and_the_settings_that_decide_the_path() {
     let none = classes(&[]);
-    let line = relay_reason(&none, &none, true, "default");
+    let line = relay_reason(&none, &none, true, "default", "not required");
 
     assert_eq!(
         line,
         "sync: link path is still a relay after 5 s: 0 direct addresses offered (none), \
-         this device has 0 (none), endpoint bound to one address: yes, iroh-Relays: default"
+         this device has 0 (none), endpoint bound to one address: yes, iroh-Relays: default, \
+         local network permission: not required"
     );
 }
 
@@ -116,7 +117,7 @@ fn a_relay_that_persists_gives_the_counts_and_the_settings_that_decide_the_path(
 fn the_reason_line_names_the_classes_of_both_sides_and_no_address() {
     let offered = classes(&["10.137.96.144:4000", "[2a00:fbc:ec7b:aa76::2]:4000"]);
     let own = classes(&["192.168.1.70:5000", "172.17.0.1:5000", "172.18.0.1:5000"]);
-    let line = relay_reason(&offered, &own, false, "disabled");
+    let line = relay_reason(&offered, &own, false, "disabled", "denied");
 
     assert!(
         line.contains("2 direct addresses offered (1 private IPv4, 1 public IPv6)"),
@@ -127,6 +128,7 @@ fn the_reason_line_names_the_classes_of_both_sides_and_no_address() {
         "{line}"
     );
     assert!(line.contains("bound to one address: no"), "{line}");
+    assert!(line.ends_with("local network permission: denied"), "{line}");
     assert!(!line.contains("192.168"), "{line}");
     assert!(!line.contains("2a00"), "{line}");
 }

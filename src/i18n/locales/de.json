@@ -186,7 +186,19 @@
       "relay": {
         "title": "Über ein iroh-Relay",
         "text": "Die Daten laufen über das iroh-Relay {host}. Das ist langsamer als eine direkte Verbindung; es wechselt von selbst, sobald eine direkte gefunden ist."
+      },
+      "localNetworkBlocked": {
+        "text": "Das lokale Netzwerk ist blockiert: HaexVault darf es nicht verwenden.",
+        "open": "Einstellungen öffnen"
       }
+    }
+  },
+  "permissions": {
+    "localNetwork": {
+      "title": "Andere Geräte im selben Netzwerk finden",
+      "text": "HaexVault möchte deine anderen Geräte im selben Netzwerk finden und direkt mit ihnen sprechen. Ohne diese Erlaubnis funktioniert alles genauso, nur langsamer, weil die Daten über ein iroh-Relay laufen. Android fragt gleich nach „Geräten in der Nähe“ und ihrer Position; deine Position bestimmt HaexVault nicht.",
+      "allow": "Erlauben",
+      "later": "Später"
     }
   },
   "wm": {
