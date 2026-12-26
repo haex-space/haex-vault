@@ -36,6 +36,8 @@ const language = useLanguage()
 const background = useWorkspaceBackground()
 const dock = useDock()
 const { errString } = useErrorString()
+const { listVaultDevicesAsync } = useDevice()
+const { ensureAskedAsync } = useLocalNetwork()
 
 // The permission dialog must have its event listener before Rust can publish an agent request.
 let resolvePermissionDialogReady!: () => void
@@ -211,6 +213,18 @@ onMounted(async () => {
   sessionRestored.value = true
 })
 
+/**
+ * Spec 106 (FR-021): the sync of the own devices uses the local network, so a vault with another
+ * device asks for it, after the first-open questions so that no two drawers meet.
+ */
+async function askForLocalNetworkAsync(): Promise<void> {
+  try {
+    if ((await listVaultDevicesAsync()).length > 1) await ensureAskedAsync()
+  } catch (error: unknown) {
+    console.error('[local-network] reading the devices failed', error)
+  }
+}
+
 async function consumeDeepLink(): Promise<void> {
   const open = route.query.open
   if (typeof open !== 'string' || open.length === 0) return
@@ -237,7 +251,7 @@ async function consumeDeepLink(): Promise<void> {
     :class="{ 'haex-keyboard-room': wm.compact }"
   >
     <SyncCopyNotice />
-    <OnboardingFirstOpenSheet />
+    <OnboardingFirstOpenSheet @done="askForLocalNetworkAsync" />
     <FilesAgentPermissionDialog @ready="resolvePermissionDialogReady" />
     <FilesShareConfirmDialog />
     <FilesSyncRuleConfirmDialog />

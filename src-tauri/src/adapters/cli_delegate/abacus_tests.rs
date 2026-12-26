@@ -14,7 +14,7 @@ use tempfile::TempDir;
 use super::{
     approval_answer, build_command, chosen_model, fatal_reason, parse_line,
     spawn_abacus_invocation_with_coverage, startup_error, user_line, write_attachments, Line,
-    APPROVALS_UNVERIFIED, APPROVAL_SETTINGS_FILE, CREDENTIAL_REFUSED, NOT_CONNECTED,
+    APPROVAL_SETTINGS_FILE, CREDENTIAL_REFUSED, NOT_CONNECTED,
 };
 use crate::adapters::cli_delegate::autonomy::AutonomyMode;
 use crate::adapters::cli_delegate::{CliDelegateAdapter, DelegateChatContext, DelegateVendor};

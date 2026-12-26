@@ -14,6 +14,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 
+use haex_lib::adapters::cli_delegate::autonomy::AutonomyMode;
 use haex_lib::adapters::cli_delegate::{CliDelegateAdapter, DelegateChatContext, DelegateVendor};
 use haex_lib::adapters::{
     AdapterError, ChatMessage, ChatRequest, ChatRole, ProviderAdapter, StreamChunk,
@@ -30,7 +31,7 @@ use tokio_util::sync::CancellationToken;
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
-const VERSION: &str = "1.0.0";
+const VERSION: &str = "2.1.311";
 const REQUEST_TEXT: &str = "Secret-request-text-9137";
 
 /// The tool: `--version` names the installed version; a run acts as a Claude stream and leaves
@@ -38,7 +39,7 @@ const REQUEST_TEXT: &str = "Secret-request-text-9137";
 /// the places a real tool writes to).
 const TOOL: &str = r#"#!/bin/sh
 case " $* " in
-  *" --version "*) echo "claude 1.0.0 (stub)"; exit 0 ;;
+  *" --version "*) echo "claude 2.1.311 (stub)"; exit 0 ;;
 esac
 cat >/dev/null
 env > "$HOME/seen-env.txt"
@@ -210,7 +211,9 @@ fn request() -> ChatRequest {
         reasoning_requested: false,
         max_new_tokens: None,
         tools: Vec::new(),
-        autonomy_mode: Default::default(),
+        // A stub is not the tested program (spec 122 FR-010), so it starts only where nothing
+        // has to be asked.
+        autonomy_mode: AutonomyMode::Ungated,
         autonomy_deny: Default::default(),
         reasoning_option: Default::default(),
         capabilities: Default::default(),

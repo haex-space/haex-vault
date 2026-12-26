@@ -61,9 +61,12 @@ def check_local_markdown_links(errors: list[str]) -> None:
 # A home folder at the start of an absolute path: `/home/x`, `/Users/x`, `C:\Users\x` (also JSON-escaped).
 # Not `<vault>/home/run` or `runtime/home/x`, which are relative, and not `/home/...` without a name.
 HOME_FOLDER = re.compile(r"(?<![\w>./-])(?:/home/|/Users/|[A-Za-z]:\\{1,2}Users\\{1,2})([A-Za-z0-9_][\w.-]*)")
-# A few specs use a home path to illustrate a user-selected file path or generated model call.
+# A few specs use a home path to illustrate a user-selected file path or generated model call, and
+# a delivered spaex rule names the home folder of a container image as an allowed path.
 # Scope those examples to their exact source documents; a username alone is not proof of a placeholder.
 EXAMPLE_HOME_USERS = {
+    ".spaex/constitution.d/com.github.haexmas.atoms.repo-safety/no-local-absolute-paths.md": {"app"},
+    ".spaex/constitution.md": {"app"},
     "specs/048-encrypted-folders/research.md": {"anna"},
     "specs/082-agent-harness/runs/baseline/hermes-4-14b.json": {"user"},
     "specs/087-agent-chains/runs/chain/next-area-c1/claude-sonnet-5-5.json": {"user"},

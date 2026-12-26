@@ -11,6 +11,7 @@ use tauri::State;
 use tokio_util::sync::CancellationToken;
 use ts_rs::TS;
 
+use crate::consent::{Asker, Consent, ConsentKind, Effect, Facts, Lasts, Parked, Yes};
 use crate::files::share::FileShareLevel;
 use crate::prompt_park::PromptPark;
 
@@ -45,6 +46,29 @@ pub struct FileShareConfirmRequest {
     pub device_name: Option<String>,
     /// Only the contacts that are new or get a higher level.
     pub grants: Vec<FileShareConfirmGrant>,
+}
+
+impl Parked<bool> for FileShareConfirmRequest {
+    fn consent(&self) -> Option<Consent<bool>> {
+        let contacts = self.grants.iter().map(|grant| grant.contact_name.clone());
+        let mut levels = self.grants.iter().map(|grant| grant.level);
+        Some(Consent {
+            // Taking a share back does not take back what was copied.
+            facts: Facts {
+                target: Some(self.share_name.clone()),
+                writes: levels.any(|level| level == FileShareLevel::ReadWrite),
+                to: contacts.collect(),
+                ..Facts::new(
+                    ConsentKind::FileShare,
+                    Asker::Agent(self.agent_id.clone()),
+                    Lasts::Always,
+                    Effect::ForGood,
+                )
+            },
+            yes: Yes::Answer(true),
+            no: false,
+        })
+    }
 }
 
 /// Delivers a confirmation to the window; `false` when no window could hear it.

@@ -299,7 +299,8 @@ limit and ask an agent to remember one more thing.
   whatever its Agentenprofil says.
 - **FR-021**: The question MUST show the agent, the kind of write and the text: for an addition the page and the added
   text, for a change the old and the new text, for a removal the text that is removed. A declined or unanswered question
-  MUST leave the memory unchanged, and the agent MUST be told that nothing was written.
+  MUST leave the memory unchanged, and the agent MUST be told that nothing was written. It can be answered by voice while
+  the window shows the text (spec 126 FR-029).
 - **FR-022**: Every write, by an agent or by the user, MUST be checked before it is stored and refused with its reason when
   the text contains a password or one-time-password secret of the user's password manager, a key or token recognisable by
   its form, invisible characters, or the role markers of a model's prompt. The check MUST NOT depend on words or phrases

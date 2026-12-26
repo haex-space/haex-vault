@@ -116,18 +116,20 @@ string[]` lists the vault names with a `.paused` marker for the start page.
 ```text
 local_network_permission() -> LocalNetwork
 local_network_request() -> LocalNetwork
+local_network_open_settings()
 ```
 
 ```ts
-type LocalNetwork = 'granted' | 'denied' | 'not_required'
+type LocalNetwork = 'granted' | 'undecided' | 'denied' | 'not_required'
 ```
 
 The first reads the system's answer and never asks; the second shows the system dialog when the permission is neither
 granted nor refused for good, and answers with the outcome (FR-021). `not_required` is what the system says when it knows
 no such permission (FR-024); the app has no version table. Neither command stores anything. A failing call is an error
-the caller shows as a toast. On platforms without the permission both answer `not_required`. The link and the
-synchronization call `ensure` in Rust before they dial (T095); the interface calls these commands only to show the
-sheet and the blocked state.
+the caller shows as a toast. On platforms without the permission both answer `not_required`. `undecided` is
+"not allowed yet, and the system would still ask"; `denied` is refused for good. The third opens the app's page of the
+system settings. Rust never asks by itself: only the interface does, after its sheet, so "Not now" is not followed by
+the system dialog (T095).
 
 ## Events
 

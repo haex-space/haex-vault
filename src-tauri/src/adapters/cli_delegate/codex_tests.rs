@@ -4,12 +4,13 @@
 
 use serde_json::json;
 
-use super::autonomy::ApprovalRequestPayload;
+use super::autonomy::{ApprovalRequestPayload, AutonomyMode};
 use super::codex::{
     build_codex_payload, build_command, build_request, categorize_line, haex_startup_of,
-    turn_completed_failure, with_stderr, HaexStartup, Line,
+    spawn_codex_app_server, turn_completed_failure, with_stderr, HaexStartup, Line,
 };
-use crate::adapters::AdapterError;
+use super::DelegateChatContext;
+use crate::adapters::{AdapterError, ChatRequest};
 use crate::cli_tools::runtime::DelegateRuntime;
 
 /// Spec 094 FR-003, FR-011: the vault's own program by its path, the vendor's switches before the
@@ -299,4 +300,48 @@ fn a_failed_start_carries_the_programs_stderr() {
     assert!(!typed.to_string().contains("noise"));
     let quiet = with_stderr(AdapterError::Http { reason: "x".into() }, "  \n");
     assert!(matches!(quiet, AdapterError::Http { reason } if reason == "x"));
+}
+
+/// Spec 122 FR-010: a version that is not tested starts only where nothing has to be asked.
+#[tokio::test]
+async fn an_untested_version_is_refused_before_anything_starts_where_the_profile_asks() {
+    for mode in [AutonomyMode::Standard, AutonomyMode::GatedPermissive] {
+        let dir = tempfile::TempDir::new().unwrap();
+        let mut runtime =
+            DelegateRuntime::for_stub("codex", dir.path().join("stub-codex"), dir.path());
+        runtime.approvals_verified = false;
+        let request = ChatRequest {
+            sampling: Default::default(),
+            model_id: "gpt-5.5".to_string(),
+            thread_id: None,
+            system_prompt: None,
+            messages: Vec::new(),
+            reasoning_requested: false,
+            max_new_tokens: None,
+            tools: Vec::new(),
+            autonomy_mode: mode,
+            autonomy_deny: Default::default(),
+            reasoning_option: Default::default(),
+            capabilities: Default::default(),
+        };
+        let context = DelegateChatContext {
+            pending_tool_approvals: Default::default(),
+            emit: std::sync::Arc::new(|_event: &str, _payload: serde_json::Value| {}),
+            database: None,
+            children: Default::default(),
+            haex: None,
+            deny_rules: Vec::new(),
+            tools: None,
+        };
+
+        // No credentials: the refusal comes before they are looked at.
+        let started =
+            spawn_codex_app_server(runtime, Vec::new(), request, context, "codex".into()).await;
+
+        assert!(
+            matches!(&started, Err(AdapterError::Unavailable { reason })
+                if reason == "delegate.approvals_unverified: codex"),
+            "{mode:?}"
+        );
+    }
 }

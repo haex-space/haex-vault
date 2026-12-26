@@ -280,17 +280,21 @@ onMounted(loadAsync)
     </template>
     <template v-else>
       <div class="flex flex-col gap-1.5">
-        <ShadcnLabel for="pw-gen-length">{{
-          t('passwords.generator.length', { length: config.length })
-        }}</ShadcnLabel>
-        <input
-          id="pw-gen-length"
-          v-model.number="config.length"
-          type="range"
-          min="1"
+        <span
+          id="pw-gen-length-label"
+          class="text-sm font-medium leading-none"
+          >{{
+            t('passwords.generator.length', { length: config.length })
+          }}</span
+        >
+        <ShadcnSlider
+          :model-value="[config.length]"
+          :min="1"
           :max="MAX_LENGTH"
-          class="accent-primary"
+          class="py-1.5"
+          aria-labelledby="pw-gen-length-label"
           data-testid="passwords-generator-length"
+          @update:model-value="config.length = $event?.[0] ?? config.length"
         />
         <p
           v-if="errorField === 'length'"

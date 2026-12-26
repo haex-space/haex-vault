@@ -1,0 +1,209 @@
+//! One register for every open question to the user (spec 126 FR-029 to FR-032, research R14).
+//!
+//! Each module asks with its own event and its own answer. What they have in common is here: which
+//! questions are open, what they are about, and a yes or a no that means the same as a click in
+//! the window. The voice conversation reads them out and decides them, and an agent that operates
+//! the screen waits while one is open.
+//!
+//! The register is one per process, as a process holds one vault session.
+
+mod facts;
+
+use std::sync::{Arc, LazyLock, Mutex};
+
+use tokio::sync::watch;
+
+use crate::locks::lock_or_recover;
+
+pub use facts::{Asker, ConsentKind, Effect, Facts, Lasts};
+
+/// What the user lets happen with a plain yes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Yes<A> {
+    Answer(A),
+    /// A yes alone does not say enough; the user has to say this too.
+    Needs(Missing),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Missing {
+    /// Which of the offered entries.
+    Choice,
+    /// The tag for new entries.
+    Tag,
+    /// The password of the vault.
+    Passphrase,
+}
+
+/// What a question is about, and what a yes and a no answer.
+pub struct Consent<A> {
+    pub facts: Facts,
+    pub yes: Yes<A>,
+    pub no: A,
+}
+
+/// Everything that waits in a [`crate::prompt_park::PromptPark`] says whether it is a question to
+/// the user, so that a new one cannot be forgotten here.
+pub trait Parked<A> {
+    /// `None` only for something the user is not asked.
+    fn consent(&self) -> Option<Consent<A>>;
+}
+
+/// What became of a decision.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Decided {
+    /// It is the answer.
+    Taken,
+    /// The question was answered before, or nobody asks any more.
+    TooLate,
+    /// The question stays open until the user says this too.
+    Needs(Missing),
+}
+
+/// Hands the user's yes or no to the asking module; `false` when it was answered before.
+pub type Decide = Box<dyn FnOnce(bool) -> bool + Send>;
+
+struct Entry {
+    id: String,
+    facts: Facts,
+    missing: Option<Missing>,
+    /// Gone once it was used.
+    decide: Option<Decide>,
+}
+
+/// An open question, as a reader of the register sees it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpenQuestion {
+    pub id: String,
+    pub facts: Facts,
+    /// What a yes needs beside it.
+    pub missing: Option<Missing>,
+}
+
+struct Inner {
+    /// The oldest first.
+    entries: Mutex<Vec<Entry>>,
+    /// How many are open.
+    open: watch::Sender<usize>,
+}
+
+/// The open questions. Cheap to clone.
+#[derive(Clone)]
+pub struct ConsentRegister(Arc<Inner>);
+
+impl Default for ConsentRegister {
+    fn default() -> Self {
+        Self(Arc::new(Inner {
+            entries: Mutex::new(Vec::new()),
+            open: watch::Sender::new(0),
+        }))
+    }
+}
+
+static REGISTER: LazyLock<ConsentRegister> = LazyLock::new(ConsentRegister::default);
+
+/// The register of this process.
+pub fn register() -> &'static ConsentRegister {
+    &REGISTER
+}
+
+impl ConsentRegister {
+    /// Enters a question. It is open until the ticket is dropped, so it ends with whoever asks.
+    #[must_use = "the question closes with the ticket"]
+    pub fn enter(
+        &self,
+        id: &str,
+        facts: Facts,
+        missing: Option<Missing>,
+        decide: Decide,
+    ) -> OpenTicket {
+        self.change(|entries| {
+            entries.push(Entry {
+                id: id.to_owned(),
+                facts,
+                missing,
+                decide: Some(decide),
+            });
+        });
+        OpenTicket {
+            register: self.clone(),
+            id: id.to_owned(),
+        }
+    }
+
+    /// The open questions, the oldest first.
+    pub fn questions(&self) -> Vec<OpenQuestion> {
+        lock_or_recover(&self.0.entries)
+            .iter()
+            .map(|entry| OpenQuestion {
+                id: entry.id.clone(),
+                facts: entry.facts.clone(),
+                missing: entry.missing,
+            })
+            .collect()
+    }
+
+    pub fn is_open(&self) -> bool {
+        !lock_or_recover(&self.0.entries).is_empty()
+    }
+
+    /// Tells how many are open, on every change.
+    pub fn changes(&self) -> watch::Receiver<usize> {
+        self.0.open.subscribe()
+    }
+
+    /// The user's yes or no. The first answer counts, wherever it comes from. A no always does.
+    pub fn decide(&self, id: &str, yes: bool) -> Decided {
+        let decide = {
+            let mut entries = lock_or_recover(&self.0.entries);
+            let Some(entry) = entries.iter_mut().find(|entry| entry.id == id) else {
+                return Decided::TooLate;
+            };
+            if entry.decide.is_none() {
+                return Decided::TooLate;
+            }
+            if let (true, Some(missing)) = (yes, entry.missing) {
+                return Decided::Needs(missing);
+            }
+            entry.decide.take()
+        };
+        // Outside the lock: it runs code of the asking module.
+        if decide.is_some_and(|decide| decide(yes)) {
+            Decided::Taken
+        } else {
+            Decided::TooLate
+        }
+    }
+
+    /// Closes a question that was answered or ended elsewhere, before its ticket is dropped.
+    pub(crate) fn close(&self, id: &str) {
+        self.change(|entries| entries.retain(|entry| entry.id != id));
+    }
+
+    fn change(&self, change: impl FnOnce(&mut Vec<Entry>)) {
+        let mut entries = lock_or_recover(&self.0.entries);
+        change(&mut entries);
+        // Under the lock, so that the counts arrive in their order.
+        self.0.open.send_replace(entries.len());
+    }
+}
+
+/// Keeps a question open; dropping it closes the question.
+pub struct OpenTicket {
+    register: ConsentRegister,
+    id: String,
+}
+
+impl Drop for OpenTicket {
+    fn drop(&mut self) {
+        self.register.close(&self.id);
+    }
+}
+
+#[cfg(test)]
+#[path = "tests.rs"]
+mod tests;
+
+#[cfg(test)]
+#[path = "questions_tests.rs"]
+mod questions_tests;

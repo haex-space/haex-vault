@@ -224,6 +224,7 @@ impl Acting<'_> {
                                 entries: Vec::new(),
                                 profile: None,
                                 mapping: Vec::new(),
+                                grants_site: false,
                             };
                             let asking = self.tools.ask_later(
                                 self.session,

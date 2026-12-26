@@ -151,16 +151,18 @@ impl PathTimeline {
 /// The line for a path that is still a relay a few seconds after the connection (FR-009): how many
 /// direct addresses the other device offered and of which classes, the classes of this device's
 /// own addresses, whether this endpoint listens on one address only and which iroh-Relays are in
-/// use, the settings that decide whether a direct path can form at all.
+/// use and whether the system lets the app use the local network (FR-023), the settings that decide whether a direct path can form at all.
 pub fn relay_reason(
     offered: &AddressClasses,
     own: &AddressClasses,
     bound_to_one_address: bool,
     relays: &str,
+    local_network: &str,
 ) -> String {
     format!(
         "sync: link path is still a relay after 5 s: {} direct addresses offered ({}), \
-         this device has {} ({}), endpoint bound to one address: {}, iroh-Relays: {relays}",
+         this device has {} ({}), endpoint bound to one address: {}, iroh-Relays: {relays}, \
+         local network permission: {local_network}",
         offered.total(),
         offered.describe(),
         own.total(),

@@ -10,8 +10,6 @@ pub(in super::super) const NOT_CONNECTED: &str = "delegate.not_connected: abacus
 
 pub(in super::super) const CREDENTIAL_REFUSED: &str = "delegate.credential_refused: abacusai";
 
-pub(in super::super) const APPROVALS_UNVERIFIED: &str = "delegate.approvals_unverified: abacusai";
-
 /// The `Unavailable` error of a request that has no credential in this scope.
 pub(in super::super) fn not_connected() -> AdapterError {
     AdapterError::Unavailable {
@@ -24,12 +22,6 @@ pub(in super::super) fn not_connected() -> AdapterError {
 pub(in super::super) fn credential_refused() -> AdapterError {
     AdapterError::Unavailable {
         reason: CREDENTIAL_REFUSED.into(),
-    }
-}
-
-pub(super) fn approvals_unverified() -> AdapterError {
-    AdapterError::Unavailable {
-        reason: APPROVALS_UNVERIFIED.into(),
     }
 }
 

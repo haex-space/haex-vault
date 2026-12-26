@@ -36,17 +36,17 @@ installed without the user's action, an integrity check before anything runs, an
   version). A version outside the list is allowed with a notice, as T3 Code treats an unknown version.
 - Q (Q1, answered): Does an untested version stay "approvals unverified" until it is listed as tested? → A: Yes. Nothing the
   user does at install time lifts it; only a list that names the version as tested does (FR-010).
-- Q (Q2, answered): Are the minimum, blocked and tested lists updatable without a haex-vault release? → A: Yes. A signed
-  list of version facts is fetched on request, next to the list shipped with the app (US6, FR-021 to FR-027). Everything
-  that decides where a program comes from and how it is started stays in the app.
+- Q (Q2, answered): Are the minimum, blocked and tested lists updatable without a haex-vault release? → A: No (operator,
+  2026-12-23, revising an earlier "yes"). The list ships with each release. A newer version used in between stays
+  untested; its compatibility cannot be guaranteed until the next release.
 
 ### Session 2026-12-23 (operator)
 
-- Q: In which order is the feature built? → A: Three stages. Stage 1: Claude Code only (ask the vendor, notice for an
+- Q: In which order is the feature built? → A: Two stages. Stage 1: Claude Code only (ask the vendor, notice for an
   untested version, verified install, go back, approvals unverified: US1, US2, US4, and of US3 the shipped minimum and
-  blocked list). Stage 2: the signed list of version facts (US5, US6). Stage 3: Codex and Abacus AI. The signed list comes
-  before the other vendors, because without it an untested version stays unusable under an approving posture until the
-  next haex-vault release.
+  blocked list). Stage 2: Codex and Abacus AI.
+- Q (Q3, answered): Where is a separately signed version list published, and who holds its key? → A: There is none. No
+  signed list, no signing key, no fetch of list updates (US6 and FR-021 to FR-027 are dropped).
 - Q: Is it accepted that a build without this spec uses an untested version under an approving posture (see Edge Cases)?
   → A: Yes, accepted.
 
@@ -59,10 +59,8 @@ installed without the user's action, an integrity check before anything runs, an
   about it. It starts as "approvals unverified" (096 FR-010 mechanism) until shown otherwise (US2).
 - The check for a newer version happens only when the user asks or opens the provider's view (121), never at vault open,
   never in the background, and it never installs anything.
-- The lists come in two layers: the **shipped** list (offline baseline, in the app) and a **signed list of version facts** that
-  is fetched on request, checked against a key pinned in the app and kept in the vault folder. The newer valid one wins. The
-  signed list may carry only facts about versions (minimum, blocked, tested with hashes, approvals verified); it never carries
-  a host, a program path, an argument or an environment variable (US6).
+- There is one list, the **shipped** one (in the app, updated by a haex-vault release). Nothing remote changes what counts
+  as tested, blocked or below the minimum.
 - Everything 094 requires of an install stays: complete-or-absent, start check, unconfirmed update with a way back, no
   self-update of the tool, containment, vault-only files.
 
@@ -122,7 +120,7 @@ and says why, and that switching the profile's posture to ungated offers them.
 2. **Given** an adapter that checks the tool's own protocol answer at the start of a run (as 096 does with the permission
    mode in `system/init`), **When** the answer does not match, **Then** the run is refused regardless of the version's
    rating.
-3. **Given** the version is named as tested by a later list (shipped with a release or fetched, US6), **Then** the
+3. **Given** the version is named as tested by a later list (shipped with a release), **Then** the
    restriction disappears with that list and no action of the user.
 
 ---
@@ -173,8 +171,7 @@ request at vault open.
 
 A maintainer measures a version (protocol smoke test of 007, containment measurement of 094 FR-021) with the existing
 script and adds it to the tested list. This feature changes what the list means: it does not decide installability, it
-decides the label and the approvals state. A list that names a version as tested (a release, or a signed list, US6) lifts
-the restriction of US2 for it.
+decides the label and the approvals state. A release whose list names a version as tested lifts the restriction of US2 for it.
 
 **Independent Test**: Run the maintainer script for a new version and see the catalog entry carry the checks it passed.
 
@@ -187,44 +184,8 @@ the restriction of US2 for it.
 
 ---
 
-### User Story 6 - The lists follow the vendors without a haex-vault release (Priority: P2)
-
-A maintainer measures Claude Code 2.1.330, finds that it keeps its approvals and that its writes stay in the vault folder, and
-publishes a new signed list in which 2.1.330 is tested. Mara, who installed 2.1.330 two days earlier and has been unable to use
-it under the manual posture, opens the provider's view. HaexVault fetches the list, checks its signature and its sequence, and
-the version is now "tested": the models are offered again, with no new install and no new haex-vault. A week later a release
-of the tool drops a flag the adapter needs; the maintainer publishes a list that blocks it, and Mara's view says so when she
-next opens it.
-
-**Why this priority**: Without it the answer to "when does my version become usable under approvals" is "with the next
-release", which is the dependency this spec set out to remove.
-
-**Independent Test**: Publish a signed list on a stand-in host that names an installed untested version as tested, and see the
-restriction go; publish one with a bad signature, an older sequence, or a host in a field, and see it ignored.
-
-**Acceptance Scenarios**:
-
-1. **Given** a valid signed list with a higher sequence than the one in use, **When** the view opens or Mara chooses
-   "Check for updates", **Then** the list is stored in the vault folder, used from then on, and the ratings in the view
-   change accordingly.
-2. **Given** a list whose signature does not match the pinned key, **Then** it is ignored and a toast says the list could not
-   be verified; the previous list stays in use.
-3. **Given** a list with a lower sequence than the one in use, **Then** it is ignored without a message to the user (a stale
-   mirror is not an error of hers).
-4. **Given** no list can be fetched (offline, host error), **Then** the shipped list, or the last valid fetched one, stays in
-   use, and the tested versions stay installable.
-5. **Given** a signed list that carries a field outside the allowed facts (a host, a path, an argument, a variable), **Then**
-   the whole list is rejected: unknown fields are an error, not ignored.
-6. **Given** the shipped list of a newer haex-vault has a higher sequence than the fetched one in the vault folder, **Then**
-   the shipped one is used.
-
----
-
 ### Edge Cases
 
-- **A signed list is fetched but the signing key was replaced** (rotation): the app has a second pinned key; a list signed by
-  neither is ignored (FR-024).
-- **The device's clock is wrong.** Nothing in the list depends on the clock; only the sequence decides which list is newer.
 - **The vendor's package layout changes** (Codex's `codex-package.json` has a `layoutVersion`; its entry point could move):
   an archive whose layout this build does not know is refused, before anything is run, with the reason named.
 - **The vendor changes its download host.** A host not in `download_hosts` of the vendor definition is refused; extending the
@@ -287,9 +248,10 @@ restriction go; publish one with a bad signature, an older sequence, or a host i
 
 - **FR-008**: Installing a version that is not on the tested list MUST need a confirmation that states, in the user's
   language: it is not tested with HaexVault, which of the checks did not run (approvals, containment), that the tool's
-  approvals are treated as unverified (FR-010), and, when there is a previous version, that it can be restored until a run
-  with the new one ended normally. For a first install with no previous version, the confirmation MUST state that no prior
-  version can be restored. The confirmation MUST NOT be skippable by a setting.
+  approvals are treated as unverified (FR-010), and that the user can switch back to the newest tested version at any time
+  (it is downloaded again when the vault no longer holds it). For a first install with no previous version, the
+  confirmation states that the user can switch to the tested version at any time. It makes no promise about how long the
+  previous version is kept. The confirmation MUST NOT be skippable by a setting.
 - **FR-009**: The isolation level shown for a tool (094 FR-021) MUST say "not measured" for a version that is not on the
   tested list.
 - **FR-010**: A version that is not on the tested list MUST count as **approvals unverified** for its vendor: the vendor's
@@ -350,32 +312,7 @@ restriction go; publish one with a bad signature, an older sequence, or a host i
 
 - **FR-020**: The maintainer script (`add-version.ts`) MUST keep adding tested versions with their measurements, MUST be able
   to set the minimum and to block a version with a reason, MUST write the verifier data FR-005 needs (the pinned key or
-  identity), and MUST be able to produce the signed list of FR-021 from the same data, with the next sequence number. The
-  signing key MUST NOT be in the repository or on a CI runner without the operator's decision (Open questions).
-
-**The signed list (US6)**
-
-- **FR-021**: HaexVault MUST be able to fetch a **signed list of version facts** per vendor from one place named in the app,
-  and MUST use it together with the shipped list: the list with the higher sequence number wins; a shipped list with a higher
-  sequence than the stored one wins over it.
-- **FR-022**: The signed list MAY carry only: per vendor the minimum version, blocked versions or ranges with a reason, and
-  tested versions with integrity data per platform and the checks they passed (including that the approvals were shown to
-  hold). It MUST NOT carry or change a download host, a URL template, a program path, an argument, an environment variable,
-  a verifier kind or a vendor. A list with any other field MUST be rejected as a whole.
-- **FR-023**: The download address of a tested version MUST be built from the vendor definition shipped in the app and the
-  version, never taken from the signed list (FR-022, FR-007).
-- **FR-024**: A list MUST be accepted only if its signature checks against a key pinned in the app (a second key pinned for
-  rotation) and its sequence is higher than the one in use. A list that fails either MUST be ignored; a failed signature MUST
-  be a toast, a lower sequence MUST NOT.
-- **FR-025**: The fetch MUST follow FR-012 to FR-015: only on the user's action or when the provider's view opens, one
-  request, no identifiers, a generic client name, the answer kept for a limited time in the vault folder and not synced, a
-  failure a toast that leaves the previous state. It MAY be the same visit as the version check. The signed list MUST be one
-  JSON envelope asset containing both the canonical payload and its signature, so one fetch obtains both.
-- **FR-026**: A list taken from the vault folder at vault open MUST be checked again (signature and sequence) before it is used;
-  a file that fails MUST be discarded and the shipped list used.
-- **FR-027**: The ratings of FR-010 and FR-011 MUST be computed from the list in use at that moment, so that a new list changes
-  them without a reinstall; a later list that names a different hash for an installed version MUST rate it untested again
-  (US5 scenario 2).
+  identity).
 
 ### What changes in 094
 
@@ -412,10 +349,6 @@ restriction go; publish one with a bad signature, an older sequence, or a host i
   version intact and in use; for a first-ever untested install with no previous version, the recovery in FR-016 can install
   the newest tested version without losing the current install if recovery fails.
 
-- **SC-006**: A version named as tested by a newly signed list loses "approvals unverified" in the next visit of the provider's
-  view, without a haex-vault release, and a list with a bad signature, a lower sequence or a forbidden field changes nothing,
-  in every test run against stand-in hosts.
-
 ## Assumptions
 
 - Every supported vendor publishes the integrity data FR-005 uses (Claude Code: GPG-signed manifest; Abacus AI: Sigstore
@@ -435,27 +368,17 @@ restriction go; publish one with a bad signature, an older sequence, or a host i
 - Automatic or background updates and update checks at vault open.
 - A "stable" channel, a typed version number, or downgrading to an arbitrary old version (only "Go back" of 094).
 - Anything remote that decides where a program comes from or how it is started: hosts, URL templates, executables, arguments,
-  environment variables, verifier kinds and new vendors stay in the app (FR-022).
+  environment variables, verifier kinds and new vendors stay in the app.
+- A version list published apart from haex-vault releases.
 - Verifying the approvals of an untested version by a real model turn (it would need a sign-in and use the user's quota).
 - New vendors.
 
 ## Open questions for the operator
 
-Q1 and Q2 are answered (see Clarifications). One decision remains, and it is an operator task, not a design question:
-
-- **Q3 (default stated)**: Where is the signed list published and who holds the signing key? Default: one JSON envelope asset
-  containing the canonical payload and its signature, published as an asset of a release of the haex-vault repository (one
-  stable address, named in the app and allowed as a host),
-  signed with an Ed25519 key that the operator keeps offline; the app pins its public key and a second key for rotation, and
-  verifies with a crate the app already uses for Ed25519 (planning confirms). Rotating both keys needs an app release.
+None. Q1 to Q3 are answered (see Clarifications).
 
 ## Notes for planning
 
-- Today every catalog entry carries a full download URL per platform. FR-023 needs the address built from a template in the
-  shipped vendor definition plus the version; the catalog schema changes for that, and the signed list carries only version
-  and hash.
-- The signed list needs a canonical byte form to sign (sorted keys, no whitespace), a sequence number kept in the vault
-  folder, and a test with the three bad lists of US6 (signature, sequence, forbidden field).
 - Read `catalog.rs` first: the vendor definition has `deny_unknown_fields`, the schema number is checked, and a test runs over
   the shipped file. The new fields need a schema bump and the maintainer script (`scripts/cli-tools/add-version.ts`).
 - `cli_delegate_unverified_approvals` and `unverified_vendors` are per vendor today (`providers/connect.rs`,

@@ -25,6 +25,7 @@ use super::installed::{
 };
 use super::platform::PlatformKey;
 use super::record::Record;
+use super::selection;
 use crate::models::download_check;
 
 mod artifact;
@@ -91,6 +92,16 @@ pub enum InstallError {
     NothingToRevert,
     #[error("cli_tools.in_use: a run of this tool is in progress")]
     InUse,
+    #[error("cli_tools.bad_answer: the vendor's answer is not a release")]
+    BadAnswer,
+    #[error("cli_tools.signature_invalid: the release is not signed by the vendor's key")]
+    SignatureInvalid,
+    #[error("cli_tools.untested_not_accepted: this version is not tested and was not confirmed")]
+    UntestedNotAccepted,
+    #[error("cli_tools.below_minimum: this version is older than the tool can be used with")]
+    BelowMinimum,
+    #[error("cli_tools.blocked: {reason}")]
+    Blocked { reason: String },
     #[error("cli_tools.cancelled: the install was cancelled")]
     Cancelled,
     #[error("cli_tools.io_error: {reason}")]
@@ -116,6 +127,11 @@ impl InstallError {
             Self::VersionInUse => "cli_tools.version_in_use",
             Self::NothingToRevert => "cli_tools.nothing_to_revert",
             Self::InUse => "cli_tools.in_use",
+            Self::BadAnswer => "cli_tools.bad_answer",
+            Self::SignatureInvalid => "cli_tools.signature_invalid",
+            Self::UntestedNotAccepted => "cli_tools.untested_not_accepted",
+            Self::BelowMinimum => "cli_tools.below_minimum",
+            Self::Blocked { .. } => "cli_tools.blocked",
             Self::Cancelled => "cli_tools.cancelled",
             Self::Io { .. } => "cli_tools.io_error",
         }
@@ -372,31 +388,27 @@ async fn publish(ctx: &InstallContext, staging: &Path) -> Result<Installation, I
         ctx.version,
         Uuid::new_v4().simple()
     ));
-    let (staging, target_path, aside_path) = (staging.to_path_buf(), target.clone(), aside.clone());
-    let moved_aside = tokio::task::spawn_blocking(move || -> std::io::Result<bool> {
-        let had = target_path.exists();
-        if had {
-            fs::rename(&target_path, &aside_path)?;
-        }
-        if let Err(error) = fs::rename(&staging, &target_path) {
-            if had {
-                let _ = fs::rename(&aside_path, &target_path);
-            }
-            return Err(error);
-        }
-        Ok(had)
-    })
-    .await
-    .map_err(|e| io_error("publish the installation", e))?
-    .map_err(|e| io_error("publish the installation", e))?;
+    let staging = staging.to_path_buf();
     let (vendor_dir, vendor, platform, version) = (
         ctx.vendor_dir.clone(),
         Arc::clone(&ctx.vendor),
         ctx.platform,
         ctx.version.clone(),
     );
-    let validated = tokio::task::spawn_blocking(move || {
-        installed::scan(&vendor_dir, &vendor, Some(platform))
+    tokio::task::spawn_blocking(move || -> Result<Installation, InstallError> {
+        // Held over the whole publication, so no pruning sees the version before it is chosen.
+        let _guard = selection::guard();
+        let had = target.exists();
+        if had {
+            fs::rename(&target, &aside).map_err(|e| io_error("publish the installation", e))?;
+        }
+        if let Err(error) = fs::rename(&staging, &target) {
+            if had {
+                let _ = fs::rename(&aside, &target);
+            }
+            return Err(io_error("publish the installation", error));
+        }
+        let published = installed::scan(&vendor_dir, &vendor, Some(platform))
             .into_iter()
             .find_map(|found| match found {
                 Found::Usable(installation) if installation.version == version => {
@@ -404,28 +416,31 @@ async fn publish(ctx: &InstallContext, staging: &Path) -> Result<Installation, I
                 }
                 _ => None,
             })
+            .ok_or_else(|| InstallError::Io {
+                reason: "the published installation is not usable".into(),
+            })
+            // The installed version is the chosen one from now on (spec 122 FR-016).
+            .and_then(|installation| {
+                selection::choose(&vendor_dir, &version)
+                    .map_err(|e| io_error("keep the chosen version", e))?;
+                Ok(installation)
+            });
+        match &published {
+            Ok(_) if had => {
+                let _ = fs::remove_dir_all(&aside);
+            }
+            Ok(_) => {}
+            Err(_) => {
+                let _ = fs::remove_dir_all(&target);
+                if had {
+                    let _ = fs::rename(&aside, &target);
+                }
+            }
+        }
+        published
     })
     .await
-    .ok()
-    .flatten();
-    if let Some(installation) = validated {
-        if moved_aside {
-            let _ = tokio::task::spawn_blocking(move || fs::remove_dir_all(aside)).await;
-        }
-        return Ok(installation);
-    }
-    let target_for_restore = target.clone();
-    let aside_for_restore = aside.clone();
-    let _ = tokio::task::spawn_blocking(move || {
-        let _ = fs::remove_dir_all(&target_for_restore);
-        if moved_aside {
-            let _ = fs::rename(&aside_for_restore, &target_for_restore);
-        }
-    })
-    .await;
-    Err(InstallError::Io {
-        reason: "the published installation is not usable".into(),
-    })
+    .map_err(|e| io_error("publish the installation", e))?
 }
 
 #[cfg(test)]

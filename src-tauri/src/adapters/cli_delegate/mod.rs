@@ -68,6 +68,13 @@ use crate::cli_tools::runtime::{DelegateTools, RuntimeSource};
 use crate::passwords::binaries::run_file_name;
 use crate::vault_gate::{ChildRegistry, VaultDb};
 
+/// The refusal of a run that would have to ask, with a tool whose asking is not verified.
+pub(super) fn approvals_unverified(vendor: DelegateVendor) -> AdapterError {
+    AdapterError::Unavailable {
+        reason: format!("delegate.approvals_unverified: {}", vendor.as_str()),
+    }
+}
+
 /// Builds the plain-text transcript both `claude -p` and `codex`'s
 /// `turn/start` receive as their conversation input. haex-vault remains the
 /// sole source of conversation history for either backend — neither

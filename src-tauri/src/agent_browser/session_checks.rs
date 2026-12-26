@@ -145,6 +145,7 @@ impl Session {
             entries: Vec::new(),
             profile: profile.clone(),
             mapping: Vec::new(),
+            grants_site: false,
         };
         let answer = match self.ask_for_page(&question).await {
             Ok(answer) => answer,
@@ -259,6 +260,7 @@ impl Session {
             entries: Vec::new(),
             profile: profile.clone(),
             mapping: Vec::new(),
+            grants_site: false,
         };
         match prompts::ask(&self.prompts, &self.closed, &question, &self.cancel).await {
             Ok(answer) if answer.decision == BrowserDecision::Allow => {

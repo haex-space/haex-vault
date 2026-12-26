@@ -59,6 +59,9 @@ class SharedFilesArgs {
     lateinit var channel: Channel
 }
 
+/** `Manifest.permission.ACCESS_LOCAL_NETWORK` of API 37, by name: the plugin compiles against 36. */
+private const val ACCESS_LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
+
 @InvokeArg
 class ShareFileArgs {
     lateinit var path: String
@@ -73,8 +76,8 @@ class ShortcutArgs {
 
 /**
  * haex-vault's Android platform code (spec 043, ADR-0010); the core calls it directly. The core asks for
- * the microphone (FR-029), before API 30 the storage (spec 044 FR-039) and the address book (spec
- * 051 FR-017) through the plugin's own `checkPermissions`/`requestPermissions`.
+ * the microphone (FR-029), before API 30 the storage (spec 044 FR-039), the address book (spec
+ * 051 FR-017) and the local network (spec 106 FR-021) through the plugin's own `checkPermissions`/`requestPermissions`.
  */
 @TauriPlugin(
     permissions = [
@@ -90,6 +93,7 @@ class ShortcutArgs {
             strings = [Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS],
             alias = "contacts",
         ),
+        Permission(strings = [ACCESS_LOCAL_NETWORK], alias = "localNetwork"),
     ]
 )
 class HaexAndroidPlugin(private val activity: Activity) : Plugin(activity) {
@@ -376,6 +380,42 @@ class HaexAndroidPlugin(private val activity: Activity) : Plugin(activity) {
             }
             result.put("opened", true)
             invoke.resolve(result)
+        }
+    }
+
+    /**
+     * Whether this system has a permission for the local network at all (spec 106 FR-024). The
+     * system answers, not a version number: one that does not know the permission does not ask
+     * for it either.
+     */
+    @Command
+    fun localNetworkRequired(invoke: Invoke) {
+        val required = try {
+            activity.packageManager.getPermissionInfo(ACCESS_LOCAL_NETWORK, 0)
+            true
+        } catch (e: PackageManager.NameNotFoundException) {
+            false
+        }
+        val result = JSObject()
+        result.put("required", required)
+        invoke.resolve(result)
+    }
+
+    /** Opens haex-vault's page in the system's settings, where a refused permission can be allowed. */
+    @Command
+    fun openAppSettings(invoke: Invoke) {
+        activity.runOnUiThread {
+            try {
+                activity.startActivity(
+                    Intent(
+                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:${activity.packageName}"),
+                    )
+                )
+                invoke.resolve()
+            } catch (e: ActivityNotFoundException) {
+                invoke.reject("the system has no settings page for apps")
+            }
         }
     }
 
