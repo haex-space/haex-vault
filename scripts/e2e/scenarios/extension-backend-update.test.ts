@@ -11,6 +11,7 @@ import {
 import {
   WALL_CLOCK_MS,
   classOf,
+  endedCalls,
   ready,
   startCall,
 } from '../lib/extension-backend.ts'
@@ -104,6 +105,8 @@ scenario('extension-backend-update', { timeoutMs: 300_000 }, async (ctx) => {
   await page.click('extensions-install-cancel')
   ctx.step('"cancel": still 1.0.0, the call ran to its own timeout')
 
+  // Marks the open tab's document, to tell it from the one the update loads.
+  await inFrame(page, backend, `window.beforeUpdate = true`)
   const startedAt = await updateDuringCall()
   await page.click('extension-running-wait')
   await page.waitForDisplayed('extension-running-end-now', 5_000)
@@ -117,7 +120,20 @@ scenario('extension-backend-update', { timeoutMs: 300_000 }, async (ctx) => {
     Date.now() - startedAt >= WALL_CLOCK_MS - 2_000,
     `updated only after the call ended, took ${Date.now() - startedAt} ms`,
   )
-  // The open tab loads the new version by itself.
-  await ready(page, backend)
+  // The answer went with the old document, so the log tells how the call ended.
+  assert.deepEqual(await endedCalls(page, backend), {
+    cancelled: 0,
+    timeout: 2,
+  })
+  await ctx.waitFor(
+    'the open tab to load the new version by itself',
+    () =>
+      inFrame<boolean>(
+        page,
+        backend,
+        `return window.beforeUpdate === undefined && document.documentElement.dataset.probeReady === '1'`,
+      ).catch(() => false),
+    { timeoutMs: 20_000 },
+  )
   ctx.step('"wait": 1.1.0 is installed after the call ran to its own end')
 })

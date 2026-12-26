@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
 import { PROCESS_END_LIMIT_MS } from '../lib/close-promises.ts'
 import { deviceFiles } from '../lib/extension-files.ts'
 import { createAndUnlock, openLauncher } from '../lib/flows.ts'
+import { pidAlive, shellsOf } from '../lib/platform/child-shells.ts'
 import { scenario } from '../lib/scenario.ts'
 import {
   fixture,
@@ -15,31 +15,6 @@ import { ready, startCall, untilAllowed } from '../lib/extension-backend.ts'
 // Spec 110, T057 part 3 (quickstart §4 step 9, research R14): locking the vault while a backend's
 // shell, its folder watch and one of its calls run ends all of them, asks nothing, and the vault
 // finishes closing within the close promise of spec 013.
-
-/** The process ids of the shells the application started itself. */
-function shellsOf(pid: number): number[] {
-  return execFileSync('ps', ['-A', '-o', 'pid=,ppid=,comm='], {
-    encoding: 'utf8',
-    // The system's `ps` does not run with the libraries of the Nix dev shell.
-    env: { ...process.env, LD_LIBRARY_PATH: undefined },
-  })
-    .split('\n')
-    .map((line) => line.trim().split(/\s+/))
-    .filter(
-      ([, parent, name]) =>
-        Number(parent) === pid && /(^|\/)\w*sh$/.test(name!),
-    )
-    .map(([child]) => Number(child))
-}
-
-function alive(pid: number): boolean {
-  try {
-    process.kill(pid, 0)
-    return true
-  } catch {
-    return false
-  }
-}
 
 scenario('extension-backend-lock', { timeoutMs: 240_000 }, async (ctx) => {
   const page = await ctx.startInstance()
@@ -62,11 +37,17 @@ scenario('extension-backend-lock', { timeoutMs: 240_000 }, async (ctx) => {
   ctx.step('a shell, a folder watch and a call of the backend run')
 
   await openLauncher(page)
-  await page.press('lock-instance')
-  const elapsedMs = await page.waitForEnd(PROCESS_END_LIMIT_MS)
+  // The close promise runs from the press, not from when the click's answer arrived.
+  const pressedAt = await page.press('lock-instance')
+  await page.waitForEnd(PROCESS_END_LIMIT_MS - (Date.now() - pressedAt))
+  const elapsedMs = Date.now() - pressedAt
+  assert.ok(
+    elapsedMs <= PROCESS_END_LIMIT_MS,
+    `the vault closed within the limit, took ${elapsedMs} ms`,
+  )
   await ctx.waitFor(
     'the shell to be gone',
-    () => shells.every((pid) => !alive(pid)),
+    () => shells.every((pid) => !pidAlive(pid)),
     { timeoutMs: 2_000 },
   )
   ctx.step('the vault closed and the shell ended', `${elapsedMs} ms`)

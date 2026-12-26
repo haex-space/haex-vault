@@ -20,6 +20,7 @@ import {
 import {
   WALL_CLOCK_MS,
   classOf,
+  endedCalls,
   ready,
   startCall,
 } from '../lib/extension-backend.ts'
@@ -75,29 +76,6 @@ async function openDetail(page: Instance, extension: InstalledExtension) {
   await page.click(
     `[data-testid="extension-row"][data-extension-id="${extension.id}"]`,
   )
-}
-
-/**
- * How many calls of `extension` ended in each class, from its log. The frame that asked is gone
- * once the extension is disabled, so its answer cannot be read there.
- */
-async function endedCalls(page: Instance, extension: InstalledExtension) {
-  const entries = unwrap<{ metadata?: string }[]>(
-    'extension_logs_read',
-    await page.invoke('extension_logs_read', {
-      extensionId: extension.id,
-      level: null,
-      limit: 100,
-      before: null,
-    }),
-  )
-  const classes = entries.map(
-    (entry) => (JSON.parse(entry.metadata ?? '{}') as { class?: string }).class,
-  )
-  return {
-    cancelled: classes.filter((c) => c === 'cancelled').length,
-    timeout: classes.filter((c) => c === 'timeout').length,
-  }
 }
 
 async function callOutcome(page: Instance, extension: InstalledExtension) {

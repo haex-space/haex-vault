@@ -1,6 +1,6 @@
 // Shared pieces of the scenes for extension backends (spec 110, T057): the test extension
 // `backend-test`, the call that runs into its wall clock, and answering its permission questions.
-import type { FlowInstance } from './flows.ts'
+import { unwrap, type FlowInstance } from './flows.ts'
 import type { Page } from './page.ts'
 import {
   frameOf,
@@ -52,6 +52,32 @@ export async function untilAllowed(
     await page.click('extension-permission-allow')
   }
   throw new Error(`the permission was asked for six times: ${seen.join(' | ')}`)
+}
+
+/**
+ * How many calls of `extension` ended in each class, from its log. The frame that asked is gone
+ * once the extension is disabled or updated, so its answer cannot be read there.
+ */
+export async function endedCalls(
+  page: Instance,
+  extension: InstalledExtension,
+) {
+  const entries = unwrap<{ metadata?: string }[]>(
+    'extension_logs_read',
+    await page.invoke('extension_logs_read', {
+      extensionId: extension.id,
+      level: null,
+      limit: 100,
+      before: null,
+    }),
+  )
+  const classes = entries.map(
+    (entry) => (JSON.parse(entry.metadata ?? '{}') as { class?: string }).class,
+  )
+  return {
+    cancelled: classes.filter((c) => c === 'cancelled').length,
+    timeout: classes.filter((c) => c === 'timeout').length,
+  }
 }
 
 /**
