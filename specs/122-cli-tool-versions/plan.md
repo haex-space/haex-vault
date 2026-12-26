@@ -6,13 +6,13 @@
 
 The user may install a vendor version that haex-vault has not tested. The app asks the vendor when the user asks,
 verifies the download with the vendor's signed data, shows what is not known, and treats the version's approvals as
-unverified. Three stages (operator, 2026-12-23): 1 Claude Code, 2 the signed list of version facts, 3 Codex and Abacus AI.
-Only stage 1 is planned in detail; stages 2 and 3 get their own plan update before their tasks.
+unverified. Two stages (operator, 2026-12-23): 1 Claude Code, 2 Codex and Abacus AI. There is no list apart from the one each
+release ships. Only stage 1 is planned in detail; stage 2 gets its own plan update before its tasks.
 
 ## Technical Context
 
 **Language/Version**: Rust 1.95 (Tauri), TypeScript with Vue/Nuxt
-**Primary Dependencies**: existing `reqwest`, `semver`, `sha2`, `ed25519-dalek` (stage 2); new `pgp` 0.23 without default
+**Primary Dependencies**: existing `reqwest`, `semver`, `sha2`, new `pgp` 0.22 without default
 features (rPGP, MIT/Apache)
 **Storage**: files in the vault folder only (`cli-tools/<vendor>/`); nothing synced, no database migration
 **Testing**: `cargo test`, `pnpm check:*`, one E2E scenario against the stand-in release host
@@ -21,7 +21,7 @@ features (rPGP, MIT/Apache)
 
 ## Constitution Check
 
-- Secrets: the signing key of stage 2 stays out of the repository and CI (FR-020). Pass.
+- Secrets: none added. Pass.
 - Paths in config: none added. Pass.
 - Relay or host unavailability never blocks local work: the tested versions install and run offline (FR-006). Pass.
 - UI feedback: failures are toasts, lasting states stand inline, no success messages. Pass.
@@ -111,11 +111,5 @@ scripts/cli-tools/add-version.ts, scripts/e2e/scenarios/, DESIGN.md
 rating; vendor check and verification; planning an unlisted install and the selected version; approvals gate (picker and
 launch); status and UI; E2E.
 
-**Stage 2, signed list** (US5, US6). One JSON envelope `{ "payload": "<JSON text>", "signature": "<base64 Ed25519>" }`;
-the signature covers the exact bytes of `payload`, so no canonical form is needed. `deny_unknown_fields` rejects forbidden
-fields. Two pinned keys, a sequence stored in the vault folder, checked again at load. **Before its tasks**: the operator
-confirms where the list is published and who holds the key (spec Q3). A GitHub release asset redirects to another GitHub
-host, which the fetch must allow for this one address.
-
-**Stage 3, Codex and Abacus AI**. Codex: the release's checksum file and GitHub's asset digest. Abacus AI: a Sigstore
+**Stage 2, Codex and Abacus AI**. Codex: the release's checksum file and GitHub's asset digest. Abacus AI: a Sigstore
 verifier in the app is not researched; if it cannot be added, its untested versions stay unavailable (FR-005).

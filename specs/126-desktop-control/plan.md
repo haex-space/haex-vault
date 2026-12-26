@@ -22,9 +22,9 @@ The first system is Linux with Wayland on COSMIC, where the feasibility test of 
 
 **Language/Version**: Rust (the repository's toolchain); TypeScript and Vue 3 (Nuxt).
 
-**Primary Dependencies**: new in the library: `ashpd` 0.14.3 and `pipewire` 0.10.1 (Wayland), `windows` 0.101 (Windows), later `atspi` 0.30.0, `xcap` 0.11.0,
-`enigo` 0.6.1, `uiautomation` 0.26.0. New in haex-vault: the library, `gtk-layer-shell` 0.8.2 on Linux, later
-`tauri-plugin-global-shortcut`. New system libraries on Linux: `libpipewire`, `libgtk-layer-shell`.
+**Primary Dependencies**: new in the library: `ashpd` 0.14.3 and `pipewire` 0.10.1 (Wayland), `windows` 0.101 (Windows, the
+elements too), later `atspi` 0.30.0, `xcap` 0.11.0, `enigo` 0.6.1. New in haex-vault: the library, `gtk-layer-shell` 0.8.2 on
+Linux, later `tauri-plugin-global-shortcut`. New system libraries on Linux: `libpipewire`, `libgtk-layer-shell`.
 
 **Storage**: rows in the existing table of rights and device preferences; one migration, for the table of the system's
 token. See [data-model.md](data-model.md).
@@ -206,12 +206,13 @@ first usable version on the computer first.
 2. **Keeping access to the screen while the vault is open** (research R15). **Decided on 2026-12-25**: a right of the agent
    profile, off by default, no setting of its own (FR-015a). Without it COSMIC
    asks before every session, which cannot be answered by voice. PR C works without it: every session asks the system.
-3. **Ways into the password manager beside the gate** (FR-017). The browser extension in the user's own browser (spec 049)
-   and a HaexVault extension with a password permission reach entries whatever the profile of the session says, and an
-   agent that operates can click in both. Also, the password right "read" shows an agent titles only, while the window it
-   opens for clicks shows usernames and addresses too. Needed before PR C.
-4. **Delayed input from a terminal** (research R7). An agent that operates can start a script that clicks later, while a
-   question pauses it and clicks count as the user's (FR-016a, SC-003). The gate cannot tell them apart. Accept it as part
-   of what "Bedienen" reaches, or ask for the proof of FR-035 for every question while a session is open. Needed before PR C.
-5. **Writes to the agent memory** are approved in a window only (spec 097 FR-021, the user has to see the whole text),
-   which FR-029 ("every kind of consent question by voice") does not except. Needed for PR A.
+3. **Usernames and addresses in the password window** (FR-017). The password right "read" shows an agent titles only, while
+   the window it opens for clicks shows usernames and addresses too. Needed before PR C.
+
+Decided on 2026-12-25:
+
+- **Ways into the password manager beside the gate** (FR-017): the browser extension and extensions with a password permission
+  get nothing while a desktop session is open, unless its profile allows passwords. Built with PR C.
+- **Delayed input from a terminal** (research R7, FR-016d): every answer needs the proof of FR-035 while a desktop session is
+  open. Built with PR C.
+- **Writes to the agent memory** are approved by voice too, with the whole text shown in the window (FR-029). Built with PR A.

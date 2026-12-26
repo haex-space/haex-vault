@@ -4,21 +4,21 @@
 [contracts/commands.md](contracts/commands.md), [quickstart.md](quickstart.md)
 
 Stage 1 is Claude Code only. Paths below `src-tauri/src/` are written from there. Tests belong to the task that adds the
-behaviour. Stages 2 and 3 get tasks after their plan update.
+behaviour. Stage 2 gets tasks after its plan update.
 
 ## Phase 1: Setup
 
-- [ ] T001 Add `pgp = { version = "0.23", default-features = false }` to `src-tauri/Cargo.toml`
-- [ ] T002 [P] `DESIGN.md`: the alert dialog also confirms installing an untested version
+- [x] T001 Add `pgp = { version = "0.22", default-features = false }` to `src-tauri/Cargo.toml`
+- [x] T002 [P] `DESIGN.md`: the alert dialog also confirms installing an untested version
 
 ## Phase 2: Foundational (blocks every story)
 
-- [ ] T003 Optional `updates` on `VendorDefinition` in `cli_tools/catalog.rs` with the rules of data-model.md (https and
+- [x] T003 Optional `updates` on `VendorDefinition` in `cli_tools/catalog.rs` with the rules of data-model.md (https and
       listed host for `latest_url`, `manifest_url`, `download_url`; semver `minimum` not above the newest tested; `blocked`
       `from <= to`, never a tested version; key parses and matches the pinned 40-hex fingerprint); claude's `updates` in
       `cli_tools/catalog.json`; `scripts/cli-tools/lib/entry.ts` keeps the field and `add-version.ts` can set `minimum` and
       add a blocked range; tests in `catalog_tests.rs` and `scripts/check-cli-tools-catalog.ts`
-- [ ] T004 `cli_tools/rating.rs`: `tested` (listed, same artifact hash as installed), `untested`, `below_minimum`,
+- [x] T004 `cli_tools/rating.rs`: `tested` (listed, same artifact hash as installed), `untested`, `below_minimum`,
       `blocked { reason }`; order blocked, below minimum, tested, untested; tests
 
 **Checkpoint**: the catalog says where to ask and every version has a rating.
@@ -27,10 +27,10 @@ behaviour. Stages 2 and 3 get tasks after their plan update.
 
 **Independent test**: against the stand-in host, one request per check, no identifier, none at vault open.
 
-- [ ] T005 [US4] `cli_tools/vendor_release.rs`: ask `latest_url` (client name `haex`, redirects only to listed hosts;
+- [x] T005 [US4] `cli_tools/vendor_release.rs`: ask `latest_url` (client name `haex`, redirects only to listed hosts;
       accept only a plain semver release of at most 32 characters), keep `latest.json` in the vendor folder for one hour
       unless forced; a failure leaves the earlier answer; tests with `stand_in.rs`
-- [ ] T006 [US4] Command `cli_tools_check_updates(vendor, force)` in `cli_tools/commands_updates.rs`, registered in
+- [x] T006 [US4] Command `cli_tools_check_updates(vendor, force)` in `cli_tools/commands_updates.rs`, registered in
       `lib.rs`, `command_list.rs` and wherever the command list is checked; emits `cli-tool-changed`; a vendor without
       `updates` makes no request; error `cli_tools.bad_answer`
 
@@ -38,21 +38,21 @@ behaviour. Stages 2 and 3 get tasks after their plan update.
 
 **Independent test**: a version not on the list installs from the view after the confirmation, and nothing changes before.
 
-- [ ] T007 [US1] In `vendor_release.rs`: fetch manifest and signature, verify with the catalog's key, require the asked
+- [x] T007 [US1] In `vendor_release.rs`: fetch manifest and signature, verify with the catalog's key, require the asked
       version, build the artifact from `download_url` with the manifest's checksum and size; tests for good, tampered, wrong
       key, wrong version, missing platform
-- [ ] T008 [US1] `plan_for_host` in `cli_tools/commands.rs` (move the planning to a new file if it grows the file): an
+- [x] T008 [US1] `plan_for_host` in `cli_tools/commands.rs` (move the planning to a new file if it grows the file): an
       unlisted version only with `acceptUntested`, refused below minimum or blocked; errors `untested_not_accepted`,
       `below_minimum`, `blocked`, `signature_invalid`; without a version the newest tested one, as today
-- [ ] T009 [US1] A download that follows redirects only to listed hosts, in `models/download.rs`, used by the vendor
+- [x] T009 [US1] A download that follows redirects only to listed hosts, in `models/download.rs`, used by the vendor
       install; test with a redirect to another host
-- [ ] T010 [US1] `cli_tools/selection.rs`: the file `selected`; `installed.rs` resolves it first and falls back to the
+- [x] T010 [US1] `cli_tools/selection.rs`: the file `selected`; `installed.rs` resolves it first and falls back to the
       highest complete version; install and revert write it; `uses::prune` is relative to it; `inspect` judges an unlisted
       `linux-x64` by the vendor's listed versions, not as needing AVX2; tests
-- [ ] T011 [US1] `status.rs`: `rating`, `newestKnownVersion`, `newestKnownRating`, `checkedAt`, `measured`; the update is
+- [x] T011 [US1] `status.rs`: `rating`, `newestKnownVersion`, `newestKnownRating`, `checkedAt`, `measured`; the update is
       offered for a newer installable known version; `untested` and `outdated` are replaced; regenerate `src/types/bindings`
       and adapt `src/lib/cli-tools.ts`
-- [ ] T012 [US1] `UntestedVersionDialog.vue` in `src/components/settings/provider/` (FR-008 text, both choices, the first
+- [x] T012 [US1] `UntestedVersionDialog.vue` in `src/components/settings/provider/` (FR-008 text, both choices, the first
       install wording); `StatusSection.vue` gets "Check for updates" and opens the dialog; `VendorView.vue` checks on open;
       `rowState.ts` words "not tested", "blocked", "below minimum"; `de.json` and `en.json`; `scripts/check-provider-rows.ts`
 
@@ -61,29 +61,31 @@ behaviour. Stages 2 and 3 get tasks after their plan update.
 **Independent test**: with an untested version, an asking profile holds its models back and refuses a run; an ungated one
 offers them.
 
-- [ ] T013 [US2] `DelegateRuntime` in `cli_tools/runtime.rs` carries `approvals_verified`; the claude launch refuses
+- [x] T013 [US2] `DelegateRuntime` in `cli_tools/runtime.rs` carries `approvals_verified`; the claude launch refuses
       `mode != Ungated && !approvals_verified` before anything starts; a blocked or too old version is not started; tests
-- [ ] T014 [US2] `cli_delegate_unverified_approvals` in `providers/connect.rs` names claude or abacusai only when the
+- [x] T014 [US2] `cli_delegate_unverified_approvals` in `providers/connect.rs` names claude or abacusai only when the
       version in use is unverified and the active agent profile asks; refresh the model list when the profile or the installed
       version changes; tests
-- [ ] T015 [US2] The provider view shows the reason whenever the version is unverified, with "Use the newest tested
+- [x] T015 [US2] The provider view shows the reason whenever the version is unverified, with "Use the newest tested
       version" (`StatusSection.vue`, `useDelegateVendor.ts`)
 
 ## Phase 6: US3, minimum and blocked (P2)
 
-- [ ] T016 [US3] The view says why a newer version is not offered and offers the newest tested one; an installed blocked or
+- [x] T016 [US3] The view says why a newer version is not offered and offers the newest tested one; an installed blocked or
       too old version shows the reason and the update; tests with a test catalog
 
 ## Phase 7: Polish
 
-- [ ] T017 E2E `scripts/e2e/scenarios/cli-tools-untested.test.ts`: stand-in host with a test key; check, decline,
+- [x] T017 E2E `scripts/e2e/scenarios/cli-tools-untested.test.ts`: stand-in host with a test key; check, decline,
       install, held back and offered by profile, go back
 - [ ] T018 Full local CI; manual steps of quickstart.md recorded as open in this file
 
+  Open. Not run locally: the `cargo test` and `clippy` runs without default features; the full library tests were not
+  repeated after the last merge of `main`. Manual steps 1–6 of quickstart.md (real vendor account) are not yet done.
+
 ## Later stages (no tasks yet)
 
-- Stage 2: signed list of version facts (US5, US6); needs the operator's answer to spec Q3 first
-- Stage 3: Codex and Abacus AI
+- Stage 2: Codex and Abacus AI
 
 ## Dependencies
 

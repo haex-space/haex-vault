@@ -18,6 +18,7 @@ use uuid::Uuid;
 
 use super::ChoiceOption;
 use crate::adapters::cli_delegate::EventEmitter;
+use crate::consent::{Consent, Parked};
 use crate::prompt_park::{PromptEnd, PromptPark};
 
 /// Event a model's action call goes out on (contracts/tauri-commands.md).
@@ -146,6 +147,13 @@ struct ActionCall {
     action_id: String,
     input: Value,
     caller: ActionCaller,
+}
+
+/// The window runs it; the user is asked nothing here.
+impl Parked<ActionReply> for ActionCall {
+    fn consent(&self) -> Option<Consent<ActionReply>> {
+        None
+    }
 }
 
 /// Shared by every `ActionTool` and by the two commands. Cheap to clone.

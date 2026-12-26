@@ -14,8 +14,9 @@ use uuid::Uuid;
 
 use super::catalog::{Catalog, VendorDefinition};
 use super::containment::{Containment, EnvContainment, IsolationLevel};
-use super::installed::{self, Misfit, Resolution};
+use super::installed::{self, Installation, Misfit, Resolution};
 use super::platform::PlatformKey;
+use super::rating::{rate, Rating};
 use super::record::Record;
 use super::uses::{ChangeNotifier, Lease};
 use crate::instances::vault_paths::VaultPaths;
@@ -178,6 +179,9 @@ pub struct DelegateRuntime {
     /// folder stays while any clone of the runtime lives. `None` for a stub and for the start
     /// check of an install, which run a program that is not an installed version.
     pub lease: Option<Arc<Lease>>,
+    /// Whether the version is one whose approvals are shown to hold: a tested one (spec 122
+    /// FR-010). Without it the tool starts only where nothing has to be asked.
+    pub approvals_verified: bool,
 }
 
 impl std::fmt::Debug for DelegateRuntime {
@@ -212,6 +216,7 @@ impl DelegateRuntime {
             containment: Arc::new(EnvContainment),
             record: Record::new(paths.records_dir("stub")),
             lease: None,
+            approvals_verified: true,
         }
     }
 
@@ -237,6 +242,7 @@ impl DelegateRuntime {
         let definition = Arc::new(definition);
         Self {
             executable: vendor_dir.join(version).join(relative),
+            approvals_verified: true,
             lease: Some(Arc::new(Lease::take(
                 vendor_dir,
                 version.to_string(),
@@ -300,6 +306,8 @@ pub enum RuntimeError {
     NotInstalled { vendor: String },
     /// An installation exists but is for another device or damaged.
     NeedsReinstall { vendor: String, why: Misfit },
+    /// The installed version is blocked or too old and is not started (spec 122 FR-011).
+    Refused { rating: Rating },
 }
 
 impl RuntimeError {
@@ -308,6 +316,10 @@ impl RuntimeError {
         match self {
             Self::NotInstalled { vendor } => format!("not installed in this vault: {vendor}"),
             Self::NeedsReinstall { vendor, .. } => format!("needs reinstall: {vendor}"),
+            Self::Refused {
+                rating: Rating::Blocked,
+            } => "cli_tools.blocked".to_string(),
+            Self::Refused { .. } => "cli_tools.below_minimum".to_string(),
         }
     }
 }
@@ -361,6 +373,19 @@ impl DelegateTools {
         &self.containment
     }
 
+    /// Whether the version of `vendor` a run would use has verified approvals; `None` without a
+    /// usable installation. Takes no claim on the version.
+    pub fn approvals_verified(&self, vendor: &str) -> Option<bool> {
+        let definition = Catalog::active().vendor(vendor)?;
+        let vendor_dir = self.paths.cli_tool_dir(&self.vault, vendor);
+        match installed::resolve(&vendor_dir, definition, PlatformKey::host()) {
+            Resolution::Usable(installation) => {
+                Some(rating_of(definition, &installation) == Rating::Tested)
+            }
+            _ => None,
+        }
+    }
+
     /// The runtime of `vendor` as installed now.
     pub fn runtime(&self, vendor: &str) -> Result<DelegateRuntime, RuntimeError> {
         let not_installed = || RuntimeError::NotInstalled {
@@ -371,6 +396,10 @@ impl DelegateTools {
         let found = installed::resolve(&vendor_dir, definition, PlatformKey::host());
         match found {
             Resolution::Usable(installation) => {
+                let rating = rating_of(definition, &installation);
+                if !rating.may_start() {
+                    return Err(RuntimeError::Refused { rating });
+                }
                 let definition = Arc::new(definition.clone());
                 // The claim is taken as the version is chosen, and held until the last clone of
                 // this runtime is gone.
@@ -389,6 +418,7 @@ impl DelegateTools {
                     containment: self.containment.clone(),
                     record: self.record(),
                     lease: Some(Arc::new(lease)),
+                    approvals_verified: rating == Rating::Tested,
                 })
             }
             Resolution::NeedsReinstall(why) => Err(RuntimeError::NeedsReinstall {
@@ -398,6 +428,14 @@ impl DelegateTools {
             Resolution::NotInstalled => Err(not_installed()),
         }
     }
+}
+
+fn rating_of(vendor: &VendorDefinition, installation: &Installation) -> Rating {
+    rate(
+        vendor,
+        &installation.version,
+        PlatformKey::host().map(|key| (key, installation.marker.sha256.as_str())),
+    )
 }
 
 /// What an adapter starts its tool from.

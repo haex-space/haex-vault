@@ -60,6 +60,8 @@ pub(super) async fn start_check(
         containment: ctx.containment.clone(),
         record: ctx.record.clone(),
         lease: None,
+        // Asked for its version only; no run of a model.
+        approvals_verified: false,
     };
     let run = runtime
         .run_folder()

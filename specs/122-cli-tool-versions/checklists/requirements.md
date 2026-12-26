@@ -31,8 +31,7 @@
 
 ## Notes
 
-- Q1 (an untested version stays "approvals unverified") and Q2 (signed list updatable without a release) were answered by the
-  operator on 2026-12-17. One operator decision remains, Q3 (hosting and key custody of the signed list), with a default; it
-  does not block planning.
+- Q1 (an untested version stays "approvals unverified") was answered by the operator on 2026-12-17. Q2 and Q3 were
+  answered on 2026-12-23: the version list ships with each release, there is no separately signed list.
 - FR-005 names the vendors' integrity formats because the choice of check per vendor is the requirement, not an
   implementation detail; the crates that perform them are left to planning.

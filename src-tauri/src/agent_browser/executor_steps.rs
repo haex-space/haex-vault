@@ -54,6 +54,7 @@ impl BrowserTools {
             entries: Vec::new(),
             profile: None,
             mapping: Vec::new(),
+            grants_site: false,
         };
         self.ask(session, question, cancel).await
     }

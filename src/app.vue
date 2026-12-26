@@ -15,6 +15,6 @@ onMounted(() => {
     <!-- Spec 111 T018: a test vault is named in every window of an open vault. -->
     <SettingsDeveloperTestVaultBanner v-if="route.params.instance" />
     <ShadcnSonnerToaster position="bottom-right" />
-    <ScanOverlay />
+    <PermissionsLocalNetworkSheet />
   </div>
 </template>

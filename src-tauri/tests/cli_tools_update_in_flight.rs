@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
+use haex_lib::adapters::cli_delegate::autonomy::AutonomyMode;
 use haex_lib::adapters::cli_delegate::{CliDelegateAdapter, DelegateChatContext, DelegateVendor};
 use haex_lib::adapters::{
     AdapterStream, ChatMessage, ChatRequest, ChatRole, ProviderAdapter, StreamChunk,
@@ -30,8 +31,8 @@ use tokio_util::sync::CancellationToken;
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
-const OLD: &str = "1.0.0";
-const NEW: &str = "1.1.0";
+const OLD: &str = "2.1.311";
+const NEW: &str = "2.1.320";
 
 /// The tool of `version`: `--version` names it; a run says it started, waits for the `go` file in
 /// the vault's home, and then answers like a Claude stream.
@@ -182,7 +183,9 @@ fn request() -> ChatRequest {
         reasoning_requested: false,
         max_new_tokens: None,
         tools: Vec::new(),
-        autonomy_mode: Default::default(),
+        // A stub is not the tested program (spec 122 FR-010), so it starts only where nothing
+        // has to be asked.
+        autonomy_mode: AutonomyMode::Ungated,
         autonomy_deny: Default::default(),
         reasoning_option: Default::default(),
         capabilities: Default::default(),

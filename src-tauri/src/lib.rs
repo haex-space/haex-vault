@@ -25,6 +25,7 @@ pub mod catalog;
 pub mod chat;
 pub mod cli_tools;
 pub mod compute;
+pub mod consent;
 pub mod contacts;
 pub mod deep_link;
 pub mod device;
@@ -40,6 +41,7 @@ pub mod instances;
 pub mod link_camera;
 pub mod llm;
 pub mod local_data;
+pub mod local_network;
 pub mod local_time;
 pub mod locks;
 pub mod marketplace;
@@ -55,6 +57,8 @@ pub mod openers;
 pub mod panic_report;
 pub mod passwords;
 pub mod patch;
+#[cfg(test)]
+mod permission_turn_tests;
 pub mod platform;
 #[cfg(feature = "platform-probe")]
 pub mod platform_probe;
@@ -246,8 +250,8 @@ use passwords::commands::trash::{
 use passwords::commands::usage::passwords_item_usage;
 use providers::capabilities::set_model_user_capabilities;
 use providers::connect::{
-    cancel_cli_delegate_connect, cli_delegate_unverified_approvals, connect_cli_delegate,
-    submit_cli_delegate_code, DelegateConnectState,
+    cancel_cli_delegate_connect, connect_cli_delegate, submit_cli_delegate_code,
+    DelegateConnectState,
 };
 use providers::provider_models::{
     add_provider_model, remove_provider_model, rename_provider_model, set_provider_models_hidden,
@@ -255,6 +259,7 @@ use providers::provider_models::{
 use providers::provider_settings::{set_provider_display_name, set_provider_enabled};
 use providers::set_connection::set_provider_connection;
 use providers::sign_out::sign_out_cli_delegate;
+use providers::unverified::cli_delegate_unverified_approvals;
 use providers::{
     add_provider, delete_provider, list_provider_models, list_providers, refresh_provider_models,
 };
@@ -357,9 +362,6 @@ pub fn run() {
     let builder = builder.manage(sync::link::join_task::LinkJoin::default());
     // Spec 017: files of extensions for their sandboxed frames.
     let builder = extensions::protocol::handler::register(builder);
-    // Spec 051 (research R13): QR codes of vault addresses from the camera, on phones only.
-    #[cfg(mobile)]
-    let builder = builder.plugin(tauri_plugin_barcode_scanner::init());
     builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())

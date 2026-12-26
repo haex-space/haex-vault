@@ -80,6 +80,16 @@ impl<R: Runtime> HaexAndroid<R> {
         Ok(crate::PermissionState::Granted)
     }
 
+    /// No permission stands between the app and the local network here.
+    pub fn local_network_required(&self) -> Result<bool, String> {
+        Ok(false)
+    }
+
+    /// The system has no page per app here.
+    pub fn open_app_settings(&self) -> Result<(), String> {
+        Err("unsupported".to_owned())
+    }
+
     /// Every file the system lets the user reach is reachable here.
     pub fn all_files_access(&self) -> Result<bool, String> {
         Ok(true)

@@ -7,6 +7,26 @@ use std::time::Duration;
 use tokio_util::sync::CancellationToken;
 
 use super::{PromptEnd, PromptPark};
+use crate::consent::{
+    Asker, Consent, ConsentKind, ConsentRegister, Decided, Effect, Facts, Lasts, Parked, Yes,
+};
+
+impl Parked<u32> for String {
+    fn consent(&self) -> Option<Consent<u32>> {
+        let asker = Asker::Claimed(self.clone());
+        let facts = Facts::new(
+            ConsentKind::AgentCall,
+            asker,
+            Lasts::Once,
+            Effect::Reversible,
+        );
+        Some(Consent {
+            facts,
+            yes: Yes::Answer(1),
+            no: 0,
+        })
+    }
+}
 
 /// What the emitter saw: the id and the question of each.
 type Seen = Arc<Mutex<Vec<(String, String)>>>;
@@ -128,4 +148,69 @@ async fn on_id_learns_the_id_before_the_question_goes_out() {
     assert_eq!(*learned.lock().expect("id"), id);
     park.answer(&id, 1);
     assert_eq!(asker.await.expect("join"), Ok(1));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_waiting_question_stands_in_the_register_and_is_decided_there() {
+    for (yes, answer) in [(true, 1), (false, 0)] {
+        let register = ConsentRegister::default();
+        let park = PromptPark::in_register(Duration::from_secs(120), register.clone());
+        park.set_emitter(Arc::new(|_: &str, _: &String| true));
+        let mut changes = register.changes();
+        let asker = {
+            let park = park.clone();
+            let token = CancellationToken::new();
+            tokio::spawn(async move { park.ask(&"q".to_owned(), &token, |_| {}).await })
+        };
+        changes.changed().await.expect("it is told");
+        let id = register.questions()[0].id.clone();
+        assert_eq!(register.decide(&id, yes), Decided::Taken);
+        assert!(!park.answer(&id, 9), "the window is too late");
+        assert_eq!(asker.await.expect("join"), Ok(answer));
+        assert!(!register.is_open());
+    }
+}
+
+/// A connection or a turn that ends drops the future without firing its token.
+#[tokio::test(start_paused = true)]
+async fn a_question_whose_asker_is_gone_is_closed() {
+    let register = ConsentRegister::default();
+    let park: PromptPark<String, u32> =
+        PromptPark::in_register(Duration::from_secs(120), register.clone());
+    park.set_emitter(Arc::new(|_: &str, _: &String| true));
+    let token = CancellationToken::new();
+    {
+        let question = "q".to_owned();
+        let asking = park.ask(&question, &token, |_| {});
+        let given_up = tokio::time::timeout(Duration::from_secs(1), asking).await;
+        assert!(given_up.is_err());
+    }
+    assert!(!register.is_open());
+    assert_eq!(park.waiting(), 0);
+}
+
+/// The asker has not resumed yet, but the question is over.
+#[tokio::test(start_paused = true)]
+async fn an_answer_or_a_cancel_closes_the_question_at_once() {
+    for cancel in [false, true] {
+        let register = ConsentRegister::default();
+        let park = PromptPark::in_register(Duration::from_secs(120), register.clone());
+        park.set_emitter(Arc::new(|_: &str, _: &String| true));
+        let mut changes = register.changes();
+        let asker = {
+            let park = park.clone();
+            let token = CancellationToken::new();
+            tokio::spawn(async move { park.ask(&"q".to_owned(), &token, |_| {}).await })
+        };
+        changes.changed().await.expect("it is told");
+        let id = register.questions()[0].id.clone();
+        if cancel {
+            park.cancel_all();
+        } else {
+            assert!(park.answer(&id, 1));
+        }
+        assert!(!register.is_open());
+        assert_eq!(register.decide(&id, true), Decided::TooLate);
+        asker.await.expect("join").ok();
+    }
 }

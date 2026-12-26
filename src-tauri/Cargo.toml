@@ -244,6 +244,8 @@ brain-store = { git = "https://github.com/haexhub/haex-brain", rev = "ce7bfccd2d
 brain-kb = { git = "https://github.com/haexhub/haex-brain", rev = "ce7bfccd2d7e96652a4f65b04bd70b197deff420" }
 # Versions of bundles, compared as the format parses them (effective bundle = highest, R11).
 semver = "1"
+# Verifies the vendor's signature of a CLI tool release before it is installed (spec 122 research R2).
+pgp = { version = "0.22", default-features = false }
 
 # llama.cpp local inference. It bundles its own llama.cpp and builds it with cmake; the crate is
 # declared per platform below because its default features (OpenMP, the shared C++ runtime on Android)
@@ -422,11 +424,6 @@ ndk-context = "0.1"
 # llama.cpp (spec 070): the C++ runtime is linked statically, so no `libc++_shared.so` has to ship, and
 # there is no OpenMP.
 llama-cpp-2 = { version = "=0.1.160", optional = true, default-features = false, features = ["android-static-stdcxx"] }
-
-# Spec 051 (research R13): vault addresses are scanned as QR codes on phones; the official plugin asks
-# for the camera itself. Desktops paste the link instead.
-[target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
-tauri-plugin-barcode-scanner = "2.5.3"
 
 # Spec 064 (research R1): the drives of a Linux desktop come from udisks2 over the system D-Bus.
 # zbus 5 is already in the build (notify-rust, the notification and opener plugins) with its

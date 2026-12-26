@@ -14,6 +14,8 @@
 //!   is not doubled by a repeat, because a second watch of the same `ruleId` replaces the first.
 //! - `foreign`: `{"table": "..."}` reads a table, which may belong to another extension; the host
 //!   asks the user in the extension's name and the call ends with that answer (quickstart step 5).
+//! - `host`: `{"method": "...", "params": {...}}` runs one host method and answers with its result, for
+//!   the steps that need no more than that (a web fetch, a question the user answers late).
 
 mod host;
 
@@ -45,6 +47,7 @@ impl Guest for Backend {
             Some("wait") => wait(),
             Some("foreign") => foreign(payload),
             Some("activity") => activity(payload),
+            Some("host") => pass_through(payload),
             other => Err(format!("unknown operation {other:?}")),
         }?;
         Ok(result.to_string())
@@ -97,6 +100,13 @@ fn foreign(payload: &Value) -> Result<Value, String> {
     )
     .map_err(|e| e.message)?;
     Ok(json!({ "rows": rows["rows"].as_array().map_or(0, Vec::len) }))
+}
+
+fn pass_through(payload: &Value) -> Result<Value, String> {
+    let method = payload["method"]
+        .as_str()
+        .ok_or("the payload needs a method")?;
+    host::call(method, &payload["params"]).map_err(|e| e.message)
 }
 
 export!(Backend);

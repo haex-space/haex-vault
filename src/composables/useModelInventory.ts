@@ -45,6 +45,11 @@ export interface ModelInventoryDeps {
    */
   cliToolInstalled?: () => Promise<Record<string, boolean>>
   /**
+   * The delegate vendors whose installed version is not started (spec 122 FR-011). Without it, or
+   * when it fails, none is marked (the request itself is refused all the same).
+   */
+  cliToolRefused?: () => Promise<string[]>
+  /**
    * The delegate vendors that are not offered because it is not yet shown that every tool of
    * theirs asks before it acts (spec 096 plan D6, FR-010). Without it, or when it fails, none is
    * held back here (the request itself is refused all the same).
@@ -70,6 +75,7 @@ export function useModelInventory(deps: ModelInventoryDeps) {
   const toolInstalled = ref<Record<string, boolean> | null>(null)
   const toolMissing = (vendor: string) =>
     toolInstalled.value !== null && toolInstalled.value[vendor] === false
+  const refusedVendors = ref<string[]>([])
   /** The delegate vendors held back until their approvals are verified (spec 096 D6). */
   const unverifiedVendors = ref<string[]>([])
   const approvalStatusKnown = ref(false)
@@ -94,6 +100,16 @@ export function useModelInventory(deps: ModelInventoryDeps) {
     p.kind === 'cli_delegate' &&
     (!approvalStatusKnown.value ||
       unverifiedVendors.value.includes(p.adapter ?? ''))
+
+  /** What replaces the name of a delegate's model that cannot be chosen. */
+  const heldBack = (p: Provider) => {
+    if (refusedVendors.value.includes(p.adapter ?? '')) {
+      return { name: t('chat.model.delegateVersionRefused'), disabled: true }
+    }
+    return isHeldBack(p)
+      ? { name: t('chat.model.delegateApprovalsUnverified'), disabled: true }
+      : {}
+  }
 
   /** Groups selectable models by provider for the picker's <optgroup>. */
   const modelGroups = computed<ModelGroup[]>(() => {
@@ -151,12 +167,7 @@ export function useModelInventory(deps: ModelInventoryDeps) {
             id: m.id,
             name: m.name,
             // A delegate whose approvals are not verified cannot be chosen (spec 096 FR-010).
-            ...(isHeldBack(p)
-              ? {
-                  name: t('chat.model.delegateApprovalsUnverified'),
-                  disabled: true,
-                }
-              : {}),
+            ...heldBack(p),
           })),
       }))
       .filter((g) => g.models.length > 0)
@@ -185,9 +196,11 @@ export function useModelInventory(deps: ModelInventoryDeps) {
         models: [
           {
             id: `delegate-${vendor}:not-connected`,
-            name: unverifiedVendors.value.includes(vendor)
-              ? t('chat.model.delegateApprovalsUnverified')
-              : t('chat.model.delegateNotConnected'),
+            name: refusedVendors.value.includes(vendor)
+              ? t('chat.model.delegateVersionRefused')
+              : unverifiedVendors.value.includes(vendor)
+                ? t('chat.model.delegateApprovalsUnverified')
+                : t('chat.model.delegateNotConnected'),
             disabled: true,
           },
         ],
@@ -305,6 +318,11 @@ export function useModelInventory(deps: ModelInventoryDeps) {
       toolInstalled.value = (await deps.cliToolInstalled?.()) ?? null
     } catch {
       toolInstalled.value = null
+    }
+    try {
+      refusedVendors.value = (await deps.cliToolRefused?.()) ?? []
+    } catch {
+      refusedVendors.value = []
     }
     try {
       const result = await deps.approvalsUnverified?.()

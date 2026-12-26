@@ -12,6 +12,8 @@ use super::catalog::{ArtifactKind, VendorDefinition};
 use super::containment::IsolationLevel;
 use super::installed::{self, Misfit, Resolution};
 use super::platform::PlatformKey;
+use super::rating::{rate, Rating};
+use super::vendor_release;
 
 /// Where a tool stands in a vault.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
@@ -51,11 +53,21 @@ pub struct CliToolStatus {
     /// While the version in use is unconfirmed and an older complete one is still on disk: that
     /// older version, which "go back" returns to.
     pub previous_version: Option<String>,
-    /// The version in use is not on the list and newer than it: a vault from a newer haex-vault. It
-    /// is still started.
-    pub untested: bool,
-    /// The version in use is older than the oldest listed one; the update is offered.
-    pub outdated: bool,
+    /// The rating of the version in use (spec 122 FR-018): only a tested one has verified
+    /// approvals and a measured containment, and a blocked or too old one is not started.
+    pub rating: Option<Rating>,
+    /// The newest version known of: listed for this device, or named by the vendor at the last
+    /// check.
+    pub newest_known_version: Option<String>,
+    pub newest_known_rating: Option<Rating>,
+    /// Why the version in use, or the newest known one, is blocked.
+    pub blocked_reason: Option<String>,
+    pub newest_blocked_reason: Option<String>,
+    /// The vendor can be asked for newer versions (spec 122).
+    pub checks_updates: bool,
+    /// When the vendor was last asked, in seconds since 1970.
+    #[ts(type = "number | null")]
+    pub checked_at: Option<u64>,
     /// The size of the download an install would fetch.
     #[ts(type = "number | null")]
     pub download_bytes: Option<u64>,
@@ -114,6 +126,25 @@ pub fn derive(
 ) -> CliToolStatus {
     let newest = host.and_then(|key| vendor.newest_for(key, avx2));
     let artifact = newest.map(|found| found.artifact);
+    let blocked = |version: &Version| {
+        let updates = vendor.updates.as_ref()?;
+        updates.blocked_reason(version).map(str::to_string)
+    };
+    let listed = newest.and_then(|found| Version::parse(&found.version.version).ok());
+    let answer = vendor_release::last_answer(vendor_dir);
+    let answered = answer
+        .as_ref()
+        .and_then(|answer| Version::parse(&answer.version).ok());
+    let known = listed.clone().max(answered);
+    let known_rating = known
+        .as_ref()
+        .map(|version| rate(vendor, &version.to_string(), None));
+    // The update offered: the newest known version that may be started, else the newest listed
+    // one that has a program for this device.
+    let offered = match known_rating {
+        Some(rating) if rating.may_start() => known.clone(),
+        _ => listed,
+    };
     let mut status = CliToolStatus {
         vendor: vendor.vendor.clone(),
         display_name: vendor.display_name.clone(),
@@ -122,8 +153,13 @@ pub fn derive(
         latest_listed_version: newest.map(|found| found.version.version.clone()),
         confirmed: false,
         previous_version: None,
-        untested: false,
-        outdated: false,
+        rating: None,
+        newest_known_version: known.as_ref().map(ToString::to_string),
+        newest_known_rating: known_rating,
+        blocked_reason: None,
+        newest_blocked_reason: known.as_ref().and_then(blocked),
+        checks_updates: vendor.updates.is_some(),
+        checked_at: answer.map(|answer| answer.checked_at),
         download_bytes: artifact.map(|a| a.size),
         unpacked_bytes: artifact.map(|a| match a.kind {
             ArtifactKind::File => a.size,
@@ -140,27 +176,15 @@ pub fn derive(
             status.confirmed = installation.confirmed;
             status.previous_version = installed::previous_version(&found);
             let current = Version::parse(&installation.version).ok();
-            let newest_catalog_version = vendor
-                .versions
-                .iter()
-                .filter_map(|entry| Version::parse(&entry.version).ok())
-                .max();
-            let oldest = vendor
-                .versions
-                .iter()
-                .filter_map(|entry| Version::parse(&entry.version).ok())
-                .min();
-            status.outdated =
-                matches!((&current, &oldest), (Some(have), Some(oldest)) if have < oldest);
-            status.untested = matches!(
-                (&current, &newest_catalog_version),
-                (Some(have), Some(newest)) if have > newest
-            );
-            // The update offered is the newest one that has a program for this device.
-            let offered = newest.and_then(|found| Version::parse(&found.version.version).ok());
+            status.rating = Some(rate(
+                vendor,
+                &installation.version,
+                host.map(|key| (key, installation.marker.sha256.as_str())),
+            ));
             if matches!((&current, &offered), (Some(have), Some(offered)) if have < offered) {
                 status.state = CliToolState::UpdateAvailable;
             }
+            status.blocked_reason = current.as_ref().and_then(blocked);
             status.installed_version = Some(installation.version);
         }
         Resolution::NeedsReinstall(why) => {

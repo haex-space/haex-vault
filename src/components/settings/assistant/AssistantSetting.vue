@@ -103,11 +103,14 @@ async function reloadAsync(quiet = false) {
   }
 }
 
-async function savePauseAsync() {
+/** Takes the value from the event: on a key press the slider reports it before it updates the model. */
+async function savePauseAsync([value]: number[]) {
+  if (value === undefined) return
+  pauseMs.value = value
   saving.value = true
   try {
     // action-exempt: how long the assistant waits is this device's own choice; spec 066 gives agents no action for it.
-    await setPrefAsync(scope.value, PAUSE_KEY, String(pauseMs.value))
+    await setPrefAsync(scope.value, PAUSE_KEY, String(value))
   } catch (e) {
     toast.error(
       t('settings.assistantPage.saveFailed', {
@@ -194,23 +197,24 @@ onVaultTablesChanged(['preferences'], () => {
             @update:model-value="saveLanguageAsync"
           />
         </SettingsRow>
-        <SettingsRow
-          :title="t(assistantLabelKey('assistant.pauseMs'))"
-          :description="t('settings.assistantPage.pauseHint')"
-          label-for="settings-assistant-pause"
-        >
+        <SettingsRow :description="t('settings.assistantPage.pauseHint')">
+          <template #title>
+            <span id="settings-assistant-pause-label">{{
+              t(assistantLabelKey('assistant.pauseMs'))
+            }}</span>
+          </template>
           <span class="flex items-center gap-3">
-            <input
-              id="settings-assistant-pause"
-              v-model.number="pauseMs"
-              type="range"
+            <ShadcnSlider
+              :model-value="[pauseMs]"
               :min="PAUSE_MS.min"
               :max="PAUSE_MS.max"
               :step="PAUSE_MS.step"
+              aria-labelledby="settings-assistant-pause-label"
               :aria-valuetext="pauseLabel"
-              class="w-36 accent-primary"
+              class="w-36"
               data-testid="settings-assistant-pause"
-              @change="savePauseAsync"
+              @update:model-value="pauseMs = $event?.[0] ?? pauseMs"
+              @value-commit="savePauseAsync"
             />
             <span class="w-12 text-right text-sm tabular-nums">
               {{ pauseLabel }}

@@ -1,0 +1,98 @@
+//! What a question is about, as far as HaexVault itself has to word it (spec 126 FR-030).
+
+/// One per kind of question; each has its own wording.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ConsentKind {
+    BrowserSite,
+    BrowserAction,
+    BrowserSubmit,
+    BrowserRequest,
+    BrowserNewTab,
+    BrowserTakeover,
+    BrowserDownload,
+    BrowserFill,
+    BrowserEntryFill,
+    BrowserNewCredentials,
+    BrowserSwitchOn,
+    /// A client of the browser bridge wants to connect.
+    BridgeConnect,
+    BridgeWrite,
+    PasskeyCreate,
+    PasskeyUse,
+    AgentRegistration,
+    AgentCall,
+    /// An agent writes to the shared memory. The window shows the whole text beside it.
+    MemoryWrite,
+    StorageAccess,
+    FolderAccess,
+    ContactsAccess,
+    FileShare,
+    ContactShare,
+    SyncRuleCreate,
+    SyncRuleUpdate,
+    SyncRuleDelete,
+}
+
+/// Who asks.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Asker {
+    /// An agent HaexVault knows by its id.
+    Agent(String),
+    /// Only the name it gives itself, never checked.
+    Claimed(String),
+}
+
+/// How long a plain yes holds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Lasts {
+    Once,
+    /// Until the asker's running task ends.
+    Task,
+    /// Until the session of the asker or of the vault ends.
+    Session,
+    /// Until the user takes it back.
+    Always,
+}
+
+/// Whether a yes can be taken back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Effect {
+    Reversible,
+    /// Something is deleted, or leaves HaexVault.
+    ForGood,
+}
+
+/// `Debug` is for tests; the texts are the user's and belong in no log.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Facts {
+    pub kind: ConsentKind,
+    pub asker: Asker,
+    pub lasts: Lasts,
+    pub effect: Effect,
+    /// The id of the action or tool that waits.
+    pub action: Option<String>,
+    /// What it is about: a website, a share, an entry.
+    pub target: Option<String>,
+    /// An access that allows changes too, not only reading.
+    pub writes: bool,
+    /// Who gets something: contacts, or the model that reads a folder.
+    pub to: Vec<String>,
+    /// The asker's own words, to be marked as such.
+    pub claim: Option<String>,
+}
+
+impl Facts {
+    pub fn new(kind: ConsentKind, asker: Asker, lasts: Lasts, effect: Effect) -> Self {
+        Self {
+            kind,
+            asker,
+            lasts,
+            effect,
+            action: None,
+            target: None,
+            writes: false,
+            to: Vec::new(),
+            claim: None,
+        }
+    }
+}
