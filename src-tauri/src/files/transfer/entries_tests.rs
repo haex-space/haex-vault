@@ -10,3 +10,15 @@ fn free_names_count_up_before_the_extension() {
     assert_eq!(free_name(&real, ".bashrc"), real.join(".bashrc (2)"));
     assert_eq!(free_name(&real, "a.tar.gz"), real.join("a.tar (2).gz"));
 }
+
+#[test]
+fn written_paths_are_known_under_every_spelling() {
+    let written = Written::default();
+    written.add("/ziel/Fotos/Stra\u{df}e");
+    assert!(written.holds("/ziel/fotos/STRASSE"));
+    assert!(written.holds("/ziel/fotos/strasse/a.jpg"), "below it");
+    assert!(written.holds("/ziel/FOTOS"), "it holds one");
+    assert!(!written.holds("/ziel/Fotos/alt.jpg"));
+    assert!(!written.holds("/ziel/Fotos/Stra\u{df}e"), "as written");
+    assert!(!written.holds("/ziel/Fotos"), "as written");
+}

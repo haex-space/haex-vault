@@ -3,12 +3,14 @@
 //! [`LocalStore`](crate::remote_storage::local::LocalStore), whose resolution keeps every key inside
 //! its root (FR-006).
 
+use std::path::PathBuf;
 use std::time::Duration;
 
 use tokio::time::Instant;
 
 use super::roots::{window_of, Located};
 use super::ServeContext;
+use crate::files::local;
 use crate::files::local::drives::{display_name, drives};
 use crate::files::peer::wire::{FailCode, Reply, WireEntry, WireKind, WireRoot, WireShare};
 use crate::files::share::store;
@@ -109,6 +111,12 @@ pub async fn drive_entries() -> Result<Vec<WireEntry>, FailCode> {
         .collect())
 }
 
+/// `path` as the own places are stored: resolved. A Windows path as built differs from them in
+/// its prefix alone, and a link on the way hides where it leads.
+fn real(path: PathBuf) -> PathBuf {
+    local::resolve(&path).unwrap_or(path)
+}
+
 /// One level of the folder `at`, at most `max` entries; without entries in haex-vault's own places when
 /// `hide_own`, and only the shared file of a file share.
 pub async fn list(
@@ -126,7 +134,7 @@ pub async fn list(
             key: name.clone(),
             ..at.clone()
         };
-        if hide_own && ctx.own.contains_resolved(&file.path()) {
+        if hide_own && ctx.own.contains_resolved(&real(file.path())) {
             return Ok(Vec::new());
         }
         return match stat(ctx, &file).await {
@@ -163,7 +171,7 @@ pub async fn list(
         modified_ms: None,
         etag: String::new(),
     });
-    let dir = at.path();
+    let dir = real(at.path());
     Ok(folders
         .chain(files)
         .filter(|entry| at.only.as_deref().is_none_or(|only| entry.name == only))

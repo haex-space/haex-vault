@@ -242,3 +242,36 @@ async fn a_new_file_in_a_watched_folder_arrives_within_two_seconds() {
         .expect("a change");
     assert_eq!(change, Reply::Changed);
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_removed_device_is_refused_on_its_open_connection() {
+    let (main, linked) = own_pair().await;
+    main.write("a.txt", b"a");
+    let (files, _, _) = device(&linked, &main, Caller::User).await;
+    let root = window(&main.root());
+    files.list(&root).await.expect("listed while on the list");
+
+    let gone = linked.member.keys.device_pubkey;
+    main.member.issue_list(|mut list| {
+        list.devices.retain(|d| d.device_pubkey != gone);
+        list
+    });
+
+    let refused = files.list(&root).await.expect_err("removed (FR-005)");
+    assert_eq!(refused.code, FilesErrorCode::NoAccess);
+}
+
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn own_places_stay_hidden_in_a_folder_listed_by_another_path() {
+    let (main, linked) = own_pair().await;
+    main.write("a.txt", b"a");
+    let alias = main.root().join("alias");
+    std::os::unix::fs::symlink(main.root(), &alias).expect("link");
+    let (files, _, _) = device(&linked, &main, Caller::Agent).await;
+
+    let entries = files.list(&window(&alias)).await.expect("listed");
+    let names: Vec<&str> = entries.iter().map(|entry| entry.name.as_str()).collect();
+    assert!(names.contains(&"a.txt"), "{names:?}");
+    assert!(!names.contains(&"haex-own"), "{names:?}");
+}

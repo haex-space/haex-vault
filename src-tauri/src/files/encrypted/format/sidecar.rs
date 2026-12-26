@@ -14,7 +14,7 @@ use zeroize::Zeroizing;
 use super::keys::FolderKeys;
 use super::{array, check_prefix, decode_id, encode_id, open, prefix, seal, FormatError, Id};
 use super::{NONCE_LEN, TAG_LEN, TYPE_SIDECAR};
-use crate::files::local::edit::check_name;
+use crate::files::local::edit::check_stored_name;
 use crate::sync::keys::random_bytes;
 
 const WRAPPED_DEK_LEN: usize = NONCE_LEN + 32 + TAG_LEN;
@@ -135,7 +135,7 @@ pub(super) fn seal_sidecar_with(
     sidecar: &Sidecar,
     nonce: &[u8; NONCE_LEN],
 ) -> Result<Vec<u8>, FormatError> {
-    check_name(&sidecar.name)?;
+    check_stored_name(&sidecar.name)?;
     let json = Zeroizing::new(sidecar.to_json());
     let mut object = Vec::with_capacity(HEADER_LEN + json.len() + TAG_LEN);
     object.extend_from_slice(&prefix(TYPE_SIDECAR));
@@ -204,7 +204,7 @@ impl Sidecar {
         if wire.v != 1 {
             return Err(FormatError::Malformed);
         }
-        check_name(&wire.name)?;
+        check_stored_name(&wire.name)?;
         let id = |text: &str| decode_id(text).ok_or(FormatError::Malformed);
         let file_fields = (
             wire.size,

@@ -99,6 +99,25 @@ fn a_custom_set_with_a_good_pack_is_ready_and_answers_with_images() {
 }
 
 #[test]
+fn a_pack_opened_before_is_not_read_from_the_vault_again() {
+    let (_dir, db) = open_vault("icons-cached");
+    let pack = pack_bytes();
+    insert(&db, ID, &pack_hash(&pack), &pack);
+    set_choice(&db, &format!("custom:{ID}"));
+    assert_eq!(state_of(&db).1, IconSetState::Ready);
+    // A pack never changes after its insert; changing it here shows whether it is read.
+    db.write(|tx| {
+        tx.execute(
+            "UPDATE haex_file_icon_sets SET pack = x'00' WHERE id = ?1",
+            &[&ID],
+        )?;
+        Ok(())
+    })
+    .expect("update");
+    assert_eq!(state_of(&db).1, IconSetState::Ready);
+}
+
+#[test]
 fn a_chosen_set_whose_row_is_not_there_is_syncing_or_missing() {
     let (_dir, db) = open_vault("icons-gone");
     set_choice(&db, &format!("custom:{ID}"));

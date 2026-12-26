@@ -197,3 +197,19 @@ async fn a_contact_writes_into_a_shared_folder_and_sees_its_changes() {
         .expect("a change");
     assert_eq!(change, Reply::Changed);
 }
+
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_link_left_where_the_shared_folder_was_is_not_followed() {
+    let (anna, ben, links, storage_id) = shared(FileShareLevel::Read).await;
+    let (files, store) = files_of(&ben, links, &storage_id).await;
+    std::fs::rename(anna.root().join("Fotos"), anna.root().join("Bilder")).expect("move away");
+    std::os::unix::fs::symlink(anna.root().join("Geheim"), anna.root().join("Fotos"))
+        .expect("link");
+
+    assert_eq!(
+        store.get(files.access(), "c.txt", 100, soon()).await,
+        Err(StorageError::NotFound),
+        "source missing (FR-022)"
+    );
+}

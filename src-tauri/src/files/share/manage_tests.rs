@@ -287,3 +287,39 @@ async fn a_folder_of_a_storage_is_shared_by_its_window_path_and_another_devices_
         .expect_err("nothing there");
     assert_eq!(missing.code, FilesErrorCode::NotFound);
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_blocked_contacts_grant_survives_an_edit_but_is_not_raised() {
+    let (anna, ben) = anna_and_ben().await;
+    let own = OwnPlaces::new(vec![anna.own_place()]);
+    let here = Here {
+        db: &anna.db,
+        device: &anna.uuid,
+        own: &own,
+        published_vault_restricted: false,
+    };
+    let vault = ben.member.vault;
+    let grants = vec![grant(vault, FileShareLevel::Read)];
+    let share = super::save(&here, args(&anna.root(), "Alles", grants))
+        .await
+        .expect("shared");
+    let hex = crate::sync::keys::hex(&vault);
+    anna.db
+        .write(move |tx| Ok(received::block(tx, &hex)?))
+        .await
+        .expect("block");
+
+    let edit = |level| FileShareSaveArgs {
+        share_id: Some(share.id.clone()),
+        ..args(&anna.root(), "Neu", vec![grant(vault, level)])
+    };
+    let renamed = super::save(&here, edit(FileShareLevel::Read))
+        .await
+        .expect("renamed with the grant kept (FR-019)");
+    assert_eq!(renamed.name, "Neu");
+    assert_eq!(renamed.grants.len(), 1);
+    let refused = super::save(&here, edit(FileShareLevel::ReadWrite))
+        .await
+        .expect_err("no more for a blocked vault");
+    assert_eq!(refused.code, FilesErrorCode::NotFound);
+}

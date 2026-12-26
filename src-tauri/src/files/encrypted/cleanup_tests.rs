@@ -145,3 +145,20 @@ async fn a_sidecar_that_does_not_open_keeps_every_content_object() {
     );
     assert_eq!(found.sidecars.len(), 1, "the replaced sidecar still goes");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn content_stays_when_a_sidecar_appeared_since_the_load() {
+    let (scene, p, [replaced, old_orphan, _]) = with_leftovers().await;
+    for key in [&replaced, &old_orphan] {
+        scene.fake.set_modified(BUCKET, key, TWO_DAYS_AGO);
+    }
+    let found = leftovers(&loaded(&scene).await, now());
+    // Another device renamed a file meanwhile; its new sidecar may point at the orphan.
+    let renamed = format!("{p}m/{}", encode_id(&new_id()));
+    scene.fake.insert(BUCKET, &renamed, b"sidecar of a rename");
+
+    let files = scene.files();
+    clean(files.store().as_ref(), files.access(), &p, &found).await;
+
+    assert!(scene.keys().contains(&old_orphan));
+}

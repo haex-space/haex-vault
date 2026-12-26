@@ -198,3 +198,30 @@ async fn an_upload_into_a_listed_tree_still_refuses_a_name_that_differs_in_case(
         Some(&b"alt"[..])
     );
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_download_keeps_the_time_of_the_object() {
+    let (_dir, real) = folder();
+    let fake = Arc::new(FakeStore::new());
+    fake.insert(BUCKET, "x.txt", b"neu");
+    let outcome = run(OneTransferOwned {
+        op: TransferOp::Copy,
+        from: Side::Storage(Arc::new(StorageFiles::new(fake, access(BUCKET)))),
+        path: "/x.txt".to_owned(),
+        to: Side::Device,
+        folder: real.to_string_lossy().into_owned(),
+        replaces: false,
+        known_free: false,
+    })
+    .await;
+    assert_eq!(outcome, Outcome::Done);
+    let modified = std::fs::metadata(real.join("x.txt"))
+        .unwrap()
+        .modified()
+        .unwrap();
+    // What the fake's `HEAD` says: Tue, 06 Oct 2026 10:00:00 GMT.
+    assert_eq!(
+        modified,
+        std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_791_280_800)
+    );
+}
