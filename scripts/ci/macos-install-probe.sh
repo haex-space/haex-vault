@@ -84,9 +84,11 @@ check_app() { # <app> <what is under test>
   fi
 
   status=0
-  # `timeout` is not part of macOS; perl's alarm ends a hanging start after 60 s.
-  output=$(perl -e 'alarm 60; exec @ARGV' "${start[@]}" --mcp-agent < /dev/null 2>&1) || status=$?
-  echo "start: exit $status"
+  # `timeout` is not part of macOS; perl's alarm ends a hanging start (exit 142). Rosetta translates the
+  # whole program before its first start, which took 36 to 49 s on GitHub's machines and once over 60 s.
+  local began=$SECONDS
+  output=$(perl -e 'alarm 240; exec @ARGV' "${start[@]}" --mcp-agent < /dev/null 2>&1) || status=$?
+  echo "start: exit $status after $((SECONDS - began)) s"
   echo "$output"
   grep -q "missing the agent's slug" <<< "$output" \
     || fail "$name did not start on $macos (exit $status): $(head -n 3 <<< "$output")"
