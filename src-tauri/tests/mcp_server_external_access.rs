@@ -7,6 +7,7 @@
 mod mcp_fixture;
 
 use serde_json::json;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use uuid::Uuid;
 
 use haex_lib::adapters::cli_delegate::haex_mcp::HaexAccess;
@@ -81,5 +82,43 @@ async fn switching_the_access_opens_and_closes_the_server_without_ending_a_deleg
     let (reply, _stream) = fx.greet_raw("an-editor", None).await;
     assert_eq!(reply, json!({ "status": "rejected", "reason": "disabled" }));
 
+    server.stop(CloseReason::Disabled).await;
+}
+
+/// A program that was greeted but has not sent `initialize` yet is not among the open sessions
+/// when the access turns off; it must not come in afterwards.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_program_that_initializes_after_the_access_went_off_is_cut_off() {
+    let mut fx = fixture();
+    let mut server = fx.server().await;
+    let (reply, mut stream) = fx.greet_raw("an-editor", None).await;
+    assert_eq!(reply["status"], "pending");
+    server
+        .set_external(false, None)
+        .await
+        .expect("the access turns off");
+
+    let messages = [
+        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+            "protocolVersion": "2025-06-18",
+            "capabilities": {},
+            "clientInfo": {"name": "an-editor", "version": "1"},
+        }}),
+        json!({"jsonrpc": "2.0", "method": "notifications/initialized"}),
+    ];
+    let lines: String = messages.iter().map(|m| format!("{m}\n")).collect();
+    stream
+        .write_all(lines.as_bytes())
+        .await
+        .expect("initialize");
+    let mut rest = Vec::new();
+    tokio::time::timeout(
+        std::time::Duration::from_secs(10),
+        stream.read_to_end(&mut rest),
+    )
+    .await
+    .expect("the connection ends")
+    .expect("read");
+    fx.no_question().await;
     server.stop(CloseReason::Disabled).await;
 }

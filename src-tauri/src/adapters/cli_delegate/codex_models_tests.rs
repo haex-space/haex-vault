@@ -7,6 +7,7 @@ use serde_json::json;
 use super::{list_models, parse_models, LEGACY_MODEL_ID};
 use crate::adapters::types::AttachmentKind;
 use crate::model_capabilities::ReasoningControl;
+use crate::vault_gate::ChildRegistry;
 
 fn answer() -> serde_json::Value {
     json!({
@@ -94,7 +95,9 @@ async fn without_credentials_nothing_is_started() {
         dir.path().join("does-not-exist"),
         dir.path(),
     );
-    let error = list_models(runtime, Vec::new()).await.unwrap_err();
+    let error = list_models(runtime, Vec::new(), ChildRegistry::default())
+        .await
+        .unwrap_err();
     assert!(matches!(
         error,
         crate::adapters::AdapterError::InvalidCredentials
@@ -136,10 +139,36 @@ async fn the_program_is_asked_page_by_page_and_the_pages_are_joined() {
     let runtime =
         crate::cli_tools::runtime::DelegateRuntime::for_stub("codex", program, dir.path());
 
-    let models = list_models(runtime, br#"{"auth":"stub"}"#.to_vec())
+    let credentials = br#"{"auth":"stub"}"#.to_vec();
+    let models = list_models(runtime, credentials, ChildRegistry::default())
         .await
         .expect("the stub answers");
 
     let ids: Vec<_> = models.iter().map(|m| m.remote_id.as_str()).collect();
     assert_eq!(ids, ["a", "b"]);
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_forced_vault_close_kills_the_model_list_program() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::TempDir::new().unwrap();
+    let program = dir.path().join("silent-codex");
+    std::fs::write(&program, "#!/bin/sh\nsleep 5\n").unwrap();
+    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let runtime =
+        crate::cli_tools::runtime::DelegateRuntime::for_stub("codex", program, dir.path());
+    let children = ChildRegistry::default();
+    let refresh = tokio::spawn(list_models(runtime, b"{}".to_vec(), children.clone()));
+
+    for _ in 0..100 {
+        if children.live() == 1 {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    assert_eq!(children.live(), 1, "registered with the vault");
+    children.kill_all();
+    assert!(refresh.await.unwrap().is_err());
+    assert_eq!(children.live(), 0);
 }

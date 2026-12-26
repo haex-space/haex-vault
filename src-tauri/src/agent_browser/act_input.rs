@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use serde::Deserialize;
 use serde_json::{json, Value};
+use tokio::time::Instant;
 
 use super::{shown_fields, Acting, Target};
 use crate::agent_browser::calls::{browser_error, Amount, Media, PressKey, Scroll};
@@ -150,7 +151,11 @@ impl Acting<'_> {
         self.operable(&tab.url().await.map_err(browser_error)?)?;
         let first = self.focused(tab, call.element).await?;
         let (effect, fields) = key_effect(&press, &first);
+        let asked = Instant::now();
         self.approve(tab, "browser.press_key", effect, &first, fields)
+            .await?;
+        let first = self
+            .still(asked, first, self.focused(tab, call.element))
             .await?;
         tab.take_refusal();
         let events = tab.events();
@@ -171,9 +176,11 @@ impl Acting<'_> {
                 let (effect, fields) = key_effect(&press, &now);
                 let seen = (now.kind.clone(), now.name.clone(), now.url.clone(), effect);
                 if seen != approved {
+                    let asked = Instant::now();
                     self.approve(tab, "browser.press_key", effect, &now, fields)
                         .await
                         .inspect_err(|_| self.session.disarm())?;
+                    self.still(asked, now, self.focused(tab, None)).await?;
                     approved = seen;
                 }
             }
@@ -335,7 +342,15 @@ impl Acting<'_> {
             return Err(NativeError::invalid_input(Some("element"), "not a player"));
         }
         self.operable(&target.url)?;
+        let asked = Instant::now();
         self.approve(tab, "browser.media", Effect::Change, &target, Vec::new())
+            .await?;
+        let target = self
+            .still(
+                asked,
+                target,
+                self.target(tab, json!({ "target": call.element })),
+            )
             .await?;
         tab.take_refusal();
         let events = tab.events();

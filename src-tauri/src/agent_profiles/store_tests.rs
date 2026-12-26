@@ -3,7 +3,7 @@
 use uuid::Uuid;
 
 use super::store;
-use super::test_support::vault;
+use super::test_support::{vault, Vault};
 use super::{member_id, scoped_member_id, Subject, STANDARD_PROFILE_ID};
 use crate::mcp_server::grants::{OperateLevel, Rights};
 use crate::storage::query::Query;
@@ -317,6 +317,50 @@ async fn the_first_edit_of_standard_writes_its_row_and_it_stays_fixed() {
         v.db.write(|tx| store::delete_profile(tx, STANDARD_PROFILE_ID).map_err(Into::into))
             .await;
     assert!(deleted.is_err(), "Standard cannot be deleted");
+}
+
+async fn version_of_reading_right(v: &Vault, profile: Uuid) -> Option<String> {
+    v.db.read(move |q| {
+        q.query_row(
+            "SELECT haex_column_hlcs_no_sync FROM haex_agent_profile_grants \
+             WHERE profile_id = ?1 AND grant_key = 'wm.read'",
+            &[&profile.to_string()],
+            |row| row.get::<_, String>(0),
+        )
+    })
+    .await
+    .expect("read")
+}
+
+#[tokio::test]
+async fn an_unchanged_right_is_not_written_again() {
+    let v = vault();
+    let profile = Uuid::new_v4();
+    let more = Rights {
+        commands: true,
+        ..reading("wm.read")
+    };
+    v.db.write(move |tx| {
+        store::create_profile(tx, profile, "Gleich")?;
+        store::set_rights(tx, profile, &reading("wm.read"))
+    })
+    .await
+    .expect("first write");
+    let before = version_of_reading_right(&v, profile).await;
+    let rows =
+        v.db.write(move |tx| {
+            store::set_rights(tx, profile, &more)?;
+            Ok(store::rights_rows(tx, profile)?.len())
+        })
+        .await
+        .expect("second write");
+    let after = version_of_reading_right(&v, profile).await;
+    assert!(before.is_some());
+    assert_eq!(
+        before, after,
+        "a rewrite would outlive a delete made elsewhere"
+    );
+    assert!(rows > 1, "the new right is stored");
 }
 
 #[tokio::test]

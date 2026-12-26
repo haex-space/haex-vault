@@ -218,17 +218,6 @@ function haexPage(args) {
       url: location.href,
     }
   }
-  if (args.formOf !== undefined && args.formOf !== null) {
-    const el = operable[args.formOf - 1]
-    if (!el) return { gone: true }
-    return {
-      fields: fieldsOf(el),
-      form: factsOf(el).form,
-      defaultSubmit: submitterOf(el),
-      formAutocomplete:
-        (el.form || el.closest('form'))?.getAttribute('autocomplete') || '',
-    }
-  }
   if (args.fileOf !== undefined && args.fileOf !== null) {
     const el = numbered(args.fileOf)
     if (!el) return { gone: true }

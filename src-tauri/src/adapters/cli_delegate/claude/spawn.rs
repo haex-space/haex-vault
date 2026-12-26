@@ -50,10 +50,8 @@ pub(in super::super) async fn spawn_claude_invocation(
     let mut attachment_index = 0;
     for message in &req.messages {
         for attachment in &message.attachments {
-            let sandbox_name = format!(
-                "attachment-{attachment_index}-{}",
-                crate::passwords::binaries::sanitize_file_name(&attachment.name)
-            );
+            let sandbox_name =
+                crate::passwords::binaries::run_file_name(attachment_index, &attachment.name);
             attachment_index += 1;
             tokio::fs::write(tmp.path().join(&sandbox_name), &attachment.bytes)
                 .await
@@ -90,8 +88,6 @@ pub(in super::super) async fn spawn_claude_invocation(
         (None, None)
     } else {
         let socket_path = tmp.approval_socket();
-        // Without Unix sockets the bind fails, and its success type is `()`.
-        #[cfg_attr(not(unix), allow(clippy::let_unit_value))]
         let listener =
             approval_bridge::bind_socket(&socket_path).map_err(|error| AdapterError::Http {
                 reason: format!("failed to create Claude approval socket: {error}"),

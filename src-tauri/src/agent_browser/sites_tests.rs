@@ -27,6 +27,15 @@ fn a_website_is_scheme_host_and_a_non_default_port() {
 }
 
 #[test]
+fn a_trailing_dot_names_the_same_website() {
+    assert_eq!(
+        Site::parse("https://bank.example./konto").unwrap(),
+        Site::parse("https://bank.example").unwrap()
+    );
+    assert_eq!(Site::parse("https://./"), Err(SiteError::NoHost));
+}
+
+#[test]
 fn addresses_that_are_no_website_are_refused() {
     for (address, error) in [
         ("file:///etc/passwd", SiteError::Scheme),
