@@ -304,6 +304,7 @@ impl Acting<'_> {
             entries: Vec::new(),
             profile: None,
             mapping: Vec::new(),
+            grants_site: false,
         };
         self.tools.ask(self.session, question, self.cancel).await?;
         if arm && kind == BrowserPromptKind::Submit {

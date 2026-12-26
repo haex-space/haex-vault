@@ -36,6 +36,7 @@ impl BrowserTools {
             entries: Vec::new(),
             profile: profile.clone(),
             mapping: Vec::new(),
+            grants_site: false,
         };
         let (prompts, closed) = self.prompt_channels();
         match prompts::ask(prompts, closed, &question, cancel).await {

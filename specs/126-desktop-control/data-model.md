@@ -64,13 +64,14 @@ after a pause.
 
 ### Open consent question
 
-| Field    | Meaning                                                                                     |
-| -------- | ------------------------------------------------------------------------------------------- |
-| `id`     | of the asking module                                                                        |
-| `kind`   | one per kind of question                                                                    |
-| `facts`  | who asks, what for, how long it holds; words of an agent or extension marked as their claim |
-| `effect` | reversible or for good                                                                      |
-| `decide` | takes yes or no; the first answer counts                                                    |
+| Field     | Meaning                                                                                     |
+| --------- | ------------------------------------------------------------------------------------------- |
+| `id`      | of the asking module                                                                        |
+| `kind`    | one per kind of question                                                                    |
+| `facts`   | who asks, what for, how long it holds; words of an agent or extension marked as their claim |
+| `effect`  | reversible or for good                                                                      |
+| `decide`  | takes yes or no; the first answer counts                                                    |
+| `missing` | what a yes needs beside it: a choice, a tag, the vault password                             |
 
 ### In the library
 

@@ -25,6 +25,7 @@ pub mod catalog;
 pub mod chat;
 pub mod cli_tools;
 pub mod compute;
+pub mod consent;
 pub mod contacts;
 pub mod deep_link;
 pub mod device;

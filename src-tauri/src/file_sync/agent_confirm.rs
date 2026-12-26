@@ -13,6 +13,7 @@ use tokio_util::sync::CancellationToken;
 use ts_rs::TS;
 
 use super::model::SyncRuleDraft;
+use crate::consent::{Asker, Consent, ConsentKind, Effect, Facts, Lasts, Parked, Yes};
 use crate::prompt_park::PromptPark;
 
 /// Event the confirmation goes out on (contracts/tauri-commands.md).
@@ -43,6 +44,30 @@ pub struct SyncRuleConfirmRequest {
     pub rule: SyncRuleDraft,
     /// For `update`: the rule as it is now.
     pub before: Option<SyncRuleDraft>,
+}
+
+impl Parked<bool> for SyncRuleConfirmRequest {
+    fn consent(&self) -> Option<Consent<bool>> {
+        let kind = match self.action {
+            SyncRuleConfirmAction::Create => ConsentKind::SyncRuleCreate,
+            SyncRuleConfirmAction::Update => ConsentKind::SyncRuleUpdate,
+            SyncRuleConfirmAction::Delete => ConsentKind::SyncRuleDelete,
+        };
+        Some(Consent {
+            // A rule overwrites and deletes files on its own, and a deleted one is gone.
+            facts: Facts {
+                target: Some(self.rule.name.clone()),
+                ..Facts::new(
+                    kind,
+                    Asker::Agent(self.agent_id.clone()),
+                    Lasts::Always,
+                    Effect::ForGood,
+                )
+            },
+            yes: Yes::Answer(true),
+            no: false,
+        })
+    }
 }
 
 /// Delivers a confirmation to the window; `false` when no window could hear it.
