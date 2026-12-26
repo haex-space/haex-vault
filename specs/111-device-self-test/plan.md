@@ -111,7 +111,7 @@ src-tauri/examples/build_test_vault.rs            # builds the published vault f
 src/components/settings/developer/                # the category: SelfTestView, RunView, ReportView, SubmitView
 src/lib/settings/registry.ts                      # category `developer`, shown while developer mode is on
 src/lib/selftest.ts                               # pure: grouping, summary, the confirmation texts
-extensions/selftest/                              # the test extension's sources (manifest, frame page, checks)
+src-tauri/src/selftest/bundle/selftest.xt         # the test extension, built and signed in haextension
 scripts/merge-selftest-reports.ts                 # the merge of several devices
 docs/adr/0031-test-vault-passphrase-per-build.md  # a generated passphrase, never committed
 scripts/e2e/scenarios/selftest-*.test.ts
