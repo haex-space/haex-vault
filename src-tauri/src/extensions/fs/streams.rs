@@ -17,7 +17,7 @@ use super::{authorize_by, Access, Allowed, Reach};
 use crate::extensions::bridge::dispatch::CallContext;
 use crate::extensions::error::{BridgeError, ExtensionErrorCode};
 use crate::extensions::mime;
-use crate::files::local::no_follow::without_following;
+use crate::files::local::no_follow::{of_file, without_following};
 use crate::files::streaming_open::OpenFileSource;
 use crate::locks::lock_or_recover;
 
@@ -89,33 +89,6 @@ fn open_without_following(path: &Path) -> std::io::Result<std::fs::File> {
     without_following(std::fs::OpenOptions::new().read(true)).open(path)
 }
 
-/// Which file an open handle is: the device and the file on it.
-#[cfg(unix)]
-fn identity(file: &std::fs::File) -> std::io::Result<(u64, u64)> {
-    use std::os::unix::fs::MetadataExt;
-    let metadata = file.metadata()?;
-    Ok((metadata.dev(), metadata.ino()))
-}
-
-#[cfg(windows)]
-fn identity(file: &std::fs::File) -> std::io::Result<(u64, u64)> {
-    use std::os::windows::io::AsRawHandle;
-    use windows_sys::Win32::Storage::FileSystem::{
-        GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION,
-    };
-    // SAFETY: the structure is plain data, for which all zeroes is a valid value.
-    let mut info: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
-    // SAFETY: the handle belongs to `file`, which stays open for the whole call, and `info` is a
-    // valid, writable structure the call only fills.
-    if unsafe { GetFileInformationByHandle(file.as_raw_handle().cast(), &mut info) } == 0 {
-        return Err(std::io::Error::last_os_error());
-    }
-    Ok((
-        u64::from(info.dwVolumeSerialNumber),
-        (u64::from(info.nFileIndexHigh) << 32) | u64::from(info.nFileIndexLow),
-    ))
-}
-
 /// Opens `path`, the real target that was authorized, and checks that the open file is what was
 /// authorized: the last component is not followed, the same file is reached by the path again
 /// and the path still has the same real target. A link or a folder swapped in between
@@ -139,8 +112,8 @@ fn open_verified(path: &Path) -> Result<std::fs::File, BridgeError> {
         return Err(invalid("path is not a file"));
     }
     let again = open_without_following(path).map_err(|error| failed("open", error))?;
-    let same = identity(&file)
-        .and_then(|first| identity(&again).map(|second| first == second))
+    let same = of_file(&file)
+        .and_then(|first| of_file(&again).map(|second| first.id == second.id))
         .map_err(|error| failed("open", error))?;
     let unchanged = crate::files::local::resolve(path).is_ok_and(|real| real == path);
     if !same || !unchanged {

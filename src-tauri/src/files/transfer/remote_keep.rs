@@ -13,9 +13,7 @@ use sha2::{Digest, Sha256};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
-use super::super::interrupted::{
-    self, hash_of, open_regular, Current, Interrupted, LastStep, State,
-};
+use super::super::interrupted::{self, hash_of, open_part, Current, Interrupted, LastStep, State};
 use super::super::local::WaitNews;
 use super::super::remote_plan::{Item, Plan, RemoteJob, Side};
 use super::super::{ConflictChoice, TransferOp};
@@ -178,7 +176,10 @@ impl Keeper {
     pub(super) fn end(self, complete: bool) {
         if !complete && self.closing() {
             self.save();
-            return;
+            // Cancelled while the row was written, it is not wanted any more.
+            if self.closing() {
+                return;
+            }
         }
         if let Some(current) = self.current() {
             if let Err(error) = interrupted::remove_part(current, &self.target) {
@@ -253,13 +254,13 @@ impl Run<'_, '_> {
     }
 
     /// Opens the part file of an earlier session, cut to its checkpoint. `None` when the copy has to
-    /// start this file again: the part file is gone, too short or was changed, or its version is not
-    /// known.
+    /// start this file again: the part file is gone, too short, was changed or has a second
+    /// name, or its version is not known.
     pub(super) fn reopen(&mut self, part: &Path) -> Result<Option<Kept>, Stop> {
         let Some(current) = self.keeper.as_ref().and_then(Keeper::current).cloned() else {
             return Ok(None);
         };
-        let found = open_regular(File::options().read(true).write(true), part);
+        let found = open_part(File::options().read(true).write(true), part);
         let size = found.as_ref().map_or(0, |(_, size)| *size);
         let usable = current.checkpoint > 0 && current.etag.is_some() && size >= current.checkpoint;
         let Some((mut file, _)) = found.filter(|_| usable) else {

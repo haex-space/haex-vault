@@ -6,6 +6,7 @@ use std::path::Path;
 use uuid::Uuid;
 
 use super::*;
+use crate::files::FilesErrorCode;
 use crate::remote_storage::test_support::vault;
 
 const DAY: i64 = 24 * 60 * 60 * 1000;
@@ -214,6 +215,10 @@ fn a_target_that_is_not_there_keeps_the_row_until_the_user_discards_it() {
     assert!(ids(&db, device).is_empty());
 }
 
+fn fits(copy: &Interrupted, free: u64) -> bool {
+    copy.fits(free, || Ok(())).expect("nothing ends it")
+}
+
 #[test]
 fn only_what_is_there_needs_no_more_room() {
     let target = tempfile::tempdir().unwrap();
@@ -223,22 +228,32 @@ fn only_what_is_there_needs_no_more_room() {
     let step = copy.state.current.as_mut().unwrap().last_step.as_mut();
     step.unwrap().sha256 = hex(&Sha256::digest([0; 20]));
     assert!(
-        copy.fits(20) && !copy.fits(19),
+        fits(&copy, 20) && !fits(&copy, 19),
         "its part file is gone, so its checkpoint is of no use"
     );
     std::fs::write(&part, [0; 5]).unwrap();
-    assert!(copy.fits(15) && !copy.fits(14));
+    assert!(fits(&copy, 15) && !fits(&copy, 14));
+    let second = target.path().join("sicherung");
+    std::fs::hard_link(&part, &second).unwrap();
+    assert!(!fits(&copy, 19), "deleting it would free nothing");
+    std::fs::remove_file(second).unwrap();
     std::fs::write(&part, [0; 20]).unwrap();
-    assert!(copy.fits(0));
+    assert!(fits(&copy, 0));
 
     let named = target.path().join("b (2)");
     std::fs::rename(&part, &named).unwrap();
-    assert!(copy.fits(0), "it got its name already");
+    assert!(fits(&copy, 0), "it got its name already");
+    let closing = || Err(FilesError::new(FilesErrorCode::Unsupported, "closing"));
+    assert_eq!(
+        copy.fits(0, closing).unwrap_err().code,
+        FilesErrorCode::Unsupported,
+        "a closing vault does not wait, and it is not a lack of room"
+    );
     std::fs::write(&named, [1; 20]).unwrap();
-    assert!(!copy.fits(19), "another file of the same size");
+    assert!(!fits(&copy, 19), "another file of the same size");
 
     // The files after it need their room in any case.
     copy.items.push(item("c", 7));
     std::fs::write(&named, [0; 20]).unwrap();
-    assert!(copy.fits(7) && !copy.fits(6));
+    assert!(fits(&copy, 7) && !fits(&copy, 6));
 }

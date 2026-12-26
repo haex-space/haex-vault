@@ -20,7 +20,7 @@ use super::remote_plan::Item;
 use super::TransferManager;
 use crate::error::Result;
 use crate::file_sync::place_device::hex;
-use crate::files::local::no_follow::without_following;
+use crate::files::local::no_follow::{of_file, without_following};
 use crate::files::local::ops::io_error;
 use crate::files::FilesError;
 use crate::storage::query::Query;
@@ -116,6 +116,12 @@ pub(super) fn open_regular(options: &mut OpenOptions, path: &Path) -> Option<(Fi
     Some((file, meta.len()))
 }
 
+/// [`open_regular`] for a part file; not one with a second name. Writing to it would change a file
+/// that is not the copy's own, like the one in a snapshot made of links.
+pub(super) fn open_part(options: &mut OpenOptions, path: &Path) -> Option<(File, u64)> {
+    open_regular(options, path).filter(|(file, _)| of_file(file).is_ok_and(|file| file.links <= 1))
+}
+
 impl Interrupted {
     /// The name of the file or folder it copies; of several, the first.
     pub fn name(&self) -> String {
@@ -145,25 +151,28 @@ impl Interrupted {
     }
 
     /// Whether the rest has room in `free` bytes. What the part file takes up is there already, also
-    /// when its file has to start again; a file that got its name needs nothing.
-    pub fn fits(&self, free: u64) -> bool {
+    /// when its file has to start again; a file that got its name needs nothing. An error of `check`
+    /// ends it.
+    pub fn fits(
+        &self,
+        free: u64,
+        check: impl Fn() -> std::result::Result<(), FilesError>,
+    ) -> std::result::Result<bool, FilesError> {
         let mut left = self.items.iter().skip(self.state.items_done);
         let Some(file) = &self.state.current else {
-            return left.map(|item| item.size).sum::<u64>() <= free;
+            return Ok(left.map(|item| item.size).sum::<u64>() <= free);
         };
         let size = left.next().map_or(0, |item| item.size);
         let after: u64 = left.map(|item| item.size).sum();
-        let part = std::fs::symlink_metadata(&file.part)
-            .ok()
-            .filter(std::fs::Metadata::is_file)
-            .map_or(0, |meta| meta.len());
+        let part = open_part(File::options().read(true), &file.part).map_or(0, |(_, size)| size);
+        if after + size.saturating_sub(part) <= free {
+            return Ok(true);
+        }
         // Reading the whole file is left for when it decides.
-        after + size.saturating_sub(part) <= free
-            || after <= free
-                && file.last_step.as_ref().is_some_and(|step| {
-                    step.is_at(&step.path, || Ok::<_, FilesError>(()))
-                        .unwrap_or(false)
-                })
+        match &file.last_step {
+            Some(step) if after <= free => step.is_at(&step.path, check),
+            _ => Ok(false),
+        }
     }
 
     /// Deletes the part file, see [`remove_part`].

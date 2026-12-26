@@ -301,12 +301,13 @@ async fn a_cancelled_copy_leaves_nothing() {
 #[cfg(unix)]
 #[tokio::test(flavor = "multi_thread")]
 async fn a_part_file_that_leads_elsewhere_is_not_written_through() {
-    for symbolic in [true, false] {
+    // Also when the other file begins with the very bytes of the copy.
+    for (symbolic, same) in [(true, false), (false, false), (true, true), (false, true)] {
         let (copy, _) = film(Some("v1"));
         copy.closed_at(300_000).await;
         let (part, elsewhere) = (copy.state().part, tempfile::tempdir().unwrap());
         let private = elsewhere.path().join("private");
-        let secret = vec![7u8; 1_000_000];
+        let secret = if same { body() } else { vec![7u8; 1_000_000] };
         std::fs::write(&private, &secret).unwrap();
         std::fs::remove_file(&part).unwrap();
         if symbolic {
@@ -317,7 +318,10 @@ async fn a_part_file_that_leads_elsewhere_is_not_written_through() {
         let session = copy.go_on().await;
         assert_eq!(session.outcome, Outcome::Done);
         assert_eq!(session.news, [WaitNews::Restarted]);
-        assert!(std::fs::read(&private).unwrap() == secret, "{symbolic}");
+        assert!(
+            std::fs::read(&private).unwrap() == secret,
+            "{symbolic} {same}"
+        );
         copy.is_complete();
     }
 }

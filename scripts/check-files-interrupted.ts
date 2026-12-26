@@ -11,7 +11,10 @@ import type { InterruptedCopy } from '../src/types/bindings/InterruptedCopy.ts'
 import { runComposable } from './lib/composable-sandbox.ts'
 
 /** The events these cases send; the generated `TransferEvent` cannot be imported outside the app. */
-type TransferEvent = { kind: 'waiting'; waiting: boolean } | { kind: 'done' }
+type TransferEvent =
+  | { kind: 'waiting'; waiting: boolean }
+  | { kind: 'done' }
+  | { kind: 'failed'; error: { code: string; message: string } }
 
 const film: InterruptedCopy = {
   id: 'film',
@@ -40,6 +43,9 @@ function storeWith(overrides: Record<string, unknown> = {}) {
     },
     interruptedDiscardAsync: async (id: string) => {
       calls.push(`discard ${id}`)
+    },
+    transferCancelAsync: async (id: string) => {
+      calls.push(`cancel ${id}`)
     },
     sourcesAsync: async () => ({
       devices: [{ id: 'peer:a', name: 'Laptop' }],
@@ -145,4 +151,15 @@ test('a copy is continued or discarded, not both', async () => {
   gone()
   await discarded
   assert.deepEqual([listed(), store.settling], [['fotos'], []])
+})
+
+test('a dismissed failure lists the copy again if its data could not go', async () => {
+  const { store, calls, listed, tell } = storeWith()
+  await store.loadInterruptedAsync()
+  await store.continueAsync(film, 'tab')
+  assert.deepEqual(listed(), ['fotos'])
+  tell({ kind: 'failed', error: { code: 'noAccess', message: '' } })
+  await store.cancelAsync(store.transfers[0].key)
+  assert.deepEqual(calls, ['list', 'continue film', 'cancel film', 'list'])
+  assert.deepEqual(listed(), ['film', 'fotos'], 'it can be discarded')
 })

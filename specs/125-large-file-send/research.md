@@ -160,7 +160,8 @@ is taken when the copy goes on asks again: the earlier answer was for what was t
 checkpoint starts again from zero, and the transfer says so (FR-013). The same goes for one whose bytes up to the
 checkpoint do not have the hash noted with it: it lies in an ordinary folder, where others can change it. For the same
 reason it is opened without following a link, nothing of it is changed before its hash was compared, and a file that
-starts again gets a newly created part file.
+starts again gets a newly created part file. A part file with a second name (a hard link) starts again too: its bytes
+are shared with a file that is not the copy's own.
 
 A row counts a file as done only after the folder it lies in was synced, so a power loss cannot keep the row and lose
 the name. Windows and some file systems offer no such call; there the name is as safe as the system makes it.
@@ -176,7 +177,8 @@ ends then keep the row, so the partial data can still go later. Only "Verwerfen"
 deleted for good. The sweep looks at the age again once it has taken the copy: it may have gone on since.
 
 **A part file that cannot be deleted**: a copy that no longer needs it, because its file was left out or has its name
-already, fails with that reason and keeps its row. Without the row nothing could find the part file again.
+already, fails with that reason and keeps its row. Without the row nothing could find the part file again. When the
+failed transfer is dismissed, the copy is listed as interrupted again.
 
 **Room for the rest**: the part file counts with the bytes it takes up now, not with its checkpoint, and a file that
 has its name already counts as complete only when its hash matches.

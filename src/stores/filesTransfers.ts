@@ -56,7 +56,8 @@ export const useFilesTransfersStore = defineStore('filesTransfers', () => {
   const continued = ref(0)
   const running = computed(() => transfers.value.length > 0)
   let nextKey = 0
-  /** The interrupted copies are asked for once: a session only makes new ones when it ends. */
+  /** The interrupted copies are asked for once: a session only makes new ones when it ends, or
+   * when partial data cannot be deleted. */
   let listed = false
   /** Resolves a view's id once the command answered. */
   const ids = new Map<number, Promise<string | null>>()
@@ -221,8 +222,15 @@ export const useFilesTransfersStore = defineStore('filesTransfers', () => {
   /** Cancels a running transfer, or dismisses a failed one. */
   async function cancelAsync(key: number): Promise<void> {
     const id = await ids.get(key)
+    const transfer = view(key)
+    // Partial data that could not be deleted makes the copy an interrupted one again.
+    const mayStay = transfer?.state === 'failed' && transfer.remote !== null
     drop(key)
     if (id) await files.transferCancelAsync(id)
+    if (mayStay) {
+      listed = false
+      await loadInterruptedAsync()
+    }
   }
 
   /** Holds a running transfer, or lets a paused one go on (the event moves the state). */

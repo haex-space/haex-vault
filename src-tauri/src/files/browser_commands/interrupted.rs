@@ -116,9 +116,19 @@ pub async fn files_interrupted_continue(
     let (_reserved, copy) = copy_of(&kept, &transfers, id).await?;
     let target = device_path(&files, &SourceRef::Device, &copy.target, Want::Write)?;
     let from = window_storage(&app, &state, &files, &copy.source_id).await?;
-    let folder = target.clone();
+    let (folder, closing) = (target.clone(), state.gate().token());
+    // It may read a whole file, which a closing vault does not wait for.
+    let check = move || {
+        if closing.is_cancelled() {
+            return Err(FilesError::new(
+                FilesErrorCode::Unsupported,
+                "the vault is closing",
+            ));
+        }
+        Ok(())
+    };
     let copy = blocking(move || match crate::files::local::drives::space(&folder) {
-        Some((_, free)) if !copy.fits(free) => Err(FilesError::new(
+        Some((_, free)) if !copy.fits(free, check)? => Err(FilesError::new(
             FilesErrorCode::NoSpace,
             "not enough free space at the target",
         )),
