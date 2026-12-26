@@ -61,9 +61,8 @@ hidden.
 
 ## Camera (FR-034)
 
-`@tauri-apps/plugin-barcode-scanner` is called with the formats QR, Code 128, EAN-13, PDF417 and Aztec (capability
-`mobile.json`, `barcode-scanner:default`, unchanged). It returns text and format, which the capture dialog shows for
-confirmation. Slice E verifies the formats on the emulator and a phone.
+The preview of the desktops (`LinkScanner.vue`, spec 085 research R3 as amended) reads QR, Code 128, EAN-13, PDF417 and Aztec
+through `rxing` in the backend. It returns text and format, which the capture dialog shows for confirmation. Slice E verifies the formats on the emulator and a phone.
 
 ## Checks
 

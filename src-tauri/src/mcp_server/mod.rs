@@ -41,6 +41,8 @@ pub mod settings;
 #[cfg(test)]
 mod agent_log_tests;
 #[cfg(test)]
+mod close_tests;
+#[cfg(test)]
 mod command_tool_tests;
 #[cfg(test)]
 mod commands_tests;
@@ -288,6 +290,15 @@ impl McpServer {
         self.notifier()(Notice::Changed);
     }
 
+    /// Stops the server when the vault closes. It holds a `VaultDb`, and this state outlives the
+    /// session, so a server left here would keep the gate's drain waiting until its limit.
+    async fn release(&self) {
+        let running = self.slot.lock().await.running.take();
+        if let Some(running) = running {
+            running.stop(CloseReason::VaultClosed).await;
+        }
+    }
+
     /// The running server's shared state, to reach its connections.
     pub async fn core(&self) -> Option<Arc<server::Core>> {
         let slot = self.slot.lock().await;
@@ -376,35 +387,43 @@ pub(crate) fn end_browser_session<R: Runtime>(app: &AppHandle<R>, agent: Uuid) {
 
 /// Starts the server for the vault that just opened: open to programs outside when this device
 /// turned the access on (FR-001), for the delegates in the chat alone otherwise, on a platform that
-/// has them (spec 102 FR-004, FR-011).
+/// has them (spec 102 FR-004, FR-011). Whenever it was started, it stops when the vault closes.
 pub fn start_for_active_instance<R: Runtime>(app: &AppHandle<R>, state: &AppState) {
     if !settings::available() {
         return;
     }
     let app = app.clone();
+    let token = state.gate().token();
     let spawned = state.gate().spawn(async move {
-        let state = app.state::<AppState>();
-        let chat = app.state::<ChatState>();
-        let server = app.state::<McpServer>();
-        let device = match commands::open_device(&app, &state).await {
-            Ok(device) => device,
-            Err(error) => {
-                log::warn!("mcp server: no device: {error}");
-                return;
-            }
-        };
-        let enabled = match state.database() {
-            Ok(db) => db
-                .read(move |q| settings::read_enabled(q, device))
-                .await
-                .unwrap_or(false),
-            Err(_) => false,
-        };
-        if enabled || crate::platform::capabilities().cli_delegates {
-            server.apply(&state, &chat, device, enabled).await;
-        }
+        start_as_set(&app).await;
+        token.cancelled().await;
+        app.state::<McpServer>().release().await;
     });
     if let Err(error) = spawned {
         log::warn!("mcp server: not started: {error}");
+    }
+}
+
+/// Starts the server as this device's settings say.
+async fn start_as_set<R: Runtime>(app: &AppHandle<R>) {
+    let state = app.state::<AppState>();
+    let chat = app.state::<ChatState>();
+    let server = app.state::<McpServer>();
+    let device = match commands::open_device(app, &state).await {
+        Ok(device) => device,
+        Err(error) => {
+            log::warn!("mcp server: no device: {error}");
+            return;
+        }
+    };
+    let enabled = match state.database() {
+        Ok(db) => db
+            .read(move |q| settings::read_enabled(q, device))
+            .await
+            .unwrap_or(false),
+        Err(_) => false,
+    };
+    if enabled || crate::platform::capabilities().cli_delegates {
+        server.apply(&state, &chat, device, enabled).await;
     }
 }

@@ -38,8 +38,9 @@ A pure Tauri plugin was rejected: programs without Tauri could not use it (FR-02
   the devShell and the packages.
 - **Windows** (changed on 2026-12-25): neither `xcap` nor `enigo`. `enigo` does not reach a second screen, and the mouse hook,
   the lock and the rights of a window need direct calls anyway, so the official `windows` crate does all of it.
-- **Element list**: `atspi` 0.30.0 (Linux), `uiautomation` 0.26.0 (Windows), the system's accessibility interface (macOS). No
-  maintained library covering all three was found.
+- **Element list**: `atspi` 0.30.0 (Linux), UI Automation through the official `windows` crate (Windows, changed on 2026-12-26:
+  `uiautomation` 0.26.0 brings an older `windows` crate along), the system's accessibility interface (macOS). No maintained
+  library covering all three was found.
 
 ## R3: open-skydive as a template
 
@@ -306,6 +307,20 @@ release since 2024-12, as GTK 3 itself; it stays as long as Tauri uses GTK 3. A 
 - Programs often build their list only when the system says that an assistive tool runs. The library switches that on for the
   time of a session and restores it.
 - To be checked on COSMIC in T045, with a GTK, a Qt, an Electron and a Firefox window.
+
+**Result on Windows** (2026-12-26, Windows 11 in a virtual machine: a Windows Forms window, Notepad, Calculator, Edge):
+
+- The system's own search over a whole window is of no use with Chromium: it found 36,000 elements in 19 s, most of them many
+  times. The library goes through the window level by level and has a page of Edge with 776 elements in 0.7 s. Chromium lists its
+  page only after it was asked for the first time.
+- Windows presses a few elements, above all entries of older lists, by clicking with the real mouse. That would skip the checks
+  of R12, so the library holds such clicks back and the step fails with `invalid_step`.
+- The numbers a program gives its elements are not always unique, and some programs use an element again for another row. An
+  element is therefore known by everything that is told of it, its name and place included, and is operated only while it still
+  has the name it was listed with. A row that takes over name and place of another cannot be noticed.
+- Some programs accept a text and do nothing. The text is read back, and the step fails if it is the old one or cannot be read.
+  Nothing is known of a password field after its text was set.
+- A program may do what belongs to a press only after the step has ended, also after a stop.
 
 ## R18: Agents with a computer use of their own (FR-016c)
 
