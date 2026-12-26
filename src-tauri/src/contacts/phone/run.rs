@@ -138,15 +138,16 @@ pub fn run(
     if matches!(mode, Mode::Changes) {
         found.from_phone.clear();
     }
+    // "Keep" holds however many deletions are still there when the person answers.
+    if matches!(mode, Mode::Decided(MassDecision::Keep)) {
+        keep(db, device, &found)?;
+        save_state(db, device, ACTIVE, None, &row)?;
+        return run(db, book, device, Mode::Normal, now);
+    }
     let linked = linked_contacts(&gathered).len();
     if found.count() > 0 && is_mass_delete(found.count(), linked) {
         match mode {
             Mode::Decided(MassDecision::Delete) => {}
-            Mode::Decided(MassDecision::Keep) => {
-                keep(db, device, &found)?;
-                save_state(db, device, ACTIVE, None, &row)?;
-                return run(db, book, device, Mode::Normal, now);
-            }
             _ => {
                 let held = MassDelete {
                     from_phone: count(found.from_phone.len()),

@@ -5,6 +5,7 @@
 use super::formats::{ChatFormat, Holdback, Thinking, THINK};
 use crate::adapters::types::{StreamChunk, ToolSpec};
 use crate::llm::holdback::longest_prefix_overlap;
+use uuid::Uuid;
 
 enum Phase {
     /// The first characters decide whether the model starts by thinking (`<think>` in its own output).
@@ -147,7 +148,13 @@ impl Streamer {
                 tool_calls: false,
             };
         }
-        chunks.push(StreamChunk::ToolCalls(parsed.calls));
+        // The formats number the calls of one answer; the stored history needs ids that differ
+        // across steps, as a provider the conversation moves to refuses a repeated one.
+        let mut calls = parsed.calls;
+        for call in &mut calls {
+            call.id = format!("call_{}", Uuid::new_v4().simple());
+        }
+        chunks.push(StreamChunk::ToolCalls(calls));
         Finished {
             chunks,
             tool_calls: true,

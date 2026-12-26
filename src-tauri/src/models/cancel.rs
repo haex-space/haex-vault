@@ -49,22 +49,8 @@ pub struct DownloadGuard<'a> {
 }
 
 impl DownloadRegistry {
-    /// Registers the download of `model_id`.
-    pub fn begin(&self, model_id: &str) -> Option<DownloadGuard<'_>> {
-        let clearing = self.lock_clearing();
-        if *clearing {
-            return None;
-        }
-        let token = CancellationToken::new();
-        self.lock().insert(model_id.to_owned(), token.clone());
-        Some(DownloadGuard {
-            registry: self,
-            model_id: model_id.to_owned(),
-            token,
-        })
-    }
-
-    /// Registers a download only when its key is vacant.
+    /// Registers the download of `model_id`; `None` while one with that id runs or the models are
+    /// being cleared.
     pub fn try_begin(&self, model_id: &str) -> Option<DownloadGuard<'_>> {
         let clearing = self.lock_clearing();
         if *clearing {

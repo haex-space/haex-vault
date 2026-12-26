@@ -383,3 +383,38 @@ fn the_base_after_a_run_maps_rows_to_the_values_they_hold() {
     assert_eq!(next.mapping.get(&20).map(String::as_str), Some("v-new"));
     assert_eq!(next.haex_values.len(), 3);
 }
+
+#[test]
+fn a_country_code_added_on_one_side_reaches_the_other() {
+    let (mut haex, mut phone, mut base) = agreed();
+    let national = "0170 1234567";
+    set_haex(&mut haex, "v-phone", national, Some(1_000));
+    set_phone(&mut phone, 11, national);
+    set_phone(&mut base.phone, 11, national);
+    base.haex_values.get_mut("v-phone").expect("base").value = national.to_owned();
+    let international = "+49 170 1234567";
+
+    let mut changed = haex.clone();
+    set_haex(&mut changed, "v-phone", international, Some(2_000));
+    let plan = reconcile(
+        &changed,
+        &[raw(base.clone(), phone.clone(), Some(5))],
+        Some(RAW),
+        false,
+    );
+    assert!(matches!(
+        plan.ops.as_slice(),
+        [(RAW, RowOp::Update { data_id: 11, .. })]
+    ));
+
+    set_phone(&mut phone, 11, international);
+    let plan = reconcile(&haex, &[raw(base, phone, Some(9_000))], Some(RAW), false);
+    assert_eq!(
+        plan.updates,
+        vec![(
+            "v-phone".to_owned(),
+            "mobile".to_owned(),
+            international.to_owned()
+        )]
+    );
+}

@@ -1,6 +1,6 @@
 use tokio_util::sync::CancellationToken;
 
-use super::cli::CliTool;
+use super::cli::{cmd_line, CliTool};
 use super::Tool;
 #[cfg(unix)]
 use crate::vault_gate::ChildRegistry;
@@ -274,5 +274,13 @@ fn the_description_keeps_the_model_from_reaching_haex_data_through_the_shell() {
     assert!(
         description.contains("Never invent a command"),
         "{description}"
+    );
+}
+
+#[test]
+fn cmd_gets_quotes_as_they_were_written() {
+    assert_eq!(
+        cmd_line(r#"dir "C:\Program Files""#),
+        r#"/S /C "dir "C:\Program Files"""#
     );
 }

@@ -271,3 +271,12 @@ fn the_clock_is_local_time_from_unix_seconds_and_offset() {
     assert_eq!(Clock::at(unix, -300).now, Civil::new(2026, 11, 2, 18, 30));
     assert_eq!(Clock::at(unix, 0).utc_offset_minutes, 0);
 }
+
+#[test]
+fn a_non_breaking_space_before_a_preposition_is_no_problem() {
+    for space in ['\u{a0}', '\u{202f}'] {
+        let spoken = one("fr", &format!("prévu{space}le 2026-10-29"));
+        assert!(!spoken.contains("2026"), "{spoken}");
+        assert!(!spoken.contains(" le "), "{spoken}");
+    }
+}

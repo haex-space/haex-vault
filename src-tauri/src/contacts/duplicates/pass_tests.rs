@@ -233,3 +233,59 @@ async fn a_phone_linked_to_few_contacts_lowers_what_the_pass_may_merge() {
     );
     assert_eq!(automatic(&vault.db, NOW).await.expect("pass"), 0);
 }
+
+/// Two contacts that match clearly and whose notes do not fit into one.
+async fn make_unmergeable(vault: &TestVault) -> (String, String) {
+    let mut ids = Vec::new();
+    for letter in ["a", "b"] {
+        let mut input = person(
+            "Cora",
+            "Long",
+            vec![value("phone", "mobile", "0173 5555555")],
+        );
+        input.head.note = Some(letter.repeat(40 * 1024));
+        ids.push(
+            vault
+                .service
+                .create(&Caller::User, &[], input)
+                .await
+                .expect("create")
+                .id,
+        );
+    }
+    (ids[0].clone(), ids[1].clone())
+}
+
+#[tokio::test]
+async fn a_group_that_cannot_merge_does_not_block_the_others() {
+    let vault = test_vault();
+    make(&vault, "Anna", "Schmidt", "0170 1234567").await;
+    make(&vault, "Anna", "Schmidt", "+49 170 1234567").await;
+    let (first, second) = make_unmergeable(&vault).await;
+
+    let overview = overview_of(&vault).await;
+    assert_eq!(overview.clear.len(), 1);
+    assert_eq!(overview.uncertain.len(), 1, "the person is asked");
+    assert_eq!(automatic(&vault.db, NOW).await.expect("pass"), 1);
+    assert_eq!(
+        names(&vault).await,
+        vec!["Anna Schmidt", "Cora Long", "Cora Long"]
+    );
+
+    make(&vault, "Ben", "Meyer", "0171 7654321").await;
+    make(&vault, "Ben", "Meyer", "0171 7654321").await;
+    let selected = overview_of(&vault)
+        .await
+        .clear
+        .into_iter()
+        .map(|group| {
+            let losers = group.losers.into_iter().map(|loser| loser.id).collect();
+            (group.winner.id, losers)
+        })
+        .collect();
+    let pair = Pair::of(&first, &second);
+    let merged = merge_selected(&vault.db, selected, vec![pair], vec![], NOW)
+        .await
+        .expect("the others merge");
+    assert_eq!(merged, 1);
+}

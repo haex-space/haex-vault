@@ -1,6 +1,6 @@
 //! DEPS-1 of #1336: a catalog download is installed only with the size and hash its entry pins.
 
-use super::{verified_sha256, PinnedFile};
+use super::{discard_on_error, verified_sha256, PinnedFile};
 use crate::error::HaexError;
 use crate::models::hash::sha256_file;
 
@@ -53,4 +53,17 @@ fn a_file_of_the_same_size_and_another_hash_is_refused() {
 fn a_file_without_a_pin_is_taken_as_it_is() {
     let (_dir, path, pin) = staged(b"imported model");
     assert_eq!(verified_sha256("m", &path, None).expect("hash"), pin.sha256);
+}
+
+#[tokio::test]
+async fn a_failed_transfer_leaves_no_partial_file() {
+    let dir = tempfile::tempdir().expect("dir");
+    let staging = dir.path().join("model.staging");
+    let part = dir.path().join("model.staging.part");
+    std::fs::write(&part, b"half").expect("partial file");
+
+    let failed: Result<(), _> = Err(HaexError::VaultClosed);
+    assert!(discard_on_error(failed, &staging).await.is_err());
+
+    assert!(!part.exists());
 }
