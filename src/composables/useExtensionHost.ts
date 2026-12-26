@@ -1,4 +1,4 @@
-import { computed, onScopeDispose, watch } from 'vue'
+import { computed, nextTick, onScopeDispose, watch } from 'vue'
 import { invoke } from '@tauri-apps/api/core'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
@@ -221,7 +221,8 @@ export function useExtensionHost() {
     const tabId = wm.openApp(extensionAppId(extensionId), null, true)
     if (tabId) {
       wm.markTabMounted(tabId)
-      if (drawn) revealTab(wm, tabId)
+      // In a new window the frame loads anew: let the old one report that it is gone.
+      if (drawn && revealTab(wm, tabId)) await nextTick()
     }
     const frame = tabId
       ? await readyFrames.waitFor(tabId, AGENT_FRAME_TIMEOUT_MS)

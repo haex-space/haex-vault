@@ -120,16 +120,52 @@ test('a revealed tab is drawn behind the active window, which keeps the focus', 
   assert.ok(front.stack > behind.stack)
 })
 
-test('a revealed tab becomes the active tab of its window', () => {
+test('a revealed tab becomes the active tab of its window behind the active one', () => {
   const state = emptyState()
   openApp(state, ALPHA.id, APPS)
   const window = state.windows[0]!
   const first = window.activeTabId
   addTab(state, window.id, BETA.id, APPS)
+  openApp(state, MULTI.id, WITH_MULTI)
 
-  revealTab(state, first)
+  assert.equal(revealTab(state, first), false)
 
   assert.equal(window.activeTabId, first)
+  assert.equal(state.windows.length, 2)
+})
+
+test('a revealed tab that shares the active window moves into a window of its own behind it', () => {
+  const state = emptyState()
+  openApp(state, ALPHA.id, APPS)
+  const window = state.windows[0]!
+  const hidden = window.activeTabId
+  addTab(state, window.id, BETA.id, APPS)
+  const seen = window.activeTabId
+
+  assert.equal(revealTab(state, hidden), true)
+
+  assert.equal(state.activeWindowId, window.id)
+  assert.equal(window.activeTabId, seen)
+  assert.deepEqual(
+    window.tabs.map((tab) => tab.id),
+    [seen],
+  )
+  const moved = state.windows.find((w) => w.activeTabId === hidden)!
+  assert.notEqual(moved.id, window.id)
+  assert.equal(moved.minimized, false)
+  assert.ok(window.stack > moved.stack)
+})
+
+test('the visible tab of the active window stays where it is when it is revealed', () => {
+  const state = emptyState()
+  openApp(state, ALPHA.id, APPS)
+  const window = state.windows[0]!
+  addTab(state, window.id, BETA.id, APPS)
+
+  assert.equal(revealTab(state, window.activeTabId), false)
+
+  assert.equal(state.windows.length, 1)
+  assert.equal(window.tabs.length, 2)
 })
 
 test('with no active window the revealed one comes to the front', () => {

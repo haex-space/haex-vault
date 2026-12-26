@@ -2,7 +2,12 @@ import assert from 'node:assert/strict'
 import { scenario } from '../lib/scenario.ts'
 import { createAndUnlock, unwrap } from '../lib/flows.ts'
 import { enabled } from '../lib/marketplace-flows.ts'
-import { openSettings, waitForLocation } from '../lib/settings.ts'
+import {
+  openSettings,
+  runAction,
+  waitForLocation,
+  wmSnapshot,
+} from '../lib/settings.ts'
 import { vaultFiles } from '../lib/vault-files.ts'
 
 const VAULT = 'e2e-selftest-extension'
@@ -115,8 +120,28 @@ scenario('selftest-extension', {}, async (ctx) => {
     return (JSON.parse(report) as { results: Result[] }).results
   }
 
+  // The extension as a hidden tab of the window that shows this page: the run draws it in a window of
+  // its own, and the page stays in front.
+  const [shared] = (await wmSnapshot(instance)).windows
+  assert.ok(shared, 'no window shows the page')
+  const pageTab = shared.activeTabId
+  for (const [action, input] of [
+    ['wm.tab.new', { windowId: shared.id, appId: `extension.${extension.id}` }],
+    ['wm.tab.activate', { tabId: pageTab }],
+  ] as const) {
+    const done = await runAction(instance, action, input)
+    assert.ok(done.ok, `${action} failed: ${JSON.stringify(done)}`)
+  }
+
   await allowFiles('granted')
   const passed = await run()
+  const windows = (await wmSnapshot(instance)).windows
+  assert.equal(windows.length, 2, 'the extension got no window of its own')
+  assert.equal(
+    windows.find((window) => window.id === shared.id)?.activeTabId,
+    pageTab,
+    'the run hid the page',
+  )
   assert.ok(passed.length > 0, 'the extension delivered results')
   for (const result of passed) {
     const what = `${result.checkId}: ${result.detail}`
