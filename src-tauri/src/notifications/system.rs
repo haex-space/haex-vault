@@ -14,6 +14,8 @@ use sha2::{Digest, Sha256};
 use tauri::Manager;
 use tauri::{AppHandle, Emitter, Runtime};
 #[cfg(mobile)]
+use tauri_plugin_haex_android::ask_in_turn;
+#[cfg(mobile)]
 use tauri_plugin_notification::PermissionState;
 use tauri_plugin_notification::{Action, ActionType, NotificationExt};
 
@@ -93,18 +95,17 @@ impl<R: Runtime> SystemNotifier<R> {
     }
 
     /// Android 13 and later ask the person once (spec 043 FR-023, research R12); a refusal holds
-    /// until they change it in the system's settings. Notifications at the same time wait for
-    /// the one question, since Android drops a second request while one is open. Blocking.
+    /// until they change it in the system's settings. While the question is still open to ask,
+    /// this waits for any other permission question of the app ([`ask_in_turn`]). Blocking.
     #[cfg(mobile)]
     pub fn allowed(&self) -> bool {
-        static ASKING: Mutex<()> = Mutex::new(());
-        let _asking = lock_or_recover(&ASKING);
         let notifications = self.app.notification();
         // `PromptWithRationale` means the person refused once: that answer holds.
-        let state = match notifications.permission_state() {
-            Ok(PermissionState::Prompt) => notifications.request_permission(),
-            other => other,
-        };
+        let state = ask_in_turn(
+            || notifications.permission_state(),
+            |state| state == PermissionState::Prompt,
+            || notifications.request_permission(),
+        );
         match state {
             Ok(state) => state == PermissionState::Granted,
             Err(error) => {

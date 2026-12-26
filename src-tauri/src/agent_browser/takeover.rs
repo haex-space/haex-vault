@@ -60,6 +60,7 @@ pub(super) async fn request(
             entries: Vec::new(),
             profile: None,
             mapping: Vec::new(),
+            grants_site: false,
         };
         tools.ask(session, question, cancel).await?;
         session

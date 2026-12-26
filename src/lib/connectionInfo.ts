@@ -21,6 +21,8 @@ export interface ConnectionBlock {
   kind: ConnectionKind
   /** The iroh-Relay's host name, only for `relay`. */
   host?: string
+  /** The system keeps the app off the local network, so a direct path there cannot form. */
+  localNetworkBlocked?: true
 }
 
 const PURPOSE_ORDER: Purpose[] = ['link', 'sync', 'files', 'extensions']
@@ -39,10 +41,12 @@ function isKind(kind: string): kind is ConnectionKind {
 /**
  * The blocks of `entries`: none yet is one `none` block, otherwise one block per entry ordered
  * link, sync, files, extensions. A path of a kind this build does not know is shown as `none`
- * rather than hidden.
+ * rather than hidden. `localNetworkBlocked` marks the `relay` blocks only (FR-022): a direct
+ * connection needs no explanation.
  */
 export function connectionBlocks(
   entries: readonly ConnectionEntryView[],
+  localNetworkBlocked = false,
 ): ConnectionBlock[] {
   if (entries.length === 0) return [{ purpose: null, kind: 'none' }]
   const rank = (purpose: Purpose) => {
@@ -55,7 +59,13 @@ export function connectionBlocks(
       const kind = entry.path.kind
       if (!isKind(kind)) return { purpose: entry.purpose, kind: 'none' }
       if (kind === 'relay') {
-        return { purpose: entry.purpose, kind, host: entry.path.host }
+        return {
+          purpose: entry.purpose,
+          kind,
+          // iroh names its hosts with the root's dot at the end, which reads as a typing error.
+          host: entry.path.host?.replace(/\.$/, ''),
+          ...(localNetworkBlocked && { localNetworkBlocked }),
+        }
       }
       return { purpose: entry.purpose, kind }
     })

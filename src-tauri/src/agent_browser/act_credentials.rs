@@ -259,6 +259,7 @@ impl Acting<'_> {
             entries: choices,
             profile: profile.clone(),
             mapping: Vec::new(),
+            grants_site: false,
         };
         let answer = self
             .tools

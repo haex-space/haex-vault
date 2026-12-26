@@ -2,30 +2,29 @@
 
 **Plan**: [plan.md](plan.md) | **Spec**: [spec.md](spec.md)
 
-Rights are rows of the existing table of rights, and one setting is a device preference. Only the system's token needs a table
-of its own. The rest lives in memory.
+Rights are rows of the existing table of rights. Only the system's token needs a table of its own. The rest lives in memory.
 
 ## Stored
 
 ### Rights of a profile (`src-tauri/src/mcp_server/grant_rows.rs`)
 
-| Group     | Key   | Level                                           | No row means                        |
-| --------- | ----- | ----------------------------------------------- | ----------------------------------- |
-| `desktop` | empty | `look`, `operate`                               | nothing (FR-003)                    |
-| `voice`   | empty | `every_question`, `every_question_and_settings` | approvals of its own steps (FR-033) |
+| Group     | Key           | Level                                           | No row means                                            |
+| --------- | ------------- | ----------------------------------------------- | ------------------------------------------------------- |
+| `desktop` | empty         | `look`, `operate`                               | nothing (FR-003)                                        |
+| `desktop` | `hold_access` | `allow`                                         | the system is asked again before each session (FR-015a) |
+| `voice`   | empty         | `every_question`, `every_question_and_settings` | approvals of its own steps (FR-033)                     |
 
-In `Rights`: `desktop: DesktopLevel { Off, Look, Operate }` and `voice: VoiceDecisions { OwnSteps, EveryQuestion,
-EveryQuestionAndSettings }`, both left out when they have the default. An older version ignores the rows.
+In `Rights`: `desktop: DesktopLevel { Off, Look, Operate }`, `desktop_hold_access: bool` and `voice: VoiceDecisions { OwnSteps,
+EveryQuestion, EveryQuestionAndSettings }`, each left out when it has the default. An older version ignores the rows.
 
 ### Access to the screen
 
-| Where                                          | Value           | Meaning                                                              |
-| ---------------------------------------------- | --------------- | -------------------------------------------------------------------- |
-| Preference `desktop.holdAccess` of this device | `true`, `false` | Keep the system's access to the screen while the vault is open (R15) |
-| Table `haex_desktop_access_no_sync`, one row   | text            | The system's token, where it gives one; never shown, never logged    |
+| Where                                        | Value | Meaning                                                           |
+| -------------------------------------------- | ----- | ----------------------------------------------------------------- |
+| Table `haex_desktop_access_no_sync`, one row | text  | The system's token, where it gives one; never shown, never logged |
 
-The rows of device preferences reach the other devices, which does no harm to a setting. The token opens the screen of this
-device, so it stays here (ADR 0001) and is listed in `src-tauri/src/local_data/registry.rs`.
+The rights of a profile reach the other devices. The token opens the screen of this device, so it stays here (ADR 0001) and
+is listed in `src-tauri/src/local_data/registry.rs`.
 
 ### Log
 
@@ -65,13 +64,14 @@ after a pause.
 
 ### Open consent question
 
-| Field    | Meaning                                                                                     |
-| -------- | ------------------------------------------------------------------------------------------- |
-| `id`     | of the asking module                                                                        |
-| `kind`   | one per kind of question                                                                    |
-| `facts`  | who asks, what for, how long it holds; words of an agent or extension marked as their claim |
-| `effect` | reversible or for good                                                                      |
-| `decide` | takes yes or no; the first answer counts                                                    |
+| Field     | Meaning                                                                                     |
+| --------- | ------------------------------------------------------------------------------------------- |
+| `id`      | of the asking module                                                                        |
+| `kind`    | one per kind of question                                                                    |
+| `facts`   | who asks, what for, how long it holds; words of an agent or extension marked as their claim |
+| `effect`  | reversible or for good                                                                      |
+| `decide`  | takes yes or no; the first answer counts                                                    |
+| `missing` | what a yes needs beside it: a choice, a tag, the vault password                             |
 
 ### In the library
 

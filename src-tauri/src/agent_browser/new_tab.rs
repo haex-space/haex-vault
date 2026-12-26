@@ -230,6 +230,7 @@ impl Session {
             entries: Vec::new(),
             profile: None,
             mapping: Vec::new(),
+            grants_site: site.is_some(),
         };
         match self.ask_for_page(&question).await {
             Ok(answer) if answer.decision == BrowserDecision::Allow => {

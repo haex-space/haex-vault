@@ -7,6 +7,9 @@
 import { toast } from 'vue-sonner'
 import type { FirstOpenStep } from '~/lib/onboarding/firstOpen'
 
+/** Nothing is left to ask, now or from the start: the next question of the workspace may come. */
+const emit = defineEmits<{ done: [] }>()
+
 const { t } = useI18n()
 const { errString } = useErrorString()
 const fieldLabels = useFieldLabels()
@@ -33,6 +36,7 @@ async function loadAsync() {
     givenName.value = firstOpen.contactNameParts.value.givenName
     familyName.value = firstOpen.contactNameParts.value.familyName
     loadFailed.value = false
+    if (firstOpen.steps.value.length === 0) emit('done')
   } catch (e) {
     loadFailed.value = true
     toast.error(`${t('errors.deviceInfoFailed')}: ${errString(e)}`, {
@@ -49,6 +53,7 @@ async function runAsync(action: () => Promise<void>, failed: string) {
   submitting.value = true
   try {
     await action()
+    if (firstOpen.steps.value.length === 0) emit('done')
   } catch (e) {
     toast.error(`${failed}: ${errString(e)}`, { id: 'first-open-save' })
   } finally {

@@ -238,6 +238,10 @@ without desktop control, and on the phone.
 - **FR-014**: At most one desktop session MUST run per device.
 - **FR-015**: A session MUST end when the vault closes, the screen locks, the profile loses the right or the system ends the
   sharing.
+- **FR-015a**: Where the system asks the user before every access to the screen, an agent profile MUST offer a right to keep
+  that access while the vault is open. It MUST be off until the user gives it, and the access MUST be given up when the vault
+  closes, the screen locks or the profile loses this right or the one for desktop control. It MUST NOT replace the user's yes
+  to a session (FR-009). There is no setting for it beside the profile (operator, 2026-12-25).
 
 **Limits that keep the rights meaningful**
 
@@ -245,13 +249,19 @@ without desktop control, and on the phone.
   protected setting: a click of the agent looks like a click of the user. This MUST be enforced where the answer or the
   change takes effect, and MUST cover new questions and settings without a further list.
 - **FR-016a**: While a consent question is open, the agent MUST be paused in every program. Clicks and keys, also from a
-  switch, an eye tracker or an on-screen keyboard, then are the user's and count.
+  switch, an eye tracker or an on-screen keyboard, then are accepted as the user's. While a desktop session is open, one
+  of them answers a consent question only together with the proof of FR-016d.
+- **FR-016d**: While a desktop session is open, also a paused one, an answer to any consent question MUST come with the
+  proof of FR-035, whether it is given by voice, click or key: a click may come from a script the agent started earlier
+  (operator, 2026-12-25).
 - **FR-016b**: A refused attempt MUST be shown to the user and written to the log.
 - **FR-016c**: FR-016 and FR-016a MUST also hold for an agent that brings its own computer use, such as a subscription agent.
   HaexVault MUST switch that off or keep its input apart from the user's. Where neither is possible, a consent question or
   a protected setting MUST be decided with a proof no click or key can give (FR-035) while such an agent runs.
 - **FR-017**: The rights of the profile MUST hold for clicks in HaexVault too: an area whose right the profile lacks, the
-  password manager first of all, MUST NOT open or show its content while the agent has the screen.
+  password manager first of all, MUST NOT open or show its content while the agent has the screen. This includes the
+  ways beside its windows: while a desktop session is open whose profile lacks the right to passwords, the browser extension
+  (spec 049) and extensions with a password permission MUST get nothing from it (operator, 2026-12-25).
 - **FR-017a**: For HaexVault the agent MUST be told to use its tools first and to click only where no tool exists.
 - **FR-017b**: The text of the right "operate" MUST say that it reaches everything the user can do in other programs, a
   terminal included, and so more than the right to run commands.
@@ -263,7 +273,10 @@ without desktop control, and on the phone.
 **Deciding by voice**
 
 - **FR-029**: Every kind of consent question MUST be answerable by voice, by click and by key, with the same effect,
-  allowing and refusing alike. The first answer counts.
+  allowing and refusing alike. The first answer counts. In the end everything in HaexVault is to be operable by voice, so
+  no question is left to the window alone, a write to the agent memory included (operator, 2026-12-25). Where the user
+  has to see something, such as the whole text of such a write, the window MUST show it beside the spoken question. Where a yes
+  does not say enough, HaexVault MUST ask for what is missing.
 - **FR-030**: HaexVault MUST word the question itself, from what will really happen: who asks, what for, and for how long.
   Words of the agent or the extension MUST be marked as their claim.
 - **FR-031**: HaexVault MUST decide by fixed rules whether an utterance is a clear yes or no, as in spec 066 FR-024, never
@@ -358,7 +371,8 @@ story 6, since none needs the other (`plan.md`, "Delivery").
 - **021 FR-016** (guardrails are locked for every agent): stays for tool calls and clicks; added is the way over the user's
   own answer.
 - **066 FR-024**: covers approvals of the running conversation; FR-029 extends it to every kind of consent question.
-- **102**: a subscription agent keeps its own computer use today, unnoticed by HaexVault (research R7). FR-016c limits it.
+- **102**: a subscription agent keeps its own computer use today, unnoticed by HaexVault (research R7). FR-016c limits it: it is
+  switched off, and the agent gets HaexVault's tools instead (research R18; operator, 2026-12-25).
 
 ## Clarifications
 

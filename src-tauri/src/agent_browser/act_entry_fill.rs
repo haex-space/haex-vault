@@ -264,6 +264,7 @@ impl Acting<'_> {
                 .iter()
                 .flat_map(|(_, _, rows)| rows.iter().cloned())
                 .collect(),
+            grants_site: false,
         };
         let answer = self
             .tools

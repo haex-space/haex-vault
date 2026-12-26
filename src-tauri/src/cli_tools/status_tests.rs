@@ -9,6 +9,7 @@ use crate::cli_tools::catalog::{Catalog, CatalogVersion, VendorDefinition};
 use crate::cli_tools::containment::IsolationLevel;
 use crate::cli_tools::installed::{InstallMarker, InstalledFile};
 use crate::cli_tools::platform::PlatformKey;
+use crate::cli_tools::rating::Rating;
 
 const HOST: Option<PlatformKey> = Some(PlatformKey::LinuxX64);
 
@@ -39,7 +40,8 @@ fn install(dir: &std::path::Path, version: &str, platform: PlatformKey) -> std::
         "claude",
         version,
         platform,
-        &"a".repeat(64),
+        // The listed program, so a listed version rates as tested.
+        &claude().versions[0].platforms["linux-x64"].sha256,
         1,
         7,
         vec![InstalledFile {
@@ -193,6 +195,7 @@ fn listing(versions: &[&str]) -> VendorDefinition {
             platforms: [("linux-x64".to_string(), artifact.clone())].into(),
         })
         .collect();
+    vendor.updates.as_mut().unwrap().minimum = "1.0.0".into();
     vendor
 }
 
@@ -211,15 +214,12 @@ fn an_older_version_than_the_newest_listed_offers_the_update() {
     assert_eq!(shown.state, CliToolState::UpdateAvailable);
     assert_eq!(shown.installed_version.as_deref(), Some("1.0.0"));
     assert_eq!(shown.latest_listed_version.as_deref(), Some("1.1.0"));
-    assert!(!shown.untested && !shown.outdated);
+    assert_eq!(shown.rating, Some(Rating::Tested));
 
     install(dir.path(), "1.0.5", PlatformKey::LinuxX64);
     let shown = status_for(&vendor, dir.path());
     assert_eq!(shown.state, CliToolState::UpdateAvailable);
-    assert!(
-        !shown.untested,
-        "an unlisted version below the newest catalog version is not untested"
-    );
+    assert_eq!(shown.rating, Some(Rating::Untested), "it is not listed");
 }
 
 #[test]
@@ -231,7 +231,7 @@ fn the_newest_listed_version_has_no_update_to_offer() {
     let shown = status_for(&vendor, dir.path());
 
     assert_eq!(shown.state, CliToolState::Installed);
-    assert!(!shown.untested && !shown.outdated);
+    assert_eq!(shown.rating, Some(Rating::Tested));
 }
 
 #[test]
@@ -244,12 +244,11 @@ fn a_version_above_the_list_is_untested_and_still_in_use() {
 
     assert_eq!(shown.state, CliToolState::Installed, "no update from it");
     assert_eq!(shown.installed_version.as_deref(), Some("2.0.0"));
-    assert!(shown.untested);
-    assert!(!shown.outdated);
+    assert_eq!(shown.rating, Some(Rating::Untested));
 }
 
 #[test]
-fn a_version_below_the_oldest_listed_one_is_outdated_and_offers_the_update() {
+fn a_version_below_the_minimum_says_so_and_offers_the_update() {
     let dir = TempDir::new().unwrap();
     let vendor = listing(&["1.1.0", "1.0.0"]);
     install(dir.path(), "0.9.0", PlatformKey::LinuxX64);
@@ -257,8 +256,31 @@ fn a_version_below_the_oldest_listed_one_is_outdated_and_offers_the_update() {
     let shown = status_for(&vendor, dir.path());
 
     assert_eq!(shown.state, CliToolState::UpdateAvailable);
-    assert!(shown.outdated);
-    assert!(!shown.untested, "outdated says it already");
+    assert_eq!(shown.rating, Some(Rating::BelowMinimum));
+}
+
+#[test]
+fn a_newer_version_named_at_the_last_check_is_offered_unless_it_is_blocked() {
+    let dir = TempDir::new().unwrap();
+    let mut vendor = listing(&["2.1.320"]);
+    install(dir.path(), "2.1.320", PlatformKey::LinuxX64);
+    let answer = r#"{"version":"2.1.330","checkedAt":1700000000}"#;
+    fs::write(dir.path().join("latest.json"), answer).unwrap();
+
+    let shown = status_for(&vendor, dir.path());
+    assert_eq!(shown.state, CliToolState::UpdateAvailable);
+    assert_eq!(shown.newest_known_version.as_deref(), Some("2.1.330"));
+    assert_eq!(shown.newest_known_rating, Some(Rating::Untested));
+    assert_eq!(shown.checked_at, Some(1_700_000_000));
+
+    vendor.updates.as_mut().unwrap().blocked =
+        serde_json::from_str(r#"[{"from":"2.1.330","to":"2.1.330","reason":"asks nothing"}]"#)
+            .unwrap();
+    let shown = status_for(&vendor, dir.path());
+    assert_eq!(shown.state, CliToolState::Installed);
+    assert_eq!(shown.newest_known_rating, Some(Rating::Blocked));
+    assert_eq!(shown.newest_blocked_reason.as_deref(), Some("asks nothing"));
+    assert_eq!(shown.blocked_reason, None);
 }
 
 #[test]

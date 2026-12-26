@@ -295,6 +295,11 @@ the path; the target is in the Success Criteria.
   person starts a link (both devices) and when the synchronization of own devices starts, while the permission is
   neither granted nor refused for good. The system is asked every time; no flag of the app stands in for the answer,
   because the person can change it in the system settings at any moment.
+
+  > _Amended by [spec 127](../127-first-start-onboarding/spec.md) (FR-012), effective with its permission module: the
+  > app asks by itself only while the permission was never answered, so not again after a first refusal. The permission
+  > can then be allowed from the connection info or spec 127's permissions page._
+
 - **FR-022**: Without the permission nothing stops: link, synchronization, file access and extension channels run
   through the iroh-Relay. The connection info (FR-005) says that the local network is blocked because HaexVault is
   not allowed to use it, and offers to open the app's page of the system settings. This is a standing state, shown
@@ -366,7 +371,8 @@ the path; the target is in the Success Criteria.
   the end) and continued ends in the complete vault in every case of the two-device tests; the data sent in total is
   at most 10 % more than the vault's size plus one page.
 - **SC-004**: Two devices on one local network link a vault of known size at no less than half the speed the file
-  sync reaches between the same devices; the plan fixes the target in MB/s after its first measurement.
+  sync reaches between the same devices; the plan fixes the target in MB/s after its first measurement (2026-12-25:
+  41.6 MB at 3.4 to 3.6 MB/s on a direct path, debug builds; the file sync is still to be measured).
 - **SC-005**: On a phone, a standby of 10 minutes in the middle of a transfer does not lose the transfer: after the
   app returns to the foreground the transfer continues without a new code, on Android, and on iOS once it is built.
 - **SC-006**: No test run leaves a partly filled vault behind after cancel, failure that cannot continue, or the end

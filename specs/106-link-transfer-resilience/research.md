@@ -110,6 +110,12 @@ the connection "now runs on Local", `path_response` 5 of 5 (probes 65 sent, 5 re
 **Consequence**: Story 4's cause on Android 17 is this permission, not the transfer code: FR-020 to FR-024 and stage C2.
 SC-004's target in MB/s is still open; it is measured on a direct path after the fix (T099).
 
+**After the fix (2026-12-25, T099)**: same desktop and phone model (Pixel 11, Android 17, API 37), debug builds of both, one
+Wi-Fi. A vault of 41.6 MB, freshly installed app, permission allowed in the sheet and the dialog: 12.3 s and 11.4 s in two
+runs (3.4 and 3.6 MB/s over the whole link), the path `local` from the first moment. With the permission refused for good
+the link started through the iroh-Relay and its first page took 58.8 s; allowed in the settings during that transfer, the
+path turned to `local` by itself 13 s later and the remaining data followed in 16 s.
+
 ## R3. Size and speed on the screen
 
 **Decision**: the amount is `done` and `total` of `LinkProgress`, in decimal MB (the unit `formatSpeed` already uses),
@@ -292,6 +298,10 @@ starting a link on either device, and starting the synchronization of own device
 and extension channels have no prompt of their own: the answer is the same for the whole app, and the info shows the
 blocked state (FR-022).
 
+> _Amended by [spec 127](../127-first-start-onboarding/research.md) (R3, R4): the three answers become the states of its
+> permission module, which tells a first refusal apart, and after one the app no longer asks by itself. Its onboarding
+> page also asks at the first start, with the reason on the page._
+
 **Why**: the person understands the question when they have just started something that needs it; asked at start-up it
 is a question about nothing, and a refusal there is the likelier answer. A flag in the app would go stale the moment
 the person changes the setting in the system, so the system is asked each time.
@@ -300,6 +310,20 @@ the person changes the setting in the system, so the system is asked each time.
 has no reason yet); an own prompt in every feature (several questions for one system answer); a request from the web view
 (the plugin already has the way, and the answer is needed in Rust before a link dials).
 
+**Amended 2026-12-25 (implementation)**: the state has a fourth value, `undecided`, because "refused for good" must not
+show the sheet again (FR-021) while both block the traffic (the log's word is `denied` for both). There is no `ensure`
+in Rust: the interface asks, in `useDeviceLink` (every way a person starts a link) and in the workspace when the vault
+has another device. The synchronization itself starts with the vault, before that question; whether its open
+connections move to a direct path right after the grant is part of M7.
+
 **To verify on the phone in the first task**: the exact dialog of Android 17 for this permission, whether it belongs to a
 group with another one the app already uses, what "refused for good" looks like to the plugin (so FR-021 does not ask
 again), and whether a path moves to direct by itself after a grant in the system settings (scenario 6, M7).
+
+**Verified on the phone (2026-12-25, T089, Android 17)**: the system asks "Allow HaexVault to find, connect to, and determine
+the relative position of nearby devices?" (shown in German), with "Allow" and "Don't allow"; the settings list it under
+"Nearby devices", a group the app uses nothing else of. After the first "Don't allow" the plugin reports `undecided` and the
+system asks a second time; after the second it reports `denied`, a request returns at once and shows nothing. A grant in
+the settings does not end the app: a running link turned to `local` 13 s later, a running synchronization within 2 s of
+the answer in the dialog. Tauri keeps the refusal for good in its own preferences, so only a grant or clearing the app's
+data ends it.

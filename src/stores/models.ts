@@ -8,7 +8,6 @@
 // each given the refs it writes.
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { invoke } from '@tauri-apps/api/core'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import type {
   LoadedModelInfo,
@@ -19,8 +18,7 @@ import type {
 } from '~/composables/useChat'
 import type { CatalogEntryWithFit } from '~/composables/useCatalog'
 import type { ResolveDefaultModelResult } from '~/composables/usePreferences'
-import type { CliToolStatus } from '~/types/bindings/CliToolStatus'
-import { usable } from '~/lib/cli-tools'
+import { delegateQuestions } from '~/lib/models/delegateQuestions'
 import { useModelLoadStatus } from '~/composables/useModelLoadStatus'
 import { useModelInventory } from '~/composables/useModelInventory'
 import { useModelIntegrity } from '~/composables/useModelIntegrity'
@@ -93,15 +91,11 @@ export const useModelsStore = defineStore('models', () => {
     setError,
     cliDelegates: () => deviceCapabilities.value?.cliDelegates ?? true,
     activeLocalModelId: () => activeLocalModelId.value,
-    cliToolInstalled: async () => {
-      const tools = await invoke<CliToolStatus[]>('cli_tools_status')
-      return Object.fromEntries(
-        tools.map((tool) => [tool.vendor, usable(tool)]),
-      )
-    },
-    approvalsUnverified: () =>
-      invoke<string[]>('cli_delegate_unverified_approvals'),
+    ...delegateQuestions,
   })
+
+  // Which vendors are held back depends on the agent profiles (spec 122 FR-010).
+  onVaultTablesChanged(['haex_agent_profile*'], () => refreshProviders())
 
   const downloadingId = ref<string | null>(null)
   const downloadProgressBytes = ref(0)

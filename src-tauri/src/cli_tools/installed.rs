@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 
 use super::catalog::VendorDefinition;
 use super::platform::PlatformKey;
+use super::{selection, vendor_release};
 
 /// The file that marks a version folder complete.
 pub const MARKER_FILE: &str = "install.json";
@@ -162,6 +163,16 @@ pub fn scan(vendor_dir: &Path, vendor: &VendorDefinition, host: Option<PlatformK
         })
         .collect();
     found.sort_by(|a, b| b.0.cmp(&a.0));
+    // The chosen version comes first: it is the one in use, and what the pruning and the way back
+    // are measured against (spec 122 FR-016).
+    if let Some(chosen) = selection::read(vendor_dir) {
+        if let Some(at) = found
+            .iter()
+            .position(|(_, entry)| entry.version() == chosen)
+        {
+            found[..=at].rotate_right(1);
+        }
+    }
     found.into_iter().map(|(_, entry)| entry).collect()
 }
 
@@ -181,12 +192,16 @@ fn inspect(dir: &Path, name: &str, vendor: &VendorDefinition, host: Option<Platf
     };
     // The generic linux-x64 key remains a valid fallback only when that exact version's artifact
     // does not require AVX2. Otherwise it could mask the baseline artifact on this host.
+    // A version that is not listed is judged by the vendor's listed ones (spec 122 research R7).
     let base_artifact_requires_avx2 = vendor
         .versions
         .iter()
         .find(|entry| entry.version == name)
         .and_then(|entry| entry.platforms.get(installed_for.as_str()))
-        .is_none_or(|artifact| artifact.requires_avx2);
+        .map_or_else(
+            || vendor_release::needs_avx2(vendor, installed_for),
+            |artifact| artifact.requires_avx2,
+        );
     let fits_host = host.is_some_and(|key| {
         key.candidates().contains(&installed_for)
             && !(key == PlatformKey::LinuxX64Baseline
@@ -292,6 +307,7 @@ pub fn prune_older(
     host: Option<PlatformKey>,
     in_use: &dyn Fn(&str) -> bool,
 ) -> usize {
+    let _guard = selection::guard();
     let found = scan(vendor_dir, vendor, host);
     let Some((newest, rest)) = split_newest_usable(&found) else {
         return 0;
@@ -345,6 +361,7 @@ pub fn revert(
         return Err(RevertError::NothingToRevert);
     }
     fs::remove_dir_all(&newest.dir).map_err(|_| RevertError::Io)?;
+    selection::clear(vendor_dir).map_err(|_| RevertError::Io)?;
     Ok(previous)
 }
 

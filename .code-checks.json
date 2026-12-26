@@ -11,7 +11,7 @@
       "scripts/check-assistant-ui.ts": 718,
       "scripts/check-chat-queue-flow.ts": 785,
       "scripts/check-chat-state.ts": 1532,
-      "scripts/check-cli-tools.ts": 779,
+      "scripts/check-cli-tools.ts": 778,
       "scripts/check-mcp-actions.ts": 680,
       "scripts/check-settings.ts": 539,
       "scripts/check-wm-header.ts": 741,
@@ -24,7 +24,7 @@
       "src/composables/useChatTranscript.ts": 548,
       "src/lib/actions/browserActions.ts": 655,
       "src/lib/actions/settingsActions.ts": 605,
-      "src/stores/models.ts": 600,
+      "src/stores/models.ts": 594,
       "src/stores/windowManager.ts": 515
     },
     "inline-tests": []

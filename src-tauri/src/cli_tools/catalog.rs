@@ -14,6 +14,7 @@ use semver::Version;
 use serde::Deserialize;
 
 use super::platform::PlatformKey;
+use super::update_source::UpdateSource;
 
 const EMBEDDED: &str = include_str!("catalog.json");
 
@@ -62,6 +63,10 @@ pub struct VendorDefinition {
     /// The tested versions, newest first. Empty while a vendor's definition ships before its first
     /// measured version (spec 096 D8): the status reads `no_tested_version` and nothing installs.
     pub versions: Vec<CatalogVersion>,
+    /// Where a version that is not listed comes from (spec 122). Without it only listed versions
+    /// install.
+    #[serde(default)]
+    pub updates: Option<UpdateSource>,
 }
 
 /// A variable set on the tool.
@@ -264,6 +269,11 @@ impl VendorDefinition {
             previous = Some(version);
             self.validate_version(entry, loopback)?;
         }
+        if let Some(updates) = &self.updates {
+            updates
+                .validate(self, loopback)
+                .map_err(|reason| fail(format!("{name}: updates: {reason}")))?;
+        }
         Ok(())
     }
 
@@ -291,18 +301,7 @@ impl VendorDefinition {
 
 impl Artifact {
     fn validate(&self, at: &str, hosts: &[String], loopback: bool) -> Result<(), CatalogError> {
-        let url =
-            url::Url::parse(&self.url).map_err(|_| fail(format!("{at}: url is not a URL")))?;
-        let host = url.host_str().unwrap_or_default();
-        let local = loopback && url.scheme() == "http" && matches!(host, "127.0.0.1" | "localhost");
-        if url.scheme() != "https" && !local {
-            return Err(fail(format!("{at}: url is not https")));
-        }
-        if !local && !hosts.iter().any(|allowed| allowed == host) {
-            return Err(fail(format!(
-                "{at}: host {host} is not a download host of the vendor"
-            )));
-        }
+        check_url(&self.url, hosts, loopback).map_err(|reason| fail(format!("{at}: {reason}")))?;
         let hex = self.sha256.len() == 64
             && self
                 .sha256
@@ -325,6 +324,24 @@ impl Artifact {
             _ => Ok(()),
         }
     }
+}
+
+/// A download address is https on a listed host; `loopback` also takes this device over plain
+/// HTTP (an e2e run).
+pub(super) fn check_url(address: &str, hosts: &[String], loopback: bool) -> Result<(), String> {
+    let url = url::Url::parse(address).map_err(|_| "url is not a URL".to_string())?;
+    let host = url.host_str().unwrap_or_default();
+    let local = loopback && url.scheme() == "http" && matches!(host, "127.0.0.1" | "localhost");
+    if local {
+        return Ok(());
+    }
+    if url.scheme() != "https" {
+        return Err("url is not https".to_string());
+    }
+    if !hosts.iter().any(|allowed| allowed == host) {
+        return Err(format!("host {host} is not a download host of the vendor"));
+    }
+    Ok(())
 }
 
 fn fail(message: String) -> CatalogError {
