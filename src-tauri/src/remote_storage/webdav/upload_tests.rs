@@ -10,7 +10,11 @@ use wiremock::matchers::method;
 use wiremock::{Mock, MockServer, ResponseTemplate};
 use zeroize::Zeroizing;
 
-use super::upload::Sessions;
+use futures::channel::mpsc;
+use reqwest::StatusCode;
+
+use super::{Chunk, Session, Sessions};
+use crate::locks::lock_or_recover;
 use crate::remote_storage::test_support::resolver;
 use crate::remote_storage::{
     Access, Addressing, Credentials, EndpointScope, Location, PasswordCredentials, Protocol,
@@ -78,6 +82,30 @@ async fn a_refused_put_comes_back_with_its_temporary_file() {
         ),
         "{outcome:?}"
     );
+}
+
+#[tokio::test]
+async fn a_part_whose_body_the_server_closed_says_why() {
+    let sessions = Sessions::default();
+    let (sender, receiver) = mpsc::channel::<Chunk>(0);
+    drop(receiver);
+    let put = tokio::spawn(async { Ok::<_, StorageError>(StatusCode::INSUFFICIENT_STORAGE) });
+    lock_or_recover(&sessions.open).insert(
+        "s".to_owned(),
+        Session {
+            part: ".haex-part-4".to_owned(),
+            sender: Some(sender),
+            put: Some(put),
+            touched: Instant::now(),
+            broken: false,
+        },
+    );
+    assert_eq!(
+        sessions.part("s", b"x".to_vec(), soon()).await.err(),
+        Some(StorageError::QuotaExceeded)
+    );
+    let (_, finished) = sessions.finish("s", soon()).await.expect("known");
+    assert_eq!(finished.err(), Some(StorageError::Network));
 }
 
 /// An address whose server takes the connection and then reads nothing.

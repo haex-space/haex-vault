@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-02
 
-**Status**: Draft
+**Status**: Implemented (open: the verification and notes tasks T011, T016, T030–T034)
 
 **Input**: User description (operator, 2026-11-02): the chat "soll noch etwas optimiert werden": the button
 that hides the sidebar leaves the top row and becomes part of the sidebar; the sidebar never disappears
@@ -174,7 +174,8 @@ agent conversation behaves as before.
 - **FR-016**: Dictation in a contact or group conversation MUST follow the user's "send directly" choice
   like the agent's field: on sends the text as one message, off places it in the field.
 - **FR-017**: Sending in a contact or group conversation MUST keep its rules: text limit, one send per
-  draft on retry, delivery state, errors shown at the field (072 FR-007, FR-010).
+  draft on retry, delivery state (072 FR-007, FR-010); a failed send or resend is reported as a toast, and an input error is shown
+  under the field. _(Amended by the UI feedback rule `haex-vault-ui-feedback`: all errors were shown at the field.)_
 - **FR-018**: The agent conversation's input field MUST behave as before this change.
 
 ### Key Entities _(include if feature involves data)_
@@ -189,7 +190,8 @@ agent conversation behaves as before.
 ### Measurable Outcomes
 
 - **SC-001**: In every window width the user can switch to any conversation with at most two actions, and
-  the sidebar is never completely gone.
+  the sidebar button is always there to bring a hidden sidebar back. _(Revised 2026-11-14 with FR-001: it was "the
+  sidebar is never completely gone".)_
 - **SC-002**: With 200 conversations, typing in the search field narrows the list without noticeable delay
   (under 100 ms after the last key).
 - **SC-003**: With 50,000 stored messages, message hits appear within one second after the user stops typing.

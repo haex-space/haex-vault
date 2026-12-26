@@ -253,7 +253,8 @@ mod storage {
 
     use super::*;
     use crate::files::storage_source::StorageFiles;
-    use crate::remote_storage::test_support::{access, FakeStore};
+    use crate::remote_storage::test_support::{access, FakeStore, Op};
+    use crate::remote_storage::StorageError;
 
     fn files(keys: &[&str]) -> StorageFiles {
         let fake = Arc::new(FakeStore::new());
@@ -281,7 +282,8 @@ mod storage {
             &mut |batch| names.extend(batch.into_iter().map(|hit| hit.entry.path)),
             &mut |count| dirs.push(count),
         )
-        .await;
+        .await
+        .expect("the start folder lists");
         names.sort();
         (names, dirs, end)
     }
@@ -356,6 +358,39 @@ mod storage {
         let plain = StorageFiles::new(scene.fake.clone(), access("b"));
         let (names, _, _) = run(&plain, "/", "strom", &user(), &CancellationToken::new()).await;
         assert_eq!(names, ["/Fotos/stromzaehler.jpg"]);
+    }
+
+    async fn listed(
+        files: &StorageFiles,
+        progress: &mut (dyn FnMut(u64) + Send),
+    ) -> Result<SearchEnd, FilesError> {
+        search_storage(
+            files,
+            "/",
+            "notiz",
+            &user(),
+            &CancellationToken::new(),
+            &mut |_| {},
+            progress,
+        )
+        .await
+    }
+
+    #[tokio::test]
+    async fn an_unreachable_start_folder_fails_and_a_later_one_marks_the_hits_incomplete() {
+        let fake = Arc::new(FakeStore::new());
+        fake.insert("b", "a/notiz.txt", b"x");
+        let files = StorageFiles::new(fake.clone(), access("b"));
+
+        fake.fail_once(Op::ListDir, StorageError::Network);
+        let error = listed(&files, &mut |_| {}).await.unwrap_err();
+        assert_eq!(error.code, FilesErrorCode::Unreachable);
+
+        let end = listed(&files, &mut |_| {
+            fake.fail_once(Op::ListDir, StorageError::Network)
+        })
+        .await;
+        assert_eq!(end, Ok(SearchEnd::Incomplete));
     }
 
     #[tokio::test]

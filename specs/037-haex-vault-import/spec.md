@@ -2,7 +2,7 @@
 
 **Feature Branch**: `037-haex-vault-import`
 **Created**: 2026-10-04
-**Status**: Draft
+**Status**: Implemented
 **Input**: Einmalige Migration: Passwörter aus haex-vault 2.x (eingebauter Passwortmanager,
 Tabellen `haex_passwords_*`) in den Passwortmanager von HaexVault (`system.passwords`, Spec 034)
 übernehmen. Umsetzung als vierte Importquelle „haex-vault 2.x“ im bestehenden Import: Der Nutzer

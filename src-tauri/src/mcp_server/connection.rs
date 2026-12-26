@@ -94,7 +94,18 @@ async fn run_session(
     // admission snapshot here could let an early tool call observe stale rights.
     let session = Session::new(Arc::clone(&core), None, Arc::clone(&link));
     let reader = LineLimit::new(reader, core.limits.max_message_bytes);
-    let running = match session.clone().serve((reader, rmcp_side)).await {
+    let serving = session.clone().serve((reader, rmcp_side));
+    // A pending agent holds one of the registration places, so its `initialize` cannot take for
+    // ever.
+    let served = if waiting.is_some() {
+        tokio::time::timeout(core.limits.initialize_deadline, serving)
+            .await
+            .map_err(|error| error.to_string())
+    } else {
+        Ok(serving.await)
+    };
+    let started = served.and_then(|result| result.map_err(|error| error.to_string()));
+    let running = match started {
         Ok(running) => running,
         Err(error) => {
             log::info!("mcp server: the session did not start: {error}");
@@ -104,9 +115,18 @@ async fn run_session(
         }
     };
     let peer = running.peer().clone();
-    let (live, tables) =
-        attach::join(&core, &session, &peer, &link, known_id, delegate_thread).await;
+    let (live, tables) = attach::join(
+        &core,
+        &session,
+        &peer,
+        &link,
+        known_id,
+        delegate_thread,
+        !greeting.delegate,
+    )
+    .await;
     let ended = link.close.child_token();
+    let waiting = waiting.filter(|_| !link.close.is_cancelled());
     let registration = waiting.map(|(ticket, previous)| {
         tokio::spawn(registration::register(RegistrationContext {
             core: Arc::clone(&core),

@@ -9,6 +9,7 @@ use tokio::time::Instant;
 use super::super::address::Resolver;
 use super::super::http::pinned_client;
 use super::super::{Access, Credentials, Location, StorageError};
+use crate::files::local::edit::is_path_part;
 
 /// The properties every `PROPFIND` asks for.
 pub(super) const PROPFIND_BODY: &str = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\
@@ -30,8 +31,8 @@ pub(super) fn method(name: &'static str) -> Method {
 /// part `.` or `..` would lead out of the folder and reaches nothing ([`StorageError::NotFound`]);
 /// callers refuse such keys before (spec 038 research R5).
 pub(super) fn url_of(location: &Location, key: &str) -> Result<Url, StorageError> {
-    let dots = |part: &str| part == "." || part == "..";
-    if location.bucket.split('/').any(dots) || key.split('/').any(dots) {
+    let bad = |part: &str| !part.is_empty() && !is_path_part(part);
+    if location.bucket.split('/').any(bad) || key.split('/').any(bad) {
         log::warn!("remote storage: a WebDAV key with `.` or `..` was refused");
         return Err(StorageError::NotFound);
     }

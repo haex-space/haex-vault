@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-08
 
-**Status**: Draft
+**Status**: Implemented (open: the camera spike T006 and T007, the manual checks T039 and T041)
 
 **Input**: User description: "In the login / open-vault screen we have the option 'Mit einer Vault verknüpfen'. I want to make it
 more user-friendly, so that a user can take over all necessary information from their old vault simply by scanning a QR code."

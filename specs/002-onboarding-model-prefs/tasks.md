@@ -8,6 +8,12 @@ description: 'Actionable, dependency-ordered task list for the onboarding-model-
 **Prerequisites**: plan.md, spec.md, research.md, data-model.md, contracts/tauri-commands.md
 **Tests**: Backend tests are REQUIRED per research.md Entscheidung 10 (Unit + Integration in Rust). Frontend tests are manuell per quickstart.md (kein Playwright).
 
+> **State on 2026-12-24**: Ticked tasks were checked against the code (some live in other files
+> than named, e.g. `hardware/tiers.rs`). The onboarding wizard, its route guard, the chat FAB and
+> the default-model setting were removed or replaced by later specs (004, 023, 104), so their
+> tasks (T028–T037, T050–T056) are dropped. Other unticked boxes (tests not found, manual checks,
+> one-off runs) do not mean that the feature is unbuilt.
+
 ## Format: `[ID] [P?] [Story] Description`
 
 - **[P]**: Can run in parallel (different files, no dependencies)
@@ -25,8 +31,8 @@ description: 'Actionable, dependency-ordered task list for the onboarding-model-
 
 **Purpose**: New module scaffolding needed by later phases.
 
-- [ ] T001 [P] Add `pub mod device;` to `src-tauri/src/lib.rs` and create empty `src-tauri/src/device/mod.rs` with `pub mod commands;` (module skeleton for `current_device_info`)
-- [ ] T002 [P] Add `pub const VAULT_SCOPE_UUID: uuid::Uuid = uuid::Uuid::nil();` to `src-tauri/src/identity/mod.rs` (referenced by all subsequent tasks)
+- [x] T001 [P] Add `pub mod device;` to `src-tauri/src/lib.rs` and create empty `src-tauri/src/device/mod.rs` with `pub mod commands;` (module skeleton for `current_device_info`)
+- [x] T002 [P] Add `pub const VAULT_SCOPE_UUID: uuid::Uuid = uuid::Uuid::nil();` to `src-tauri/src/identity/mod.rs` (referenced by all subsequent tasks)
 
 **Checkpoint**: Module skeletons and shared constant available. No behavior changes yet.
 
@@ -38,18 +44,18 @@ description: 'Actionable, dependency-ordered task list for the onboarding-model-
 
 **⚠️ CRITICAL**: No user story work can begin until this phase is complete.
 
-- [ ] T003 Add Migration 0011 `preferences` (schema per [data-model.md](data-model.md)) in `src-tauri/src/identity/migrations.rs` — includes `CREATE INDEX idx_preferences_key`
-- [ ] T004 Add Migration 0012 `DROP TABLE device_downloaded_models_no_sync` in `src-tauri/src/identity/migrations.rs`
-- [ ] T005 Extend `HaexBootstrap::bootstrap` in `src-tauri/src/identity/bootstrap.rs` to `INSERT OR IGNORE` the sentinel row `(vault_device_uuid=nil, installation_uuid=nil, alias=NULL, first_seen=0)` BEFORE the existing installation-uuid lookup
-- [ ] T006 [P] Create `src-tauri/src/storage/preferences.rs` with `PrefScope` enum, `PrefRow` struct, and typed `insert_or_update`, `get`, `delete`, `list_by_scope`, `list_by_key` functions; each write injects `haex_hlc_no_sync = current_hlc()`
-- [ ] T007 [P] Create `src-tauri/src/storage/preferences_tests.rs` unit tests: roundtrip set→get→delete; scope isolation (device rows don't leak to another device's queries); NULL value = absent from `get`; key-format validation (must contain `.`)
-- [ ] T008 Register `pub mod preferences;` and `#[cfg(test)] mod preferences_tests;` in `src-tauri/src/storage/mod.rs`
-- [ ] T009 Delete `src-tauri/src/storage/device_downloaded_models.rs` (no longer needed once T004 is in effect; Filesystem-Scan replaces DB registry). **Depends on: T011, T012, T013, T014 completed — otherwise the crate does not compile because callers still reference the module.**
-- [ ] T010 Remove `pub mod device_downloaded_models;` from `src-tauri/src/storage/mod.rs`. **Depends on: T011, T012, T013, T014 completed.**
-- [ ] T011 Add the shared `models::paths::canonical_model_file(app, slug)` selector: enumerate the slug directory, ignore temporary/non-regular files, and return the lexicographically smallest final UTF-8 `.gguf`. Update `src-tauri/src/chat/commands.rs::load_local_model_by_id` to use this selector and stop reading a persisted `device_downloaded_models_no_sync.relative_path`.
-- [ ] T012 Update `src-tauri/src/models/commands.rs::list_installed_models` to call the shared selector, join the slug with `models::get_model(&slug)`, and drop `sha256`, `verified_at` from the returned payload (keeps `id`, `name`, `providerId`, `contextWindow`, `relativePath`, `sizeBytes`). Add coverage with two complete `.gguf` files plus one temporary file and assert that discovery and loading select the same lexicographically smallest final file.
-- [ ] T013 Update `src-tauri/src/models/commands.rs::register_downloaded` (called from `download_model_from_hf` and `import_model_from_file`) to only upsert into `models` — remove the `device_downloaded_models` write path
-- [ ] T014 Update `src-tauri/src/models/commands.rs::delete_installed_model` to delete the canonical on-disk GGUF selected by the shared selector only; no DB row to delete (the `models`-row stays as catalog metadata)
+- [x] T003 Add Migration 0011 `preferences` (schema per [data-model.md](data-model.md)) in `src-tauri/src/identity/migrations.rs` — includes `CREATE INDEX idx_preferences_key`
+- [x] T004 Add Migration 0012 `DROP TABLE device_downloaded_models_no_sync` in `src-tauri/src/identity/migrations.rs`
+- [x] T005 Extend `HaexBootstrap::bootstrap` in `src-tauri/src/identity/bootstrap.rs` to `INSERT OR IGNORE` the sentinel row `(vault_device_uuid=nil, installation_uuid=nil, alias=NULL, first_seen=0)` BEFORE the existing installation-uuid lookup
+- [x] T006 [P] Create `src-tauri/src/storage/preferences.rs` with `PrefScope` enum, `PrefRow` struct, and typed `insert_or_update`, `get`, `delete`, `list_by_scope`, `list_by_key` functions; each write injects `haex_hlc_no_sync = current_hlc()`
+- [x] T007 [P] Create `src-tauri/src/storage/preferences_tests.rs` unit tests: roundtrip set→get→delete; scope isolation (device rows don't leak to another device's queries); NULL value = absent from `get`; key-format validation (must contain `.`)
+- [x] T008 Register `pub mod preferences;` and `#[cfg(test)] mod preferences_tests;` in `src-tauri/src/storage/mod.rs`
+- [x] T009 Delete `src-tauri/src/storage/device_downloaded_models.rs` (no longer needed once T004 is in effect; Filesystem-Scan replaces DB registry). **Depends on: T011, T012, T013, T014 completed — otherwise the crate does not compile because callers still reference the module.**
+- [x] T010 Remove `pub mod device_downloaded_models;` from `src-tauri/src/storage/mod.rs`. **Depends on: T011, T012, T013, T014 completed.**
+- [x] T011 Add the shared `models::paths::canonical_model_file(app, slug)` selector: enumerate the slug directory, ignore temporary/non-regular files, and return the lexicographically smallest final UTF-8 `.gguf`. Update `src-tauri/src/chat/commands.rs::load_local_model_by_id` to use this selector and stop reading a persisted `device_downloaded_models_no_sync.relative_path`.
+- [x] T012 Update `src-tauri/src/models/commands.rs::list_installed_models` to call the shared selector, join the slug with `models::get_model(&slug)`, and drop `sha256`, `verified_at` from the returned payload (keeps `id`, `name`, `providerId`, `contextWindow`, `relativePath`, `sizeBytes`). Add coverage with two complete `.gguf` files plus one temporary file and assert that discovery and loading select the same lexicographically smallest final file.
+- [x] T013 Update `src-tauri/src/models/commands.rs::register_downloaded` (called from `download_model_from_hf` and `import_model_from_file`) to only upsert into `models` — remove the `device_downloaded_models` write path
+- [x] T014 Update `src-tauri/src/models/commands.rs::delete_installed_model` to delete the canonical on-disk GGUF selected by the shared selector only; no DB row to delete (the `models`-row stays as catalog metadata)
 - [ ] T015 Create `src-tauri/tests/preferences_roundtrip.rs` integration test: bootstrap-idempotent-sentinel (running bootstrap twice yields exactly one sentinel row); FK-cascade (deleting a `known_devices` row also deletes its preferences); sync-apply ordering (both child-before-parent and parent-before-child payloads are reordered and committed without orphan rows, while a missing parent is rejected)
 - [ ] T016 Run `cargo test --lib storage::preferences_tests` and `cargo test --test preferences_roundtrip` — all green before proceeding
 
@@ -65,20 +71,20 @@ description: 'Actionable, dependency-ordered task list for the onboarding-model-
 
 ### Backend for US1
 
-- [ ] T017 [P] [US1] Create `src-tauri/src/hardware/hostname.rs` with `pub fn suggested_alias() -> Option<String>` returning `sysinfo::System::host_name()` (raw Option — Frontend übernimmt Fallback via i18n key `onboarding.alias.defaultPlaceholder`)
-- [ ] T018 [US1] Register `pub mod hostname;` in `src-tauri/src/hardware/mod.rs`
-- [ ] T019 [US1] Implement `current_device_info` Tauri command in `src-tauri/src/device/commands.rs` per [contracts/tauri-commands.md](contracts/tauri-commands.md); joins active-vault `known_devices` row (via installation-id file lookup) with `hostname::suggested_alias()`
-- [ ] T020 [US1] Implement `update_device_alias` Tauri command in `src-tauri/src/device/commands.rs`; validates non-empty; calls existing `storage::known_devices::update_alias`
-- [ ] T021 [US1] Register both commands in `src-tauri/src/lib.rs` `invoke_handler!`
-- [ ] T022 [P] [US1] Add `TierRecommendation` and `Tier` types to `src-tauri/src/catalog/mod.rs`
-- [ ] T023 [US1] Implement `pub fn recommend_tiers(&HardwareInfo) -> [TierRecommendation; 3]` in `src-tauri/src/catalog/mod.rs` per research.md Entscheidung 10 (Easy = kleinster Fits, Sweet = größter Fits, Max = größter Fits/Tight) with the documented fallbacks
-- [ ] T024 [US1] Add `catalog_recommend_tiers` Tauri command in `src-tauri/src/catalog/commands.rs` (create file if needed) that calls `hardware::detect()` + `recommend_tiers`; register in `lib.rs`
-- [ ] T025 [P] [US1] Add unit test in `src-tauri/src/catalog/catalog_tests.rs` (create file if needed) covering the tier-selection algorithm against synthetic `HardwareInfo` inputs (small VRAM, medium, large, none-detected)
+- [x] T017 [P] [US1] Create `src-tauri/src/hardware/hostname.rs` with `pub fn suggested_alias() -> Option<String>` returning `sysinfo::System::host_name()` (raw Option — Frontend übernimmt Fallback via i18n key `onboarding.alias.defaultPlaceholder`)
+- [x] T018 [US1] Register `pub mod hostname;` in `src-tauri/src/hardware/mod.rs`
+- [x] T019 [US1] Implement `current_device_info` Tauri command in `src-tauri/src/device/commands.rs` per [contracts/tauri-commands.md](contracts/tauri-commands.md); joins active-vault `known_devices` row (via installation-id file lookup) with `hostname::suggested_alias()`
+- [x] T020 [US1] Implement `update_device_alias` Tauri command in `src-tauri/src/device/commands.rs`; validates non-empty; calls existing `storage::known_devices::update_alias`
+- [x] T021 [US1] Register both commands in `src-tauri/src/lib.rs` `invoke_handler!`
+- [x] T022 [P] [US1] Add `TierRecommendation` and `Tier` types to `src-tauri/src/catalog/mod.rs`
+- [x] T023 [US1] Implement `pub fn recommend_tiers(&HardwareInfo) -> [TierRecommendation; 3]` in `src-tauri/src/catalog/mod.rs` per research.md Entscheidung 10 (Easy = kleinster Fits, Sweet = größter Fits, Max = größter Fits/Tight) with the documented fallbacks
+- [x] T024 [US1] Add `catalog_recommend_tiers` Tauri command in `src-tauri/src/catalog/commands.rs` (create file if needed) that calls `hardware::detect()` + `recommend_tiers`; register in `lib.rs`
+- [x] T025 [P] [US1] Add unit test in `src-tauri/src/catalog/catalog_tests.rs` (create file if needed) covering the tier-selection algorithm against synthetic `HardwareInfo` inputs (small VRAM, medium, large, none-detected)
 
 ### Frontend composables for US1
 
-- [ ] T026 [P] [US1] Create `src/composables/useDevice.ts` with typed `currentDeviceInfoAsync()` and `updateDeviceAliasAsync(alias)` wrappers
-- [ ] T027 [P] [US1] Extend `src/composables/useCatalog.ts` with `recommendTiersAsync(): Promise<TierRecommendation[]>`
+- [x] T026 [P] [US1] Create `src/composables/useDevice.ts` with typed `currentDeviceInfoAsync()` and `updateDeviceAliasAsync(alias)` wrappers
+- [x] T027 [P] [US1] Extend `src/composables/useCatalog.ts` with `recommendTiersAsync(): Promise<TierRecommendation[]>`
 
 ### Onboarding route + wizard components for US1
 
@@ -114,24 +120,24 @@ description: 'Actionable, dependency-ordered task list for the onboarding-model-
 
 ### Preference commands for US2
 
-- [ ] T038 [P] [US2] Implement `get_pref(scope, key) -> Option<String>` Tauri command in `src-tauri/src/storage/preferences_commands.rs` (create file); validates key format, calls `storage::preferences::get`; register in `lib.rs`
-- [ ] T039 [P] [US2] Implement `set_pref(scope, key, value) -> ()` Tauri command in same file; validates, calls `storage::preferences::insert_or_update`
-- [ ] T040 [P] [US2] Implement `clear_pref(scope, key) -> ()` Tauri command in same file; idempotent
-- [ ] T041 [P] [US2] Add contract-shape tests in `src-tauri/src/storage/preferences_commands_tests.rs` covering key-validation errors and scope-parsing
+- [x] T038 [P] [US2] Implement `get_pref(scope, key) -> Option<String>` Tauri command in `src-tauri/src/storage/preferences_commands.rs` (create file); validates key format, calls `storage::preferences::get`; register in `lib.rs`
+- [x] T039 [P] [US2] Implement `set_pref(scope, key, value) -> ()` Tauri command in same file; validates, calls `storage::preferences::insert_or_update`
+- [x] T040 [P] [US2] Implement `clear_pref(scope, key) -> ()` Tauri command in same file; idempotent
+- [x] T041 [P] [US2] Add contract-shape tests in `src-tauri/src/storage/preferences_commands_tests.rs` covering key-validation errors and scope-parsing
 
 ### Session resolver for US2
 
-- [ ] T042 [US2] Add `resolve_default_model` helper function in `src-tauri/src/chat/commands.rs` implementing the FR-014 chain per [contracts/tauri-commands.md](contracts/tauri-commands.md); returns `{ modelId: Option<String>, source: ResolveSource }`; pure read
-- [ ] T043 [US2] Add `resolve_default_model` Tauri command wrapper (thin); register in `lib.rs`
-- [ ] T044 [US2] `load_model` in `src-tauri/src/chat/commands.rs` schreibt WEDER bei `auto` NOCH bei `manual` in `chat.last_active_model_id`. Der `mode`-Parameter wird gestrichen — Frontend braucht keine Unterscheidung mehr für diesen Zweck. (Post-Analyze-Korrektur FR-009: nur `send_message` schreibt last_active.)
+- [x] T042 [US2] Add `resolve_default_model` helper function in `src-tauri/src/chat/commands.rs` implementing the FR-014 chain per [contracts/tauri-commands.md](contracts/tauri-commands.md); returns `{ modelId: Option<String>, source: ResolveSource }`; pure read
+- [x] T043 [US2] Add `resolve_default_model` Tauri command wrapper (thin); register in `lib.rs`
+- [x] T044 [US2] `load_model` in `src-tauri/src/chat/commands.rs` schreibt WEDER bei `auto` NOCH bei `manual` in `chat.last_active_model_id`. Der `mode`-Parameter wird gestrichen — Frontend braucht keine Unterscheidung mehr für diesen Zweck. (Post-Analyze-Korrektur FR-009: nur `send_message` schreibt last_active.)
 - [x] T045 [US2] Extend `send_message` in `src-tauri/src/chat/commands.rs`: require a stable non-empty `idempotencyKey`, persist it uniquely with the user message, and derive the user/assistant IDs deterministically from the key (UUID v5) so a retry of the frontend's own `invoke()` call returns the same `SendMessageResult` without a second insert or a second `stream_chat`; a retry with a different thread or content for the same key is `HaexError::InvalidInput`. Deliberately does NOT resume/restart a generation that failed after acceptance — that remains "send a new message with a new key" (simplified from an earlier contract draft, see contracts/tauri-commands.md §send_message). `preferences[('<my_device>', 'chat.last_active_model_id')] = session.model_id` still writes only after a fresh (non-duplicate) `stream_chat` start succeeds, unchanged from before this task.
 - [ ] T046 [US2] Add integration test in `src-tauri/tests/preferences_roundtrip.rs` covering the resolver chain: seed a loadable `chat.last_active_model_id` together with device and vault `chat.default_model_id` values, call resolve, verify `last_active` wins before device default, vault default, and first-available; retain separate cases for each lower-priority fallback
 
 ### Loading UX for US2
 
-- [ ] T047 [P] [US2] Add `model-load-progress` Tauri event emission in `src-tauri/src/chat/commands.rs::load_model`: emit structured payload `{ modelId, modelName, phase, providerName? }` per [contracts/tauri-commands.md](contracts/tauri-commands.md) — NO localized label from backend; frontend übersetzt via i18n; verwende `~/.nv/ComputeCache/`-heuristic für cold-vs-warm-Erkennung (fall back to time-based if not readable). Auf non-CUDA-Builds immer `loading` statt `cuda-jit-warmup`.
-- [ ] T048 [P] [US2] Create `src/composables/usePreferences.ts` with `getPrefAsync`, `setPrefAsync`, `clearPrefAsync`, `resolveDefaultModelAsync` wrappers
-- [ ] T049 [P] [US2] Extend `src/composables/useChat.ts` with `onModelLoadProgress(handler)` listener; add `ModelLoadProgressEvent` type
+- [x] T047 [P] [US2] Add `model-load-progress` Tauri event emission in `src-tauri/src/chat/commands.rs::load_model`: emit structured payload `{ modelId, modelName, phase, providerName? }` per [contracts/tauri-commands.md](contracts/tauri-commands.md) — NO localized label from backend; frontend übersetzt via i18n; verwende `~/.nv/ComputeCache/`-heuristic für cold-vs-warm-Erkennung (fall back to time-based if not readable). Auf non-CUDA-Builds immer `loading` statt `cuda-jit-warmup`.
+- [x] T048 [P] [US2] Create `src/composables/usePreferences.ts` with `getPrefAsync`, `setPrefAsync`, `clearPrefAsync`, `resolveDefaultModelAsync` wrappers
+- [x] T049 [P] [US2] Extend `src/composables/useChat.ts` with `onModelLoadProgress(handler)` listener; add `ModelLoadProgressEvent` type
 - [ ] T050 [US2] Update `src/pages/chat/[instance].vue` on-mount: `resolveDefaultModelAsync()` aufrufen; wenn `modelId !== null`, `loadModelAsync(modelId)` und Ladepanel anzeigen — Panel-Label kommt aus `$t('chat.loading.<phase>', { modelName, providerName? })` basierend auf empfangenen `model-load-progress`-Events; Chat-Input deaktiviert bis `phase === 'ready'`
 - [ ] T051 [US2] `src/pages/chat/[instance].vue` sidebar picker: manueller Modellwechsel ruft weiterhin `loadModelAsync(modelId)` (kein `mode`-Parameter mehr, siehe T044) — schreibt NICHT last_active; erst der nächste erfolgreiche `send_message` schreibt es. Ausprobier-Klicks im Dropdown haben keinen Persistenz-Effekt.
 
@@ -171,8 +177,8 @@ description: 'Actionable, dependency-ordered task list for the onboarding-model-
 
 ### Alias rename UI for US4
 
-- [ ] T057 [US4] Create `src/components/settings/AliasSetting.vue` — Input mit aktuellem Alias vorbefüllt, Save-Button; ruft `useDevice().updateDeviceAliasAsync(newAlias)`; validiert non-empty; alle Labels und Fehlermeldungen via `$t()`
-- [ ] T058 [US4] Mount `AliasSetting` in `src/pages/settings/[instance].vue` (from T053); wire re-fetch of `currentDeviceInfoAsync()` after save so header updates immediately
+- [x] T057 [US4] Create `src/components/settings/AliasSetting.vue` — Input mit aktuellem Alias vorbefüllt, Save-Button; ruft `useDevice().updateDeviceAliasAsync(newAlias)`; validiert non-empty; alle Labels und Fehlermeldungen via `$t()`
+- [x] T058 [US4] Mount `AliasSetting` in `src/pages/settings/[instance].vue` (from T053); wire re-fetch of `currentDeviceInfoAsync()` after save so header updates immediately
 
 ### Verification for US4
 
@@ -190,7 +196,7 @@ description: 'Actionable, dependency-ordered task list for the onboarding-model-
 
 ### Verification for US5
 
-- [ ] T060 [US5] Confirm the FK-Cascade test from T015 covers: insert 2 preferences under device A, delete `known_devices` row for A, verify 0 preferences left with `vault_device_uuid == A`. Add explicit test case if T015 doesn't already cover it.
+- [x] T060 [US5] Confirm the FK-Cascade test from T015 covers: insert 2 preferences under device A, delete `known_devices` row for A, verify 0 preferences left with `vault_device_uuid == A`. Add explicit test case if T015 doesn't already cover it.
 
 **Checkpoint**: US5 as a forward-looking contract is verified. When a Retire-UI later exists, it will just DELETE from `known_devices` and everything cascades correctly without touching preferences code.
 

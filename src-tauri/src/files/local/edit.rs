@@ -16,8 +16,22 @@ const MAX_NAME: usize = 255;
 /// copied to a Windows drive or a storage.
 pub(crate) const FORBIDDEN: &[char] = &['/', '\\', ':', '*', '?', '"', '<', '>', '|', '\0'];
 
-/// Whether `name` may name an entry.
+/// Whether `name` may name an entry haex-vault writes: the one rule for every system, whichever
+/// one runs.
 pub fn check_name(name: &str) -> Result<(), FilesError> {
+    check_stored_name(name)?;
+    if is_device_name(name) {
+        return Err(FilesError::new(
+            FilesErrorCode::InvalidName,
+            "Windows keeps this name for a device",
+        ));
+    }
+    Ok(())
+}
+
+/// [`check_name`] without the device names: the rule an entry stored before they were refused
+/// satisfies, so it stays readable, renamable and deletable.
+pub(crate) fn check_stored_name(name: &str) -> Result<(), FilesError> {
     let invalid = |message: &str| Err(FilesError::new(FilesErrorCode::InvalidName, message));
     if name.trim().is_empty() || name == "." || name == ".." {
         return invalid("the name is empty");
@@ -32,6 +46,88 @@ pub fn check_name(name: &str) -> Result<(), FilesError> {
         return invalid("the name must not end with a dot or a space");
     }
     Ok(())
+}
+
+/// [`check_name`] for a file that is copied or moved: the reason names the way out.
+pub(crate) fn check_copied_name(name: &str) -> Result<(), FilesError> {
+    check_name(name).map_err(|error| {
+        let reason = format!(
+            "the name does not work on every system ({}); rename it first",
+            error.message
+        );
+        FilesError::new(error.code, reason)
+    })
+}
+
+/// [`check_copied_name`] for what writing the relative `path` (`/` between names) creates: its
+/// last name, and every folder above it that `exists` does not know.
+pub(crate) fn check_new_path(path: &str, exists: impl Fn(&str) -> bool) -> Result<(), FilesError> {
+    let name_of = |path: &str| path.rsplit('/').next().unwrap_or_default().to_owned();
+    for (end, _) in path.match_indices('/') {
+        let folder = &path[..end];
+        if !exists(folder) {
+            check_copied_name(&name_of(folder))?;
+        }
+    }
+    check_copied_name(&name_of(path))
+}
+
+/// Whether `part` can be one name of a path at all, portable or not.
+pub(crate) fn is_path_part(part: &str) -> bool {
+    !(part.is_empty() || part == "." || part == ".." || part.contains(['/', '\0']))
+}
+
+/// Whether Windows takes `name` for a device (`CON`, `NUL.txt`, `COM1`, ...).
+fn is_device_name(name: &str) -> bool {
+    let stem = name.split('.').next().unwrap_or_default().trim_end();
+    let stem = stem.to_uppercase();
+    matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        || ["COM", "LPT"].iter().any(|prefix| {
+            stem.strip_prefix(prefix)
+                .is_some_and(|n| matches!(n.as_bytes(), [b'1'..=b'9']))
+        })
+}
+
+/// The longest ending that stays when [`portable_name`] cuts a name; a longer one is no ending.
+const MAX_ENDING_BYTES: usize = 20;
+
+/// `name` made to pass [`check_name`]: every character a system refuses becomes `with` (empty
+/// drops it), no space or dot stays at the end, a device name gets a `_` in front, and the stem is
+/// cut to `max_bytes` (at most [`MAX_NAME`]) and `max_chars`, the ending staying. Empty when
+/// nothing is left.
+pub(crate) fn portable_name(name: &str, with: &str, max_bytes: usize, max_chars: usize) -> String {
+    let mut cleaned = String::with_capacity(name.len());
+    for c in name.chars() {
+        if FORBIDDEN.contains(&c) || c.is_control() {
+            cleaned.push_str(with);
+        } else {
+            cleaned.push(c);
+        }
+    }
+    let end = |c: char| c == '.' || c.is_whitespace();
+    let mut cleaned = cleaned.trim_end_matches(end).to_owned();
+    if is_device_name(&cleaned) {
+        cleaned.insert(0, '_');
+    }
+    let max_bytes = max_bytes.min(MAX_NAME);
+    if cleaned.len() <= max_bytes && cleaned.chars().count() <= max_chars {
+        return cleaned;
+    }
+    let ending = cleaned
+        .rfind('.')
+        .filter(|dot| *dot > 0 && cleaned.len() - dot <= MAX_ENDING_BYTES + 1)
+        .map_or("", |dot| &cleaned[dot..]);
+    let room_bytes = max_bytes.saturating_sub(ending.len());
+    let room_chars = max_chars.saturating_sub(ending.chars().count());
+    let stem: String = cleaned[..cleaned.len() - ending.len()]
+        .char_indices()
+        .take(room_chars)
+        .take_while(|(at, c)| at + c.len_utf8() <= room_bytes)
+        .map(|(_, c)| c)
+        .collect();
+    let stem = stem.trim_end_matches(end);
+    let stem = if stem.is_empty() { "_" } else { stem };
+    format!("{stem}{ending}")
 }
 
 /// Refuses `path` when it is in haex-vault's own places or holds one (a folder that holds haex-vault's data

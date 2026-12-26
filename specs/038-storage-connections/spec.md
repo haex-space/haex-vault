@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-05
 
-**Status**: Draft
+**Status**: Implemented (open: the manual quickstart T045)
 
 **Input**: User description: "Speicherverbindungen (S3) in HaexVault und ihre Weitergabe an
 Erweiterungen. Grundsatz des Betreibers: HaexVault spricht die Protokolle selbst (IMAP, SMTP, S3, ICS …)

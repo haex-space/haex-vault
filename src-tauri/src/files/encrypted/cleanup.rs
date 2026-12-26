@@ -3,7 +3,8 @@
 //! upload that never got its sidecar, a version whose deletion failed half way). Both go only when
 //! the provider changed them more than [`KEEP_MS`] ago, so an upload of another device that has
 //! not written its sidecar yet stays. A folder with a sidecar that does not open keeps its content
-//! objects: that sidecar may point at one.
+//! objects: that sidecar may point at one. Content objects stay as well when the folder's
+//! sidecars changed since the load: a rename writes a new sidecar for the same content.
 //!
 //! The cleanup runs after a folder is loaded, in the background of the vault session; nothing of
 //! it shows in the window, and a failure waits for the next load.
@@ -14,8 +15,8 @@ use std::time::SystemTime;
 use futures::StreamExt;
 use tokio::time::Instant;
 
-use super::format::Id;
-use super::load::{LoadedFolder, AT_ONCE};
+use super::format::{decode_id, Id};
+use super::load::{LoadedFolder, AT_ONCE, MAX_OBJECTS};
 use super::tree::facts;
 use crate::remote_storage::{Access, ObjectStore};
 
@@ -27,6 +28,8 @@ pub const KEEP_MS: i64 = 24 * 60 * 60 * 1000;
 pub struct Leftovers {
     pub contents: Vec<Id>,
     pub sidecars: Vec<Id>,
+    /// The sidecars of the listing this was taken from.
+    pub listed: HashSet<Id>,
 }
 
 impl Leftovers {
@@ -79,14 +82,21 @@ pub fn leftovers(loaded: &LoadedFolder, now_ms: i64) -> Leftovers {
     }
     sidecars.sort_unstable();
     contents.sort_unstable();
-    Leftovers { contents, sidecars }
+    Leftovers {
+        contents,
+        sidecars,
+        listed: loaded.listed.clone(),
+    }
 }
 
 /// Deletes `leftovers` of the folder `prefix`: the content objects, then the sidecars. A failed
 /// delete stays for the next load.
 pub async fn clean(store: &dyn ObjectStore, access: &Access, prefix: &str, leftovers: &Leftovers) {
     let key = |part: &str, id: &Id| format!("{prefix}{part}/{}", super::format::encode_id(id));
-    let contents = leftovers.contents.iter().map(|oid| key("c", oid)).collect();
+    let mut contents: Vec<String> = leftovers.contents.iter().map(|oid| key("c", oid)).collect();
+    if !contents.is_empty() && !sidecars_unchanged(store, access, prefix, &leftovers.listed).await {
+        contents.clear();
+    }
     let sidecars = leftovers.sidecars.iter().map(|sid| key("m", sid)).collect();
     for batch in [contents, sidecars] {
         futures::stream::iter::<Vec<String>>(batch)
@@ -96,6 +106,24 @@ pub async fn clean(store: &dyn ObjectStore, access: &Access, prefix: &str, lefto
             })
             .await;
     }
+}
+
+async fn sidecars_unchanged(
+    store: &dyn ObjectStore,
+    access: &Access,
+    prefix: &str,
+    before: &HashSet<Id>,
+) -> bool {
+    let deadline = Instant::now() + std::time::Duration::from_secs(30);
+    let Ok(objects) = store.list(access, prefix, MAX_OBJECTS, deadline).await else {
+        return false;
+    };
+    let now: HashSet<Id> = objects
+        .iter()
+        .filter_map(|object| object.key.strip_prefix(prefix)?.strip_prefix("m/"))
+        .filter_map(decode_id)
+        .collect();
+    now == *before
 }
 
 /// Milliseconds since 1970 now, as the provider counts its modification times.

@@ -128,7 +128,8 @@ impl Tool for CliTool {
         #[cfg(windows)]
         let mut cmd = {
             let mut cmd = Command::new("cmd");
-            cmd.arg("/C").arg(command);
+            // As written: `cmd.exe` does not read the backslash escapes that `arg` adds.
+            cmd.raw_arg(cmd_line(command));
             cmd
         };
         // No stdin (#1336 CHAT-4): a command that reads input would otherwise wait for the
@@ -286,4 +287,10 @@ impl Tool for CliTool {
             Outcome::Cancelled => ToolResult::error("tool_call_cancelled"),
         }
     }
+}
+
+/// The command line after `cmd`: with `/S` the outer quotes go and the rest runs as written.
+#[cfg(any(windows, test))]
+pub(super) fn cmd_line(command: &str) -> String {
+    format!("/S /C \"{command}\"")
 }

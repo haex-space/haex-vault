@@ -47,8 +47,8 @@ type LinkingStatus = {
 Older callers that ignore the new field and the new stage keep working; the interface treats an unknown stage as
 `transferring` without a path.
 
-A main device can have **several** paused links (one per new device) besides the live one, so they are read through
-`link_paused_list` below; `LinkingStatus` stays the one link in progress, as today.
+A main device can have **several** paused links (one per new device) besides the live one, so they are read as
+`sync_status().pausedLinks` (below); `LinkingStatus` stays the one link in progress, as today.
 
 ## Changed: `LinkJoinState` (new device, `link_join_status` and the event)
 
@@ -75,11 +75,7 @@ link_join_resume_now() -> ()
 Wakes the retry loop of a paused join so it dials at once (the page calls it when the app is in the foreground again).
 Does nothing in any state but `paused`; never an error.
 
-## New: `link_paused_list` (main device)
-
-```text
-link_paused_list() -> PausedLink[]
-```
+## New: `pausedLinks` in `sync_status` (main device)
 
 ```ts
 type PausedLink = {

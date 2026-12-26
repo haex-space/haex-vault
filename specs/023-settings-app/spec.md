@@ -395,10 +395,16 @@ einer bestimmten Breite verschwindet die Seitenleiste, das Symbol in der Werkzeu
   | Agenten     | Übersicht mit: Anbieter verbinden; Autonomiemodus; Deny-Regeln                                                                                                                   |
   | Föderation  | Geräte der Vault (US5)                                                                                                                                                           |
 
+  **Geändert (Specs 017, 038, 042, 072, 111, PR #454)**: Die Kategorien sind heute Allgemein, KI,
+  Cloud-Speicher, Chat, Erweiterungen, Föderation und Entwickler; maßgeblich ist
+  `src/lib/settings/registry.ts`. Die Tabelle oben ist der Stand dieser Spec.
+
 - **FR-006**: Es DÜRFEN nur Kategorien erscheinen, die Inhalt haben. Kategorien
   aus haex-vault 2.x ohne Gegenstück in HaexVault (Erweiterungen, Kontakte, Identitäten,
   Speicher, Sicherheit, Protokolle, Entwickler und ähnliche) entfallen, bis eine
   eigene Spec sie füllt.
+  - **Geändert (Specs 017, 038, 111)**: Erweiterungen, Speicher und Entwickler haben inzwischen
+    Inhalt und erscheinen.
 - **FR-007**: Jede Einstellung, die es vor dieser Spec gab, MUSS mit
   unverändertem Verhalten in genau einer Kategorie erreichbar sein.
 
@@ -438,6 +444,8 @@ einer bestimmten Breite verschwindet die Seitenleiste, das Symbol in der Werkzeu
 - **FR-015**: „Darstellung“ MUSS in dieser Spec nur das Farbschema enthalten.
   Ein Hintergrund des Arbeitsbereichs (Bild oder Farbverlauf) gehört zur Spec
   Desktop-Symbole und Raster.
+  - **Geändert (Specs 035, 042, 116)**: „Darstellung“ heißt „Erscheinungsbild“ unter „Allgemein“ und
+    enthält auch die Farben, Töne und den Hintergrund des Arbeitsbereichs.
 
 **Föderation**
 
@@ -454,6 +462,8 @@ einer bestimmten Breite verschwindet die Seitenleiste, das Symbol in der Werkzeu
   Sie MUSS auch für Agenten mit Leserecht auf die Einstellungen abrufbar sein.
   „Zuletzt online“ je Gerät und die Live-Aktualisierung über den Sync kommen
   mit der Spec, die den iroh-Sync baut.
+  - **Geändert (Spec 024)**: Die Liste ist nicht mehr nur eine Anzeige; Geräte lassen sich
+    verknüpfen und entfernen.
 
 **Allgemein**
 

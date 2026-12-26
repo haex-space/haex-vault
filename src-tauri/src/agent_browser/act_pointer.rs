@@ -6,11 +6,11 @@
 //! otherwise nothing reaches the page.
 
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use serde_json::{json, Value};
 
-use super::{click_effect, Acting, Target};
+use super::{click_effect, Acting, Target, THOUGHT};
 use crate::agent_browser::calls::{browser_error, ClickAt, Drag, Hover};
 use crate::agent_browser::cdp::drag::{self, Dragged};
 use crate::agent_browser::cdp::input::{self, Button};
@@ -21,10 +21,6 @@ use crate::agent_browser::submit::BrowserField;
 use crate::agent_browser::tab::Tab;
 use crate::agent_browser::view::{self, View, ViewError};
 use crate::chat::tools::native_action::{NativeError, NativeReply};
-
-/// How long a question has to take before the page is looked at again: the view may have moved on
-/// while the user thought.
-const THOUGHT: Duration = Duration::from_millis(250);
 
 /// What is at a point: the facts of the element a click there would operate.
 struct Located {
@@ -46,18 +42,7 @@ impl Located {
 
     /// Whether `self` and `other` are the same element, as far as a question could tell.
     fn same(&self, other: &Located) -> bool {
-        let (this, that) = (&self.target, &other.target);
-        // What a question showed counts too: the website and, for a submit, the form's data. A
-        // value changed while the question was open must not go out under the approval.
-        self.n == other.n
-            && this.none == that.none
-            && this.kind == that.kind
-            && this.name == that.name
-            && this.url == that.url
-            && this.facts == that.facts
-            && this.fields == that.fields
-            && this.default_submit == that.default_submit
-            && this.form_autocomplete == that.form_autocomplete
+        self.n == other.n && self.target.same(&other.target)
     }
 }
 

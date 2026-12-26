@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use async_trait::async_trait;
 use tokio_util::sync::CancellationToken;
 
+use crate::files::local::edit::portable_name;
 use crate::files::transfer::remote::Side;
 use crate::files::{FilesError, FilesErrorCode};
 use crate::remote_storage::LinkRoute;
@@ -117,9 +118,23 @@ pub fn split(path: &str) -> (&str, &str) {
     path.rsplit_once('/').unwrap_or(("", path))
 }
 
+/// `name` in `folder`, which is empty for the root: the reverse of [`split`].
+pub fn join(folder: &str, name: &str) -> String {
+    if folder.is_empty() {
+        name.to_owned()
+    } else {
+        format!("{folder}/{name}")
+    }
+}
+
 /// The path of the rule trash for `path` in the run `run`.
 pub fn trash_path(run: &str, path: &str) -> String {
-    format!("{RULE_TRASH}/{run}/{path}")
+    // A name that does not work on every system is cleaned: the trash is written like any place.
+    let path: Vec<String> = path
+        .split('/')
+        .map(|part| portable_name(part, "_", usize::MAX, usize::MAX))
+        .collect();
+    format!("{RULE_TRASH}/{run}/{}", path.join("/"))
 }
 
 /// The error for a place whose root is gone or unreadable (FR-022).

@@ -28,6 +28,8 @@ pub(crate) struct Options {
     pub password: Option<String>,
     pub public_key: Option<PublicKey>,
     pub posix_rename: bool,
+    /// A plain rename of a temporary file of haex-vault fails.
+    pub fail_part_rename: bool,
 }
 
 impl Options {
@@ -39,6 +41,7 @@ impl Options {
             password: Some("password".to_owned()),
             public_key: None,
             posix_rename: true,
+            fail_part_rename: false,
         }
     }
 }
@@ -416,7 +419,8 @@ impl russh_sftp::server::Handler for Sftp {
         newpath: String,
     ) -> Result<Status, Self::Error> {
         let to = self.path(&newpath);
-        if to.exists() {
+        let part = oldpath.contains(crate::remote_storage::PART_PREFIX);
+        if to.exists() || (part && self.shared.options.fail_part_rename) {
             return Err(StatusCode::Failure);
         }
         fs::rename(self.path(&oldpath), to).map_err(code_of)?;

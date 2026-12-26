@@ -6,6 +6,7 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::files::local::edit::is_path_part;
 use crate::files::peer::wire::FailCode;
 use crate::files::share::store::FileShareRow;
 use crate::files::share::FileShareItemKind;
@@ -45,7 +46,8 @@ impl Located {
 pub fn parts(path: &str) -> Result<Vec<&str>, FailCode> {
     let rest = path.strip_prefix('/').ok_or(FailCode::Refused)?;
     let parts: Vec<&str> = rest.split('/').filter(|part| !part.is_empty()).collect();
-    let bad = |part: &&str| *part == "." || *part == ".." || part.contains(['\\', '\0']);
+    // Stricter than one name: a `\` separates on Windows.
+    let bad = |part: &&str| !is_path_part(part) || part.contains('\\');
     if parts.iter().any(bad) {
         return Err(FailCode::Refused);
     }
@@ -95,6 +97,12 @@ pub fn in_share(share: &FileShareRow, path: &str) -> Result<Located, FailCode> {
             })
         }
     }
+}
+
+/// Whether what a share names is still at its stored path `shared`, which was resolved when it
+/// was shared: a link left there would lead the share elsewhere (FR-022).
+pub fn unmoved(shared: &Path) -> std::io::Result<bool> {
+    Ok(window_of(&std::fs::canonicalize(shared)?) == window_of(shared))
 }
 
 /// What a contact's `path` names in a share of a storage (T081): the window path of the folder it

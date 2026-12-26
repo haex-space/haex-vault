@@ -41,6 +41,13 @@ pub struct Change {
     pub path: PathBuf,
 }
 
+impl Change {
+    /// Whether something was written; reads and closes (`Other`) are no change.
+    pub fn writes(&self) -> bool {
+        self.kind != ChangeKind::Other
+    }
+}
+
 /// A running watch; dropping it ends the watch, and no batch reaches the handler afterwards.
 pub struct FolderWatch {
     _watcher: Debouncer<RecommendedWatcher, RecommendedCache>,

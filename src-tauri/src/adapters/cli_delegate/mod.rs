@@ -65,7 +65,7 @@ use uuid::Uuid;
 use super::{AdapterError, AdapterStream, ChatRequest, ChatRole, ProviderAdapter, ProviderModel};
 use crate::chat::tools::ApprovalDecision;
 use crate::cli_tools::runtime::{DelegateTools, RuntimeSource};
-use crate::passwords::binaries::sanitize_file_name;
+use crate::passwords::binaries::run_file_name;
 use crate::vault_gate::{ChildRegistry, VaultDb};
 
 /// The refusal of a run that would have to ask, with a tool whose asking is not verified.
@@ -95,8 +95,8 @@ pub(super) fn build_transcript_prompt(req: &ChatRequest) -> String {
                 // Read tool can find it (research.md §3).
                 for attachment in &message.attachments {
                     prompt.push_str(&format!(
-                        "\n[Attached file: attachment-{attachment_index}-{}]",
-                        sanitize_file_name(&attachment.name)
+                        "\n[Attached file: {}]",
+                        run_file_name(attachment_index, &attachment.name)
                     ));
                     attachment_index += 1;
                 }
@@ -238,6 +238,15 @@ impl CliDelegateAdapter {
         }
     }
 
+    /// Where a model-list process registers: the open vault's child registry, if there is one.
+    fn list_children(&self) -> ChildRegistry {
+        self.chat_context
+            .as_ref()
+            .map(|context| context.children.clone())
+            .or_else(|| self.children.clone())
+            .unwrap_or_default()
+    }
+
     /// The adapter of the provider row `provider_id`.
     pub fn for_provider(mut self, provider_id: Uuid) -> Self {
         self.provider_id = Some(provider_id);
@@ -326,7 +335,8 @@ impl ProviderAdapter for CliDelegateAdapter {
                         .map_err(|error| AdapterError::Unavailable {
                             reason: error.reason(),
                         })?;
-                codex_models::list_models(runtime, self.credentials.clone()).await
+                codex_models::list_models(runtime, self.credentials.clone(), self.list_children())
+                    .await
             }
             DelegateVendor::Abacus => {
                 // Asked of the program itself (`get_model_catalog`, spec 096 plan D7), with the
@@ -343,13 +353,7 @@ impl ProviderAdapter for CliDelegateAdapter {
                     .as_ref()
                     .and_then(|context| context.database.as_ref())
                     .or(self.database.as_ref());
-                let children = self
-                    .chat_context
-                    .as_ref()
-                    .map(|context| context.children.clone())
-                    .or_else(|| self.children.clone())
-                    .unwrap_or_default();
-                abacus_models::list_models(runtime, database, children).await
+                abacus_models::list_models(runtime, database, self.list_children()).await
             }
         }
     }

@@ -1,6 +1,6 @@
 //! The format of encrypted folders, `HXEF` v1 (spec 048, FR-041, FR-042), as specified in
 //! `docs/formats/encrypted-folder-v1.md`. Pure: bytes in, bytes out. No I/O, and nothing of
-//! `files` but the name rule ([`check_name`](crate::files::local::edit::check_name)).
+//! `files` but the name rule ([`check_stored_name`](crate::files::local::edit::check_stored_name)).
 //!
 //! - [`keys`]: the key derivations.
 //! - [`head`]: a folder's head, which carries the wrapped folder key and the folder's name.

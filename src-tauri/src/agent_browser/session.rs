@@ -30,6 +30,7 @@ use super::redaction::Filled;
 use super::sessions::{BrowserLastAction, BrowserPause, BrowserTabView, SessionHooks};
 use super::sites::Site;
 use super::tab::Tab;
+use super::Lease;
 use crate::agent_profiles::Subject;
 use crate::caller::Caller;
 use crate::chat::tools::permission::PermissionMode;
@@ -105,6 +106,8 @@ pub struct Session {
     filled: Mutex<Filled>,
     /// Requests the tracker filters blocked, by the website they went to (FR-045).
     blocked: Mutex<BTreeMap<String, u32>>,
+    /// Keeps the browser running while the session lasts (FR-003).
+    lease: Mutex<Option<Lease>>,
 }
 
 #[derive(Default)]
@@ -186,7 +189,13 @@ impl Session {
             loaded_while_paused: Mutex::default(),
             filled: Mutex::default(),
             blocked: Mutex::default(),
+            lease: Mutex::default(),
         })
+    }
+
+    /// Holds `lease` until the session ends.
+    pub(super) fn keep_browser(&self, lease: Lease) {
+        *lock_or_recover(&self.lease) = Some(lease);
     }
 
     /// Remembers `values` haex-vault filled into a page of this session: from now on they are removed
@@ -249,5 +258,6 @@ impl Session {
                 .map(|tab| async move { tab.release().await }),
         )
         .await;
+        lock_or_recover(&self.lease).take();
     }
 }

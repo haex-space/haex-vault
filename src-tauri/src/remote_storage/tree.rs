@@ -1,9 +1,11 @@
 //! What WebDAV and SFTP share as servers with real folders (spec 050 research R7–R9): the names of
 //! haex-vault's temporary files, the parent folder of a key, listings of one level and of many levels
 //! that show folders like S3 shows its folder markers (`ordner/`, size 0), temporary files a broken
-//! upload left behind, and names that differ only in case.
+//! upload left behind, and names that a system folds into one.
 
 use futures::stream::{self, StreamExt};
+use unicode_casefold::UnicodeCaseFold;
+use unicode_normalization::UnicodeNormalization;
 use uuid::Uuid;
 
 use super::{DirListing, ObjectInfo, StorageError};
@@ -51,13 +53,20 @@ fn stale(entry: &DirEntry, now_ms: i64) -> bool {
         && parse_iso_ms(&entry.modified).is_some_and(|at| now_ms - at > STALE_AFTER_MS)
 }
 
-/// A name among `names` that differs from `name` only in case (research R9). Some servers (Koofr,
-/// a NAS on Windows) treat both as one, so writing `name` would hit the other file.
+/// `name` as a system sees it that ignores case and Unicode normalisation: NFC and full case
+/// folding (`Straße` is `STRASSE`). Only for comparing; no name on a disk changes.
+pub fn fold_name(name: &str) -> String {
+    name.nfc().case_fold().nfc().collect()
+}
+
+/// A name among `names` that is another spelling of `name` ([`fold_name`]; research R9). Some
+/// servers (Koofr, macOS, a NAS on Windows) treat both as one, so writing `name` would hit the
+/// other file.
 pub fn case_clash<'a>(names: impl IntoIterator<Item = &'a str>, name: &str) -> Option<&'a str> {
-    let lower = name.to_lowercase();
+    let folded = fold_name(name);
     names
         .into_iter()
-        .find(|other| *other != name && other.to_lowercase() == lower)
+        .find(|other| *other != name && fold_name(other) == folded)
 }
 
 /// One level of the folder `prefix` (a key ending in `/`, or empty) from its `entries`, as S3

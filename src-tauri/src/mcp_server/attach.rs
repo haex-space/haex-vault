@@ -24,7 +24,7 @@ const AGENT_PROFILE_TABLES: [&str; 3] = [
 /// Adds the session to the open connections. A known agent is installed only after a database
 /// refresh serialized with rights, mode and revocation changes: otherwise a management update can
 /// commit before the connection is in `live`, miss it, and leave stale rights. A revoked agent
-/// ends the link.
+/// ends the link, and so does the external access turned off for a connection that needs it.
 pub(super) async fn join(
     core: &Arc<Core>,
     session: &Session,
@@ -32,6 +32,7 @@ pub(super) async fn join(
     link: &Link,
     known: Option<Uuid>,
     delegate_thread: Option<Uuid>,
+    needs_access: bool,
 ) -> (
     LiveGuard,
     tokio::sync::broadcast::Receiver<Arc<Vec<String>>>,
@@ -43,6 +44,11 @@ pub(super) async fn join(
         None => None,
     };
     let live = core.live.add(session.clone(), peer.clone());
+    // Turning the access off ends what is in `live`; this connection may have joined after that.
+    if needs_access && !core.external() {
+        link.end(CloseReason::Disabled);
+        return (live, tables);
+    }
     let Some(id) = known else {
         return (live, tables);
     };

@@ -10,7 +10,7 @@ use tauri::{AppHandle, Emitter, Listener, Manager};
 use tokio::sync::mpsc::{unbounded_channel, UnboundedSender};
 use tokio_util::sync::CancellationToken;
 
-use super::model::{SyncRule, SyncRuleDirection, SyncRulePlace, SyncRuleSide};
+use super::model::{SyncRule, SyncRulePlace, SyncRuleSide};
 use super::place::Place;
 use super::place_device::DevicePlace;
 use super::place_file::{split_file_path, OneFilePlace};
@@ -20,7 +20,7 @@ use super::run::{note, run, RunContext, RunReport, Started};
 use super::run_log::SyncRuleRunCause;
 use super::schedule::{control, Command, Runner, Shared};
 use super::store;
-use super::watch::{watch_file, watch_place};
+use super::watch::watch_sides;
 use crate::file_sync::model::SyncRuleOutcome;
 use crate::files::access::Want;
 use crate::files::browser_commands::{place_of, window_storage, Place as WindowPlace};
@@ -77,15 +77,9 @@ impl FileSyncState {
         let Some(session) = self.session() else {
             return;
         };
-        {
-            let mut shared = lock_or_recover(&session.shared);
-            shared.cancel_processed.remove(&id);
-            shared.cancel_requested.insert(id.clone());
-        }
+        lock_or_recover(&session.shared).hold_cancel(&id);
         if session.commands.send(Command::Cancel(id.clone())).is_err() {
-            let mut shared = lock_or_recover(&session.shared);
-            shared.cancel_requested.remove(&id);
-            shared.cancel_processed.remove(&id);
+            // The loop is gone; the caller still releases what it holds.
             return;
         }
         loop {
@@ -112,6 +106,9 @@ impl FileSyncState {
         let Some(session) = self.session() else {
             return;
         };
+        if !lock_or_recover(&session.shared).release_cancel(&id) {
+            return;
+        }
         if session
             .commands
             .send(Command::ReleaseCancel(id.clone()))
@@ -262,34 +259,8 @@ impl Runner for TauriRunner {
     }
 
     fn watch(&self, rule: &SyncRule, notify: Arc<dyn Fn() + Send + Sync>) -> Option<Box<dyn Send>> {
-        // A one-way rule changes when its source does, a two-way rule when either place does.
-        let source = watch_side(rule, SyncRuleSide::Source, Arc::clone(&notify));
-        if rule.direction != SyncRuleDirection::Both {
-            return source;
-        }
-        match (source, watch_side(rule, SyncRuleSide::Target, notify)) {
-            (None, None) => None,
-            (source, target) => Some(Box::new((source, target))),
-        }
+        watch_sides(rule, notify)
     }
-}
-
-/// A side of a rule as the watcher sees it: the folder of a folder rule, or for a file rule the one file
-/// (the source file, and the copy in the target folder) (spec 074 research R7).
-fn watch_side(
-    rule: &SyncRule,
-    side: SyncRuleSide,
-    notify: Arc<dyn Fn() + Send + Sync>,
-) -> Option<Box<dyn Send>> {
-    if !rule.is_file_rule() {
-        return watch_place(rule.place(side), notify);
-    }
-    let (source_folder, name) = split_file_path(&rule.source.location, &rule.source.path)?;
-    let folder = match side {
-        SyncRuleSide::Source => source_folder,
-        SyncRuleSide::Target => rule.target.path.clone(),
-    };
-    watch_file(&rule.place(side).location, &folder, &name, notify)
 }
 
 /// A side of a rule as the window opens it, to write.

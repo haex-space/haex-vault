@@ -144,10 +144,11 @@ const hasIconForm = (control: WmHeaderControl) =>
     control.type === 'menu') &&
   !!control.icon
 
-/** Reads the widths the controls really have from the ghost row. */
-function measure() {
+/** Reads the widths the controls really have from the ghost row. `false` while there is nothing
+ * to read: in a hidden window (`display: none`) every width is 0. */
+function measure(): boolean {
   const g = ghost.value
-  if (!g) return
+  if (!g || !root.value?.offsetWidth) return false
   const widthOf = (id: string, form: string) =>
     g
       .querySelector<HTMLElement>(
@@ -168,15 +169,20 @@ function measure() {
     menuButton:
       g.querySelector<HTMLElement>('[data-ghost-menu]')?.offsetWidth ?? 36,
   }
+  return true
 }
 
 async function remeasure() {
   await nextTick()
-  measure()
-  laidOut.value = true
+  if (measure()) laidOut.value = true
 }
 
 onMounted(remeasure)
+// A window that was hidden until now is measured for the first time, or again.
+watch(
+  () => width.value > 0,
+  (visible) => visible && remeasure(),
+)
 watch(shown, remeasure)
 watch(() => props.compact, remeasure)
 // The dev badge widens the window buttons, which the collapse reads as a fixed width.

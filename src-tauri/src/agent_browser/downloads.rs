@@ -17,6 +17,7 @@ use serde_json::Value;
 use super::cdp::Event;
 use crate::caller::Caller;
 use crate::files::access::{check, AgentGrants, Target, Verdict, Want};
+use crate::files::local::edit::portable_name;
 use crate::files::local::{resolve, OwnPlaces};
 
 /// From this size on, a download asks the user (FR-031).
@@ -33,63 +34,22 @@ const MAX_NAME_CHARS: usize = 150;
 /// Leave room for a numbered suffix on filesystems with a 255-byte component limit.
 const MAX_NAME_BYTES: usize = 240;
 
-/// Names Windows keeps for devices, with any extension.
-const RESERVED: &[&str] = &[
-    "con", "prn", "aux", "nul", "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8",
-    "com9", "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9",
-];
-
 /// The folder of the vault `vault` in `downloads`, the system's downloads folder.
 pub fn folder(downloads: &Path, vault: &str) -> PathBuf {
     downloads.join(FOLDER).join(safe_name(vault))
 }
 
-/// A file name every operating system accepts, from the name a website suggested: no folders, no
-/// characters a system forbids, no device name of Windows, at most [`MAX_NAME_CHARS`].
+/// A file name every operating system accepts ([`portable_name`]), from the name a website
+/// suggested: no folders, no leading dot, at most [`MAX_NAME_CHARS`].
 pub fn safe_name(suggested: &str) -> String {
     let last = suggested.rsplit(['/', '\\']).next().unwrap_or_default();
-    let cleaned: String = last
-        .chars()
-        .map(|c| {
-            if c.is_control() || matches!(c, '<' | '>' | ':' | '"' | '|' | '?' | '*') {
-                '_'
-            } else {
-                c
-            }
-        })
-        .collect();
-    let trimmed = cleaned.trim_matches(|c: char| c.is_whitespace() || c == '.');
-    let mut name = if trimmed.is_empty() {
+    let visible = last.trim_start_matches(|c: char| c.is_whitespace() || c == '.');
+    let name = portable_name(visible, "_", MAX_NAME_BYTES, MAX_NAME_CHARS);
+    if name.is_empty() {
         FALLBACK_NAME.to_owned()
     } else {
-        trimmed.to_owned()
-    };
-    let stem = split(&name).0.split('.').next().unwrap_or_default();
-    if RESERVED.contains(&stem.to_lowercase().as_str()) {
-        name = format!("_{name}");
+        name
     }
-    if name.chars().count() > MAX_NAME_CHARS || name.len() > MAX_NAME_BYTES {
-        let (stem, extension) = split(&name);
-        let max_stem_chars = MAX_NAME_CHARS.saturating_sub(extension.chars().count());
-        let max_stem_bytes = MAX_NAME_BYTES.saturating_sub(extension.len());
-        let mut stem_chars = 0;
-        let mut stem_bytes = 0;
-        let shortened_stem: String = stem
-            .chars()
-            .take_while(|character| {
-                let next_chars = stem_chars + 1;
-                let next_bytes = stem_bytes + character.len_utf8();
-                if next_chars > max_stem_chars || next_bytes > max_stem_bytes {
-                    return false;
-                }
-                stem_chars = next_chars;
-                stem_bytes = next_bytes;
-                true
-            })
-            .collect();
-        name = shortened_stem + extension;
-    }
-    name
 }
 
 /// The name before its extension, and the extension with its dot (`""` without one).

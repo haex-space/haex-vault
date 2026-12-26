@@ -6,7 +6,12 @@
 //! parsed as written (haex-vault 2.x (Legacy) collapsed all whitespace first, which also changed string
 //! literals), and exactly one statement is accepted.
 
-use haex_crdt::sqlparser::ast::Statement;
+use std::collections::HashSet;
+use std::ops::ControlFlow;
+
+use haex_crdt::sqlparser::ast::{
+    Expr, IndexColumn, Statement, TableConstraint, ValueWithSpan, Visit, Visitor,
+};
 use haex_crdt::sqlparser::dialect::SQLiteDialect;
 use haex_crdt::sqlparser::parser::Parser;
 use haex_crdt::sqlparser::tokenizer::{Token, Tokenizer};
@@ -27,15 +32,68 @@ pub fn parse_one(sql: &str) -> Result<Statement, BridgeError> {
     Ok(statements.remove(0))
 }
 
+/// The columns of an index or of a key constraint that `statement` declares.
+fn index_columns(statement: &Statement) -> Vec<&IndexColumn> {
+    match statement {
+        Statement::CreateIndex(create) => create.columns.iter().collect(),
+        Statement::CreateTable(create) => create
+            .constraints
+            .iter()
+            .flat_map(|constraint| match constraint {
+                TableConstraint::PrimaryKey(key) => key.columns.as_slice(),
+                TableConstraint::Unique(key) => key.columns.as_slice(),
+                _ => &[],
+            })
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// Where the string literals that `statement` uses as values start (line, column).
+fn value_starts(statement: &Statement) -> HashSet<(u64, u64)> {
+    struct Starts(HashSet<(u64, u64)>);
+    impl Visitor for Starts {
+        type Break = ();
+        fn pre_visit_value(&mut self, value: &ValueWithSpan) -> ControlFlow<()> {
+            self.0
+                .insert((value.span.start.line, value.span.start.column));
+            ControlFlow::Continue(())
+        }
+    }
+    let mut starts = Starts(HashSet::new());
+    let _ = statement.visit(&mut starts);
+    // SQLite takes a string that is a whole indexed column for the name of that column.
+    for column in index_columns(statement) {
+        let mut expr = &column.column.expr;
+        while let Expr::Nested(inner) | Expr::Collate { expr: inner, .. } = expr {
+            expr = inner;
+        }
+        if let Expr::Value(value) = expr {
+            starts
+                .0
+                .remove(&(value.span.start.line, value.span.start.column));
+        }
+    }
+    starts.0
+}
+
 /// Every identifier and keyword of the SQL with its quoting removed; string literals are left out.
-pub fn words(sql: &str) -> Result<Vec<String>, BridgeError> {
+/// SQLite also takes `'name'` where a name belongs, so a single-quoted string that `statement`,
+/// parsed from `sql`, does not use as a value counts as an identifier.
+pub fn words(sql: &str, statement: &Statement) -> Result<Vec<String>, BridgeError> {
+    let values = value_starts(statement);
     let tokens = Tokenizer::new(&SQLiteDialect {}, sql)
-        .tokenize()
+        .tokenize_with_location()
         .map_err(|e| violation(format!("SQL not understood: {e}")))?;
     Ok(tokens
         .into_iter()
-        .filter_map(|token| match token {
+        .filter_map(|token| match token.token {
             Token::Word(word) => Some(word.value),
+            Token::SingleQuotedString(name)
+                if !values.contains(&(token.span.start.line, token.span.start.column)) =>
+            {
+                Some(name)
+            }
             _ => None,
         })
         .collect())

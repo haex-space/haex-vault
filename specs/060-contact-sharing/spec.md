@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-26
 
-**Status**: Draft
+**Status**: Implemented (T063, verification pass and manual quickstart, open)
 
 **Input**: User description: "Das Handling von Kontakten verbessern. (1) Es gibt einen Kontakt „Ich“, der
 dem Nutzer der Vault entspricht und in dem der Nutzer seine Daten pflegt. (2) Genau diesen Kontakt kann

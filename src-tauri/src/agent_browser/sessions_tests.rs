@@ -27,6 +27,9 @@ use crate::chat::tools::native_action::{NativeCall, NativeExecutor};
 use crate::chat::tools::permission::PermissionMode;
 use crate::mcp_server::grants::{BrowserRights, SiteGrant, SiteLevel};
 
+#[path = "session_lease_tests.rs"]
+mod lease;
+
 /// An app whose agent may read `https://example.org`, never `https://bank.example`, and whose
 /// browser never finishes starting.
 struct Env;

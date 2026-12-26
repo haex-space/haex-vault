@@ -83,6 +83,7 @@ async fn an_abort_keeps_the_state_of_finished_files_and_leaves_no_half_file() {
         stats: AtomicUsize::new(0),
         after: 3,
         fail_ignore_write: false,
+        grows: None,
     };
     let report = w
         .run_with(&source, &DevicePlace::with_rule_trash(&w.target), &cancel)

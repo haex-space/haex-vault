@@ -2,7 +2,7 @@
 
 **Feature Directory**: `specs/002-onboarding-model-prefs`
 **Created**: 2026-09-10
-**Status**: Draft
+**Status**: Implemented (partly superseded by specs 004, 023 and 104; `tasks.md` was not kept up to date)
 **Input**: Grill-Session vom 2026-09-10; Ergebnisse in [ADR-0001](../../docs/adr/0001-device-scoped-data-convention.md) und [CONTEXT.md](../../CONTEXT.md)
 
 > **Cross-reference:** Spec 004 (`specs/004-chat-window-handling`) supersedes

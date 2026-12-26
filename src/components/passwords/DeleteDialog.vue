@@ -8,6 +8,7 @@
 import { toast } from 'vue-sonner'
 import type { Target } from '@bindings/Target'
 import {
+  deletedItemIds,
   usageWarning,
   type ItemUsage,
   type UsageWarning,
@@ -47,9 +48,7 @@ const folderCount = computed(
 watch(open, async (isOpen) => {
   warning.value = null
   if (!isOpen) return
-  const ids = props.targets
-    .filter((target) => target.kind === 'item')
-    .map((target) => target.id)
+  const ids = deletedItemIds(props.targets, store.groups, store.headers)
   try {
     const results: ItemUsage[] = await Promise.all(
       ids.map(async (itemId) => ({

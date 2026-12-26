@@ -12,19 +12,13 @@ use tokio::io::AsyncWriteExt;
 
 use crate::error::{HaexError, Result};
 use crate::files::kind::{viewer_kind, ViewerKind};
-use crate::files::local::edit::FORBIDDEN;
+use crate::files::local::edit::portable_name;
 use crate::files::local::text::{text_from, TextContent, TEXT_LIMIT};
 use crate::files::FilesErrorCode;
 use crate::passwords::binaries::sanitize_file_name;
 
 /// The device preference that holds "Nicht mehr fragen" for attachments (FR-010).
 pub const OPEN_ACK_KEY: &str = "passwords.attachmentOpenAck";
-
-/// The most characters of a copy's name.
-const MAX_NAME: usize = 255;
-
-/// The names Windows keeps for devices, whatever the extension.
-const RESERVED: [&str; 4] = ["CON", "PRN", "AUX", "NUL"];
 
 fn invalid(reason: &str) -> HaexError {
     HaexError::InvalidInput {
@@ -53,32 +47,19 @@ pub fn pdf_bytes(file_name: &str, bytes: Vec<u8>) -> Result<Vec<u8>> {
 }
 
 /// The name of the copy for the system's app: the stored name as text (no separators, no control
-/// characters), then the characters and endings Windows refuses as `_`, and a device name of Windows
-/// (`CON`, `COM1`, …) with a leading `_`, so the copy can be created on every system.
+/// characters), then made portable ([`portable_name`]); a dot or space at the end becomes `_`
+/// instead of going, so the ending the system reads stays visible.
 pub fn copy_file_name(name: &str) -> String {
-    let mut cleaned: String = sanitize_file_name(name)
-        .chars()
-        .map(|c| if FORBIDDEN.contains(&c) { '_' } else { c })
-        .collect();
-    if cleaned.ends_with(['.', ' ']) {
-        cleaned.pop();
-        cleaned.push('_');
+    let mut name = sanitize_file_name(name);
+    if name.ends_with(['.', ' ']) {
+        name.pop();
+        name.push('_');
     }
-    let stem = cleaned.split('.').next().unwrap_or_default();
-    if is_reserved(stem) {
-        cleaned.insert(0, '_');
-    }
-    cleaned.chars().take(MAX_NAME).collect()
-}
-
-fn is_reserved(stem: &str) -> bool {
-    let upper = stem.to_ascii_uppercase();
-    if RESERVED.contains(&upper.as_str()) {
-        return true;
-    }
-    match upper.as_bytes() {
-        [b'C', b'O', b'M', digit] | [b'L', b'P', b'T', digit] => (b'1'..=b'9').contains(digit),
-        _ => false,
+    let cleaned = portable_name(&name, "_", usize::MAX, usize::MAX);
+    if cleaned.is_empty() {
+        "file".to_string()
+    } else {
+        cleaned
     }
 }
 

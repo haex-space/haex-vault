@@ -39,7 +39,7 @@ pnpm generate:ts-types         # danach git diff src/types/bindings leer
 
 Erwartet: alles grün. `extension_sql_bypass` läuft jeden Fall dreimal (nur Vorprüfung, nur Authorizer, beide)
 und scheitert, wenn eine Schicht allein einen Fall durchlässt ([contracts/sql-policy.md](./contracts/sql-policy.md)).
-`extension_bridge_contract` scheitert, wenn eine Methode Chat- oder Modellcode erreicht (FR-009).
+`extension_bridge_contract` scheitert, wenn eine Methode Chat- oder Modellcode erreicht (FR-009; Ausnahme sind die Modell-Jobs der Spec 055).
 
 ## 2. Installieren und öffnen (US1, L1)
 

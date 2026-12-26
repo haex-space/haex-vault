@@ -20,6 +20,9 @@ use crate::contacts::card::{own_card, received};
 use crate::error::{HaexError, Result};
 use crate::storage::query::Query;
 
+/// How many event ids one receipt names: with the own card they stay within one ratchet plaintext.
+const IDS_PER_RECEIPT: usize = 100;
+
 /// The own card as `haex:card:` text: every rumor carries it (research R5).
 pub fn own_card_text(tx: &mut impl Query) -> Result<String> {
     own_card::stored(tx)?
@@ -271,8 +274,8 @@ fn store_own(
     Ok(())
 }
 
-/// Queues a receipt to `peer` for its events `delivered` and `read`; nothing when both are empty or
-/// `peer` is blocked (FR-042).
+/// Queues receipts to `peer` for its events `delivered` and `read`, as many as their number needs;
+/// nothing when both are empty or `peer` is blocked (FR-042).
 pub fn receipt(
     tx: &mut CrdtTransaction<'_>,
     me: &Me,
@@ -289,7 +292,13 @@ pub fn receipt(
             return Ok(());
         }
     }
-    enqueue_receipt(tx, me, peer, delivered, read, None, now)
+    for ids in delivered.chunks(IDS_PER_RECEIPT) {
+        enqueue_receipt(tx, me, peer, ids.to_vec(), Vec::new(), None, now)?;
+    }
+    for ids in read.chunks(IDS_PER_RECEIPT) {
+        enqueue_receipt(tx, me, peer, Vec::new(), ids.to_vec(), None, now)?;
+    }
+    Ok(())
 }
 
 /// Queues the answer of this vault to `peer` (spec 099 FR-007, FR-009, FR-014, FR-016): a receipt

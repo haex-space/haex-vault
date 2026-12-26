@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-26
 
-**Status**: Draft
+**Status**: Implemented (open: the manual quickstart T100)
 
 **Input**: User description: "021: HaexVault als MCP-Server für externe Agenten (Claude Code, Codex,
 künftige MCP-fähige Agenten, Delegates aus 007/009). Externe Agenten bedienen HaexVault über MCP:
@@ -625,3 +625,17 @@ user can set (FR-021): the registration question has no field for it, the catalo
 `manual` or `plan` runs in Auto. Wherever the stories and requirements above give an external agent an approval mode
 ("Freigabestufe Manuell", "Plan", the mode in the dialog or in the list), read: Auto. The prompts for destroying calls and
 for secrets, the log and revoking are unchanged. Spec 083 FR-017 and FR-035 have the reasoning.
+
+## Amendment 2026-12-24 (specs 083 und 102 in den Anforderungen)
+
+- **FR-001**: Seit Spec 102 (FR-011) regelt der Schalter nur Programme außerhalb von HaexVault; er steht
+  unter „KI → Externer Zugang“.
+- **FR-002**: Seit Spec 102 (FR-011) beendet das Ausschalten des Zugangs nicht mehr alles: Der
+  Server läuft für Abo-Agenten weiter; externe Agenten erreichen HaexVault dann nicht.
+- **FR-006, FR-007 und FR-009**: Externe Agenten haben keine wählbare Freigabestufe mehr (Spec 083
+  FR-017); der Registrierungsdialog zeigt und erfragt keine. Wo dort „Freigabestufe“ steht, gilt
+  Auto.
+- **FR-010**: Agenten-Rechte sind Profile, die für die ganze Vault gelten (Spec 083 FR-005), nicht
+  mehr geräteeigen.
+- **FR-025**: Die Meldung „MCP-Zugang aus“ betrifft seit Spec 102 (FR-011) Abo-Agent-Läufe nicht,
+  weil der Server für sie weiterläuft.

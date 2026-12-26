@@ -131,3 +131,26 @@ fn folders_without_a_name_and_a_parent_loop_are_copied_as_they_are() {
         write(&db, |tx| copy(tx, &[group_target(&a)], None, &suffix())).expect("copy loop");
     assert_eq!(report.groups_created, 2);
 }
+
+#[test]
+fn what_is_selected_inside_a_selected_folder_is_copied_once() {
+    let (_dir, db) = open_test_vault();
+    let folder = write(&db, |tx| {
+        groups::create_group(tx, "Work", None, None, None, None)
+    })
+    .expect("folder");
+    let id = write(&db, |tx| {
+        items::create_item(tx, &ItemInput::default(), Some(&folder))
+    })
+    .expect("item");
+    let report = write(&db, |tx| {
+        copy(
+            tx,
+            &[item_target(&id), group_target(&folder)],
+            None,
+            &suffix(),
+        )
+    })
+    .expect("copy");
+    assert_eq!((report.groups_created, report.items_created), (1, 1));
+}

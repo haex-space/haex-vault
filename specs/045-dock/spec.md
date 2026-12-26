@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-07
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description: "ich möchte gerne unser action menu (app launcher, workspaces, fenstermanagement) konfigurierbar machen. ich möchte daraus ein dock machen, dass der nutzer zum einen beliebig platzieren kann (unten, oben, links, rechts, in den ecken). außerdem soll der nutzer auch system apps und haextensions in das dock integrieren können, so dass häufige apps schnell geöffnet werden können" und "ich möchte neben einer einfachen leiste auch gerne eine art explosionsrad haben (als konfigurierbare option)"
 
@@ -258,10 +258,14 @@ Kompakt-Schwelle verkleinern und zurück; auf dem Telefon per Touch bedienen.
   Schaltflächen für Launcher, Fensterübersicht und Arbeitsbereichs-Übersicht ersetzt.
 - **FR-002**: Das Dock MUSS eine geordnete Liste von Einträgen zeigen. Ein Eintrag ist entweder ein
   Steuer-Eintrag (Launcher, Fensterübersicht, Arbeitsbereichs-Übersicht) oder eine angeheftete App.
+  - **Geändert (Spec 066 FR-001)**: Zu den Steuer-Einträgen gehört auch der Sprachassistent
+    (`assistant`).
 - **FR-003**: Ohne gespeicherte Konfiguration MUSS das Dock die Einträge Launcher, Dateibrowser, Chat,
   Passwörter und Einstellungen in dieser Reihenfolge zeigen, als Leiste unten mittig im Modus „Platz
   reservieren“. Die Steuer-Einträge Arbeitsbereiche und Fenster lässt der Nutzer über die
   Dock-Einstellungen ergänzen.
+  - **Geändert (Spec 066 FR-001)**: Die Standardliste enthält den Sprachassistenten an zweiter
+    Stelle (`DEFAULT_DOCK_ITEMS` in `lib/wm/dock.ts`).
 - **FR-004**: Jede App aus dem Launcher, ob System-App oder haextension, MUSS anheftbar sein.
 - **FR-005**: Hinter den Einträgen der Liste MUSS das Dock, optisch abgetrennt, jede laufende App aus
   allen Arbeitsbereichen zeigen, die nicht angeheftet ist; sie verschwindet, sobald ihre letzte Instanz

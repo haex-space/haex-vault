@@ -58,6 +58,32 @@ pub fn sanitize_file_name(name: &str) -> String {
     }
 }
 
+/// `name` cut to at most `max_bytes` bytes of UTF-8, on a character boundary. A file system limits
+/// the bytes of a name, not its characters. A short extension stays.
+pub fn limit_file_name(name: &str, max_bytes: usize) -> String {
+    if name.len() <= max_bytes {
+        return name.to_string();
+    }
+    let extension = name
+        .rfind('.')
+        .filter(|at| *at > 0)
+        .map(|at| &name[at..])
+        .filter(|extension| extension.len() <= max_bytes / 2)
+        .unwrap_or_default();
+    let mut end = max_bytes - extension.len();
+    while !name.is_char_boundary(end) {
+        end -= 1;
+    }
+    format!("{}{extension}", &name[..end])
+}
+
+/// The name under which the attachment number `index` of a chat request lies in the run folder of a
+/// delegate program.
+pub fn run_file_name(index: usize, name: &str) -> String {
+    let name = limit_file_name(&sanitize_file_name(name), 200);
+    format!("attachment-{index}-{name}")
+}
+
 /// Reads a chosen file for an attachment: where the size is known it is checked first (above the
 /// limit it is refused without reading a byte), otherwise reading stops one byte past the limit. An
 /// empty file is `empty`, an unreadable one `unreadable`. Returns the name to show and the bytes.

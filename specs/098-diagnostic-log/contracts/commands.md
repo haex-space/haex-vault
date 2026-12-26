@@ -18,10 +18,10 @@ DiagnosticLogStatus {
   untilMs: number | null,         // Unix ms, only with "verbose"
   writable: boolean,              // false after a failed write or a failed begin
   sessionId: string | null,       // fresh opaque token per begin; null with no attached vault
+  canReveal: boolean,             // this platform shows the log's folder in the file manager (desktop)
+  canShare: boolean,              // this platform hands the log to the share sheet (Android)
 }
 ```
-
-The `canReveal` and `canShare` fields are deferred with User Story 3 and are not returned yet.
 
 Errors use the repository's `HaexError`; a missing vault gives the usual "no active vault" error. `diagnostic_log_set`
 with the level it already has changes nothing and returns the status.

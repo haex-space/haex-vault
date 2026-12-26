@@ -12,7 +12,20 @@ use super::search_device::search_passed;
 use super::storage_source::StorageFiles;
 use crate::locks::lock_or_recover;
 
-/// A running search: the device folder it walks (`None` for a storage) and its token.
+/// Tells the window how a search ended; a cancelled one ends without a word.
+fn send_end(channel: &tauri::ipc::Channel<FilesSearchEvent>, end: SearchEnd) {
+    let (truncated, incomplete) = match end {
+        SearchEnd::Done { truncated } => (truncated, false),
+        SearchEnd::Incomplete => (false, true),
+        SearchEnd::Cancelled => return,
+    };
+    let _ = channel.send(FilesSearchEvent::Done {
+        truncated,
+        incomplete,
+    });
+}
+
+/// A running search: the device folder it reads (`None` for a storage elsewhere) and its token.
 type Running = (Option<PathBuf>, CancellationToken);
 
 /// The running searches of this session; a Tauri managed state. Each has its own token below the
@@ -75,9 +88,7 @@ impl SearchManager {
                 }
             }
             manager.running().remove(&owned_id);
-            if let SearchEnd::Done { truncated } = end {
-                let _ = channel.send(FilesSearchEvent::Done { truncated });
-            }
+            send_end(&channel, end);
         });
         if let Err(error) = spawned {
             self.running().remove(&id);
@@ -104,7 +115,9 @@ impl SearchManager {
         device: Option<DeviceRoot>,
     ) -> Result<String, crate::files::FilesError> {
         let cancel = gate.token().child_token();
-        let id = self.track(None, cancel.clone());
+        // An encrypted folder on the device is read from the device (spec 064 research R9).
+        let on_device = device.as_ref().map(|d| PathBuf::from(d.device_of(&root)));
+        let id = self.track(on_device, cancel.clone());
         let manager = self.clone();
         let owned_id = id.clone();
         let spawned = gate.spawn(async move {
@@ -134,8 +147,11 @@ impl SearchManager {
             )
             .await;
             manager.running().remove(&owned_id);
-            if let SearchEnd::Done { truncated } = end {
-                let _ = channel.send(FilesSearchEvent::Done { truncated });
+            match end {
+                Ok(end) => send_end(&channel, end),
+                Err(error) => {
+                    let _ = channel.send(FilesSearchEvent::Failed { code: error.code });
+                }
             }
         });
         if let Err(error) = spawned {

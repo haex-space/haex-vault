@@ -324,8 +324,17 @@ pub fn authorize_by(
     access: Access,
     reach: Reach,
 ) -> Result<(PathBuf, Allowed), BridgeError> {
+    authorize_resolved(ctx, resolve(raw)?, access, reach)
+}
+
+/// [`authorize_by`] for a path whose links are already followed as far as the call follows them.
+fn authorize_resolved(
+    ctx: &CallContext,
+    path: PathBuf,
+    access: Access,
+    reach: Reach,
+) -> Result<(PathBuf, Allowed), BridgeError> {
     let environment = ctx.host.fs.environment()?;
-    let path = resolve(raw)?;
     if touches_denied(&environment, &path, reach) {
         return Err(protected());
     }
@@ -355,6 +364,24 @@ pub fn authorize_by(
             "action": action,
             "target": path.to_string_lossy(),
         }))),
+    }
+}
+
+/// [`authorize`] for a call that takes the entry `raw` itself: a link is checked at its target and
+/// at its own place, and the answer is the link, so removing or renaming it never reaches the
+/// target.
+fn authorize_entry(
+    ctx: &CallContext,
+    raw: &str,
+    access: Access,
+    reach: Reach,
+) -> Result<PathBuf, BridgeError> {
+    let target = authorize(ctx, raw, access, reach)?;
+    match crate::files::local::resolve_entry(Path::new(raw)) {
+        Ok(entry) if std::fs::symlink_metadata(&entry).is_ok_and(|m| m.is_symlink()) => {
+            authorize_resolved(ctx, entry, access, reach).map(|(path, _)| path)
+        }
+        _ => Ok(target),
     }
 }
 

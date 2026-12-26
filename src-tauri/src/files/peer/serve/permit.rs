@@ -7,13 +7,15 @@ use super::roots;
 use super::storage::{self, InStorage};
 use super::target::Target;
 use super::{check, ops, Peer, ServeContext};
+use crate::files::local;
 use crate::files::peer::handshake;
 use crate::files::peer::wire::{FailCode, Mode, Request};
 use crate::files::share::store::{self, FileShareRow};
 use crate::files::share::{device_access, served, FileShareLevel};
 use crate::files::SourceRef;
-use crate::remote_storage::local_fs::resolve;
+use crate::remote_storage::local_fs::{error_of, resolve};
 use crate::remote_storage::StorageError;
+use crate::sync::device_list;
 
 /// Checks a request about the upload `upload_id` again, with the root and path it began with.
 pub(super) async fn again(
@@ -41,6 +43,9 @@ pub(super) async fn permit(
     request: &Request,
     share: Option<&str>,
 ) -> Result<Option<(FileShareRow, FileShareLevel)>, FailCode> {
+    if !still_listed(ctx, peer).await {
+        return Err(FailCode::Refused);
+    }
     let grant = match peer.mode {
         Mode::OwnDevice => {
             let on = ctx
@@ -54,15 +59,10 @@ pub(super) async fn permit(
             None
         }
         Mode::AccessOff => None,
-        Mode::Contact => {
-            if !handshake::still_contact(&ctx.db, peer.vault).await {
-                return Err(FailCode::Refused);
-            }
-            match share {
-                Some(id) => grant_of(ctx, peer.vault, id).await?,
-                None => None,
-            }
-        }
+        Mode::Contact => match share {
+            Some(id) => grant_of(ctx, peer.vault, id).await?,
+            None => None,
+        },
     };
     check::allowed(
         peer.mode,
@@ -70,6 +70,21 @@ pub(super) async fn permit(
         grant.as_ref().map(|(row, level)| (row, *level)),
     )?;
     Ok(grant)
+}
+
+/// Whether the device of this connection may still be served: a connection is admitted once, at
+/// its handshake, and a removal this device learns of later has to reach it too (FR-005). An own
+/// device is on the effective list with its endpoint; a contact still has a card, none newer than
+/// the list it showed.
+pub(super) async fn still_listed(ctx: &ServeContext, peer: &Peer) -> bool {
+    if peer.mode == Mode::Contact {
+        return handshake::card_allows(&ctx.db, peer.vault, peer.list_generation).await;
+    }
+    let device = (peer.device_pubkey, peer.endpoint_id);
+    ctx.db
+        .read(move |q| Ok(device_list::effective_devices(q)?.contains(&device)))
+        .await
+        .unwrap_or(false)
 }
 
 /// The share `id` if this device serves it and `vault` holds a grant in it.
@@ -129,8 +144,20 @@ pub(super) async fn locate(
     // file system, so they run off the async threads.
     let writes = request.op.writes();
     let (root, key, path, places) = (at.root.clone(), at.key.clone(), at.path(), ctx.own.clone());
+    // A link left where the shared folder or file was may not lead the share elsewhere (FR-022).
+    let shared = match &grant {
+        Some((row, _)) => Some(roots::on_device(&row.path)?.path()),
+        None => None,
+    };
     let resolved = tokio::task::spawn_blocking(move || {
-        let real = resolve(&root, &key)?;
+        if let Some(shared) = shared {
+            if !roots::unmoved(&shared).map_err(error_of)? {
+                return Err(StorageError::NotFound);
+            }
+        }
+        // Long names, so another spelling (a Windows short name) reaches no own place (FR-006).
+        let real =
+            local::resolve(&resolve(&root, &key)?).map_err(|_| StorageError::AccessDenied)?;
         Ok::<_, StorageError>(places.touches(&real, writes) || places.contains_resolved(&path))
     })
     .await

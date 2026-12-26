@@ -35,7 +35,7 @@ Prüfsumme sichtbar), Ablage im Datenverzeichnis von haex-vault, für alle Vault
 
 - Deskriptor 3: haex-vault → Browser, Deskriptor 4: Browser → haex-vault, jede Nachricht JSON mit `\0` am
   Ende. Windows über die CRT-Vererbung (`lpReserved2`), getestet im Windows-Lauf.
-- haex-vault wartet höchstens 15 s auf die Antwort von `Browser.getVersion`, sonst
+- haex-vault wartet höchstens 30 s auf die Antwort von `Browser.getVersion`, sonst
   `browser_unavailable`.
 - Nach dem Start: `Target.setAutoAttach { autoAttach: true, waitForDebuggerOnStart: true, flatten: true }`:
   jedes neue Ziel wartet auf haex-vault. Ein Tab, den eine Seite oder ein Rahmen eines Agenten-Tabs öffnet

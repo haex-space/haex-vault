@@ -85,7 +85,7 @@ export function useChatTranscript(
     return (
       streamingThreadId.value === threadId ||
       streams.isParked(threadId) ||
-      (turnSetupPending.value && activeThreadId.value === threadId) ||
+      streams.isSettingUp(threadId) ||
       pendingPromptsByThread.has(threadId) ||
       (activeThreadId.value === threadId && pendingPrompts.value.length > 0)
     )
@@ -336,14 +336,14 @@ export function useChatTranscript(
    * own thread is the one currently open AND that thread's turn placeholder
    * rows are in place — unlike token/complete/error events, these carry no
    * pre-known placeholder to buffer against, so while `send()` is still
-   * setting one up (`turnSetupPending`) an event for the now-active thread
+   * setting one up (`streams.isSettingUp`) an event for the now-active thread
    * would otherwise render above the user message that triggered it. The
    * row is safely in `chat_messages` regardless; switching back to that
    * thread reloads it via `selectThread`. */
   function handleToolCall(e: ToolCallEvent, restoring = false) {
     if (
       !restoring &&
-      (e.threadId !== activeThreadId.value || turnSetupPending.value)
+      (e.threadId !== activeThreadId.value || streams.isSettingUp(e.threadId))
     ) {
       const queued = pendingToolEvents.get(e.threadId) ?? []
       pendingToolEvents.set(e.threadId, [...queued, e])
@@ -378,7 +378,7 @@ export function useChatTranscript(
   function handleToolResult(e: ToolResultEvent, restoring = false) {
     if (
       !restoring &&
-      (e.threadId !== activeThreadId.value || turnSetupPending.value)
+      (e.threadId !== activeThreadId.value || streams.isSettingUp(e.threadId))
     ) {
       const queued = pendingToolEvents.get(e.threadId) ?? []
       pendingToolEvents.set(e.threadId, [...queued, e])
@@ -506,11 +506,11 @@ export function useChatTranscript(
       await endTurnOnce(e)
       return
     }
-    if (turnSetupPending.value) {
-      pendingTurnCompletions.set(e.threadId, e)
+    if (e.threadId !== streamingThreadId.value) {
+      // It may be the turn a send is still setting up: `send()` drains it.
+      if (turnSetupPending.value) pendingTurnCompletions.set(e.threadId, e)
       return
     }
-    if (e.threadId !== streamingThreadId.value) return
     if (
       e.assistantMessageId &&
       streamingMessageId.value !== e.assistantMessageId

@@ -113,6 +113,8 @@ pub enum FilesErrorCode {
     NoVault,
     /// A password entry picked for a drive already has another address (FR-016).
     UrlTaken,
+    /// A storage holds a file and a folder of this name, so the path does not say which is meant.
+    Ambiguous,
 }
 
 impl FilesError {

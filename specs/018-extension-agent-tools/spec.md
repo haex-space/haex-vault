@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-10
 
-**Status**: Draft
+**Status**: Implemented (open: the manual measurement T042 and quickstart T045)
 
 **Input**: User description: "Spec 018: Werkzeuge von Erweiterungen für den Agenten über MCP (ADR-0004, Richtung A). Eine installierte haextension deklariert in ihrem signierten Manifest Werkzeuge und stellt sie zur Laufzeit über MCP bereit; HaexVault verbindet sich als MCP-Client und bietet sie dem eingebauten Agenten an (Quelle `haextension`, standardmäßig Risky, Freigabe je Aufruf, Bestätigung bei der Installation zusammen mit den übrigen Berechtigungen, minimiertes Fenster wenn keins offen). Erkenntnis aus Spec 046: kleine lokale Modelle (Qwen3-4B) finden Werkzeuge außerhalb des festen Erstangebots über find_actions nicht verlässlich; bei 30+ Erweiterungen braucht es einen festen Weg, z. B. dass HaexVault die Werkzeuge einer vom Nutzer genannten Erweiterung direkt anbietet. Beispiel-Anwendungsfall: „Wie viele ungelesene Mails habe ich?“ beantwortet der Agent über ein Werkzeug von haex-mail statt run_command zu raten. Das Ergänzen der Werkzeuge in den bestehenden haextensions und ein MCP-Baustein im vault-sdk sind Spec 019, nicht Teil dieser Spec; für 018 genügt eine Test-Erweiterung als Gegenstück."
 
@@ -202,6 +202,8 @@ Modellprüfung mit den Beispielsätzen der Test-Erweiterung laufen lassen und di
   Code der Erweiterung läuft nicht (FR-021).
 - Das Modell hat „Werkzeugnutzung: nicht unterstützt“ oder ein Delegate (Claude Code, Codex) ist
   gewählt: HaexVault bietet keine Erweiterungswerkzeuge an (032 FR-016).
+  - **Geändert (Spec 021 FR-024, Spec 083)**: Ein Delegate bekommt Erweiterungswerkzeuge über den
+    MCP-Zugang, soweit sein Profil sie erlaubt.
 - Die Erweiterung startet auf einem Gerät ohne die Host-Funktion, die das Werkzeug braucht (z. B. ohne
   Shell auf dem Telefon): Das Werkzeug liefert einen verständlichen Fehler; HaexVault stürzt nicht ab.
 - Dieselbe Erweiterung ist auf einem anderen Gerät installiert und dort nicht bereit: Auf diesem Gerät
@@ -286,6 +288,9 @@ Modellprüfung mit den Beispielsätzen der Test-Erweiterung laufen lassen und di
   gilt für die Vault und ist für das Modell nicht änderbar (032 FR-010).
 - **FR-017**: Delegates und Modelle mit „Werkzeugnutzung: nicht unterstützt“ DÜRFEN keine
   Erweiterungswerkzeuge angeboten bekommen.
+  - **Geändert (Spec 021 FR-024, Spec 083)**: Delegates (Abo-Agenten) erhalten Erweiterungswerkzeuge
+    über HaexVaults MCP-Zugang, soweit ihr Agentenprofil sie erlaubt. Für Modelle ohne
+    Werkzeugnutzung gilt FR-017 unverändert.
 
 **Prüfen**
 

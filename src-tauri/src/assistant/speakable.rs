@@ -404,7 +404,10 @@ fn drop_preposition(out: &mut String, language: &str) {
         _ => &[],
     };
     let trimmed = out.trim_end();
-    let start = trimmed.rfind(char::is_whitespace).map_or(0, |i| i + 1);
+    let start = trimmed
+        .char_indices()
+        .rfind(|(_, c)| c.is_whitespace())
+        .map_or(0, |(i, c)| i + c.len_utf8());
     let word = &trimmed[start..];
     if prepositions.iter().any(|p| word.to_lowercase() == *p) {
         *out = trimmed[..start].to_owned();

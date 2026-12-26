@@ -39,7 +39,7 @@ the dead base branch).
 
 - [x] T001 Spec, clarifications, plan, research, data model, contracts, quickstart and ADR 0014 in `specs/051-phone-contacts/` and `docs/adr/0014-invitations-from-the-address-book.md` (PRs #418, #426)
 - [x] T002 [P] Add a row for 051 to `plans/README.md` after the 050 row (check whether 052 already has one and keep numeric order): "051: Adressbuch mit Abgleich zum Telefon-Adressbuch (`specs/051-phone-contacts/`)", priority P2, effort L, status "Spezifiziert, geplant und in Aufgaben zerlegt 2026-10-14; Lieferungen PR A–H", gate "024 und 043 im Einsatz; US5 nach 017 (im Einsatz); externe Agenten mit 021; US7 mit 027/028"
-- [ ] T003 Run `pnpm format:check`, commit `specs/051-phone-contacts/tasks.md` and `plans/README.md`, open the tasks PR
+- [x] T003 Run `pnpm format:check`, commit `specs/051-phone-contacts/tasks.md` and `plans/README.md`, open the tasks PR
 
 ---
 
@@ -151,7 +151,7 @@ the dead base branch).
 - [x] T057 [P] [US3] i18n for targets and issues in `src/i18n/locales/de.json` and `en.json`
 - [x] T058 [US3] E2E: extend `android-contacts-two-way.test.ts` with a desktop instance (US3-1/2/3/6) and add `scripts/e2e/scenarios/android-contacts-targets.test.ts` (US3-4/5, mixed group: phone host + Linux host like spec 043 stage 2) — the desktop parts are a scenario of their own, `android-contacts-desktop.test.ts` (mixed group, US3-1/2/4/6, editor and remove dialog on the laptop), so `android-contacts-two-way` stays a one-device scenario; `android-contacts-targets` runs on the phone alone (selection in the list, a group, keep and delete); US3-3 (company account) only in the Rust tests: the emulator has no writable account besides the local one
 - [x] T096 [US3] Groups between phone and haex-vault: `contactsGroups`, `GroupMembership` in `mapping.rs` (phone group title ↔ haex-vault group by name, per account), `insertGroup`/`addToGroup` ops; moved from T032/T038 in PR C — a membership travels as the group's title: `contactsRead` names the group of each `GroupMembership` row and marks the system's own groups read-only (never mapped); haex-vault compares memberships as values of the kind `group` by name; groups an account lacks are made with `insertGroup` in a call of their own before the batch, and a membership is an `insertData` with the group id (no `addToGroup` op); joining, leaving, renaming or deleting a group stamps its contacts
-- [ ] T059 [US3] Run the checks of T050 plus `contacts-two-devices`; commit, open PR D
+- [x] T059 [US3] Run the checks of T050 plus `contacts-two-devices`; commit, open PR D
 
 **Checkpoint**: haex-vault is the leading address book; the phone follows the targets.
 
@@ -225,7 +225,7 @@ the dead base branch).
 - [x] T082 [US6] Commands `contacts_agent_search`, `contacts_agent_get`, `contacts_agent_update` in `src-tauri/src/contacts/commands/agent.rs` with `Caller::BuiltinAgent` fixed in the body — the logic lives in `src-tauri/src/contacts/agent.rs` (`ContactsAgent`); what agents and extensions see is one view, `src-tauri/src/contacts/outside.rs`
 - [x] T083 [US6] Scopes `contacts.read` and `contacts.write` in `src/lib/actions/scopes.ts` (with descriptions and `actions.scopes.*` title keys); actions `contacts.search`, `contacts.get` (read) and `contacts.update` (write) in a new `src/lib/actions/contactsActions.ts`, registered in `src/lib/actions/catalog.ts`; handlers in `src/stores/contactsActionHandlers.ts`; contacts in `src/components/settings/AgentFilesSetting.vue` (or a sibling view) to see and revoke remembered answers — in `AgentFilesSetting.vue`: a row "Kontakte" ("Fragt nach" revokes) and a revoke per remembered group
 - [x] T084 [US6] E2E `scripts/e2e/scenarios/agent-contacts.test.ts` (US6-1/2/3 through the built-in agent's stand-in model like `files-agent`)
-- [ ] T085 [US6] Run `cargo test -j 4 --lib -- contacts files::permissions files::agent`, frontend checks, `agent-contacts`, `files-agent`; commit, open PR G
+- [x] T085 [US6] Run `cargo test -j 4 --lib -- contacts files::permissions files::agent`, frontend checks, `agent-contacts`, `files-agent`; commit, open PR G
 
 **Checkpoint**: Agents get contacts only with a remembered grant.
 

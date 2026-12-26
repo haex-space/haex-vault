@@ -1,0 +1,170 @@
+//! One item of a transfer across sources: its way to the target and, for a move, the removal of
+//! its source. A retry passes over what an earlier try moved already (FR-025).
+
+use std::collections::HashSet;
+use std::path::Path;
+use std::sync::Mutex;
+
+use super::{soon, Place, Run, Side, Stop};
+use crate::files::local::edit::check_copied_name;
+use crate::files::local::ops::io_error;
+use crate::files::transfer::remote_plan::Item;
+use crate::files::transfer::{ConflictChoice, TransferOp};
+use crate::files::FilesErrorCode;
+use crate::locks::lock_or_recover;
+
+impl Run<'_, '_> {
+    /// Transfers `item` unless an earlier try of this transfer moved it; `moved` holds the
+    /// positions of those items.
+    pub(super) fn item_once(
+        &mut self,
+        moved: &Mutex<HashSet<usize>>,
+        index: usize,
+        item: &Item,
+    ) -> Result<(), Stop> {
+        self.check()?;
+        if lock_or_recover(moved).contains(&index) {
+            // A folder of an encrypted folder it left still goes at the end.
+            let left = item
+                .encrypted
+                .as_ref()
+                .filter(|source| !source.relink && source.file().is_none());
+            if let Some(source) = left {
+                self.emptied.push(source.clone());
+            }
+            if !item.folder {
+                self.skipped(item);
+            }
+            return Ok(());
+        }
+        if self.item(item)? {
+            lock_or_recover(moved).insert(index);
+        }
+        Ok(())
+    }
+
+    /// Transfers `item`; whether a move took its source away.
+    fn item(&mut self, item: &Item) -> Result<bool, Stop> {
+        // Every name the item creates; it comes from a storage or another device, so this also
+        // keeps it below the target.
+        let refused = item
+            .rel
+            .iter()
+            .filter(|part| !part.is_empty())
+            .try_for_each(|part| check_copied_name(part));
+        if let Err(error) = refused {
+            self.refused.get_or_insert(error);
+            if !item.folder {
+                self.skipped(item);
+            }
+            return Ok(false);
+        }
+        if let Some(source) = item.encrypted.as_ref().filter(|source| source.relink) {
+            return self.relink(item, source);
+        }
+        if item.folder {
+            self.make_folder(item)?;
+        } else {
+            let Some(place) = self.resolve(&item.rel)? else {
+                self.skipped(item);
+                return Ok(false);
+            };
+            let before = self.done.bytes;
+            match self.send(item, &place) {
+                // On this device only the source can have changed, which no choice of a name solves.
+                Err(Stop::Failed(error))
+                    if error.code == FilesErrorCode::Conflict
+                        && !matches!(place, Place::Device { .. }) =>
+                {
+                    self.done.bytes = before;
+                    if !self.after_conflict(item, place)? {
+                        self.skipped(item);
+                        return Ok(false);
+                    }
+                }
+                Err(Stop::Skipped) => {
+                    self.done.bytes = before;
+                    self.skipped(item);
+                    return Ok(false);
+                }
+                sent => sent?,
+            }
+            self.done.items += 1;
+            self.report();
+        }
+        let moves = self.job.op == TransferOp::Move;
+        if moves {
+            self.remove_source(item)?;
+        }
+        Ok(moves)
+    }
+
+    fn skipped(&mut self, item: &Item) {
+        self.done.items += 1;
+        self.done.bytes += item.size;
+        self.report();
+    }
+
+    /// The target changed while the file went up (spec 056 FR-036, research R7): the question as
+    /// for a taken name; "Ersetzen" sends again over what is there now, "Beide behalten" under a
+    /// free name. Returns whether the file was sent. A second conflict ends the transfer.
+    /// `ponytail:` between the question and the new `begin_upload` the target is not checked; the
+    /// upgrade is a version in the `ObjectStore` trait itself.
+    fn after_conflict(&mut self, item: &Item, place: Place) -> Result<bool, Stop> {
+        let name = item.rel.last().cloned().unwrap_or_default();
+        let choice = self.choose_for(&name, &place)?;
+        let place = match (choice, place) {
+            (ConflictChoice::Skip, _) => return Ok(false),
+            (ConflictChoice::KeepBoth, Place::Key(key)) => Place::Key(self.free_key(&key)?),
+            (_, place) => place,
+        };
+        self.send(item, &place)?;
+        Ok(true)
+    }
+
+    fn make_folder(&mut self, item: &Item) -> Result<(), Stop> {
+        match self.place_of(&item.rel, true)? {
+            Place::Encrypted(rel) => {
+                self.encrypted_folder(&rel)?;
+            }
+            Place::Device { path, .. } => {
+                std::fs::create_dir_all(&path).map_err(|error| io_error(error, &path))?;
+            }
+            Place::Key(key) => {
+                if !self.taken(&Place::Key(key.clone()))? {
+                    let files = self.target_storage().expect("a key is on a storage");
+                    self.retried(|| {
+                        self.handle.block_on(files.store().put(
+                            files.access(),
+                            &key,
+                            Vec::new(),
+                            soon(),
+                        ))
+                    })?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// After a move: the source goes (a device file for good, an object of a storage, a file of
+    /// an encrypted folder with its versions).
+    fn remove_source(&mut self, item: &Item) -> Result<(), Stop> {
+        if let Some(source) = &item.encrypted {
+            return self.remove_encrypted(source);
+        }
+        match &self.job.from {
+            Side::Device => {
+                if !item.folder {
+                    std::fs::remove_file(&item.from)
+                        .map_err(|error| io_error(error, Path::new(&item.from)))?;
+                }
+                Ok(())
+            }
+            Side::Storage(files) => self.retried(|| {
+                self.handle
+                    .block_on(files.store().delete(files.access(), &item.from, soon()))
+            }),
+        }
+    }
+}

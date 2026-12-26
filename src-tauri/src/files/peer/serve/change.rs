@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use super::ops::fail_of;
 use super::roots::Located;
 use super::ServeContext;
+use crate::files::local::edit::check_name;
 use crate::files::peer::wire::FailCode;
 use crate::files::transfer::entries;
 use crate::files::transfer::local::Removal;
@@ -27,6 +28,12 @@ fn entry_of(at: &Located) -> Result<PathBuf, FailCode> {
     Ok(folder.join(name))
 }
 
+/// Refuses the name `path` would be written under, when not every system takes it.
+fn check_new_name(path: &Path) -> Result<(), FailCode> {
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    check_name(&name).map_err(|_| FailCode::Refused)
+}
+
 async fn blocking<T: Send + 'static>(
     work: impl FnOnce() -> Result<T, FailCode> + Send + 'static,
 ) -> Result<T, FailCode> {
@@ -38,10 +45,16 @@ async fn blocking<T: Send + 'static>(
 /// Creates the folder `at`; an existing entry of that name stays and answers `NameTaken`.
 pub async fn create_folder(at: &Located) -> Result<(), FailCode> {
     let at = at.clone();
-    blocking(move || match std::fs::create_dir(entry_of(&at)?) {
-        Ok(()) => Ok(()),
-        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => Err(FailCode::NameTaken),
-        Err(error) => Err(fail_of(error_of(error))),
+    blocking(move || {
+        let path = entry_of(&at)?;
+        check_new_name(&path)?;
+        match std::fs::create_dir(path) {
+            Ok(()) => Ok(()),
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+                Err(FailCode::NameTaken)
+            }
+            Err(error) => Err(fail_of(error_of(error))),
+        }
     })
     .await
 }
@@ -54,6 +67,7 @@ pub async fn move_entry(from: &Located, to: &Located) -> Result<(), FailCode> {
     let (from, to) = (from.clone(), to.clone());
     blocking(move || {
         let (from, to) = (entry_of(&from)?, entry_of(&to)?);
+        check_new_name(&to)?;
         std::fs::symlink_metadata(&from).map_err(|error| fail_of(error_of(error)))?;
         // A rename that changes only case names the same entry on some file systems.
         let same = same_entry(&from, &to);

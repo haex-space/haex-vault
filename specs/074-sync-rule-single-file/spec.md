@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-01
 
-**Status**: Draft; the three assumptions below confirmed by the operator on 2026-11-01
+**Status**: Implemented (T042, the operator hand check, open); the three assumptions below confirmed by the operator on 2026-11-01
 
 **Input**: User description (operator, 2026-11-01): "Ich möchte gerne auch einzelne Dateien syncen können.
 Sobald sie aber ihren Namen oder ihren Pfad ändern, fliegt die Sync-Regel raus bzw. die Quelle wird einfach

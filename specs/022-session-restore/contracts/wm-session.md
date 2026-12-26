@@ -2,6 +2,11 @@
 
 ## 1. Tauri-Befehle
 
+> **Geändert (Spec 023 FR-024)**: Die Einstellung hat nur noch einen Wert für die ganze Vault.
+> `wm_session_restore_get` liefert `{ enabled }`, `wm_session_restore_set` nimmt nur `{ enabled:
+boolean }`; es gibt keinen Geräte-Scope und keinen `effective`-Wert mehr. Was unten `device`,
+> `vault` oder `scope` nennt, ist überholt.
+
 Alle Befehle laufen im Vault-Gate wie die übrigen (`gate.wrap` in
 `src-tauri/src/lib.rs`), ermitteln die Gerätekennung selbst
 (`current_device_uuid`) und liefern `HaexError` im Fehlerfall. Wire-Typen

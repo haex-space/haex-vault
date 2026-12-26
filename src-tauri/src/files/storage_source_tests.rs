@@ -226,3 +226,16 @@ async fn a_flat_listing_gives_way_to_the_folder_walk_for_encrypted_folders_and_o
     let (_fake, files) = scene(&["a//b.txt"]);
     assert!(files.list_flat("/").await.unwrap().is_none());
 }
+
+#[tokio::test]
+async fn a_name_shared_by_a_file_and_a_folder_is_neither_deleted_nor_renamed() {
+    let (fake, files) = scene(&["report", "report/a.txt"]);
+    let error = files
+        .delete("/report", &CancellationToken::new(), &mut |_| {})
+        .await
+        .unwrap_err();
+    assert_eq!(error.code, FilesErrorCode::Ambiguous);
+    let error = files.rename("/report", "bericht").await.unwrap_err();
+    assert_eq!(error.code, FilesErrorCode::Ambiguous);
+    assert_eq!(fake.keys(BUCKET), ["report", "report/a.txt"]);
+}

@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-28
 
-**Status**: Draft
+**Status**: Implemented (phone check of T029 open)
 
 **Input**: User description: "ich würde gerne weitere file icons zur auswahl hinzufügen. können wir
 https://thesvg.org/ nutzen?" (operator, 2026-11-28); "ich brauche das nur für file icons"; "ich möchte

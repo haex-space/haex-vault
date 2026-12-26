@@ -16,6 +16,8 @@ const question = computed<WriteQuestion | null>(() =>
 )
 const remember = ref(false)
 const defaultTag = ref('')
+/** The buttons rest for a moment when another question takes this one's place. */
+const swapping = useSwapDelay(() => store.shown?.promptId)
 
 watch(
   () => store.shown?.promptId,
@@ -98,6 +100,7 @@ async function answerAsync(allow: boolean) {
           type="button"
           size="sm"
           variant="outline"
+          :disabled="swapping"
           data-testid="bridge-write-deny"
           @click="answerAsync(false)"
         >
@@ -106,7 +109,7 @@ async function answerAsync(allow: boolean) {
         <UiButton
           type="button"
           size="sm"
-          :disabled="!canAllow"
+          :disabled="swapping || !canAllow"
           data-testid="bridge-write-allow"
           @click="answerAsync(true)"
         >

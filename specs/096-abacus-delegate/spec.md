@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-22
 
-**Status**: Draft
+**Status**: Implemented (open: the operator checks T025, T030, T043 and T050 and the final verification and end-to-end runs T048, T049)
 
 **Input**: User description: "Add the Abacus AI CLI (`abacusai`) as a third CLI delegate vendor next to Claude Code and Codex
 (spec 007), on the per-vault tool manager from spec 094: installed per vault, run with the per-vault home, never from the host,

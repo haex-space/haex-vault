@@ -259,20 +259,6 @@ pub async fn abort_current_generation(
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct AbortTurnByIdArgs {
-    pub turn_id: Uuid,
-}
-
-/// Stops one turn by its id (the id of its assistant message); a turn that is not running is not an
-/// error.
-#[tauri::command]
-pub async fn abort_turn_by_id(chat: State<'_, ChatState>, args: AbortTurnByIdArgs) -> Result<()> {
-    chat.abort_turn_by_id(args.turn_id);
-    Ok(())
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
 pub struct RespondToolPermissionArgs {
     pub request_id: Uuid,
     pub decision: ApprovalDecisionWire,

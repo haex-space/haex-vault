@@ -23,11 +23,6 @@ pub mod assets {
     pub async fn assistant_readiness(_language: String) -> Result<()> {
         Err(voice_disabled())
     }
-
-    #[tauri::command]
-    pub async fn download_assistant_assets(_language: String) -> Result<()> {
-        Err(voice_disabled())
-    }
 }
 
 pub mod tones {
@@ -105,11 +100,6 @@ pub mod commands {
 
     #[tauri::command]
     pub async fn assistant_apply_speech_model(_language: String) -> Result<()> {
-        Err(voice_disabled())
-    }
-
-    #[tauri::command]
-    pub async fn assistant_end_conversation() -> Result<()> {
         Err(voice_disabled())
     }
 

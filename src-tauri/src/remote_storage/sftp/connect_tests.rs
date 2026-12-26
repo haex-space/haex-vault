@@ -176,3 +176,17 @@ async fn an_address_haex_never_reaches_is_not_dialled() {
         .expect("refused");
     assert_eq!(refused.error, StorageError::Network, "out of its scope");
 }
+
+#[tokio::test]
+async fn an_address_that_refuses_is_passed_over_for_the_next() {
+    let server = test_server::start(Options::new(4)).await;
+    let endpoint = format!("sftp://nas.test:{}", server.address.port());
+    let names = resolver(&[("nas.test", &["127.0.0.2", "127.0.0.1"])]);
+    connect(
+        names.as_ref(),
+        &access(&endpoint, Some(&server.host_key), password("password")),
+        soon(),
+    )
+    .await
+    .expect("the second address");
+}

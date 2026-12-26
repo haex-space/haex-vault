@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-10
 
-**Status**: Draft
+**Status**: Implemented (open: the manual checks T041 and T069)
 
 **Input**: User description: "Verschlüsselte Ordner in S3-Speichern (Spec 038) für den Dateibrowser
 (Spec 044). Nicht der ganze Speicher, sondern einzelne Ordner werden transparent verschlüsselt; jedes

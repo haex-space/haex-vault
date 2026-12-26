@@ -10,14 +10,15 @@ use super::super::tree::{ancestors, parent_of, part_name, DirEntry};
 use super::super::{Location, StorageError, StorageSpace};
 use super::connect::{sftp_error, Session};
 use super::rename::rename_over;
+use crate::files::local::edit::is_path_part;
 use crate::passwords::clock::format_millis;
 
 /// The path of `key` below the folder of `location`, relative to the login's home folder; a
 /// folder key (ending in `/`) or an empty key gives the folder without `/`, the home is `.`. A
 /// part `.` or `..` would lead out of the folder and reaches nothing.
 pub(super) fn path_of(location: &Location, key: &str) -> Result<String, StorageError> {
-    let dots = |part: &str| part == "." || part == "..";
-    if location.bucket.split('/').any(dots) || key.split('/').any(dots) {
+    let bad = |part: &str| !part.is_empty() && !is_path_part(part);
+    if location.bucket.split('/').any(bad) || key.split('/').any(bad) {
         log::warn!("remote storage: an SFTP key with `.` or `..` was refused");
         return Err(StorageError::NotFound);
     }
@@ -69,7 +70,7 @@ pub(super) async fn read_dir(
     Ok(entries
         .filter(|entry| {
             let name = entry.file_name();
-            name != "." && name != ".." && !name.contains('/')
+            is_path_part(&name)
         })
         .map(|entry| {
             let attrs = entry.metadata();

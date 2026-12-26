@@ -4,7 +4,7 @@
 
 **Created**: 2026-09-29
 
-**Status**: Draft
+**Status**: Implemented (grouping and UI superseded by spec 120; open: T012, T014 and T015)
 
 **Input**: Nutzerbeobachtung: Bei der Auswahl des Modells im Chat verliert man
 bei vielen installierten bzw. verbundenen Modellen schnell den Überblick.
@@ -131,6 +131,10 @@ das erwartete Modell wird ausgewählt, ohne die Maus zu benutzen.
   Die Reihenfolge der Modelle innerhalb einer sichtbaren Gruppe MUSS
   unverändert zur ungefilterten Liste bleiben (keine Neusortierung nach
   Trefferqualität).
+  - **Abgelöst durch Spec 120** (FR-003, FR-008, FR-009a): Die Auswahl hat eine Anbieterleiste, eine
+    flache Liste mit Favoriten zuerst und nennt in Suchtreffern je Zeile den Anbieter; die
+    Gruppierung und die Oberfläche dieser Spec gelten nicht mehr. Die Trefferregel (FR-002, FR-003)
+    bleibt.
 - **FR-005**: Passt kein Modell zum Suchbegriff, MUSS die Auswahl einen
   kurzen, unaufdringlichen Hinweis statt einer leeren Fläche zeigen.
 - **FR-006**: Das Suchfeld MUSS bei jedem Öffnen der Modellauswahl leer

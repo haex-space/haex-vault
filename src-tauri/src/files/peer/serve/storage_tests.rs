@@ -317,3 +317,41 @@ async fn only_a_file_of_an_encrypted_folder_is_read_bound_to_its_version() {
     let gone = read(files, "a.txt", None).await;
     assert_eq!(gone, Err(StorageError::Protocol));
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_upload_that_lost_a_part_never_finishes() {
+    let scene = Arc::new(Scene::new());
+    scene.fake.insert(BUCKET, "Fotos/a.txt", b"im Speicher");
+    let (_anna, files) = shared(
+        &scene,
+        "/Fotos",
+        FileShareItemKind::Folder,
+        FileShareLevel::ReadWrite,
+    )
+    .await;
+    let (store, access) = (files.store(), files.access());
+    let id = store
+        .begin_upload(access, "neu.bin", super::soon())
+        .await
+        .expect("begin");
+    store
+        .upload_part(access, "neu.bin", &id, 1, b"eins".to_vec(), super::soon())
+        .await
+        .expect("waits for the next part");
+    scene.fake.fail_once(Op::UploadPart, StorageError::Network);
+    for _ in 0..2 {
+        assert!(
+            store
+                .upload_part(access, "neu.bin", &id, 2, b"zwei".to_vec(), super::soon())
+                .await
+                .is_err(),
+            "the first try and the retry"
+        );
+    }
+    assert!(store
+        .finish_upload(access, "neu.bin", &id, &[], super::soon())
+        .await
+        .is_err());
+    assert_eq!(scene.fake.object(BUCKET, "Fotos/neu.bin"), None);
+    assert!(scene.fake.open_uploads().is_empty());
+}

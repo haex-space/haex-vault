@@ -2,7 +2,7 @@
 
 **Feature Branch**: `020-tab-navigation`
 **Created**: 2026-09-25
-**Status**: Draft
+**Status**: Implemented (open: the mouse-button spike T032 and the manual run T060)
 **Input**: Jeder Tab der Workspace-Shell (Spec 015) bekommt einen Ort innerhalb
 seiner App und eine eigene Vor/Zurück-Historie wie ein Browser-Tab. Jeder Klick,
 der zu einer neuen Seite oder Ansicht führt, ist über Vor und Zurück erreichbar.

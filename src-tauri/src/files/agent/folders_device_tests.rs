@@ -67,6 +67,24 @@ async fn on_a_drive_an_agent_reaches_an_encrypted_folder_by_device_paths() {
     reaches_only_with_its_grant(DeviceScene::on_drive()).await;
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn a_device_folder_holding_an_encrypted_folder_needs_that_folders_grant() {
+    let (device, raw) = with_folder(DeviceScene::new()).await;
+    let scene = Scene::over_device(&device, None);
+    let home = scene.root.to_string_lossy().into_owned();
+
+    let refused = scene
+        .run(
+            "files.delete",
+            json!({ "source": "device", "paths": [home] }),
+        )
+        .await
+        .expect_err("refused");
+
+    assert_eq!(refused.code, "files_not_granted");
+    assert!(scene.root.join(raw).join("h").exists());
+}
+
 async fn reaches_only_with_its_grant(device: DeviceScene) {
     let (device, raw) = with_folder(device).await;
     let read = FilesAgentAnswer {

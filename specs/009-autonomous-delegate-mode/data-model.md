@@ -134,6 +134,11 @@ tool calls for which the vendor emits no approval callback.
 
 ## Changed entity: `preferences` (existing table, one new key, no schema change)
 
+> **Superseded by spec 083 PR J3** (spec.md, FR-014): the deny rules are rights of the `delegate`
+> group of the agent profile of the model, no longer a device preference, and
+> `DelegateDenyRulesSetting.vue` is gone. An earlier `cli_delegate.deny_rules` value is migrated
+> into the profiles. The table below is the historical design.
+
 | Key                       | Scope               | Value shape                                                                              | Written by                                             | Read by                                                                                             |
 | ------------------------- | ------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
 | `cli_delegate.deny_rules` | `PrefScope::Device` | JSON array of `DenyCategory` string values, e.g. `["workspace_escape","network_access"]` | `DelegateDenyRulesSetting.vue` via existing `set_pref` | `approval_bridge::request_approval`, only when the invocation's `AutonomyMode` is `GatedPermissive` |

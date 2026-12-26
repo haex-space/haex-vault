@@ -47,12 +47,17 @@ preimage, so the HLC in it is the author's and does not change. A signature of o
 | Input (format `0x02`)                                                    | Verdict         |
 | ------------------------------------------------------------------------ | --------------- |
 | Vouching public key not among the trusted signers                        | `UnknownSigner` |
-| HLC origin is not known on the effective device list                     | `UnknownSigner` |
+| HLC origin is not known on the effective device list (`0/1` excepted)    | `UnknownSigner` |
 | Vouching public key belongs to a removed device, whatever the HLC        | `Invalid`       |
 | HLC origin equals the device UUID bound to the vouching key              | `Invalid`       |
 | HLC origin is removed and the preimage's HLC is beyond its removal limit | `Invalid`       |
 | Signature does not verify under the attestation tag                      | `Invalid`       |
 | Otherwise                                                                | `Valid`         |
+
+**Added-column baseline** (amendment of 2026-12-17, commit `011e5a916`): haex-crdt gives the default of a column added by
+`ALTER TABLE ... ADD COLUMN` the HLC `0/1` on every row the table already holds. No device wrote it, and its node part
+names no device. A device signs it with `0x02` without looking up an author, and a verifier looks up none either. A
+removed device does not vouch for it (`Invalid`); the other rows of the table above apply unchanged.
 
 `sign_column` reads the HLC from the preimage: this device's origin gives `0x01`; another known device gives `0x02`. A
 preimage without a readable HLC origin is an error of the provider, so nothing is signed. It must not fall back to `0x01`

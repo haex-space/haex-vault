@@ -1,6 +1,5 @@
-import { computed, reactive, type Ref } from 'vue'
+import type { Ref } from 'vue'
 import type {
-  AgentActivityEvent,
   LoadedModelInfo,
   Message,
   SendMessageArgs,
@@ -11,13 +10,15 @@ import type { useChatTranscript } from '~/composables/useChatTranscript'
 import type { useChatStreams } from '~/composables/useChatStreams'
 import type { ComposerAttachment } from '~/components/chat/ComposerAttachments.vue'
 import type { useMessageQueue } from '~/composables/useMessageQueue'
-import type { QueueEntry } from '~/lib/chat/messageQueue'
+import { useAgentActivity } from '~/composables/useAgentActivity'
+import { useQueuedSend } from '~/composables/useQueuedSend'
+import { NEW_CONVERSATION, type QueueEntry } from '~/lib/chat/messageQueue'
 import { messageRow } from '~/lib/chat/messageRow'
 
 /**
  * Composer send/cancel/new-conversation flow — extracted from
  * `src/pages/chat/[instance].vue` (spec 015-workspace-shell, T006, plan
- * research R10). `input`, `busy`, `pendingSend` and `turnSetupPending`
+ * research R10). `input`, `pendingSend` and `turnSetupPending`
  * stay refs the page creates and shares with `useChatTranscript`/
  * `useThreadSidebar` (the same convention those two composables already
  * use for `messagesByThread`/`activeThreadId`/etc.) — this composable
@@ -32,7 +33,6 @@ export function useComposer(
   errString: (e: unknown) => string,
   resetTextarea: () => Promise<void>,
   input: Ref<string>,
-  busy: Ref<boolean>,
   pendingSend: Ref<SendMessageArgs | null>,
   turnSetupPending: Ref<boolean>,
   lastError: Ref<string | null>,
@@ -55,34 +55,12 @@ export function useComposer(
   streams: ReturnType<typeof useChatStreams>,
   queue: ReturnType<typeof useMessageQueue>,
 ) {
-  let sendGeneration = 0
-  let sendInvocationStarted = false
-  let activeSendIdempotencyKey: string | null = null
-
-  // Live sub-agent activity for the Claude Code delegate (spec
-  // 011-composer-toolbar-parity Story 2), keyed by turn so parked turns do
-  // not overwrite the activity shown for the open conversation.
-  const agentActivity = reactive(
-    new Map<string, { activeCount: number; batchSize: number | null }>(),
-  )
-  const activeAgentCount = computed(
-    () => agentActivity.get(streamingMessageId.value ?? '')?.activeCount ?? 0,
-  )
-  const lastAgentBatchSize = computed(
-    () => agentActivity.get(streamingMessageId.value ?? '')?.batchSize ?? null,
-  )
-
-  function handleAgentActivity(e: AgentActivityEvent) {
-    const previous = agentActivity.get(e.messageId)
-    agentActivity.set(e.messageId, {
-      activeCount: e.activeCount,
-      batchSize: e.batchSize ?? previous?.batchSize ?? null,
-    })
-  }
-
-  function resetAgentActivity(messageId: string | null) {
-    if (messageId) agentActivity.delete(messageId)
-  }
+  const {
+    activeAgentCount,
+    lastAgentBatchSize,
+    handleAgentActivity,
+    resetAgentActivity,
+  } = useAgentActivity(streamingMessageId)
 
   const {
     pendingStreamEvents,
@@ -115,10 +93,7 @@ export function useComposer(
     // A queued message is not held back by the state of the field: it was accepted when it was typed,
     // and a send that cannot start fails into the retry path, never silently.
     if (!content || (sendDisabled.value && !entry)) return
-    const generation = ++sendGeneration
-    sendInvocationStarted = false
     if (!retry && !entry) input.value = ''
-    busy.value = true
     lastError.value = null
     const selectedThreadAtStart = activeThreadId.value
     const request =
@@ -138,20 +113,36 @@ export function useComposer(
             reasoningOption: effortLevel.value,
             attachments: attachments.value.map((a) => ({ path: a.path })),
           })
-    activeSendIdempotencyKey = request.idempotencyKey ?? null
     if (request.threadId) chatTranscript.clearThreadError(request.threadId)
     pendingSend.value = null
+    const sentAttachments = attachments.value
     if (!retry && !entry) attachments.value = []
-    turnSetupPending.value = true
+    const setup = streams.beginSetup(
+      selectedThreadAtStart,
+      request.idempotencyKey as string,
+      () => {
+        if (retry) pendingSend.value = retry
+        else
+          queue.giveBack(
+            entry ?? {
+              key: request.idempotencyKey as string,
+              threadId: selectedThreadAtStart ?? NEW_CONVERSATION,
+              text: content,
+              attachments: sentAttachments,
+              effort: request.reasoningOption ?? null,
+            },
+          )
+      },
+    )
     try {
       // A thread selection starts this load in the background. Await it again here so a fast
       // send cannot reserve the chat operation first and use the previously loaded model.
       await chat.useSessionModelAsync(request.threadId ?? null)
-      if (generation !== sendGeneration) return
+      if (setup.cancelled) return
       const sendModelId = activeModel.value?.modelId ?? null
-      sendInvocationStarted = true
+      setup.invoked = true
       const result = await chat.sendMessageAsync(request)
-      activeSendIdempotencyKey = null
+      queue.reportLeftOut(result.excludedAttachments)
       // Messages queued while the first turn of a new conversation was set up belong to it now.
       queue.adoptNew(result.threadId)
       if (retry) {
@@ -163,7 +154,7 @@ export function useComposer(
           (message) => message.id === result.assistantMessageId,
         )
         if (completed?.finishReason) {
-          turnSetupPending.value = false
+          streams.endSetup(setup, activeThreadId.value)
           pendingStreamEvents.delete(result.assistantMessageId)
           pendingTurnCompletions.delete(result.threadId)
           if (activeThreadId.value === selectedThreadAtStart) {
@@ -177,9 +168,7 @@ export function useComposer(
             })
           } else {
             streams.park(result.threadId, result.assistantMessageId)
-            busy.value = activeThreadId.value
-              ? streams.isRunning(activeThreadId.value)
-              : false
+            streams.syncBusy(activeThreadId.value)
             await handleTurnComplete({
               threadId: result.threadId,
               assistantMessageId: result.assistantMessageId,
@@ -228,7 +217,6 @@ export function useComposer(
           }),
         )
       messagesByThread.value[result.threadId] = list
-      turnSetupPending.value = false
       if (showInActiveConversation) {
         streamingMessageId.value = result.assistantMessageId
         streamingThreadId.value = result.threadId
@@ -236,10 +224,8 @@ export function useComposer(
         retryingMessageId.value = null
       } else {
         streams.park(result.threadId, result.assistantMessageId)
-        busy.value = activeThreadId.value
-          ? streams.isRunning(activeThreadId.value)
-          : false
       }
+      streams.endSetup(setup, activeThreadId.value)
       reasoningByMessage.value = {
         ...reasoningByMessage.value,
         [result.assistantMessageId]: '',
@@ -268,7 +254,7 @@ export function useComposer(
       // The reader just sent this message: show it, wherever they had scrolled to.
       if (showInActiveConversation) await scrollToBottom({ force: true })
     } catch (e: unknown) {
-      if (generation !== sendGeneration) return
+      if (setup.cancelled) return
       // The initial invoke may have been accepted even when its response was
       // lost. Keep the exact same key available for a safe retry; stream
       // errors are handled separately and deliberately do not retry.
@@ -278,11 +264,7 @@ export function useComposer(
         chatTranscript.setThreadError(request.threadId, message)
       if (activeThreadId.value === selectedThreadAtStart)
         lastError.value = message
-      busy.value = activeThreadId.value
-        ? streams.isRunning(activeThreadId.value)
-        : false
-      turnSetupPending.value = false
-      if (!sendInvocationStarted) activeSendIdempotencyKey = null
+      streams.endSetup(setup, activeThreadId.value)
     }
   }
 
@@ -322,78 +304,20 @@ export function useComposer(
     }
   }
 
-  /**
-   * Sends a queued message as an ordinary turn of its own conversation once that conversation's turn
-   * has ended (spec 072 FR-094, T168). In another conversation than the open one the turn runs
-   * parked, with that conversation's own model, so the open one's streaming refs stay untouched.
-   */
-  async function sendQueued(entry: QueueEntry<ComposerAttachment>) {
-    if (entry.threadId === activeThreadId.value) {
-      await send(false, entry)
-      return
-    }
-    let result
-    try {
-      result = await chat.sendMessageAsync({
-        threadId: entry.threadId,
-        content: entry.text,
-        idempotencyKey: entry.key,
-        reasoningOption: entry.effort,
-        attachments: entry.attachments.map((a) => ({ path: a.path })),
-      })
-    } catch (e: unknown) {
-      // No retry button for a conversation that is not open: its text waits in the field of its own.
-      queue.giveBack(entry)
-      chatTranscript.setThreadError(entry.threadId, errString(e))
-      return
-    }
-    streams.registerParked(result.threadId, result.assistantMessageId)
-    reasoningByMessage.value = {
-      ...reasoningByMessage.value,
-      [result.assistantMessageId]: '',
-    }
-    // What the turn sent before the host answered goes to its parked state, the placeholder's text.
-    replayPendingStream(result.assistantMessageId)
-    // Opened while the host answered: its turn is the open one's now, whatever the list request does.
-    if (activeThreadId.value === result.threadId) {
-      streams.restore(result.threadId)
-    }
-    try {
-      const persisted = await chat.listMessagesAsync(result.threadId)
-      const row = persisted.find((m) => m.id === result.assistantMessageId)
-      // The host stores the assistant row at turn end: tokens need a placeholder to land in, as in `send`.
-      messagesByThread.value[result.threadId] = row
-        ? persisted
-        : [
-            ...persisted,
-            messageRow({
-              id: result.assistantMessageId,
-              threadId: result.threadId,
-              parentId: result.userMessageId,
-              role: 'assistant',
-              content:
-                streams.parkedForMessage(result.assistantMessageId)?.buffer ??
-                (streamingMessageId.value === result.assistantMessageId
-                  ? streamingBuffer.value
-                  : ''),
-              modelId: null,
-              finishReason: null,
-            }),
-          ]
-      if (row?.finishReason) {
-        await handleTurnComplete({
-          threadId: result.threadId,
-          assistantMessageId: result.assistantMessageId,
-          finishReason: row.finishReason,
-        })
-      } else if (activeThreadId.value === result.threadId) {
-        streams.restore(result.threadId) // opened while the list request ran
-      }
-    } catch (e: unknown) {
-      chatTranscript.setThreadError(result.threadId, errString(e))
-    }
-  }
-  queue.setSender(sendQueued)
+  const { sendingKeys } = useQueuedSend({
+    chat,
+    chatTranscript,
+    queue,
+    streams,
+    errString,
+    activeThreadId,
+    messagesByThread,
+    streamingMessageId,
+    streamingBuffer,
+    reasoningByMessage,
+    replayPendingStream,
+    send: (entry) => send(false, entry),
+  })
 
   /**
    * Writes a dictated transcript into the composer (FR-004) and, when
@@ -408,37 +332,42 @@ export function useComposer(
 
   /** Requests cancellation of the active generation. */
   async function abort() {
-    if (turnSetupPending.value && !sendInvocationStarted) {
-      // The session model is still loading; there is no chat generation to abort yet. Prevent the
-      // pending preflight from starting a send after the page has been left.
-      sendGeneration++
-      busy.value = false
-      turnSetupPending.value = false
+    const setup = streams.setupOf(activeThreadId.value)
+    if (setup && !setup.invoked) {
+      // The session model is still loading; there is no chat generation to abort yet.
+      streams.cancelSetup(setup, activeThreadId.value)
+      setup.restore()
       return
     }
     try {
       // Only the open conversation's turn stops; the others go on (spec 068 research R1).
       if (activeThreadId.value) {
         await chat.abortAsync(activeThreadId.value)
-      } else if (sendInvocationStarted && activeSendIdempotencyKey) {
+      } else if (setup) {
         // A new conversation has no thread id until send_message replies; target its deterministic
         // turn id through the send key so stopping it cannot cancel other parked conversations.
-        await chat.abortAsync(null, activeSendIdempotencyKey)
+        await chat.abortAsync(null, setup.idempotencyKey)
       }
     } catch (e: unknown) {
       lastError.value = errString(e)
     }
   }
 
-  /** Stops every running turn, the open conversation's and the parked ones (closing the tab). */
+  /** Stops every turn of this tab, the open conversation's and the parked ones (closing the tab).
+   * Other tabs' turns go on. */
   async function abortAll() {
-    if (turnSetupPending.value && !sendInvocationStarted) {
-      sendGeneration++
-      busy.value = false
-      turnSetupPending.value = false
+    const threadIds = new Set(streams.parkedThreadIds())
+    if (streamingThreadId.value) threadIds.add(streamingThreadId.value)
+    const keys = new Set(sendingKeys)
+    for (const setup of streams.pendingSetups()) {
+      if (setup.invoked) keys.add(setup.idempotencyKey)
+      else streams.cancelSetup(setup, activeThreadId.value)
     }
     try {
-      await chat.abortAsync()
+      await Promise.all([
+        ...[...threadIds].map((threadId) => chat.abortAsync(threadId)),
+        ...[...keys].map((key) => chat.abortAsync(null, key)),
+      ])
     } catch (e: unknown) {
       lastError.value = errString(e)
     }

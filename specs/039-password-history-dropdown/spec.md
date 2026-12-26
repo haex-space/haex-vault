@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-06
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description: "Im Passwortmanager soll der Verlauf statt als zweispaltige Ansicht mit Dropdown in einer Spalte angezeigt werden. Die Anzeige von ‚gespeichert am …‘ soll dezenter werden."
 
@@ -111,6 +111,8 @@ der Maus gedrückt halten; die Oberfläche bei offenem Vault neu laden.
 - **FR-008**: Ein mit der Maus gehaltenes Geheimnis MUSS sichtbar bleiben, solange die Maustaste
   gehalten wird, auch wenn der Wert das Layout verändert; es MUSS beim Loslassen, beim Abbruch
   und bei einem verlorenen Zeiger wieder verborgen werden.
+  - **Geändert (Commit 22195d285)**: Ein Geheimnis wird per Klick ein- und wieder ausgeblendet
+    (Umschalter in `MaskedValue.vue`) statt nur bei gehaltener Maustaste.
 - **FR-009**: Nach einem Neuladen der Oberfläche MUSS die Startseite einen in diesem Prozess
   offenen Vault erkennen und in dessen Arbeitsbereich zurückkehren; die Abfrage öffnet oder liest
   den Vault nicht (spec 013, app-scoped Befehl `active_instance_name`).

@@ -10,14 +10,10 @@ import {
   type PermissionQuestion,
 } from '../src/lib/extensions/queue.ts'
 
-function question(
-  requestId: string,
-  target: string,
-  extensionId = 'ext-1',
-): PermissionQuestion {
+function question(requestId: string, target: string): PermissionQuestion {
   return {
     requestId,
-    extensionId,
+    extensionId: 'ext-1',
     displayName: 'Notizen',
     kind: 'database',
     action: 'read',
@@ -30,14 +26,15 @@ function question(
   }
 }
 
-test('identical questions are one and the oldest is shown first', () => {
+test('each request is asked once and the oldest is shown first', () => {
   let queue = enqueue([], question('r1', 'a'))
+  queue = enqueue(queue, question('r1', 'a'))
+  // Same target, another request: its context differs, so it is a question of its own.
   queue = enqueue(queue, question('r2', 'a'))
   queue = enqueue(queue, question('r3', 'b'))
-  queue = enqueue(queue, question('r4', 'a', 'ext-2'))
   assert.deepEqual(
     queue.map((q) => q.requestId),
-    ['r1', 'r3', 'r4'],
+    ['r1', 'r2', 'r3'],
   )
   assert.equal(current(queue)?.requestId, 'r1')
 })
