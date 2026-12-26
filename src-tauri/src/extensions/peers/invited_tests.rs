@@ -111,6 +111,7 @@ fn sixteen_invitations_wait_in_all() {
         device_pubkey: [0; 32],
         vault: [vault; 32],
         endpoint_id: [0; 32],
+        list_generation: 1,
         trust: Trust::Unverified,
         nonces: Nonces {
             dial: [0; 32],

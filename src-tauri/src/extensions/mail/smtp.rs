@@ -7,6 +7,7 @@ use base64::Engine as _;
 use lettre::message::header::ContentType;
 use lettre::message::{Attachment, Mailbox, MultiPart, SinglePart};
 use lettre::transport::smtp::authentication::Credentials;
+use lettre::transport::smtp::Error as SmtpError;
 use lettre::{AsyncSmtpTransport, AsyncTransport, Message as LettreMessage, Tokio1Executor};
 
 use super::{check_server, Address, ConnectionSecurity, MailError, OutgoingMessage, ServerConfig};
@@ -181,6 +182,23 @@ fn transport(config: &ServerConfig) -> Result<AsyncSmtpTransport<Tokio1Executor>
     Ok(builder.build())
 }
 
+/// What a failed send means: a refused login, a refusing or busy server, or no working connection.
+fn send_error(config: &ServerConfig, error: &SmtpError) -> MailError {
+    match error.status().map(u16::from) {
+        // Authentication required, mechanism too weak, credentials invalid (RFC 4954).
+        Some(530 | 534 | 535) => MailError::Auth,
+        Some(_) if error.is_transient() => {
+            MailError::Smtp("the server is busy, try again later".into())
+        }
+        Some(_) => MailError::Smtp("the server refused the message".into()),
+        // Found before or without asking the server, e.g. no common way to log in.
+        None if error.is_client() => MailError::Smtp(error.to_string()),
+        None if error.is_timeout() => MailError::Timeout,
+        None if error.is_tls() => MailError::Tls(format!("{}: {error}", config.host)),
+        None => MailError::Connect(format!("{}:{}: {error}", config.host, config.port)),
+    }
+}
+
 /// Sends a message; returns its Message-ID without angle brackets.
 pub async fn send(config: &ServerConfig, message: &OutgoingMessage) -> Result<String, MailError> {
     let built = build(message, false)?;
@@ -189,16 +207,9 @@ pub async fn send(config: &ServerConfig, message: &OutgoingMessage) -> Result<St
         .get_raw("Message-ID")
         .map(|v| v.trim().trim_matches(['<', '>']).to_owned())
         .unwrap_or_default();
-    transport(config)?.send(built).await.map_err(|e| {
-        if e.is_permanent() && e.to_string().to_ascii_lowercase().contains("auth") {
-            MailError::Auth
-        } else {
-            MailError::Smtp(if e.is_transient() {
-                "the server is busy, try again later".into()
-            } else {
-                "the server refused the message".into()
-            })
-        }
-    })?;
+    transport(config)?
+        .send(built)
+        .await
+        .map_err(|error| send_error(config, &error))?;
     Ok(id)
 }

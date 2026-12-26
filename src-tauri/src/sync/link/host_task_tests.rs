@@ -250,6 +250,25 @@ fn a_continuation_does_not_push_aside_a_new_device_that_waits_for_its_answer() {
 }
 
 #[test]
+fn a_second_continued_link_does_not_take_the_status_of_the_first() {
+    let (host, _) = link_host();
+    host.resume_progress_with_id([1; 32], Some("first".into()), progress(1, 2));
+
+    host.resume_progress_with_id([2; 32], Some("second".into()), progress(1, 4));
+    host.resume_ended_with_id(&[2; 32]);
+
+    let status = host.status().expect("still the first");
+    assert_eq!(status.new_device_name.as_deref(), Some("first"));
+    assert_eq!(status.progress, Some(progress(1, 2)));
+
+    host.resume_ended_with_id(&[1; 32]);
+    host.resume_progress_with_id([2; 32], Some("second".into()), progress(2, 4));
+
+    let status = host.status().expect("the second now");
+    assert_eq!(status.new_device_name.as_deref(), Some("second"));
+}
+
+#[test]
 fn a_continuation_does_not_replace_a_shown_code() {
     let (host, _) = link_host();
     *host.shared.slot() = Slot::CodeShown {

@@ -439,8 +439,8 @@ pub fn plan_for_tables(
         if part.is_empty() || is_foreign_keys_switch(part) {
             continue;
         }
-        check_words(part)?;
         let statement = parse_one(part)?;
+        check_words(part, &statement)?;
         if let Some(step) = check_statement(&statement, part, own, synced)? {
             steps.push(step);
         }

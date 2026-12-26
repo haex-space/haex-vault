@@ -4,6 +4,7 @@
 //! research R-D1.
 
 use std::fs;
+use std::path::Path;
 
 use serde::Deserialize;
 use tauri::{AppHandle, State};
@@ -48,12 +49,40 @@ pub fn delete_vault(paths: &VaultPaths, name: &str, active: Option<&str>) -> Res
         });
     }
 
-    let guard = match probe(&database).map_err(|reason| HaexError::Io { reason })? {
+    remove_database(&database)?;
+
+    if !take_back(&database) {
+        log::warn!("vault deleted, its leftovers wait for the next startup cleanup");
+    }
+    Ok(())
+}
+
+/// Removes the vault `name` whose link is paused (spec 106), like [`delete_vault`] does: not
+/// while another process holds it, which may be the one that links into it.
+pub fn remove_paused_vault(database: &Path, name: &str) -> Result<()> {
+    if !is_paused(database) {
+        return Err(HaexError::NotFound {
+            name: name.to_string(),
+        });
+    }
+    remove_database(database)?;
+    if !take_back(database) {
+        return Err(HaexError::Io {
+            reason: "the vault could not be removed completely".into(),
+        });
+    }
+    Ok(())
+}
+
+/// Takes the vault's lock, writes the `.pending` marker and removes the database under it.
+fn remove_database(database: &Path) -> Result<()> {
+    let guard = match probe(database).map_err(|reason| HaexError::Io { reason })? {
         Probe::Free(guard) => guard,
         Probe::Held => return Err(HaexError::VaultAlreadyOpenElsewhere),
     };
+    let marker = get_pending_marker_path(database);
     fs::write(&marker, b"")?;
-    if let Err(error) = fs::remove_file(&database) {
+    if let Err(error) = fs::remove_file(database) {
         // Keep the marker if rollback cannot remove it: startup will finish the explicit delete
         // request rather than exposing a vault whose state is uncertain.
         if let Err(marker_error) = fs::remove_file(&marker) {
@@ -66,10 +95,6 @@ pub fn delete_vault(paths: &VaultPaths, name: &str, active: Option<&str>) -> Res
         return Err(error.into());
     }
     drop(guard);
-
-    if !take_back(&database) {
-        log::warn!("vault deleted, its leftovers wait for the next startup cleanup");
-    }
     Ok(())
 }
 

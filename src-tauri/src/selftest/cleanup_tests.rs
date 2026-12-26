@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use super::cleanup::{at_start, reclaim_test_files};
+use super::cleanup::{at_start, reclaim_test_files, scratch_of};
 use super::declaration;
 use super::extension_files;
 use super::run_log::LogLevelControl;
@@ -188,6 +188,27 @@ async fn a_vault_without_a_run_changes_nothing() {
         (0, 0, false)
     );
     assert!(level.sets.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn the_scratch_files_of_a_run_in_another_vault_stay() {
+    let _turn = turn_async().await;
+    let (_dir, vault) = vault();
+    let root = tempfile::tempdir().expect("scratch");
+    let other = scratch_of(root.path(), "a").join("run-a");
+    std::fs::create_dir_all(&other).expect("dir");
+    std::fs::write(other.join("big.bin"), [1u8; 8]).expect("file");
+
+    at_start(
+        &vault,
+        &scratch_of(root.path(), "b"),
+        &*FakeLevel::at(LogLevel::Standard),
+        1,
+    )
+    .await
+    .expect("cleanup");
+
+    assert!(other.join("big.bin").is_file());
 }
 
 #[tokio::test]

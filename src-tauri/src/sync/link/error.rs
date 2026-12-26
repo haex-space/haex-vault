@@ -36,6 +36,10 @@ pub enum LinkError {
     /// proof did not check, or it is not willing now (spec 106 FR-013). One outcome for all.
     #[error("the main device did not accept the continuation")]
     Refused,
+    /// A continuation of this link still runs here; the new device tries again without counting
+    /// it as a refusal.
+    #[error("a continuation of this link is already running")]
+    Busy,
     /// The new vault could not be marked as resumable before pages were transferred.
     #[error("could not mark the new vault as paused: {0}")]
     PauseMarker(String),

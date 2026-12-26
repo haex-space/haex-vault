@@ -179,6 +179,18 @@ pub fn remaining(until_ms: i64, now_ms: i64, monotonic_left: Option<Duration>) -
     }
 }
 
+/// The longest the timer sleeps before it looks at the wall clock again. The monotonic clock stands
+/// still while the device is suspended.
+const RECHECK: Duration = Duration::from_secs(60);
+
+/// How long the timer sleeps next, `None` once "Ausführlich" has ended: by the stored end time, or
+/// by what is left of the monotonic deadline.
+pub fn next_wait(until_ms: i64, now_ms: i64, monotonic_left: Duration) -> Option<Duration> {
+    let wall = Duration::from_millis(until_ms.saturating_sub(now_ms).max(0) as u64);
+    let wait = wall.min(monotonic_left).min(RECHECK);
+    (!wait.is_zero()).then_some(wait)
+}
+
 #[cfg(test)]
 #[path = "expiry_tests.rs"]
 mod tests;

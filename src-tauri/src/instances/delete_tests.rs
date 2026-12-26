@@ -5,7 +5,7 @@ use std::path::Path;
 
 use haex_crdt::DatabaseLock;
 
-use super::delete_vault;
+use super::{delete_vault, remove_paused_vault};
 use crate::error::HaexError;
 use crate::instances::paths::get_pending_marker_path;
 use crate::instances::paused::get_paused_marker_path;
@@ -166,4 +166,36 @@ fn a_leftover_the_os_refuses_waits_for_the_startup_cleanup() {
     cleanup_orphans_in_dir(&paths.vaults_dir()).unwrap();
     assert!(!folder.exists());
     assert!(paths.folder("ben").exists());
+}
+
+#[test]
+fn a_paused_vault_goes_unless_another_process_holds_it() {
+    let (_dir, paths) = setup();
+    let database = paths.database("anna");
+    fs::write(get_paused_marker_path(&database), b"").unwrap();
+    let folder = paths.folder("anna");
+
+    let held = DatabaseLock::try_acquire(&database).unwrap();
+    let before = snapshot(&folder);
+    assert!(matches!(
+        remove_paused_vault(&database, "anna"),
+        Err(HaexError::VaultAlreadyOpenElsewhere)
+    ));
+    assert_eq!(snapshot(&folder), before);
+    drop(held);
+
+    remove_paused_vault(&database, "anna").unwrap();
+    assert!(!folder.exists());
+}
+
+#[test]
+fn a_vault_without_a_paused_link_is_not_removed_as_one() {
+    let (_dir, paths) = setup();
+    let ben = snapshot(&paths.folder("ben"));
+
+    assert!(matches!(
+        remove_paused_vault(&paths.database("ben"), "ben"),
+        Err(HaexError::NotFound { .. })
+    ));
+    assert_eq!(snapshot(&paths.folder("ben")), ben);
 }

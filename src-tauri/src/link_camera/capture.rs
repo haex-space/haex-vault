@@ -6,7 +6,7 @@ use std::io;
 use v4l::buffer::Type;
 use v4l::capability::Flags;
 use v4l::io::mmap::Stream;
-use v4l::io::traits::CaptureStream;
+use v4l::io::traits::{CaptureStream, Stream as CaptureBuffers};
 use v4l::video::Capture;
 use v4l::{Device, FourCC};
 
@@ -74,7 +74,7 @@ pub fn find_camera() -> Result<Device, CameraProblem> {
 }
 
 /// A started capture of `device`: asks for motion JPEG and starts the stream.
-pub fn start(device: &Device) -> Result<CaptureSource<'_>, CameraProblem> {
+pub fn start(device: &Device) -> Result<CaptureSource<Stream<'_>>, CameraProblem> {
     let mut format = device.format().map_err(|e| problem_of(&e))?;
     format.width = WANT_WIDTH;
     format.height = WANT_HEIGHT;
@@ -88,20 +88,42 @@ pub fn start(device: &Device) -> Result<CaptureSource<'_>, CameraProblem> {
     // Without a timeout the wait for a picture never ends when the driver stops delivering, and the
     // stop flag is never looked at: the camera could not be given back.
     stream.set_timeout(WAIT_FOR_PICTURE);
-    Ok(CaptureSource { stream })
+    Ok(CaptureSource {
+        stream,
+        waiting: false,
+    })
 }
 
 /// The pictures of a running capture.
-pub struct CaptureSource<'a> {
-    stream: Stream<'a>,
+pub struct CaptureSource<S> {
+    stream: S,
+    /// The last wait ran out: the buffer it asked for is still with the driver.
+    waiting: bool,
 }
 
-impl FrameSource for CaptureSource<'_> {
+impl<S> FrameSource for CaptureSource<S>
+where
+    S: for<'b> CaptureStream<'b> + CaptureBuffers<Item = [u8]>,
+{
     fn next_frame(&mut self) -> Result<Vec<u8>, CameraProblem> {
+        // `next` queues the last buffer again before it waits, and the driver refuses one that
+        // is queued already. After a wait that ran out only take a picture out; its bytes are
+        // out of reach this way, so the next call reads the one after it.
+        if self.waiting {
+            match self.stream.dequeue() {
+                Ok(_) => self.waiting = false,
+                Err(error) if is_timeout(&error) => {}
+                Err(error) => return Err(problem_of(&error)),
+            }
+            return Ok(Vec::new());
+        }
         let (buffer, meta) = match self.stream.next() {
             Ok(picture) => picture,
             // No picture in time: an empty one, so the loop looks at its stop flag and asks again.
-            Err(error) if is_timeout(&error) => return Ok(Vec::new()),
+            Err(error) if is_timeout(&error) => {
+                self.waiting = true;
+                return Ok(Vec::new());
+            }
             Err(error) => return Err(problem_of(&error)),
         };
         let used = (meta.bytesused as usize).min(buffer.len());

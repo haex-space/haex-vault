@@ -11,6 +11,7 @@ use serde_json::json;
 
 use super::test_server::USER;
 use super::test_setup::{outgoing, setup, Setup};
+use super::AUTH_REFUSED;
 
 #[test]
 fn mailboxes_envelopes_messages_and_attachments_come_from_the_granted_server() {
@@ -208,6 +209,41 @@ fn a_message_is_sent_to_every_recipient_and_built_without_hidden_headers() {
             json!({ "smtp": s.smtp(), "message": injected })
         ),
         3001
+    );
+}
+
+#[test]
+fn a_failed_send_tells_a_wrong_password_and_an_unreachable_server_from_a_refusal() {
+    let s = Setup::granted();
+    let mut wrong = s.smtp();
+    wrong["password"] = json!("falsch-123");
+    let refused = s
+        .call(
+            "extension_mail_send_message",
+            json!({ "smtp": wrong, "message": outgoing("x") }),
+        )
+        .unwrap_err();
+    assert_eq!(refused.details, Some(json!({ "kind": AUTH_REFUSED })));
+
+    // A port that was just free: nothing listens there.
+    let port = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    s.grant("send", &format!("127.0.0.1:{port}"));
+    let mut nobody = s.smtp();
+    nobody["port"] = json!(port);
+    let unreachable = s
+        .call(
+            "extension_mail_send_message",
+            json!({ "smtp": nobody, "message": outgoing("x") }),
+        )
+        .unwrap_err();
+    assert!(
+        unreachable.message.starts_with("could not connect"),
+        "{}",
+        unreachable.message
     );
 }
 

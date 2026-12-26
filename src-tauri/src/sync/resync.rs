@@ -40,8 +40,9 @@ use crate::sync::replica::{synced_tables, Replica};
 const DELETED_ROWS_TABLE: &str = "haex_deleted_rows";
 
 /// Tables that only ever grow and are never pruned: the device list and the
-/// key material decide who belongs to the vault.
-const NEVER_PRUNED: &[&str] = &[
+/// key material decide who belongs to the vault. No delete another device sends reaches them
+/// either ([`crate::sync::inbound`]).
+pub(crate) const NEVER_PRUNED: &[&str] = &[
     "device_lists",
     "vault_key_generations",
     "vault_key_envelopes",

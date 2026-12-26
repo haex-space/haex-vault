@@ -87,6 +87,8 @@ pub struct Verified {
     pub device_pubkey: [u8; 32],
     pub vault: [u8; 32],
     pub endpoint_id: [u8; 32],
+    /// The generation of the device list that named the device at the exchange.
+    pub list_generation: u64,
     pub trust: Trust,
     pub nonces: Nonces,
 }
@@ -365,6 +367,7 @@ async fn check(
         device_pubkey: hello.device_pubkey,
         vault: hello.vault,
         endpoint_id: remote_endpoint,
+        list_generation: list.list.generation,
         trust,
         nonces,
     })

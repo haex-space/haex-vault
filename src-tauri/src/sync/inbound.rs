@@ -13,6 +13,7 @@
 //!   aborts the pull;
 //! - a group whose origin a known valid device list names as removed, with
 //!   an HLC beyond its limit, is rejected (R5);
+//! - a delete of a device list or key row is dropped;
 //! - a change older than the data deletion of its extension is dropped
 //!   ([`purged`], R11);
 //! - the rest goes to `Database::apply_remote_changes`, a few hundred groups per transaction,
@@ -45,7 +46,7 @@ mod purged;
 pub(crate) mod retry;
 mod steps;
 
-use grouping::{check_tables, groups};
+use grouping::{check_tables, groups, without_protected_deletes};
 use steps::{steps, Group};
 
 // ponytail: 256 groups per transaction. Ceiling: a close waits for one such step, which grows with
@@ -255,7 +256,7 @@ impl Inbox {
             arrived.push(Group {
                 origin,
                 hlc,
-                columns,
+                columns: without_protected_deletes(columns),
                 wire_bytes,
             });
         }

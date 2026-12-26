@@ -35,7 +35,8 @@ pub fn validate_name(name: &str) -> Result<String> {
 
 /// The id of the tag with this name (by [`fold`]), created when there is none. The stored spelling
 /// of an existing tag stays, the spelling of the first creator wins. A renamed tag keeps its old id,
-/// so the lookup goes by the folded name, not by the derived id.
+/// so the lookup goes by the folded name, not by the derived id, and a new tag under the old name
+/// takes a random id because the derived one is still in use.
 pub fn get_or_create(tx: &mut CrdtTransaction<'_>, name: &str) -> Result<String> {
     let name = validate_name(name)?;
     let wanted = fold(&name);
@@ -46,7 +47,10 @@ pub fn get_or_create(tx: &mut CrdtTransaction<'_>, name: &str) -> Result<String>
     if let Some((id, _)) = existing.iter().find(|(_, stored)| fold(stored) == wanted) {
         return Ok(id.clone());
     }
-    let id = tag_id(&name).to_string();
+    let mut id = tag_id(&name).to_string();
+    if existing.iter().any(|(taken, _)| *taken == id) {
+        id = uuid::Uuid::new_v4().to_string();
+    }
     tx.execute(
         "INSERT INTO haex_passwords_tags (id, name, created_at) VALUES (?1, ?2, ?3)",
         params![id, name, super::clock::now()],

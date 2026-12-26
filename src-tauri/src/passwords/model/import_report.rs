@@ -44,6 +44,10 @@ pub struct AttentionRow {
 #[serde(rename_all = "camelCase")]
 pub struct ImportReport {
     pub imported: u32,
+    /// Folders created; one the vault already had is used and not counted.
+    pub folders: u32,
+    pub attachments: u32,
+    pub passkeys: u32,
     pub trashed: u32,
     pub history_states: u32,
     pub skipped_duplicates: u32,

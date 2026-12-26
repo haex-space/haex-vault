@@ -112,6 +112,8 @@ struct Job {
 
 struct ItemOutcome {
     id: String,
+    /// The passkeys written; one the vault already had is a problem instead.
+    passkeys: u32,
     /// The ids of the history states written, in the order of the model.
     state_ids: Vec<String>,
     new_binaries: Vec<String>,
@@ -168,6 +170,7 @@ async fn write_all(
     control: &Control<'_>,
     ledger: &mut Ledger,
 ) -> Result<ImportReport> {
+    super::long_tags::bound_tags(model);
     let skipped: Vec<bool> = model
         .items
         .iter()
@@ -207,6 +210,7 @@ async fn write_all(
     let group_result = db
         .write(move |tx| write_groups(tx, &groups, needs_trash).map_err(Into::into))
         .await?;
+    report.folders = group_result.created.len() as u32;
     ledger.groups = group_result.created;
     ledger.binaries.extend(group_result.new_binaries);
     ledger.trash_created = group_result.trash_created;
@@ -254,6 +258,7 @@ async fn write_all(
             report.add(Some(&outcome.id), &title, &path, problem);
         }
         report.imported += 1;
+        report.passkeys += outcome.passkeys;
         if item.trashed {
             report.trashed += 1;
         }
@@ -293,6 +298,7 @@ async fn write_all(
     let outcome = db
         .write(move |tx| apply_extras::write(tx, &extras).map_err(Into::into))
         .await?;
+    report.passkeys += outcome.passkeys.len() as u32;
     ledger.passkeys = outcome.passkeys;
     ledger.presets = outcome.presets;
     ledger.tag_colors = outcome.tag_colors;
@@ -316,6 +322,7 @@ async fn write_all(
         if let Some(hash) = inserted {
             ledger.binaries.push(hash);
         }
+        report.attachments += 1;
         done += 1;
         progress(done, Phase::Attachments);
     }
