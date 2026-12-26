@@ -19,6 +19,14 @@ const { cliTools } = delegate
 const status = computed(() => cliTools.statusOf(props.vendor))
 const progress = computed(() => cliTools.progress[props.vendor])
 
+// Opening the view asks the vendor (spec 122 FR-012), never the opening of the vault.
+let asked = false
+watchEffect(() => {
+  if (asked || !status.value?.checksUpdates) return
+  asked = true
+  void cliTools.checkAsync(props.vendor, false)
+})
+
 const speed = useTransferSpeed(() =>
   progress.value?.phase === 'downloading' ? progress.value.bytesDone : null,
 )
@@ -83,7 +91,11 @@ const showView = computed(
         :connecting="delegate.connecting.value"
         :removing="delegate.removing.value"
         :connect-blocked="connectBlocked"
-        @install="cliTools.installAsync(vendor)"
+        @install="
+          (version, acceptUntested) =>
+            cliTools.installAsync(vendor, version, acceptUntested)
+        "
+        @check="cliTools.checkAsync(vendor, true)"
         @revert="cliTools.revertAsync(vendor)"
         @cancel="cliTools.cancelAsync(vendor)"
         @connect="delegate.onConnect()"

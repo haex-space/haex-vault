@@ -210,14 +210,19 @@ fn local_data() -> Vec<u8> {
 
 /// The test extension of spec 110 (T057): `manifest.json` in `backend-test/` carries the `backend`
 /// block, `backend-test/backend/backend.wasm` is the component `backend-src/build.sh` builds. Its
-/// page is the probe's, so a scene can send bridge requests from its frame.
-fn backend_test() -> Vec<u8> {
+/// page is the probe's, so a scene can send bridge requests from its frame. 1.1.0 differs only in its
+/// version (the update of `extension-backend-update`).
+fn backend_test(version: &str) -> Vec<u8> {
     let key = test_key();
     let source = dir().join("backend-test");
     let read = |name: &str| std::fs::read(source.join(name)).expect("backend-test source");
-    let manifest =
-        parse_restricted(&String::from_utf8(read("manifest.json")).expect("manifest text"))
-            .expect("manifest");
+    let text = String::from_utf8(read("manifest.json"))
+        .expect("manifest text")
+        .replace(
+            r#""version": "1.0.0""#,
+            &format!(r#""version": "{version}""#),
+        );
+    let manifest = parse_restricted(&text).expect("manifest");
     let files = vec![
         Entry {
             path: "index.html".into(),
@@ -245,7 +250,8 @@ fn the_committed_e2e_bundles_are_what_this_builds() {
         ("peers.xt", peers()),
         ("mail-opener.xt", mail_opener()),
         ("local-data.xt", local_data()),
-        ("backend-test.xt", backend_test()),
+        ("backend-test.xt", backend_test("1.0.0")),
+        ("backend-test-v2.xt", backend_test("1.1.0")),
     ];
     for (file, built) in bundles {
         let path = dir().join(file);

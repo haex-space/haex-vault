@@ -49,6 +49,10 @@ mod set_connection_tests;
 pub(crate) mod sign_out;
 #[cfg(test)]
 mod sign_out_tests;
+pub mod unverified;
+#[cfg(test)]
+#[path = "unverified_tests.rs"]
+mod unverified_tests;
 pub(crate) mod vendor_lock;
 
 use serde::Serialize;

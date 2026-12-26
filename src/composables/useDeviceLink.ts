@@ -25,7 +25,12 @@ const LINK_JOIN_STATE_CHANGED = 'link-join-state-changed'
  * return the function that stops listening.
  */
 export function useDeviceLink() {
+  // Every way a person starts a link asks for the local network first (spec 106, FR-021), here so
+  // that no screen can forget it.
+  const { ensureAskedAsync } = useLocalNetwork()
+
   async function createCodeAsync(): Promise<LinkCodeInfo> {
+    await ensureAskedAsync()
     return await invoke<LinkCodeInfo>('link_code_create')
   }
 
@@ -44,6 +49,7 @@ export function useDeviceLink() {
   async function joinStartAsync(
     args: LinkJoinStartArgs,
   ): Promise<LinkJoinState> {
+    await ensureAskedAsync()
     return await invoke<LinkJoinState>('link_join_start', { args })
   }
 
@@ -92,6 +98,7 @@ export function useDeviceLink() {
     vaultName: string,
     passphrase: string,
   ): Promise<LinkJoinState> {
+    await ensureAskedAsync()
     return await invoke<LinkJoinState>('link_join_resume_after_restart', {
       args: { vaultName, passphrase },
     })

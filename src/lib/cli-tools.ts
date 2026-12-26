@@ -15,6 +15,8 @@ export type CliToolState =
 
 export type CliToolIsolation = 'best_effort' | 'enforced'
 
+export type CliToolRating = 'tested' | 'untested' | 'below_minimum' | 'blocked'
+
 export interface CliToolStatusLike {
   state: CliToolState
   reason: string | null
@@ -22,8 +24,17 @@ export interface CliToolStatusLike {
   installedVersion: string | null
   /** The older version a "go back" returns to, while the one in use has not run yet. */
   previousVersion: string | null
-  untested: boolean
-  outdated: boolean
+  /** The rating of the version in use; `null` without one. */
+  rating: CliToolRating | null
+  /** The newest version listed or named by the vendor at the last check. */
+  newestKnownVersion: string | null
+  newestKnownRating: CliToolRating | null
+  blockedReason: string | null
+  newestBlockedReason: string | null
+  /** When the vendor was last asked, in seconds since 1970. */
+  checkedAt: number | null
+  /** The vendor can be asked for newer versions. */
+  checksUpdates: boolean
   /** The newest listed version that has a program for this device. */
   latestListedVersion: string | null
   /** The size of the download an install would fetch. */
@@ -75,6 +86,36 @@ export function updatable(
   status: Pick<CliToolStatusLike, 'state' | 'previousVersion'>,
 ): boolean {
   return status.state === 'update_available' && status.previousVersion === null
+}
+
+/** A tested or untested version is started; a blocked or too old one is not. */
+export function startable(rating: CliToolRating | null): boolean {
+  return rating === 'tested' || rating === 'untested'
+}
+
+/** The version an update installs: the newest known one that may be started. */
+export function offeredVersion(
+  status: Pick<
+    CliToolStatusLike,
+    'latestListedVersion' | 'newestKnownVersion' | 'newestKnownRating'
+  >,
+): string | null {
+  return startable(status.newestKnownRating)
+    ? status.newestKnownVersion
+    : status.latestListedVersion
+}
+
+/** The version an install would have to be confirmed for, as the person has not got it. */
+export function untestedOffer(
+  status: Pick<
+    CliToolStatusLike,
+    'installedVersion' | 'newestKnownVersion' | 'newestKnownRating'
+  >,
+): string | null {
+  return status.newestKnownRating === 'untested' &&
+    status.newestKnownVersion !== status.installedVersion
+    ? status.newestKnownVersion
+    : null
 }
 
 /** "Go back" is offered while the version in use is an update that has not run to its end yet. */

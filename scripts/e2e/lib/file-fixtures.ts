@@ -13,3 +13,13 @@ export function fileFixture(name: string): Buffer {
     new URL(`../../../src-tauri/tests/fixtures/files/${name}`, import.meta.url),
   )
 }
+
+/** A file of the signed stand-in release the Rust tests use (spec 122). */
+export function releaseFixture(name: string): Buffer {
+  return readFileSync(
+    new URL(
+      `../../../src-tauri/src/cli_tools/fixtures/release/${name}`,
+      import.meta.url,
+    ),
+  )
+}

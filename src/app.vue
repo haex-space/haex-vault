@@ -16,5 +16,6 @@ onMounted(() => {
     <SettingsDeveloperTestVaultBanner v-if="route.params.instance" />
     <ShadcnSonnerToaster position="bottom-right" />
     <ScanOverlay />
+    <PermissionsLocalNetworkSheet />
   </div>
 </template>

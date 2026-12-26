@@ -18,6 +18,7 @@ use crate::agent_profiles::choices::ProfileChoice;
 use crate::chat::tools::action_tool::{ActionEffect, ActionTitles, AgentActionDef};
 use crate::chat::tools::permission::{decide, decide_for_tool, Decision};
 use crate::chat::tools::RiskClass;
+use crate::consent::{Asker, Consent, ConsentKind, Effect, Facts, Lasts, Missing, Parked, Yes};
 use crate::locks::lock_or_recover;
 use crate::prompt_park::PromptPark;
 
@@ -104,6 +105,38 @@ pub enum PromptClosedReason {
 pub struct PromptClosed {
     pub request_id: String,
     pub reason: PromptClosedReason,
+}
+
+impl Parked<RegistrationAnswer> for RegistrationQuestion {
+    fn consent(&self) -> Option<Consent<RegistrationAnswer>> {
+        let profile = Uuid::parse_str(&self.profile_id);
+        let answer = |decision, profile_id| RegistrationAnswer {
+            decision,
+            remember: false,
+            profile_id,
+        };
+        let chosen = self
+            .profiles
+            .iter()
+            .find(|choice| choice.id == self.profile_id);
+        Some(Consent {
+            facts: Facts {
+                target: chosen.map(|choice| choice.name.clone()),
+                // What the agent reads or deletes with its profile's rights stays so.
+                ..Facts::new(
+                    ConsentKind::AgentRegistration,
+                    Asker::Claimed(self.client_name.clone()),
+                    Lasts::Always,
+                    Effect::ForGood,
+                )
+            },
+            yes: match &profile {
+                Ok(id) => Yes::Answer(answer(RegistrationDecision::Register, *id)),
+                Err(_) => Yes::Needs(Missing::Choice),
+            },
+            no: answer(RegistrationDecision::Deny, profile.unwrap_or_default()),
+        })
+    }
 }
 
 pub type RegistrationPrompts = PromptPark<RegistrationQuestion, RegistrationAnswer>;
@@ -228,6 +261,32 @@ pub struct CallPromptEvent {
     /// Unix milliseconds.
     pub expires_at: i64,
     pub question: CallQuestion,
+}
+
+impl Parked<CallDecision> for CallQuestion {
+    fn consent(&self) -> Option<Consent<CallDecision>> {
+        let kind = if self.memory_page.is_some() {
+            ConsentKind::MemoryWrite
+        } else {
+            ConsentKind::AgentCall
+        };
+        // A secret the agent has seen stays seen.
+        let effect = if self.secret || self.effect == CallEffect::Destructive {
+            Effect::ForGood
+        } else {
+            Effect::Reversible
+        };
+        let asker = Asker::Claimed(self.client_name.clone());
+        Some(Consent {
+            facts: Facts {
+                action: Some(self.action_id.clone()),
+                target: self.target.clone(),
+                ..Facts::new(kind, asker, Lasts::Once, effect)
+            },
+            yes: Yes::Answer(CallDecision::Allow),
+            no: CallDecision::Deny,
+        })
+    }
 }
 
 pub type CallPrompts = PromptPark<CallQuestion, CallDecision>;

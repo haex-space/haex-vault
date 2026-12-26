@@ -40,13 +40,12 @@ pub(super) use command::{
 #[cfg(all(test, unix))]
 pub(super) use command::{chosen_model, APPROVAL_SETTINGS_FILE};
 use drive::{drive, Outcome};
-use failures::approvals_unverified;
+#[cfg(all(test, unix))]
+pub(super) use failures::NOT_CONNECTED;
 pub(super) use failures::{
     credential_refused, fatal_reason, not_connected, read_stderr_tail, startup_error,
     CREDENTIAL_REFUSED,
 };
-#[cfg(all(test, unix))]
-pub(super) use failures::{APPROVALS_UNVERIFIED, NOT_CONNECTED};
 use protocol::unsupported_answer;
 pub(super) use protocol::{approval_answer, parse_line, user_line, Line};
 use run_files::write_attachments;

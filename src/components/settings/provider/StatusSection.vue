@@ -5,6 +5,8 @@ import {
   isolationKey,
   progressFraction,
   revertible,
+  startable,
+  untestedOffer,
   updatable,
   usable,
 } from '~/lib/cli-tools'
@@ -44,7 +46,8 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  install: []
+  install: [version?: string, acceptUntested?: boolean]
+  check: []
   revert: []
   cancel: []
   connect: []
@@ -53,10 +56,30 @@ const emit = defineEmits<{
   remove: []
 }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const text = useProviderText()
 const removeOpen = ref(false)
 const signOutOpen = ref(false)
+const untestedOpen = ref(false)
+
+/** The newer version that needs a confirmation before it is installed (spec 122 FR-008). */
+const untested = computed(() =>
+  props.status ? untestedOffer(props.status) : null,
+)
+/** The newest tested version, when it is not the one in use. */
+const tested = computed(() => {
+  const version = props.status?.latestListedVersion
+  return version && version !== props.status?.installedVersion ? version : null
+})
+/** The update button: an untested version asks first, a tested one installs. */
+function update() {
+  if (untested.value) untestedOpen.value = true
+  else emit('install')
+}
+const checkedAt = computed(() => {
+  const seconds = props.status?.checkedAt
+  return seconds ? new Date(seconds * 1000).toLocaleString(locale.value) : null
+})
 
 const icon = computed(() => {
   const found = providerIcon(props.vendor, props.title)
@@ -72,7 +95,9 @@ const percent = computed(() => {
 /** The sign-in is offered once the program can run. */
 const canSignIn = computed(() =>
   props.status
-    ? usable(props.status) && !installing(props.status)
+    ? usable(props.status) &&
+      startable(props.status.rating) &&
+      !installing(props.status)
     : props.connected,
 )
 
@@ -135,7 +160,7 @@ function confirmRemove() {
           v-if="status && updatable(status)"
           :label="t('settings.cliTools.update')"
           :data-testid="`cli-tool-update-${vendor}`"
-          @click="emit('install')"
+          @click="update"
         >
           <Icon name="lucide:circle-arrow-up" class="size-4" />
         </UiButtonIcon>
@@ -148,6 +173,22 @@ function confirmRemove() {
           @click="emit('revert')"
         >
           <Icon name="lucide:undo-2" class="size-4" />
+        </UiButtonIcon>
+        <UiButtonIcon
+          v-if="status && installable(status) && untested"
+          :label="t('settings.cliTools.installUntested', { version: untested })"
+          :data-testid="`cli-tool-install-untested-${vendor}`"
+          @click="untestedOpen = true"
+        >
+          <Icon name="lucide:circle-arrow-up" class="size-4" />
+        </UiButtonIcon>
+        <UiButtonIcon
+          v-if="status?.checksUpdates"
+          :label="t('settings.cliTools.checkUpdates')"
+          :data-testid="`cli-tool-check-${vendor}`"
+          @click="emit('check')"
+        >
+          <Icon name="lucide:refresh-cw" class="size-4" />
         </UiButtonIcon>
       </template>
       <template v-if="canSignIn">
@@ -211,8 +252,39 @@ function confirmRemove() {
     />
     <SettingsRow
       v-if="status && usable(status)"
-      :title="t(isolationKey(status))"
+      :title="
+        status.rating === 'untested'
+          ? t('settings.cliTools.isolation.notMeasured')
+          : t(isolationKey(status))
+      "
       :data-testid="`cli-tool-isolation-${vendor}`"
+    />
+    <SettingsRow
+      v-if="status && usable(status) && status.rating !== 'tested' && tested"
+      :title="t('settings.cliTools.useTested', { version: tested })"
+    >
+      <UiButtonIcon
+        :label="t('settings.cliTools.useTested', { version: tested })"
+        :disabled="installing(status)"
+        :data-testid="`cli-tool-use-tested-${vendor}`"
+        @click="emit('install')"
+      >
+        <Icon name="lucide:shield-check" class="size-4" />
+      </UiButtonIcon>
+    </SettingsRow>
+    <SettingsRow
+      v-if="status && checkedAt"
+      :title="t('settings.cliTools.checkedAt', { time: checkedAt })"
+    />
+    <SettingsProviderUntestedVersionDialog
+      v-if="untested"
+      v-model:open="untestedOpen"
+      :name="title"
+      :version="untested"
+      :installed="status?.installedVersion ?? null"
+      :tested="tested"
+      @install="emit('install', untested, true)"
+      @install-tested="emit('install')"
     />
     <SettingsRow
       v-if="approvalsUnverified && status && usable(status)"

@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use tempfile::TempDir;
 
-use super::{plan_for, plan_install, registry_key, remove_tool, revert_tool, status_of_all, Plan};
+use super::{plan_for, registry_key, remove_tool, revert_tool, status_of_all, Plan};
 use crate::cli_tools::catalog::{Catalog, CatalogVersion, VendorDefinition};
 use crate::cli_tools::containment::IsolationLevel;
 use crate::cli_tools::install::InstallError;
@@ -24,6 +24,18 @@ fn tools(data: &TempDir) -> DelegateTools {
 
 fn host() -> PlatformKey {
     PlatformKey::host().expect("a desktop platform")
+}
+
+/// [`plan_for`] for a vendor the test names.
+fn plan_install(
+    tools: &DelegateTools,
+    vendor_id: &str,
+    version: Option<&str>,
+) -> std::result::Result<Plan, InstallError> {
+    let vendor = Catalog::active()
+        .vendor(vendor_id)
+        .ok_or(InstallError::UnknownVendor)?;
+    plan_for(tools, vendor, version)
 }
 
 #[test]

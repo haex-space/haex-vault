@@ -179,7 +179,6 @@ test('every state and phase has words in English and German', () => {
     'settings.cliTools.updateAvailable',
     'settings.cliTools.unconfirmed',
     'settings.cliTools.untested',
-    'settings.cliTools.outdated',
     'settings.cliTools.cancel',
     'settings.cliTools.line.notInstalledSize',
     'chat.model.delegateNotInstalled',
@@ -341,9 +340,9 @@ test('the composable hides cancellation and gives other install errors a fixed t
     'cli-tool-progress',
   )
 
-  // The UI never names a version: the newest listed one is installed.
-  const source = read('src/composables/useCliTools.ts')
-  assert.ok(!/version/.test(source.replace(/\/\*[\s\S]*?\*\//g, '')))
+  // Only the confirmation dialog names a version (spec 122 FR-008).
+  const view = read('src/components/settings/provider/StatusSection.vue')
+  assert.equal(view.match(/emit\('install', /g)?.length, 1)
 })
 
 test('the provider view offers the install, its size is in the state line, and there is no inline success text', () => {
@@ -412,7 +411,7 @@ test('the chat picker and the connect flow use the same readiness as the view', 
   const rows = read('src/lib/providers/rowState.ts')
   assert.match(rows, /usable\(/)
   assert.match(view, /@revert="[^"]*revertAsync\(vendor\)"/)
-  const store = read('src/stores/models.ts')
+  const store = read('src/lib/models/delegateQuestions.ts')
   assert.match(store, /usable\(tool\)/)
   assert.ok(!/state === 'installed'/.test(store))
 })

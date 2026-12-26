@@ -144,3 +144,20 @@ async fn a_program_that_cannot_be_started_fails_at_once_and_the_record_says_why(
     assert!(record.contains("kind=NotFound"), "{record}");
     assert!(!record.contains('/'), "{record}");
 }
+
+#[tokio::test]
+async fn an_install_whose_choice_cannot_be_kept_leaves_no_version_behind() {
+    let fixture = Fixture::new();
+    put_version(&fixture, "1.1.0").await;
+    fs::create_dir(fixture.vendor_dir("claude").join("selected")).unwrap();
+    let program = reports("1.0.0");
+    let (_server, url) = serve(program.clone()).await;
+    let mut ctx = fixture.context("claude", artifact(&url, &program, ArtifactKind::File, None));
+    ctx.version = "1.0.0".into();
+
+    let error = run(&ctx).await.unwrap_err();
+
+    assert!(matches!(error, InstallError::Io { .. }), "{error:?}");
+    assert!(!fixture.vendor_dir("claude").join("1.0.0").exists());
+    assert!(fixture.vendor_dir("claude").join("1.1.0").is_dir());
+}
