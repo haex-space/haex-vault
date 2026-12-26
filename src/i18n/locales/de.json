@@ -4186,6 +4186,7 @@
       "remember": "Merken",
       "scopeVault": "Gilt dann auf allen deinen Geräten.",
       "scopeDevice": "Gilt dann nur auf diesem Gerät. Auf deinen anderen Geräten fragt HaexVault erneut.",
+      "untilClose": "Die Antwort gilt nur, bis der Tresor geschlossen wird.",
       "allow": "Erlauben",
       "deny": "Verweigern",
       "encryptedFolder": "Ordner „{folder}“ im Cloud-Speicher „{storage}“",

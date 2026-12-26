@@ -4186,6 +4186,7 @@
       "remember": "Remember",
       "scopeVault": "Then holds on all your devices.",
       "scopeDevice": "Then holds on this device only. HaexVault asks again on your other devices.",
+      "untilClose": "The answer holds only until the vault is closed.",
       "allow": "Allow",
       "deny": "Deny",
       "encryptedFolder": "Folder “{folder}” in the cloud storage “{storage}”",
