@@ -29,7 +29,8 @@ async function passwordsTabs(
 // launcher opens from the dock and unpins from its menu, a click brings its one instance back from
 // another workspace instead of opening a second, an app with two instances offers them to choose,
 // the settings move the dock and remove an entry, but never the launcher, and the wheel fans out.
-scenario('dock', {}, async (ctx) => {
+// Up to 52 s on the Android emulator, too close to the default 60 s.
+scenario('dock', { timeoutMs: 180_000 }, async (ctx) => {
   const instance = await ctx.startInstance()
   await createAndUnlock(instance, { name: 'e2e-dock' })
 
