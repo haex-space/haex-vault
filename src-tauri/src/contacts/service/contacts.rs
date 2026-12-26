@@ -8,7 +8,7 @@ use uuid::Uuid;
 
 use super::{caller_text, Caller, ContactsService, Grant};
 use crate::contacts::access::{
-    authorize_create, authorize_list, authorize_read, authorize_write, require_user,
+    authorize_create, authorize_list, authorize_read, authorize_write, require_haex, require_user,
 };
 use crate::contacts::kinds::{self, EMAIL, PHONE};
 use crate::contacts::model::{
@@ -214,6 +214,7 @@ impl ContactsService {
             .write(move |tx| {
                 let groups =
                     store::group_ids_if_exists(tx, &id)?.ok_or(HaexError::ContactsNotFound)?;
+                check_not_hidden(tx, &caller, &id)?;
                 authorize_write(&caller, &grants, &groups).map_err(HaexError::from)?;
                 for (column, value) in patch.head_columns() {
                     match value {
@@ -290,6 +291,7 @@ impl ContactsService {
                     }
                     let groups =
                         store::group_ids_if_exists(tx, id)?.ok_or(HaexError::ContactsNotFound)?;
+                    check_not_hidden(tx, &caller, id)?;
                     authorize_write(&caller, &grants, &groups).map_err(HaexError::from)?;
                     let photo = store::photo_of(tx, id)?;
                     store::delete(tx, id)?;
@@ -352,6 +354,19 @@ impl ContactsService {
             })
             .await
     }
+}
+
+/// To agents and extensions a contact hidden by a block reads as missing for writes too (spec 099
+/// research R11): a write would hand it back or remove it.
+fn check_not_hidden(
+    q: &mut impl crate::storage::query::Query,
+    caller: &Caller,
+    contact_id: &str,
+) -> Result<()> {
+    if require_haex(caller).is_err() && crate::contacts::card::received::is_hidden(q, contact_id)? {
+        return Err(HaexError::ContactsNotFound);
+    }
+    Ok(())
 }
 
 /// The kind of a value that must belong to `contact_id`; another contact's value is not found.

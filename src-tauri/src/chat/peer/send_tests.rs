@@ -197,3 +197,25 @@ fn reading_queues_a_read_receipt_for_the_newly_read_messages_only_with_receipts_
     assert!(read(&anna, thread, 30));
     assert_eq!(outbox(&anna).len(), 2, "FR-024: off sends none");
 }
+
+#[test]
+fn a_large_backlog_is_read_in_receipts_that_fit() {
+    let anna = ChatDevice::genesis(&[]);
+    let thread = direct(&anna);
+    let events: Vec<String> = (0..500).map(|i| format!("{i:032x}")).collect();
+    for (event, sort_at) in events.iter().zip(10..) {
+        incoming(&anna, thread, event, sort_at);
+    }
+    assert!(read(&anna, thread, 1_000));
+
+    let mut read: Vec<String> = outbox(&anna)
+        .iter()
+        .flat_map(|row| {
+            serde_json::from_str::<Receipt>(&row.rumor.content)
+                .expect("receipt")
+                .read
+        })
+        .collect();
+    read.sort();
+    assert_eq!(read, events);
+}

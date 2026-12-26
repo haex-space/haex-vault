@@ -126,10 +126,19 @@ pub fn save_link(tx: &mut CrdtTransaction<'_>, device: &str, link: &Link) -> Res
             ],
         )?;
     }
+    remember_raw(tx, link.raw_contact_id, &link.contact_id)
+}
+
+/// Adds a raw contact to the device-local list of those this phone linked.
+pub fn remember_raw(
+    tx: &mut CrdtTransaction<'_>,
+    raw_contact_id: i64,
+    contact_id: &str,
+) -> Result<()> {
     tx.execute(
         "INSERT OR REPLACE INTO haex_contacts_phone_known_no_sync (raw_contact_id, contact_id) \
          VALUES (?1, ?2)",
-        params![link.raw_contact_id, link.contact_id],
+        params![raw_contact_id, contact_id],
     )?;
     Ok(())
 }
@@ -375,6 +384,15 @@ pub fn delete_run_row(tx: &mut CrdtTransaction<'_>, device: &str) -> Result<()> 
         params![device],
     )?;
     Ok(())
+}
+
+/// `updated_at` of one contact; `None` when it does not exist (any more).
+pub fn updated_at_of(q: &mut impl Query, contact_id: &str) -> Result<Option<String>> {
+    Ok(q.query_row(
+        "SELECT updated_at FROM haex_contacts WHERE id = ?1",
+        params![contact_id],
+        |r| r.get(0),
+    )?)
 }
 
 /// `updated_at` of every contact.

@@ -37,10 +37,10 @@ pub(super) async fn download_from_hf_inner(
     // ends the transfer when the vault closes, and `db` is the vault this download started in.
     // From here on the person can cancel this download (`cancel_model_download`).
     let download_slot = downloads
-        .begin(&args.id)
+        .try_begin(&args.id)
         .ok_or_else(|| HaexError::LocalDataBusy {
             kind_id: "models".into(),
-            reason: "models are being cleared".into(),
+            reason: "this model is already downloading or the models are being cleared".into(),
         })?;
     let db = active_database(&state)?;
     let _publication_lock =
@@ -149,7 +149,9 @@ pub(super) async fn download_from_hf_inner(
             download::discard_partial(&staging_for_cleanup).await;
             return Err(HaexError::ModelDownloadCancelled);
         }
-        result = state.gate().run(transfer) => result??,
+        result = state.gate().run(transfer) => {
+            discard_on_error(result.and_then(|r| r), &staging_for_cleanup).await?
+        }
     };
 
     let payload = register_downloaded(RegisterDownloadedArgs {
@@ -336,6 +338,15 @@ pub(super) async fn register_downloaded(
             Err(error)
         }
     }
+}
+
+/// Removes what a failed transfer left behind: a staging name is never used again, so no later
+/// attempt would overwrite it.
+async fn discard_on_error<T>(result: Result<T>, staging: &Path) -> Result<T> {
+    if result.is_err() {
+        download::discard_partial(staging).await;
+    }
+    result
 }
 
 pub(super) fn staging_path(destination: &std::path::Path) -> PathBuf {

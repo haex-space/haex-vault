@@ -1,18 +1,18 @@
 //! When the sync with the phone runs on its own (spec 051 FR-020, FR-021, research R6): after the
 //! vault is opened, when haex-vault comes back to the foreground, and when contacts change in the vault
 //! (from this device or received from another one), never in the background (spec 043 FR-018).
-//! One run at a time: a start while one runs asks for one more run after it, so starts in quick
-//! succession collapse into one.
+//! One run at a time: a start while the phone is busy asks for one run after it, so starts in
+//! quick succession collapse into one.
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, TryLockError};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 
 use super::android::AndroidPhoneBook;
 use super::{run, state, Mode, Paused, RunSummary};
-use crate::locks::{lock_or_recover, value_or_recover};
+use crate::locks::lock_or_recover;
 use crate::passwords::clock;
 use crate::state::AppState;
 use crate::vault_gate::VaultDb;
@@ -74,15 +74,31 @@ pub fn watch<R: Runtime>(app: &AppHandle<R>) {
 #[derive(Default)]
 pub struct PhoneRuns {
     lock: Mutex<()>,
-    again: AtomicBool,
-    /// The run asked for after the current one is a full one (not only for changes in the vault).
-    again_full: AtomicBool,
+    /// A run waits for the lock.
+    queued: AtomicBool,
+    /// The waiting run is a full one (not only for changes in the vault).
+    full: AtomicBool,
 }
 
 impl PhoneRuns {
     /// Waits for a running run and holds the next one.
     pub fn hold(&self) -> MutexGuard<'_, ()> {
         lock_or_recover(&self.lock)
+    }
+
+    /// Asks for a run; `false` when one waits already and takes this request with it.
+    fn request(&self, full: bool) -> bool {
+        if full {
+            self.full.store(true, Ordering::SeqCst);
+        }
+        !self.queued.swap(true, Ordering::SeqCst)
+    }
+
+    /// Waits for whoever holds the phone, then runs what was asked for meanwhile.
+    fn run_queued(&self, run: impl FnOnce(bool)) {
+        let _held = self.hold();
+        self.queued.store(false, Ordering::SeqCst);
+        run(self.full.swap(false, Ordering::SeqCst));
     }
 }
 
@@ -116,30 +132,18 @@ fn begin<R: Runtime>(app: &AppHandle<R>, full: bool) {
     let Ok(db) = state.database() else {
         return;
     };
+    if !runs.request(full) {
+        return;
+    }
     let app = app.clone();
+    let queued = Arc::clone(&runs);
     let started = state.gate().spawn_blocking(move || {
-        let _held = match runs.lock.try_lock() {
-            Ok(held) => held,
-            Err(TryLockError::Poisoned(poison)) => value_or_recover(Err(poison)),
-            Err(TryLockError::WouldBlock) => {
-                if full {
-                    runs.again_full.store(true, Ordering::SeqCst);
-                }
-                runs.again.store(true, Ordering::SeqCst);
-                return;
-            }
-        };
-        let mut full = full;
-        loop {
-            runs.again.store(false, Ordering::SeqCst);
+        queued.run_queued(|full| {
             run_once(&app, &db, if full { Mode::Normal } else { Mode::Changes });
-            if !runs.again.load(Ordering::SeqCst) {
-                break;
-            }
-            full = runs.again_full.swap(false, Ordering::SeqCst);
-        }
+        });
     });
     if let Err(error) = started {
+        runs.queued.store(false, Ordering::SeqCst);
         log::warn!("contacts: the sync with the phone could not start: {error}");
     }
 }

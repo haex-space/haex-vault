@@ -192,3 +192,22 @@ fn it_knows_whether_haex_was_audible_lately() {
     std::thread::sleep(Duration::from_millis(30));
     assert!(!audible.within(Duration::from_millis(5)), "long enough ago");
 }
+
+#[test]
+fn a_tone_never_waits_for_an_output_that_stopped_pulling() {
+    let (input, out) = mixer(RATE);
+    let (finished, done) = mpsc::channel();
+    let producer = std::thread::spawn(move || {
+        let longest = vec![0.1; RATE as usize * 3];
+        let queued = [(); 3].map(|()| input.play_tone(&longest));
+        finished.send(queued).expect("notify completion");
+    });
+    let result = done.recv_timeout(Duration::from_secs(5));
+    // Unblock the producer even if a regression makes it wait.
+    drop(out);
+    producer.join().expect("producer thread");
+    assert_eq!(
+        result.expect("queueing a tone returns"),
+        [true, true, false]
+    );
+}
