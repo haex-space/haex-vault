@@ -78,3 +78,18 @@ export function serversTakenOver(form: LinkFormFields): number {
     form.disabledRelays.length
   )
 }
+
+/**
+ * The id of the field that gets the focus when the form shows (spec 127, FR-018): the first one that
+ * still needs the person. After a scan that is the passphrase, unless the code brought no name for
+ * the vault or the name was refused.
+ */
+export function linkFormFocus(form: {
+  byHand: boolean
+  vaultName: string
+  vaultNameRefused: boolean
+}): 'link-code' | 'link-vault-name' | 'link-passphrase' {
+  if (form.vaultNameRefused) return 'link-vault-name'
+  if (form.byHand) return 'link-code'
+  return form.vaultName.trim() === '' ? 'link-vault-name' : 'link-passphrase'
+}

@@ -48,10 +48,6 @@ export function useLinkJoinState(
 
   // Keep template expressions narrowed when vue-tsc checks the ref across branches.
   const stateKind = computed(() => state.value?.state ?? '')
-  const doneVaultName = computed(() => {
-    const current = state.value
-    return current?.state === 'done' ? current.vaultName : ''
-  })
   /** While the vault goes over, or the link waits to go on: how far it has come; otherwise `null`. */
   const transferProgress = computed(() => {
     const current = state.value
@@ -82,7 +78,8 @@ export function useLinkJoinState(
     return current?.state === 'failed' ? current.reason : 'openFailed'
   })
 
-  // The end of a link shows as a toast; the sheet keeps the button that goes on from there.
+  // A link that failed shows as a toast; the sheet keeps the button that goes on from there. A
+  // finished one opens its vault, which says enough.
   watch(stateKind, (kind) => {
     // A link that cannot be continued is not an error of this device: one fixed toast, and the
     // button to start again with a new code stays (spec 106, FR-013).
@@ -94,10 +91,6 @@ export function useLinkJoinState(
     else if (kind === 'failed')
       toast.error(t(`onboarding.link.failed.${failureReason.value}`), {
         description: t('onboarding.link.failedHint'),
-      })
-    else if (kind === 'done')
-      toast.success(t('onboarding.link.done', { name: doneVaultName.value }), {
-        description: t('onboarding.link.doneHint'),
       })
   })
 

@@ -5,11 +5,12 @@ import { expectOnline } from '../lib/group-expect.ts'
 import { addThread, expectThreads } from '../lib/sync-flows.ts'
 import {
   deviceRows,
+  linkFinished,
   linkProgress,
   linkTransferView,
   readConnectionInfo,
   openFederation,
-  openLinkedVault,
+  waitForLinkedVault,
   showLinkText,
   submitLinkForm,
 } from '../lib/sync-ui.ts'
@@ -85,7 +86,7 @@ scenario('sync-link', { timeoutMs: 360_000 }, async (ctx) => {
       } else {
         consecutiveProgressMismatches = 0
       }
-      return (await linkProgress(phone.page)) === 'done'
+      return await linkFinished(phone.page)
     },
     { timeoutMs: 40_000, fixed: true },
   )
@@ -102,7 +103,7 @@ scenario('sync-link', { timeoutMs: 360_000 }, async (ctx) => {
   ctx.step(
     `transfer shown: squirrel seen ${seen.squirrel}, sizes seen ${[...seen.sizes].join(' | ') || 'none (the vault is too small to catch)'}, percent main/new ${seen.pairs.join(' ') || 'none caught'}`,
   )
-  await openLinkedVault(phone.page, phone.passphrase)
+  await waitForLinkedVault(phone.page)
   await expectThreads(
     ctx,
     phone,

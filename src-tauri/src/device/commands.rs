@@ -87,6 +87,13 @@ pub async fn current_device_info(
     })
 }
 
+/// The name the system knows for this device; needs no open vault, so the link form of a new
+/// installation can suggest it (spec 127, FR-007).
+#[tauri::command]
+pub fn device_suggested_name() -> Option<String> {
+    hostname::suggested_alias()
+}
+
 /// Resolves this installation's `known_devices.vault_device_uuid` for the
 /// active vault — the UUID device-scoped preferences and other per-device
 /// state key on. A lighter-weight sibling of [`current_device_info`] for

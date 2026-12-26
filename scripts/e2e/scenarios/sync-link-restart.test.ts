@@ -10,9 +10,10 @@ import {
 import { addThread, expectThreads } from '../lib/sync-flows.ts'
 import {
   continuePausedVault,
+  linkFinished,
   linkProgress,
   openFederation,
-  openLinkedVault,
+  waitForLinkedVault,
   pausedLinkCount,
   pausedVaultNames,
 } from '../lib/sync-ui.ts'
@@ -55,17 +56,10 @@ scenario('sync-link-restart', { timeoutMs: 600_000 }, async (ctx) => {
     await continuePausedVault(first.page, first.vaultName, first.passphrase)
     await ctx.waitFor(
       'the link to go on after the restart and finish',
-      async () => {
-        const state = await linkProgress(first.page)
-        if (state === 'failed')
-          throw new Error(
-            'the link failed after the restart instead of going on',
-          )
-        return state === 'done'
-      },
+      () => linkFinished(first.page),
       { timeoutMs: CONTINUE_MS, fixed: true },
     )
-    await openLinkedVault(first.page, first.passphrase)
+    await waitForLinkedVault(first.page)
     await expectThreads(
       ctx,
       first,
