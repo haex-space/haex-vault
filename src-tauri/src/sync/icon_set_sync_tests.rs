@@ -17,8 +17,9 @@ use crate::sync::test_support::Device;
 
 const ID: &str = "0b9a2c52-6a53-4f4e-9a1b-3c1a1d0a77aa";
 
-/// A valid pack of one image, so a damaged result is the hash's doing.
-fn small_pack() -> Vec<u8> {
+/// A valid pack of one image, so a damaged result is the hash's doing. Each test names its own
+/// image: the app remembers an opened pack by its hash, across all tests of the process.
+fn small_pack(image: &str) -> Vec<u8> {
     let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
     let options = zip::write::SimpleFileOptions::default();
     writer
@@ -29,7 +30,7 @@ fn small_pack() -> Vec<u8> {
         .expect("write");
     writer.start_file("a.svg", options).expect("start");
     writer
-        .write_all(br#"<svg xmlns="http://www.w3.org/2000/svg"/>"#)
+        .write_all(format!(r#"<svg xmlns="http://www.w3.org/2000/svg" id="{image}"/>"#).as_bytes())
         .expect("write");
     writer.finish().expect("finish").into_inner()
 }
@@ -127,7 +128,7 @@ fn a_set_of_a_mebibyte_arrives_whole_or_not_at_all() {
 #[test]
 fn a_delete_leaves_a_marker_and_removes_the_row_on_the_other_device() {
     let (a, b) = (Device::new(), Device::new());
-    let pack = small_pack();
+    let pack = small_pack("deleted");
     insert(&a, ID, &pack, &pack_hash(&pack));
     b.pull_from(&a);
     assert_eq!(rows(&b), 1);
@@ -163,7 +164,7 @@ fn two_devices_that_choose_at_the_same_time_end_with_the_same_choice() {
 #[test]
 fn a_pack_changed_on_the_way_is_damaged_and_the_choice_shows_the_fallback() {
     let (a, b) = (Device::new(), Device::new());
-    let pack = small_pack();
+    let pack = small_pack("changed");
     let hash = pack_hash(&pack);
     let mut flipped = pack.clone();
     let middle = flipped.len() / 2;

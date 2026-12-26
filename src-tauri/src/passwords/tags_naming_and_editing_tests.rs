@@ -80,6 +80,8 @@ fn rename_keeps_the_id_and_refuses_a_name_that_exists() {
     // The renamed tag is found under its new name, a new tag under the old one is a new row.
     let again = write(&db, |tx| tags::get_or_create(tx, "private")).expect("lookup");
     assert_eq!(again, home);
+    let old_name = write(&db, |tx| tags::get_or_create(tx, "Home")).expect("old name");
+    assert_ne!(old_name, home);
     let missing = write(&db, |tx| tags::rename_tag(tx, "nope", "X"));
     assert!(matches!(missing, Err(HaexError::PasswordsNotFound)));
 }

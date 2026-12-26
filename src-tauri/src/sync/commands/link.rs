@@ -247,18 +247,13 @@ pub async fn link_paused_vault_remove(
         });
     }
     let db_path = crate::instances::paths::get_instance_path(&app, &args.vault_name)?;
-    if !crate::instances::paused::is_paused(&db_path) {
-        return Err(HaexError::NotFound {
-            name: args.vault_name,
-        });
-    }
-    if crate::instances::cleanup::take_back(&db_path) {
-        Ok(())
-    } else {
-        Err(HaexError::InvalidInput {
-            reason: "the vault could not be removed".into(),
-        })
-    }
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::instances::remove_paused_vault(&db_path, &args.vault_name)
+    })
+    .await
+    .map_err(|error| HaexError::Io {
+        reason: format!("remove task failed: {error}"),
+    })?
 }
 
 /// Where the join stands.
@@ -303,14 +298,6 @@ pub(super) async fn paused_links(
         reason: format!("link task: {e}"),
     })?
     .map_err(HaexError::from)
-}
-
-/// The links a new device broke off and that can still be continued.
-#[tauri::command]
-pub async fn link_paused_list(
-    registry: State<'_, Arc<SyncRegistry>>,
-) -> Result<Vec<crate::sync::link::paused::PausedLink>> {
-    paused_links(&runtime(&registry)?).await
 }
 
 #[derive(Debug, Deserialize, TS)]

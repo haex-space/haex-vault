@@ -44,6 +44,8 @@ pub struct CheckInfo {
 #[ts(export, export_to = "../../src/types/bindings/")]
 pub struct SuiteInfo {
     pub id: String,
+    /// What the page shows instead of the id: the extension and its name for the suite.
+    pub label: Option<String>,
     #[ts(type = "Array<import(\"./CheckInfo.js\").CheckInfo>")]
     pub checks: Vec<CheckInfo>,
 }
@@ -54,6 +56,7 @@ pub fn suite_infos(suites: &[Suite]) -> Vec<SuiteInfo> {
         .iter()
         .map(|suite| SuiteInfo {
             id: suite.id.to_owned(),
+            label: None,
             checks: suite
                 .checks
                 .iter()
@@ -63,6 +66,20 @@ pub fn suite_infos(suites: &[Suite]) -> Vec<SuiteInfo> {
                     depends_on: check.depends_on.iter().map(|id| (*id).to_owned()).collect(),
                 })
                 .collect(),
+        })
+        .collect()
+}
+
+/// The suites of the extensions in `found`. Their checks are known only once they ran.
+pub fn extension_suite_infos(found: &[TestExtension]) -> Vec<SuiteInfo> {
+    found
+        .iter()
+        .flat_map(|ext| {
+            ext.suites.iter().map(|suite| SuiteInfo {
+                id: ext_suite_id(ext.id, &suite.id),
+                label: Some(format!("{}: {}", ext.title, suite.name)),
+                checks: Vec::new(),
+            })
         })
         .collect()
 }

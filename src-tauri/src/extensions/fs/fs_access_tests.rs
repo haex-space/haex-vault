@@ -178,3 +178,36 @@ fn nothing_is_written_through_a_link_nobody_checked() {
         "vault"
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn removing_or_renaming_a_link_leaves_its_target_alone() {
+    let s = setup();
+    let ctx = s.frame("good-notes-like.xt");
+    s.grant(&ctx, "readWrite", &s.root);
+    let real = s.root.join("real");
+    std::fs::create_dir(&real).unwrap();
+    std::fs::write(real.join("kept.txt"), "kept").unwrap();
+    let (link, moved) = (s.root.join("shortcut"), s.root.join("moved"));
+    std::os::unix::fs::symlink(&real, &link).unwrap();
+
+    let rename = json!({ "from": link.to_string_lossy(), "to": moved.to_string_lossy() });
+    call(&ctx, "extension_filesystem_rename", &rename).unwrap();
+    assert!(std::fs::symlink_metadata(&moved).unwrap().is_symlink());
+    assert!(std::fs::symlink_metadata(&link).is_err());
+
+    let remove = json!({ "path": moved.to_string_lossy(), "recursive": true });
+    call(&ctx, "extension_filesystem_remove", &remove).unwrap();
+    assert!(std::fs::symlink_metadata(&moved).is_err());
+    assert!(real.join("kept.txt").exists());
+
+    // A link that lies outside the granted folder is not the extension's to remove.
+    let foreign = s.outside.join("in");
+    std::os::unix::fs::symlink(&real, &foreign).unwrap();
+    let remove = json!({ "path": foreign.to_string_lossy() });
+    assert_eq!(
+        code(call(&ctx, "extension_filesystem_remove", &remove)),
+        1004
+    );
+    assert!(std::fs::symlink_metadata(&foreign).is_ok());
+}

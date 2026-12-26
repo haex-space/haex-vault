@@ -91,6 +91,25 @@ fn title(member: &Member) -> Option<String> {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_peer_that_never_answers_the_handshake_is_closed() {
+    let main = Member::genesis();
+    let linked = Member::join(&main);
+    main.add(&linked);
+    let a = start(&main, Arc::new(Notify::new())).await;
+    let b = start(&linked, Arc::new(Notify::new())).await;
+
+    // A raw connection on the sync protocol: nothing answers on it.
+    let connection = b
+        .dial_alpn(a.addr(), SYNC_ALPN)
+        .await
+        .expect("the sync protocol accepts");
+
+    tokio::time::timeout(LIMIT, connection.closed())
+        .await
+        .expect("the handshake deadline closes the connection");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_further_protocol_answers_beside_sync() {
     let main = Member::genesis();
     let linked = Member::join(&main);

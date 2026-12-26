@@ -51,3 +51,20 @@ fn save_files(ctx: &CallContext, files: Value) -> Result<Value, BridgeError> {
 fn b64(data: &[u8]) -> String {
     base64::engine::general_purpose::STANDARD.encode(data)
 }
+
+/// A target that ignores case makes one entry of two names of the source. Both names there already
+/// stand for it: whichever is copied second finds what the copy wrote.
+#[test]
+fn a_copy_never_overwrites_what_it_wrote_under_another_spelling() {
+    let s = setup();
+    let ctx = s.frame("good-notes-like.xt");
+    s.grant(&ctx, "readWrite", &s.root);
+    let (from, to) = (s.root.join("from"), s.root.join("to"));
+    for folder in [&from, &to] {
+        std::fs::create_dir(folder).unwrap();
+        std::fs::write(folder.join("Foto.jpg"), "a").unwrap();
+        std::fs::write(folder.join("foto.jpg"), "b").unwrap();
+    }
+    let copy = json!({ "from": from.to_string_lossy(), "to": to.to_string_lossy() });
+    assert!(call(&ctx, "extension_filesystem_copy", &copy).is_err());
+}

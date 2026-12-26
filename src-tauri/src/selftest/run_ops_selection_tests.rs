@@ -7,7 +7,9 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use uuid::Uuid;
 
-use super::run_ops::{ext_suite_id, extension_plans, select_all, EXTENSION_SUITE_DEADLINE};
+use super::run_ops::{
+    ext_suite_id, extension_plans, extension_suite_infos, select_all, EXTENSION_SUITE_DEADLINE,
+};
 use super::runner_tests::{check, passes, suite};
 use super::suite::Suite;
 use super::test_support::test_extension;
@@ -120,4 +122,17 @@ fn the_plan_of_a_chosen_extension_names_it_by_id_and_title_and_gives_each_suite_
     assert_eq!(plans[0].extension.name, "Self-test");
     assert_eq!(plans[0].suites, ["files"]);
     assert_eq!(plans[0].deadline, EXTENSION_SUITE_DEADLINE);
+}
+
+#[test]
+fn the_suites_of_an_extension_are_listed_under_the_ids_a_start_takes() {
+    let ext = test_extension("selftest_run");
+
+    let infos = extension_suite_infos(std::slice::from_ref(&ext));
+
+    let listed: Vec<String> = infos.iter().map(|info| info.id.clone()).collect();
+    assert_eq!(listed.len(), ext.suites.len());
+    assert!(infos.iter().all(|info| info.label.is_some()));
+    let chosen = select_all(app_suites(), std::slice::from_ref(&ext), &listed).expect("chosen");
+    assert_eq!(chosen.extensions[0].suites.len(), ext.suites.len());
 }

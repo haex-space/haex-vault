@@ -332,6 +332,8 @@ fn title_of(
                     _ => None,
                 })
                 .filter(|t| !t.is_empty())
+                // Only two are used, and each translation can copy a large string.
+                .take(2)
                 .collect()
         })
         .unwrap_or_default();
@@ -486,3 +488,7 @@ fn report(
         not_kept.push(note(image, WHY_NOT_SUPPORTED));
     }
 }
+
+#[cfg(test)]
+#[path = "pkpass_map_tests.rs"]
+mod tests;

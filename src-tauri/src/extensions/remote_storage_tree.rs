@@ -31,8 +31,8 @@ fn split(key: &str) -> (&str, &str) {
     }
 }
 
-/// Whether writing the file `key` would hit another file: its folder holds a name that differs
-/// only in case, and not the name itself.
+/// Whether writing the file `key` would hit another entry: a folder has its name, or its folder
+/// holds a name that differs only in case and not the name itself.
 pub(super) async fn clashes(
     store: &dyn ObjectStore,
     access: &Access,
@@ -56,7 +56,11 @@ pub(super) async fn clashes(
                 .map(|object| &object.key[folder.len()..]),
         )
         .collect();
-    Ok(!names.contains(&name) && case_clash(names, name).is_some())
+    let folder_has_it = listing
+        .prefixes
+        .iter()
+        .any(|prefix| prefix[folder.len()..].trim_end_matches('/') == name);
+    Ok(folder_has_it || (!names.contains(&name) && case_clash(names, name).is_some()))
 }
 
 /// After the file `key` went: removes the folders above it that are empty now, from the deepest,
@@ -86,3 +90,7 @@ pub(super) async fn prune(
         folder = split(&folder[..folder.len() - 1]).0;
     }
 }
+
+#[cfg(test)]
+#[path = "remote_storage_tree_tests.rs"]
+mod tests;

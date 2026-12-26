@@ -76,13 +76,17 @@ impl LinkHost {
         name: Option<String>,
         progress: LinkProgress,
     ) {
+        let link_id = crate::sync::keys::hex(&link_id);
         let mut slot = self.shared.slot();
-        if !matches!(&*slot, Slot::Idle | Slot::Continuing { .. }) {
-            return;
+        // One continued link is shown at a time: the first keeps the place until it ends.
+        match &*slot {
+            Slot::Idle => {}
+            Slot::Continuing { link_id: shown, .. } if *shown == link_id => {}
+            _ => return,
         }
         *slot = Slot::Continuing {
             name,
-            link_id: crate::sync::keys::hex(&link_id),
+            link_id,
             progress,
         };
         drop(slot);
