@@ -76,6 +76,40 @@ impl Tx<'_> {
         Ok(changed == 1)
     }
 
+    /// Marks a request answered by the machine (an empty `answered_by`, amendment 2026-12-22):
+    /// an open one, or one a controller answered; `false` when it was neither.
+    pub fn answer_request_at_machine(
+        &self,
+        session_id: &str,
+        request_id: &str,
+        now: i64,
+    ) -> Result<bool, StoreError> {
+        let changed = self.tx.execute(
+            "UPDATE requests SET state = 'answered', answered_by = X'', \
+             closed_at = COALESCE(closed_at, ?3) \
+             WHERE session_id = ?1 AND request_id = ?2 AND state IN ('open', 'answered')",
+            params![session_id, request_id, now],
+        )?;
+        Ok(changed == 1)
+    }
+
+    /// Whether the request was answered at the machine.
+    pub fn answered_at_machine(
+        &self,
+        session_id: &str,
+        request_id: &str,
+    ) -> Result<bool, StoreError> {
+        let by: Option<Option<Vec<u8>>> = self
+            .tx
+            .query_row(
+                "SELECT answered_by FROM requests WHERE session_id = ?1 AND request_id = ?2",
+                params![session_id, request_id],
+                |row| row.get(0),
+            )
+            .optional()?;
+        Ok(by.flatten().is_some_and(|by| by.is_empty()))
+    }
+
     /// Closes every open request of the session with `reason`; their ids, in the order they
     /// were opened.
     pub fn close_requests(
@@ -100,7 +134,7 @@ impl Tx<'_> {
     }
 
     /// Closes an answered request whose answer never reached the agent; `false` when it was not
-    /// answered.
+    /// answered, or was answered at the machine, which the agent has.
     pub fn close_answered_request(
         &self,
         session_id: &str,
@@ -110,7 +144,8 @@ impl Tx<'_> {
     ) -> Result<bool, StoreError> {
         let changed = self.tx.execute(
             "UPDATE requests SET state = 'closed', closed_at = ?3, closed_reason = ?4 \
-             WHERE session_id = ?1 AND request_id = ?2 AND state = 'answered'",
+             WHERE session_id = ?1 AND request_id = ?2 AND state = 'answered' \
+             AND answered_by <> X''",
             params![session_id, request_id, now, reason],
         )?;
         Ok(changed == 1)

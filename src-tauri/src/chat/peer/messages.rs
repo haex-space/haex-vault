@@ -78,6 +78,9 @@ pub struct PeerShare {
     pub size: i64,
     /// Own messages only: whether the conversation's vault still has access to the file.
     pub active: Option<bool>,
+    /// The access was ended on another own device and the one that serves the file does not know yet,
+    /// so the other vault can still read it.
+    pub ending: bool,
 }
 
 /// A file of a message and where its copy on this device stands.
@@ -324,14 +327,17 @@ fn shares(
         "SELECT a.message_id, a.id, a.share_id, a.name, a.mime, COALESCE(a.size, 0), \
            m.sender_vault = ?2, \
            EXISTS (SELECT 1 FROM haex_file_share_grants g \
-             WHERE g.share_id = a.share_id AND g.vault_pubkey = t.peer_vault) \
+             WHERE g.share_id = a.share_id AND g.vault_pubkey = t.peer_vault), \
+           EXISTS (SELECT 1 FROM haex_file_shares s WHERE s.id = a.share_id \
+             AND s.served_at IS NOT s.changed_at) \
          FROM chat_attachments a \
          JOIN chat_peer_messages m ON m.id = a.message_id \
          JOIN chat_threads t ON t.id = m.thread_id \
          WHERE m.thread_id = ?1 AND a.kind = 'share' AND a.share_id IS NOT NULL",
         params![thread_id.to_string(), own],
         |row| {
-            let (own, active): (bool, bool) = (row.get(6)?, row.get(7)?);
+            let (own, active, pending): (bool, bool, bool) =
+                (row.get(6)?, row.get(7)?, row.get(8)?);
             Ok((
                 row.get::<_, String>(0)?,
                 PeerShare {
@@ -341,6 +347,7 @@ fn shares(
                     mime: row.get(4)?,
                     size: row.get(5)?,
                     active: own.then_some(active),
+                    ending: own && !active && pending,
                 },
             ))
         },

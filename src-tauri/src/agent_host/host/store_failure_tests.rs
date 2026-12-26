@@ -287,7 +287,7 @@ async fn a_queued_answer_is_cancelled_once_the_end_commits() {
         0,
         MessageType::Instruction,
         Some(&id),
-        json!({ "text": "a" }),
+        json!({ "text": "a", "basis": 0 }),
     );
     host.send_command(
         0,
@@ -363,7 +363,7 @@ async fn a_held_end_takes_the_queue_map_before_the_store() {
         0,
         MessageType::Instruction,
         Some(&id),
-        json!({ "text": "a" }),
+        json!({ "text": "a", "basis": 0 }),
     );
     host.send_command(
         0,

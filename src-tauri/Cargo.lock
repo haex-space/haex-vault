@@ -4510,7 +4510,7 @@ dependencies = [
 
 [[package]]
 name = "haex"
-version = "3.2.3"
+version = "3.3.0"
 dependencies = [
  "adblock",
  "aes-gcm 0.11.1",

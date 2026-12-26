@@ -2,7 +2,8 @@
   "exclude": [
     "src/types/bindings/*",
     ".specify/*",
-    "src-tauri/tests/fixtures/extension_e2e/*/app.js"
+    "src-tauri/tests/fixtures/extension_e2e/*/app.js",
+    "extensions/selftest/app.js"
   ],
   "baseline": {
     "max-lines": {
@@ -20,7 +21,6 @@
       "scripts/lib/chat-state-harness.ts": 548,
       "src-tauri/src/error.rs": 502,
       "src/components/apps/ChatApp.vue": 635,
-      "src/components/chat/PeerConversation.vue": 541,
       "src/composables/useChatTranscript.ts": 548,
       "src/lib/actions/browserActions.ts": 655,
       "src/lib/actions/settingsActions.ts": 605,

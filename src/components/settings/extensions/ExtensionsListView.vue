@@ -14,6 +14,7 @@ import { detailsPath } from '~/lib/marketplace/registry'
 const { t } = useI18n()
 const { capabilities } = useDeviceCapabilities()
 const store = useExtensionsStore()
+const background = useExtensionBackgroundActivityStore()
 const updates = useKnownUpdates()
 const { openApp } = useWmTab()
 const installing = ref(false)
@@ -21,6 +22,12 @@ const installed = computed(() =>
   store.list.filter((e) => e.state === 'installed' && !e.dev),
 )
 const kept = computed(() => store.list.filter((e) => e.state !== 'installed'))
+/** How much runs without a window, over all extensions; the row opens the list of it. */
+const runningCount = computed(() =>
+  background
+    .entries()
+    .reduce((count, [, state]) => count + state.items.length, 0),
+)
 
 function openUpdate(name: string) {
   const update = updates.byName.value.get(name)
@@ -37,8 +44,6 @@ function description(version: string | undefined, status: string | undefined) {
 
 <template>
   <section class="flex flex-col gap-3">
-    <SettingsExtensionsExtensionBackgroundActivityView />
-
     <SettingsGroup>
       <SettingsRow
         navigates
@@ -75,6 +80,24 @@ function description(version: string | undefined, status: string | undefined) {
         "
         to="/extensions/marketplaces"
         data-testid="extensions-marketplaces"
+      />
+    </SettingsGroup>
+
+    <SettingsGroup :label="t('settings.locations.extensions.background.title')">
+      <SettingsRow
+        icon="lucide:activity"
+        :title="t('settings.locations.extensions.background.title')"
+        :description="
+          runningCount > 0
+            ? t(
+                'settings.extensions.background.running',
+                { n: runningCount },
+                runningCount,
+              )
+            : t('settings.locations.extensions.background.description')
+        "
+        to="/extensions/background"
+        data-testid="extensions-background"
       />
     </SettingsGroup>
 

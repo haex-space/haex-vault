@@ -6,7 +6,7 @@
 //! The store is synchronous. Callers on an async runtime run it on a blocking thread (T015).
 
 use std::path::Path;
-use std::sync::Mutex;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use haex_crdt::rusqlite::{Connection, ErrorCode, TransactionBehavior};
 use serde_json::Value;
@@ -143,6 +143,8 @@ pub struct Pruned {
 pub struct Store {
     /// `None` once the store was closed.
     conn: Mutex<Option<Connection>>,
+    /// See [`Self::command_order`].
+    order: Mutex<()>,
 }
 
 impl Store {
@@ -185,7 +187,17 @@ impl Store {
         tx.commit()?;
         Ok(Self {
             conn: Mutex::new(Some(conn)),
+            order: Mutex::new(()),
         })
+    }
+
+    /// Held from the transaction of a command until its after-commit work was handed on, so that
+    /// this work runs in the order of the commits, and by whoever must not see a command
+    /// committed but not yet in its queue. Never taken while a transaction runs.
+    // Not `crate::locks`: agent_host/host imports nothing of the app (ADR 0033).
+    #[allow(clippy::disallowed_methods)]
+    pub(crate) fn command_order(&self) -> MutexGuard<'_, ()> {
+        self.order.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Runs `work` in one transaction that takes the write lock at its start, and commits when it

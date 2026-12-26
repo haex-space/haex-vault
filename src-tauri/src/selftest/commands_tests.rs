@@ -4,8 +4,11 @@ use std::sync::Arc;
 
 use uuid::Uuid;
 
+use super::bundle::BUNDLE;
 use super::commands::{declare_in, status_of, undeclare_in, SelfTestEligibility, SelfTestRefusal};
+use super::run_ops::ext_suite_id;
 use crate::extensions::dev;
+use crate::extensions::registry::install::install;
 use crate::passwords::test_support::open_test_vault;
 use crate::storage::known_devices;
 use crate::vault_gate::{VaultDb, VaultGate};
@@ -83,4 +86,52 @@ async fn the_status_uses_the_classification_fixed_for_the_session() {
         .expect("status");
     assert!(status.published);
     assert_eq!(status.eligibility, SelfTestEligibility::Published);
+}
+
+#[tokio::test]
+async fn a_vault_without_a_test_extension_lists_none() {
+    let (_dir, vault, device) = vault();
+    let status = status_of(&vault, device, None, false, true)
+        .await
+        .expect("status");
+    assert_eq!(status.test_extensions, Some(vec![]));
+}
+
+#[tokio::test]
+async fn the_installed_test_extension_is_listed_with_the_ids_a_start_takes() {
+    let (_dir, vault, device) = vault();
+    let id = install(&vault, BUNDLE, vec![], false, device, 1)
+        .expect("install the embedded bundle")
+        .ids
+        .extension_id;
+
+    let status = status_of(&vault, device, None, false, true)
+        .await
+        .expect("status");
+
+    let extensions = status.test_extensions.expect("read");
+    assert_eq!(extensions.len(), 1);
+    let listed = &extensions[0];
+    assert_eq!(listed.id, id.to_string());
+    assert_eq!(listed.title, "Self-test");
+    assert_eq!(listed.suites.len(), 1);
+    assert_eq!(listed.suites[0].id, ext_suite_id(id, "files"));
+    assert_eq!(listed.suites[0].name, "File streams");
+}
+
+#[tokio::test]
+#[allow(clippy::disallowed_methods)]
+async fn an_inventory_that_cannot_be_read_is_unknown_and_hides_no_state() {
+    let (_dir, db) = open_test_vault();
+    let db = Arc::new(db);
+    let vault = VaultGate::new().vault_db(db.clone()).unwrap();
+    db.with_connection(|conn| Ok(conn.execute_batch("DROP TABLE extension_device_status")?))
+        .expect("break the inventory");
+
+    let status = status_of(&vault, Uuid::new_v4(), None, true, true)
+        .await
+        .expect("the status is still read");
+
+    assert!(status.published);
+    assert_eq!(status.test_extensions, None);
 }

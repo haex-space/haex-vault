@@ -111,6 +111,8 @@ export interface LinuxHostOptions {
   scenario: string
   /** Replaced by checks that must not start the application. */
   startInstance?: typeof startInstance
+  /** Aborted when the scenario ends; a device still starting then is stopped. */
+  signal?: AbortSignal
 }
 
 /** The host for a scenario: data folders and logs live below the run directory. */
@@ -139,6 +141,7 @@ export function createLinuxHost(options: LinuxHostOptions): DeviceHost {
         logFile: join(env.runDir, scenario, start.folder, 'driver.log'),
         reuse: existsSync(data.root) && readdirSync(data.root).length > 0,
         step: start.step,
+        signal: options.signal,
       })
       data.running = true
       return {
