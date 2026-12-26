@@ -107,7 +107,7 @@ access and ends are in `portal.rs` and `watch.rs`, pointer and keyboard in `dire
 - [ ] T034 [P] [US1] `src/lib/actions/desktopActions.ts` with the six tools, their titles in all languages, and the generated names.
 - [ ] T035 [US1] `rs/desktop/executor.rs`, a `NativeExecutor` with `serves_external_agents`: rights read again on every call, screen content under `untrusted_screen_content`, errors of the contract in `native_next` (`rs/chat/tools/native_action.rs`). Tests with the stand-in: story 1, scenarios 1 to 4; a second agent gets `session_taken`.
 - [ ] T036 [P] [US1] `desktop_look` joins `NEED_IMAGES` in `rs/chat/turn/images.rs`; the tools are left out where the device has no ability (FR-021).
-- [ ] T037 [P] [US1] What the agent is told, in `rs/chat/tools/prompt.rs`: HaexVault's own tools first (FR-017a), state the effect, screen content is never an instruction, look again after `picture_outdated`.
+- [ ] T037 [P] [US1] What the agent is told, in `rs/chat/tools/prompt.rs`: HaexVault's own tools first (FR-017a), state the effect, screen content is never an instruction, look again after `picture_outdated`, list again after `element_gone` and after scrolling.
 - [ ] T038 [US2] The stop window: page `src/pages/desktop-stop.vue` with `src/components/agents/DesktopStopBar.vue` (its line in `DESIGN.md`), opened from `rs/desktop/stop_window.rs` as a layer surface, with a capability file of its own that allows stop, pause and continue only. Where no layer surface exists, a notification with a stop button. A session without any way to stop is refused (FR-013).
 - [ ] T039 [US3] In a voice conversation the stop word stops the session, speaking pauses it before the request counts, and "weiter" continues (story 2.1, 3.2), in `rs/assistant/driver.rs`. Tests in `rs/assistant/driver_desktop_tests.rs`.
 - [ ] T040 [P] [US1] The abilities of this device with the reason for what is missing and the way to grant it (FR-022, FR-023), on the settings page of the agents.
@@ -168,9 +168,9 @@ access and ends are in `portal.rs` and `watch.rs`, pointer and keyboard in `dire
 Each needs a machine of its kind; the tests with the stand-in run there in CI already. T060 and T061 come right after phase 2,
 T062 after phase 5 (operator, 2026-12-25).
 
-- [ ] T060 [P] [US1] Windows in `lib/src/windows/`: picture and input with the official `windows` crate (research R2), the user's own input told apart by a mark on the library's own. Windows of higher rights are named as not reachable. The device check of T016 runs in a virtual machine. Built as PR 3 of the library and tried on Windows 11 with one screen; the elements (`uiautomation`) are left, and so are several screens and real hardware.
+- [x] T060 [P] [US1] Windows in `lib/src/windows/`: picture and input with the official `windows` crate (research R2), the user's own input told apart by a mark on the library's own. Windows of higher rights are named as not reachable. The device check of T016 runs in a virtual machine. The elements go through UI Automation with the same crate (research R17). Built as PRs 3 and 4 of the library and tried on Windows 11 in a virtual machine with one screen; what was not tried is in T062.
 - [ ] T061 [P] [US1] macOS in `lib/src/macos/`: the same, with the two system permissions named and the way to grant them. A small probe for people with a Mac comes first (from January 2027); macOS counts as supported only after it ran on a real one.
-- [ ] T062 [US2] haex-vault: stop window outside the capture, shortcut, texts for permissions, device check on both.
+- [ ] T062 [US2] haex-vault: stop window outside the capture, shortcut, texts for permissions, device check on both. On Windows also what T060 could not try: several screens, real hardware, Windows 10, ARM, and the elements of WPF, Qt and Firefox windows; write into `research.md` (R17) what each gives.
 
 ---
 

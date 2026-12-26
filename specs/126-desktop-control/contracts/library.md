@@ -62,8 +62,11 @@ and used for the next one (R15).
 9. **A key is a key**: a character in a key combination must have a key of its own in the user's layout. A capital letter
    alone is refused with `invalid_step`; with shift or in a shortcut its case does not matter. Text has no such limit.
 10. **No access without its ends**: a system that does not tell where the pointer is, or when the screen is locked, gives no access.
+11. **Elements** follow the same stop: whether the step may still happen is asked right before the element is operated, after the last
+    question to the other program. An element that is gone or is called something else by now fails with `element_gone`, a window
+    with another title too. As with pointer and keyboard, nothing is operated behind a Windows window with higher rights.
 
-**What it cannot tell**: on Wayland the user's movement is noticed by where the pointer is, not by who moved it. It is missed where
+**What it cannot tell**: when a program does what belongs to a press of an element; it may be after a stop. On Wayland the user's movement is noticed by where the pointer is, not by who moved it. It is missed where
 it ends at most 3 pixels to each side of the resting place, or of one the agent used in the last half second.
 
 ## Events
