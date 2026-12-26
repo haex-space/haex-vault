@@ -12,7 +12,7 @@ use super::{
 };
 use crate::files::storage_time::parse_iso_ms;
 use crate::files::{Entry, EntryKind, FilesError, FilesErrorCode};
-use crate::remote_storage::{case_clash, DirListing, StorageError};
+use crate::remote_storage::{case_clash, fold_name, DirListing, StorageError};
 
 /// The start of the name an entry has between the two steps of a rename that changes only case.
 const RENAMING: &str = ".haex-rename-";
@@ -106,7 +106,8 @@ impl StorageFiles {
     }
 
     /// Renames `entry` at `path` to `target` in the same folder with one move on the server. A
-    /// rename that changes only case goes through a passing name, as a server that treats both as
+    /// rename to another spelling of the same name ([`fold_name`]) goes through a passing name, as a
+    /// server that treats both as
     /// one could otherwise overwrite the entry with itself.
     pub(super) async fn tree_rename(
         &self,
@@ -123,7 +124,7 @@ impl StorageFiles {
             }
         };
         let (from, to) = (key_of(path)?, key_of(target)?);
-        if path.to_lowercase() != target.to_lowercase() {
+        if fold_name(path) != fold_name(target) {
             self.move_tree(&from, &to).await?;
         } else {
             let (above, _) = split_key(&from);

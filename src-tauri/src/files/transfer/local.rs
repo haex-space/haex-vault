@@ -12,7 +12,6 @@
 //! - A move is a rename; across file systems it is a copy, then the source is deleted.
 //! - Links are copied, moved and deleted as links, never followed.
 
-use std::ffi::OsStr;
 use std::fs::{File, Metadata};
 use std::io::{ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
@@ -21,12 +20,12 @@ use std::time::Duration;
 use tokio_util::sync::CancellationToken;
 
 pub use super::entries::free_name;
-use super::entries::{copy_link, entry_name, remove, write_error};
+use super::entries::{copy_link, entry_name, remove, write_error, Written};
 use super::{ConflictChoice, TransferOp, TransferProgress};
-use crate::files::encrypted::redacted::Redacted;
 use crate::files::local::ops::io_error;
 use crate::files::local::OwnPlaces;
 use crate::files::{FilesError, FilesErrorCode};
+use place::Placement;
 
 /// The most of a file held in memory at once.
 pub const CHUNK: usize = 256 * 1024;
@@ -176,6 +175,8 @@ fn measure(path: &Path) -> Totals {
 enum Stop {
     Cancelled,
     Failed(FilesError),
+    /// A move across file systems left the new entry complete, but its source did not go.
+    SourceStays(FilesError),
 }
 
 impl From<FilesError> for Stop {
@@ -190,15 +191,30 @@ struct Run<'h, 'a> {
     totals: Totals,
     done: Totals,
     for_all: Option<ConflictChoice>,
+    /// The entries left out for their names; the others go on, then the transfer fails.
+    refused: Vec<FilesError>,
+    written: Written,
 }
 
 /// Runs a prepared job to its end.
-pub fn run(job: &Job, totals: &Totals, mut hooks: Hooks<'_>) -> Outcome {
+pub fn run(job: &Job, totals: &Totals, hooks: Hooks<'_>) -> Outcome {
+    run_keeping(job, totals, hooks, &Written::default())
+}
+
+/// [`run`] with what earlier tries of this transfer wrote, which it never replaces.
+pub(super) fn run_keeping(
+    job: &Job,
+    totals: &Totals,
+    mut hooks: Hooks<'_>,
+    written: &Written,
+) -> Outcome {
     let mut state = Run {
         hooks: &mut hooks,
         totals: *totals,
         done: Totals::default(),
         for_all: None,
+        refused: Vec::new(),
+        written: written.clone(),
     };
     let result = match (job.op, &job.target) {
         (TransferOp::Delete, _) => job.sources.iter().try_for_each(|path| state.delete(path)),
@@ -213,21 +229,14 @@ pub fn run(job: &Job, totals: &Totals, mut hooks: Hooks<'_>) -> Outcome {
         (_, None) => Err(Stop::Failed(FilesError::invalid_path("no target folder"))),
     };
     match result {
-        Ok(()) => Outcome::Done,
+        Ok(()) => state
+            .refused
+            .into_iter()
+            .next()
+            .map_or(Outcome::Done, Outcome::Failed),
         Err(Stop::Cancelled) => Outcome::Cancelled,
-        Err(Stop::Failed(error)) => Outcome::Failed(error),
+        Err(Stop::Failed(error) | Stop::SourceStays(error)) => Outcome::Failed(error),
     }
-}
-
-/// What to do with a name at the target.
-enum Placement {
-    /// Write to this path.
-    At(PathBuf),
-    /// Merge into the folder there.
-    Merge(PathBuf),
-    /// Write to this path in place of what is there ([`Run::replacing`]).
-    Replace(PathBuf),
-    Skip,
 }
 
 impl Run<'_, '_> {
@@ -254,80 +263,25 @@ impl Run<'_, '_> {
         self.report();
     }
 
-    /// Where `source` goes in `folder`; asks when the name is taken.
-    fn place(&mut self, source: &Path, folder: &Path, name: &OsStr) -> Result<Placement, Stop> {
-        let target = folder.join(name);
-        if target == source {
-            return Ok(Placement::At(free_name(folder, &name.to_string_lossy())));
-        }
-        let Ok(there) = std::fs::symlink_metadata(&target) else {
-            return Ok(Placement::At(target));
-        };
-        let source_dir = std::fs::symlink_metadata(source).is_ok_and(|meta| meta.is_dir());
-        if source_dir && there.is_dir() {
-            return Ok(Placement::Merge(target));
-        }
-        let choice = match self.for_all {
-            Some(choice) => choice,
-            None => {
-                let (choice, for_all) =
-                    (self.hooks.ask)(&name.to_string_lossy()).ok_or(Stop::Cancelled)?;
-                if for_all {
-                    self.for_all = Some(choice);
-                }
-                choice
-            }
-        };
-        self.check()?;
-        Ok(match choice {
-            ConflictChoice::Replace => Placement::Replace(target),
-            ConflictChoice::KeepBoth => Placement::At(free_name(folder, &name.to_string_lossy())),
-            ConflictChoice::Skip => Placement::Skip,
-        })
-    }
-
     fn copy_into(&mut self, source: &Path, folder: &Path) -> Result<(), Stop> {
         self.check()?;
         let name = entry_name(source)?;
+        if self.refuses(source, folder, name) {
+            return Ok(());
+        }
         match self.place(source, folder, name)? {
             Placement::Skip => {
                 self.count(measure(source));
                 Ok(())
             }
-            Placement::At(target) | Placement::Merge(target) => self.copy_to(source, &target),
-            Placement::Replace(target) => {
-                self.replacing(&target, |run| run.copy_to(source, &target))
+            Placement::Merge(target) => self.copy_to(source, &target),
+            Placement::At(target) => {
+                let put = self.copy_to(source, &target);
+                self.wrote(&target, put)
             }
-        }
-    }
-
-    /// Puts the new entry at `target` through `put`. What is there moves aside first (in its own
-    /// folder, so never across file systems) and goes for good only once `put` succeeded; after a
-    /// cancel or failure, what `put` left at `target` goes and the old entry comes back.
-    fn replacing(
-        &mut self,
-        target: &Path,
-        put: impl FnOnce(&mut Self) -> Result<(), Stop>,
-    ) -> Result<(), Stop> {
-        let folder = target
-            .parent()
-            .ok_or_else(|| FilesError::invalid_path("no target folder"))?;
-        let name = entry_name(target)?.to_string_lossy();
-        let aside = folder.join(format!(".{name}.haex-old-{}", uuid::Uuid::new_v4()));
-        std::fs::rename(target, &aside).map_err(|error| io_error(error, target))?;
-        match put(self) {
-            Ok(()) => remove(&aside, Removal::Permanent).map_err(Stop::from),
-            Err(stop) => {
-                let _ = remove(target, Removal::Permanent);
-                if let Err(error) = std::fs::rename(&aside, target) {
-                    log::warn!(
-                        "files: {} could not come back from {}: {}",
-                        Redacted(&target.to_string_lossy()),
-                        Redacted(&aside.to_string_lossy()),
-                        error.kind()
-                    );
-                }
-                Err(stop)
+            Placement::Replace(target) => {
+                let put = self.replacing(&target, |run| run.copy_to(source, &target));
+                self.wrote(&target, put)
             }
         }
     }
@@ -410,6 +364,9 @@ impl Run<'_, '_> {
             self.count(measure(source));
             return Ok(());
         }
+        if self.refuses(source, folder, name) {
+            return Ok(());
+        }
         match self.place(source, folder, name)? {
             Placement::Skip => {
                 self.count(measure(source));
@@ -426,9 +383,13 @@ impl Run<'_, '_> {
                 let _ = std::fs::remove_dir(source);
                 Ok(())
             }
-            Placement::At(target) => self.move_to(source, &target),
+            Placement::At(target) => {
+                let put = self.move_to(source, &target);
+                self.wrote(&target, put)
+            }
             Placement::Replace(target) => {
-                self.replacing(&target, |run| run.move_to(source, &target))
+                let put = self.replacing(&target, |run| run.move_to(source, &target));
+                self.wrote(&target, put)
             }
         }
     }
@@ -442,9 +403,14 @@ impl Run<'_, '_> {
                 Ok(())
             }
             Err(error) if error.kind() == ErrorKind::CrossesDevices => {
+                let refused = self.refused.len();
                 self.copy_to(source, target)?;
+                // Something below stayed behind for its name: the whole source stays.
+                if self.refused.len() > refused {
+                    return Ok(());
+                }
                 self.check()?;
-                remove(source, Removal::Permanent).map_err(Stop::from)
+                remove(source, Removal::Permanent).map_err(Stop::SourceStays)
             }
             Err(error) => Err(io_error(error, source).into()),
         }
@@ -458,6 +424,11 @@ impl Run<'_, '_> {
         Ok(())
     }
 }
+
+#[path = "local_names.rs"]
+mod names;
+#[path = "local_place.rs"]
+mod place;
 
 #[cfg(test)]
 #[path = "local_tests.rs"]

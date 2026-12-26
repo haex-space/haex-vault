@@ -1,14 +1,65 @@
 //! The single entries a transfer on this device works with (spec 044 FR-018 to FR-024): their
 //! names, removing one (into the trash on desktops, FR-023), links as links, and a free name for
-//! "keep both".
+//! "keep both"; and what a transfer wrote, so that it never replaces that.
 
+use std::collections::HashSet;
 use std::ffi::OsStr;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
 use super::local::Removal;
 use crate::files::local::ops::io_error;
 use crate::files::{FilesError, FilesErrorCode};
+use crate::locks::lock_or_recover;
+use crate::remote_storage::fold_name;
+
+/// The paths a transfer or a copy wrote. A target that ignores case or normalisation reports
+/// another spelling of one ([`fold_name`]) as taken, and replacing it would lose what was just
+/// written. The very spelling that was written is not held: a retry asks about it as about any
+/// other. Clones share the paths, so a retry knows them too.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Written(Arc<Mutex<Paths>>);
+
+#[derive(Debug, Default)]
+struct Paths {
+    /// Written entries and the folders above them, as spelled.
+    spelled: HashSet<PathBuf>,
+    /// Written entries, folded; all below them is written too.
+    made: HashSet<PathBuf>,
+    /// The folders above them, folded.
+    above: HashSet<PathBuf>,
+}
+
+fn folded(path: &Path) -> PathBuf {
+    PathBuf::from(fold_name(&path.to_string_lossy()))
+}
+
+impl Written {
+    pub(crate) fn add(&self, path: &str) {
+        let path = Path::new(path);
+        let fold = folded(path);
+        let mut paths = lock_or_recover(&self.0);
+        paths
+            .spelled
+            .extend(path.ancestors().map(Path::to_path_buf));
+        paths
+            .above
+            .extend(fold.ancestors().skip(1).map(Path::to_path_buf));
+        paths.made.insert(fold);
+    }
+
+    /// Whether `path` is another spelling of an entry that was written, lies in one, or holds one.
+    pub(crate) fn holds(&self, path: &str) -> bool {
+        let path = Path::new(path);
+        let paths = lock_or_recover(&self.0);
+        let other = |at: &Path| !paths.spelled.contains(at);
+        (other(path) && paths.above.contains(&folded(path)))
+            || path
+                .ancestors()
+                .any(|at| other(at) && paths.made.contains(&folded(at)))
+    }
+}
 
 /// The last part of `path`.
 pub(super) fn entry_name(path: &Path) -> Result<&OsStr, FilesError> {
@@ -89,7 +140,7 @@ pub(super) fn write_error(error: std::io::Error, path: &Path) -> FilesError {
 
 /// Moves the finished `part` to `target` in the same folder. An entry that took the name meanwhile
 /// stays, and the answer is `AlreadyExists`.
-pub(super) fn place_new(
+pub(crate) fn place_new(
     part: &Path,
     target: &Path,
     rename: &dyn Fn(&Path, &Path) -> std::io::Result<()>,

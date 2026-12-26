@@ -114,7 +114,7 @@ impl<'h> Run<'h, '_> {
         match (&item.encrypted, place) {
             (Some(source), Place::Device { path, replace }) => {
                 let reading = self.open_source(source)?;
-                self.download(path, *replace, move |run, part| {
+                self.download(path, *replace, item.modified_ms, move |run, part| {
                     run.decrypt_into(reading, part)
                 })
             }
@@ -180,7 +180,12 @@ impl<'h> Run<'h, '_> {
         let mut reading = self.open_source(source)?;
         let mut failure = None;
         let sent = self.upload(key, &mut |buf| {
-            reading.read(buf).map_err(|error| {
+            // The end of the file checks it whole, before the upload is completed.
+            let read = match reading.read(buf) {
+                Ok(0) => reading.finish().map(|()| 0),
+                other => other,
+            };
+            read.map_err(|error| {
                 failure = Some(error);
                 std::io::Error::other("the encrypted file could not be read")
             })

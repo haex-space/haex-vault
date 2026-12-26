@@ -6,12 +6,14 @@
 //!   leaves go at the end, deepest first, when nothing stayed in them (a skipped file keeps its
 //!   folder), and the encrypted folder itself when it was moved and is empty then.
 
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use tokio_util::sync::CancellationToken;
 
 use super::{Place, Run, Stop};
 use crate::files::encrypted::manage::{delete_folder, drop_versions, relink};
+use crate::files::encrypted::ops::reload;
 use crate::files::encrypted::route::view;
 use crate::files::encrypted::tree::Version;
 use crate::files::storage_source::StorageFiles;
@@ -19,8 +21,9 @@ use crate::files::transfer::remote_plan::{EncNode, EncSource, Item};
 use crate::files::{FilesError, FilesErrorCode};
 
 impl Run<'_, '_> {
-    /// Moves the entry of `item` inside its own encrypted folder.
-    pub(super) fn relink(&mut self, item: &Item, source: &EncSource) -> Result<(), Stop> {
+    /// Moves the entry of `item` inside its own encrypted folder; whether it went from where it
+    /// was.
+    pub(super) fn relink(&mut self, item: &Item, source: &EncSource) -> Result<bool, Stop> {
         let version = source
             .version()
             .cloned()
@@ -48,7 +51,7 @@ impl Run<'_, '_> {
         if there == Some(Some(version.sid)) {
             // Moved onto itself.
             moved(self);
-            return Ok(());
+            return Ok(false);
         }
         let rel = if item.folder {
             if there.is_some() {
@@ -64,7 +67,7 @@ impl Run<'_, '_> {
                 Some(_) => unreachable!("a place in an encrypted folder"),
                 None => {
                     moved(self);
-                    return Ok(());
+                    return Ok(false);
                 }
             }
         };
@@ -82,7 +85,7 @@ impl Run<'_, '_> {
             self.drop_with_replaced(&files, &folder, &old)?;
         }
         moved(self);
-        Ok(())
+        Ok(true)
     }
 
     /// After a moved item is at the target: a file of an encrypted folder goes with its versions,
@@ -105,6 +108,15 @@ impl Run<'_, '_> {
     pub(super) fn finish_move(&mut self) -> Result<(), Stop> {
         let files = self.source_files()?;
         let emptied = std::mem::take(&mut self.emptied);
+        // Another device may have added files during the move: the folders are read again.
+        let mut reloaded = HashSet::new();
+        for source in emptied
+            .iter()
+            .filter(|source| reloaded.insert(&source.folder.prefix))
+        {
+            self.check()?;
+            self.handle.block_on(reload(&files, &source.folder))?;
+        }
         for source in emptied.iter().rev() {
             self.check()?;
             let folder = &source.folder;
@@ -115,7 +127,8 @@ impl Run<'_, '_> {
                         .tree
                         .find_sid(&version.sid)
                         .map(|index| view.tree.children(index).is_empty()),
-                    EncNode::Root => Some(view.tree.children(0).is_empty()),
+                    // Files that are no entries were not moved either, and deleting the folder takes them.
+                    EncNode::Root => Some(view.tree.children(0).is_empty() && view.foreign == 0),
                     EncNode::Recovered | EncNode::File(_) => None,
                 })
             })?;
