@@ -337,3 +337,85 @@ fn a_file_the_target_cannot_read_is_neither_replaced_nor_forgotten() {
     .plan();
     assert_eq!(plan.steps, []);
 }
+
+#[test]
+fn a_file_below_a_left_out_folder_is_not_deleted() {
+    let plan = Case::new(
+        unreadable(&[], "photos"),
+        listing(&[("photos/x", 1, 9)]),
+        vec![row("photos/x", seen(1, 1), seen(1, 9))],
+    )
+    .plan();
+    assert!(plan.steps.is_empty(), "{:?}", plan.steps);
+}
+
+#[test]
+fn a_mirrored_file_that_became_a_folder_is_deleted_before_the_folder_is_made() {
+    let mut source = listing(&[("x/a", 1, 5)]);
+    source.folders.insert("x".to_owned());
+    let mut case = Case::new(
+        source,
+        listing(&[("x", 1, 9)]),
+        vec![row("x", seen(1, 1), seen(1, 9))],
+    );
+    case.rule.delete_mode = SyncRuleDeleteMode::Mirror;
+    let steps = case.plan().steps;
+    assert_eq!(
+        steps[..2],
+        [
+            Step::Delete {
+                side: SyncRuleSide::Target,
+                path: "x".to_owned(),
+            },
+            Step::Folder {
+                side: SyncRuleSide::Target,
+                path: "x".to_owned(),
+            },
+        ]
+    );
+    assert_eq!(steps[2..], [copy("x/a", false)]);
+}
+
+#[test]
+fn a_file_where_the_source_has_a_folder_goes_aside_first() {
+    let mut source = listing(&[("x/a", 1, 5)]);
+    source.folders.insert("x".to_owned());
+    let steps = Case::new(source, listing(&[("x", 3, 20)]), vec![])
+        .plan()
+        .steps;
+    assert_eq!(
+        steps[0],
+        Step::Aside {
+            side: SyncRuleSide::Target,
+            path: "x".to_owned(),
+            to: "x.conflict".to_owned(),
+        }
+    );
+    assert_eq!(steps.len(), 3, "{steps:?}");
+}
+
+#[test]
+fn a_folder_where_the_source_has_a_file_goes_aside_with_what_it_holds() {
+    let mut target = listing(&[("x/a", 1, 9)]);
+    target.folders.insert("x".to_owned());
+    let plan = Case::new(
+        listing(&[("x", 2, 5)]),
+        target,
+        vec![row("x/a", seen(1, 1), seen(1, 9))],
+    )
+    .plan();
+    assert_eq!(
+        plan.steps,
+        [
+            Step::Aside {
+                side: SyncRuleSide::Target,
+                path: "x".to_owned(),
+                to: "x.conflict".to_owned(),
+            },
+            copy("x", false),
+            Step::Forget {
+                path: "x/a".to_owned(),
+            },
+        ]
+    );
+}

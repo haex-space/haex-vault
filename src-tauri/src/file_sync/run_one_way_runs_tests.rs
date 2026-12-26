@@ -236,3 +236,79 @@ async fn a_failing_file_does_not_stop_the_run_and_comes_again() {
     assert_eq!(again.outcome, SyncRuleOutcome::Done);
     assert!(w.target.join("locked.txt").exists(), "tried again (FR-023)");
 }
+
+/// Runs while `file` of the source is written to during its copy.
+async fn run_while_growing(w: &World, file: &str) -> RunReport {
+    let cancel = CancellationToken::new();
+    let source = Tripwire {
+        inner: DevicePlace::with_rule_trash(&w.source),
+        cancel: cancel.clone(),
+        stats: AtomicUsize::new(0),
+        after: usize::MAX,
+        fail_ignore_write: false,
+        grows: Some(w.source.join(file)),
+    };
+    let target = DevicePlace::with_rule_trash(&w.target);
+    w.run_with(&source, &target, &cancel).await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_new_file_that_changes_during_its_copy_leaves_no_copy() {
+    let w = world(SyncRuleDeleteMode::Keep);
+    write(&w.source.join("log.txt"), "eins");
+    let first = run_while_growing(&w, "log.txt").await;
+    assert_eq!(first.counts.errors, 1, "{first:?}");
+    assert!(names(&w.target).is_empty());
+    let second = w.run().await;
+    assert_eq!((second.counts.copied, second.counts.conflicts), (1, 0));
+    assert_eq!(names(&w.target), ["log.txt"]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_replaced_file_that_changes_during_its_copy_is_copied_again() {
+    let w = world(SyncRuleDeleteMode::Keep);
+    write(&w.source.join("log.txt"), "eins");
+    w.run().await;
+    write(&w.source.join("log.txt"), "zwei!");
+    let during = run_while_growing(&w, "log.txt").await;
+    assert_eq!(during.counts.errors, 1, "{during:?}");
+    let after = w.run().await;
+    assert_eq!((after.counts.copied, after.counts.conflicts), (1, 0));
+    assert_eq!(names(&w.target), ["log.txt"]);
+    assert_eq!(
+        read(&w.target.join("log.txt")),
+        read(&w.source.join("log.txt"))
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_mirrored_file_that_became_a_folder_is_replaced_by_it() {
+    let w = world(SyncRuleDeleteMode::Mirror);
+    write(&w.source.join("x"), "file");
+    w.run().await;
+    std::fs::remove_file(w.source.join("x")).unwrap();
+    for n in 0..FAILURES_IN_A_ROW + 2 {
+        write(&w.source.join(format!("x/{n}.txt")), "in");
+    }
+    let report = w.run().await;
+    assert_eq!(report.outcome, SyncRuleOutcome::Done, "{report:?}");
+    assert_eq!((report.counts.deleted, report.counts.conflicts), (1, 0));
+    assert!(w.target.join("x/0.txt").is_file());
+}
+
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_name_that_does_not_work_everywhere_is_reported_and_stops_and_deletes_nothing() {
+    let w = world(SyncRuleDeleteMode::Mirror);
+    for n in 0..=FAILURES_IN_A_ROW {
+        write(&w.source.join(format!("NUL.{n}")), "x");
+    }
+    write(&w.source.join("z.txt"), "z");
+    for _ in 0..2 {
+        let report = w.run().await;
+        assert_eq!(report.counts.errors, u64::from(FAILURES_IN_A_ROW) + 1);
+        assert_eq!(report.counts.deleted, 0);
+        assert_eq!(names(&w.target), ["z.txt"]);
+        assert_eq!(names(&w.source).len(), FAILURES_IN_A_ROW as usize + 2);
+    }
+}

@@ -75,6 +75,12 @@ pub(super) async fn merge_ignore(
         aside_target,
     ));
     done.counts.copied += 1;
+    // Edited since the union was built: writing it would drop that edit.
+    for (place, text) in [(source_place, &text_source), (target_place, &text_target)] {
+        if place.read_text(IGNORE_FILE, MAX_BYTES).await?.as_ref() != Some(text) {
+            return Err(changed_meanwhile().into());
+        }
+    }
     source_place.write_text(IGNORE_FILE, &union).await?;
     done.items.push(RunItem::new(
         SyncRuleRunAction::Copy,

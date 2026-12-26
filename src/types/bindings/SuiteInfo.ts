@@ -3,4 +3,8 @@
 /**
  * A suite as the page lists it.
  */
-export type SuiteInfo = { id: string, checks: Array<import("./CheckInfo.js").CheckInfo>, };
+export type SuiteInfo = { id: string,
+/**
+ * What the page shows instead of the id: the extension and its name for the suite.
+ */
+label: string | null, checks: Array<import("./CheckInfo.js").CheckInfo>, };

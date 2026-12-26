@@ -66,6 +66,10 @@ jobs:
 
           # The parts of the crate the probes build and test (files and drives, streams, the agent
           # browser, voice, the platform layer, the probe itself), and what builds them.
+          if ! changed_paths=$(git diff --name-only "$BASE_SHA...$GITHUB_SHA"); then
+            echo '::error::Could not classify the pull request diff.'
+            exit 1
+          fi
           platform=false
           while IFS= read -r path; do
             case "$path" in
@@ -73,18 +77,23 @@ jobs:
               src-tauri/src/stt/*|src-tauri/src/tts/*|src-tauri/src/audio/*|src-tauri/src/platform/*) platform=true ;;
               src-tauri/src/platform_probe*|src-tauri/tests/agent_browser_*|src-tauri/plugins/*) platform=true ;;
               src-tauri/Cargo.toml|src-tauri/Cargo.lock|src-tauri/build.rs|src-tauri/tauri*.json) platform=true ;;
+              .cargo/*) platform=true ;;
               src-tauri/Info.plist|src-tauri/windows-app-manifest.xml|src-tauri/capabilities/*) platform=true ;;
-              scripts/run-platform-probe.ts|scripts/fetch-sherpa-onnx.ts|scripts/lib/sherpaOnnxArchives.ts) platform=true ;;
+              scripts/run-platform-probe.ts|scripts/fetch-sherpa-onnx.ts|scripts/lib/sherpaOnnx*.ts) platform=true ;;
               .github/workflows/platform-probes.yml) platform=true ;;
             esac
             [ "$platform" = true ] && break
-          done < <(git diff --name-only "$BASE_SHA...$GITHUB_SHA")
+          done <<< "$changed_paths"
 
           # Code for one operating system lives anywhere in the crate: a changed platform `cfg`
           # also sends the pull request through the probes. `grep -c` reads all of its input, so
-          # `git diff` never meets a closed pipe.
+          # the pipe is never closed early. Capture the diff and check its status before grep.
           if [ "$platform" = false ]; then
-            cfg_lines=$(git diff -U0 "$BASE_SHA...$GITHUB_SHA" -- 'src-tauri/*.rs' \
+            if ! cfg_diff=$(git diff -U0 "$BASE_SHA...$GITHUB_SHA" -- 'src-tauri/*.rs'); then
+              echo '::error::Could not classify platform cfg changes.'
+              exit 1
+            fi
+            cfg_lines=$(printf '%s\n' "$cfg_diff" \
               | grep -Ec '^[+-].*cfg.*(windows|macos|target_os|target_family|unix)' || true)
             if [ "$cfg_lines" -gt 0 ]; then platform=true; fi
           fi
@@ -344,7 +353,7 @@ jobs:
           path: |
             ~/.android/avd/*
             ~/.android/adb*
-          key: avd-35-google_apis-x86_64-v1
+          key: avd-35-google_apis-x86_64-4cores-4gb-v1
 
       - name: Run the probe on the emulator
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
@@ -353,6 +362,8 @@ jobs:
           target: google_apis
           arch: x86_64
           force-avd-creation: false
+          cores: 4
+          ram-size: 4096M
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: scripts/ci/android-platform-probe.sh ${{ runner.temp }}/apk/x86_64/debug/app-x86_64-debug.apk

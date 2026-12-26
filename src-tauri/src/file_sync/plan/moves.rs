@@ -2,7 +2,7 @@
 
 use super::super::model::SyncRuleSide;
 use super::super::store::StateRow;
-use super::{same, Planner, Step};
+use super::{same, skipped_in, Planner, Step};
 
 impl<'i, 'p> Planner<'i, 'p> {
     /// A file excluded since the last success stays as it is on both sides and drops from the state,
@@ -23,7 +23,9 @@ impl<'i, 'p> Planner<'i, 'p> {
     pub(super) fn folders(&mut self) {
         let inputs = self.inputs;
         for folder in &inputs.source.folders {
-            if !inputs.exclusions.excludes(folder, true) && !inputs.target.folders.contains(folder)
+            if !inputs.exclusions.excludes(folder, true)
+                && !inputs.target.folders.contains(folder)
+                && !skipped_in(inputs.target, folder)
             {
                 self.push(Step::Folder {
                     side: SyncRuleSide::Target,
@@ -44,7 +46,7 @@ impl<'i, 'p> Planner<'i, 'p> {
             .copied()
             .filter(|row| row.seen(side).is_some() && !here.files.contains_key(&row.path))
             .filter(|row| !self.excluded(&row.path) && !self.done.contains(&row.path))
-            .filter(|row| !here.skipped.iter().any(|(path, _)| path == &row.path))
+            .filter(|row| !skipped_in(here, &row.path))
             .collect();
         for row in vanished {
             let (Some(seen), Some(hash)) = (row.seen(side), row.hash.as_deref()) else {
@@ -71,6 +73,7 @@ impl<'i, 'p> Planner<'i, 'p> {
                             .get(path.as_str())
                             .is_none_or(|known| known.seen(side).is_none())
                         && !there.files.contains_key(path.as_str())
+                        && !skipped_in(there, path)
                 })
                 .map(|(path, _)| path)
                 .collect();

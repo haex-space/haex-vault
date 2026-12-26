@@ -53,7 +53,8 @@ pub struct SyncRuleStatus {
     pub reason: Option<String>,
     pub pending_deletes: u32,
     pub conflicts: u32,
-    /// The conflict copies of the last run, to find them (Story 3, scenario 4).
+    /// The conflict copies of this session's runs that are still there, to find them (Story 3,
+    /// scenario 4).
     pub conflict_copies: Vec<String>,
     pub errors: Vec<SyncRuleFileError>,
     pub ignored: u32,
@@ -68,6 +69,28 @@ pub struct SyncRuleStatus {
 pub struct SyncRuleView {
     pub rule: SyncRule,
     pub status: SyncRuleStatus,
+}
+
+/// Keeps the conflict copies of earlier runs that are still there in `next`, so a later run that
+/// made none does not hide them (spec 061 FR-025). A run that did not list the places keeps all.
+pub(super) fn carry_conflicts(previous: Option<&RunReport>, next: &mut RunReport) {
+    let present = next.present.take();
+    let Some(previous) = previous else {
+        return;
+    };
+    let carried: Vec<String> = previous
+        .conflict_copies
+        .iter()
+        .filter(|path| {
+            !next.conflict_copies.contains(path)
+                && present
+                    .as_ref()
+                    .is_none_or(|present| present.contains(*path))
+        })
+        .cloned()
+        .collect();
+    next.counts.conflicts += u64::try_from(carried.len()).unwrap_or(u64::MAX);
+    next.conflict_copies.splice(0..0, carried);
 }
 
 /// The status of `rule`: `running` while a run is on, `last` the report of this session's last run,

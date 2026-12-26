@@ -197,3 +197,16 @@ async fn a_server_without_quota_gives_no_space() {
     let space = store().space(&access, soon()).await.expect("space");
     assert_eq!(space, None, "the in-memory server reports no quota");
 }
+
+#[tokio::test]
+async fn a_file_never_replaces_a_folder_of_its_name() {
+    let access = test_server::start("Ablage").await;
+    let store = store();
+    store
+        .put(&access, "photos/a.jpg", b"a".to_vec(), soon())
+        .await
+        .expect("put");
+    let written = store.put(&access, "photos", b"x".to_vec(), soon()).await;
+    assert_eq!(written.err(), Some(StorageError::Unsupported));
+    assert_eq!(keys(&store, &access, "").await, ["photos/", "photos/a.jpg"]);
+}

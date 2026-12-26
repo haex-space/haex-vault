@@ -15,9 +15,10 @@ use tokio::task::JoinSet;
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
-use super::model::{SyncRule, SyncRuleOutcome};
+use super::model::{SyncRule, SyncRuleDirection, SyncRuleOutcome};
 use super::run::RunReport;
 use super::run_log::SyncRuleRunCause;
+use super::status::carry_conflicts;
 use crate::files::SourceRef;
 use crate::locks::lock_or_recover;
 
@@ -27,6 +28,8 @@ pub const MAX_RUNS: usize = 2;
 pub const QUIET: Duration = Duration::from_secs(2);
 /// The interval of a rule whose places are all on this device; the watcher does the rest.
 pub const LOCAL_SAFETY: Duration = Duration::from_secs(60 * 60);
+/// How often a place that could not be watched is tried again.
+pub const WATCH_RETRY: Duration = Duration::from_secs(30);
 /// How often the loop looks at the clock.
 const TICK: Duration = Duration::from_secs(1);
 
@@ -72,8 +75,37 @@ pub struct Shared {
     pub last: HashMap<String, RunReport>,
     /// Rules whose cancellation has been requested before the command reaches the loop.
     pub cancel_requested: HashSet<String>,
+    /// How many callers hold each cancellation; its marks go with the last one.
+    pub cancel_holders: HashMap<String, u32>,
     /// Cancellations the loop has received, for callers waiting before a destructive action.
     pub cancel_processed: HashSet<String>,
+}
+
+impl Shared {
+    /// One more caller holds the cancellation of `id`.
+    pub(super) fn hold_cancel(&mut self, id: &str) {
+        let holders = self.cancel_holders.entry(id.to_owned()).or_insert(0);
+        // The mark of an earlier caller still counts while that one holds it.
+        if *holders == 0 {
+            self.cancel_processed.remove(id);
+        }
+        *holders += 1;
+        self.cancel_requested.insert(id.to_owned());
+    }
+
+    /// One caller less; `true` when nobody holds it any more.
+    pub(super) fn release_cancel(&mut self, id: &str) -> bool {
+        match self.cancel_holders.get_mut(id) {
+            Some(holders) if *holders > 1 => {
+                *holders -= 1;
+                false
+            }
+            _ => {
+                self.cancel_holders.remove(id);
+                true
+            }
+        }
+    }
 }
 
 /// Both places are on this device.
@@ -101,6 +133,9 @@ pub async fn control<R: Runner>(
     let (changes_tx, mut changes) = unbounded_channel::<String>();
     let mut rules = runner.rules().await;
     let mut watches = watch_all(&*runner, &rules, &changes_tx);
+    let mut watch_tried = Instant::now();
+    // Watches replaced a moment ago: they still hold changes their debounce has not handed over.
+    let mut retired: Vec<(Instant, Box<dyn Send>)> = Vec::new();
     let mut due: Vec<String> = Vec::new();
     // Why each due rule runs; the first reason wins.
     let mut causes: HashMap<String, SyncRuleRunCause> = HashMap::new();
@@ -145,8 +180,11 @@ pub async fn control<R: Runner>(
                 }
                 Command::ReleaseCancel(id) => {
                     let mut shared = lock_or_recover(&shared);
-                    shared.cancel_requested.remove(&id);
-                    shared.cancel_processed.remove(&id);
+                    // Someone may have asked again since this release was sent.
+                    if !shared.cancel_holders.contains_key(&id) {
+                        shared.cancel_requested.remove(&id);
+                        shared.cancel_processed.remove(&id);
+                    }
                 }
                 Command::Wake => {
                     for rule in rules.iter().filter(|rule| {
@@ -169,16 +207,42 @@ pub async fn control<R: Runner>(
                     {
                         let mut shared = lock_or_recover(&shared);
                         shared.running.remove(&id);
+                        let mut report = report;
+                        carry_conflicts(shared.last.get(&id), &mut report);
                         shared.last.insert(id.clone(), report);
                     }
                     // The rule row changed with the result.
                     rules = runner.rules().await;
+                    // A watched folder that was deleted and made again is watched anew. The new
+                    // watch starts before the old one is dropped, so no change is missed.
+                    if let Some(rule) = rules.iter().find(|rule| rule.id == id && rule.enabled) {
+                        let old = match watch_rule(&*runner, rule, &changes_tx) {
+                            Some(watch) => watches.insert(id.clone(), watch),
+                            None => watches.remove(&id),
+                        };
+                        retired.extend(old.map(|old| (Instant::now(), old)));
+                    }
                     runner.changed(Some(id));
                 }
             }
             _ = tick.tick() => {}
         }
         let now = Instant::now();
+        retired.retain(|(since, _)| now.duration_since(*since) < QUIET);
+        // A folder that was missing (a drive not plugged in yet) is tried again; once it is
+        // watched its rule runs, for what changed before.
+        if now.duration_since(watch_tried) >= WATCH_RETRY {
+            watch_tried = now;
+            for rule in rules.iter().filter(|rule| rule.enabled && on_device(rule)) {
+                if watches.contains_key(&rule.id) {
+                    continue;
+                }
+                if let Some(watch) = watch_rule(&*runner, rule, &changes_tx) {
+                    watches.insert(rule.id.clone(), watch);
+                    changed_at.insert(rule.id.clone(), now);
+                }
+            }
+        }
         let quiet: Vec<String> = changed_at
             .iter()
             .filter(|(_, at)| now.duration_since(**at) >= QUIET)
@@ -245,7 +309,7 @@ pub async fn control<R: Runner>(
         }
         due = waiting;
     }
-    drop(watches);
+    drop((watches, retired));
     for cancel in cancels.values() {
         cancel.cancel();
     }
@@ -253,6 +317,7 @@ pub async fn control<R: Runner>(
     lock_or_recover(&shared).running.clear();
     lock_or_recover(&shared).cancel_requested.clear();
     lock_or_recover(&shared).cancel_processed.clear();
+    lock_or_recover(&shared).cancel_holders.clear();
 }
 
 /// Makes `id` due for `cause`, unless it is due already.
@@ -277,23 +342,35 @@ fn starts_after_reload(before: Option<&SyncRule>, rule: &SyncRule) -> bool {
     })
 }
 
+/// Whether a place a run of `rule` copies from is on this device, so there is something to watch.
+fn on_device(rule: &SyncRule) -> bool {
+    rule.source.location == SourceRef::Device
+        || (rule.direction == SyncRuleDirection::Both && rule.target.location == SourceRef::Device)
+}
+
+fn watch_rule<R: Runner>(
+    runner: &R,
+    rule: &SyncRule,
+    changes: &tokio::sync::mpsc::UnboundedSender<String>,
+) -> Option<Box<dyn Send>> {
+    let (changes, id) = (changes.clone(), rule.id.clone());
+    runner.watch(
+        rule,
+        Arc::new(move || {
+            let _ = changes.send(id.clone());
+        }),
+    )
+}
+
 fn watch_all<R: Runner>(
     runner: &R,
     rules: &[SyncRule],
     changes: &tokio::sync::mpsc::UnboundedSender<String>,
-) -> Vec<Box<dyn Send>> {
+) -> HashMap<String, Box<dyn Send>> {
     rules
         .iter()
         .filter(|rule| rule.enabled)
-        .filter_map(|rule| {
-            let (changes, id) = (changes.clone(), rule.id.clone());
-            runner.watch(
-                rule,
-                Arc::new(move || {
-                    let _ = changes.send(id.clone());
-                }),
-            )
-        })
+        .filter_map(|rule| Some((rule.id.clone(), watch_rule(runner, rule, changes)?)))
         .collect()
 }
 
