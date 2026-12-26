@@ -117,7 +117,7 @@ profile's own copy of that key is replaced, every other key stays.
 - **Einmal erlaubte Websites**: je Sitzung, verfallen mit ihr (FR-007).
 - **Browser-Rückfrage**: Art (`site`, `action` (Manuell vor einer Navigation), `submit`, `request`, `fill`, `takeover`, `download`, `newTab`),
   Agent, Website, Inhalt je Art (data-model der Ereignisse in
-  [contracts/tauri-commands.md](./contracts/tauri-commands.md)), Frist 5 Minuten.
+  [contracts/tauri-commands.md](./contracts/tauri-commands.md)), ohne Frist (Spec 126 FR-032).
 
 ## Protokoll
 

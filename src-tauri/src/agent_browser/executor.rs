@@ -183,6 +183,7 @@ impl NativeExecutor for BrowserTools {
         if pauses && session.is_paused() {
             return Err(paused());
         }
+        let running = session.call_starts();
         let refresh_tab = if OPERATING.contains(&action_id) {
             input_value
                 .get("tab")
@@ -196,10 +197,12 @@ impl NativeExecutor for BrowserTools {
             let (cancel, ended, session) = (cancel.clone(), ended.clone(), Arc::clone(&session));
             tokio::spawn(async move {
                 tokio::select! {
-                    _ = cancel.cancelled() => ended.cancel(),
-                    _ = session.until_paused(), if pauses => ended.cancel(),
+                    _ = cancel.cancelled() => {}
+                    _ = session.until_paused(), if pauses => {}
                     _ = ended.cancelled() => {}
                 }
+                session.halt();
+                ended.cancel();
             })
         });
         let serving = self.serve(&session, action_id, input_value, call, &ended);
@@ -231,6 +234,9 @@ impl NativeExecutor for BrowserTools {
             };
         }
         forward.abort();
+        if !ended.is_cancelled() {
+            running.finish();
+        }
         if let Ok(reply) = &mut outcome {
             if reply.result.is_object() && session.take_fullscreen_refused() {
                 reply.result["fullscreen_refused"] = serde_json::Value::Bool(true);

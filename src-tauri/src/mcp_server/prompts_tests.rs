@@ -1,18 +1,10 @@
-use std::time::Duration;
-
 use super::prompts::{
-    call_gate, extension_gate, RegistrationGate, CALL_TIMEOUT, MAX_OPEN_REGISTRATIONS,
-    REGISTRATION_TIMEOUT, SECRET_SCOPE,
+    call_gate, extension_gate, RegistrationGate, MAX_OPEN_REGISTRATIONS, SECRET_SCOPE,
 };
 use super::registry::AgentMode;
 use crate::chat::tools::action_tool::AgentActionDef;
 use crate::chat::tools::permission::Decision;
 use crate::chat::tools::RiskClass;
-
-#[test]
-fn a_registration_waits_five_minutes() {
-    assert_eq!(REGISTRATION_TIMEOUT, Duration::from_secs(300));
-}
 
 /// FR-011: one open dialog per agent, three in all, and a slot comes back when its dialog ends.
 #[test]
@@ -47,11 +39,6 @@ fn action(effect: &str, scope: &str) -> AgentActionDef {
         "scope": scope,
     }))
     .expect("definition")
-}
-
-#[test]
-fn a_call_prompt_waits_five_minutes() {
-    assert_eq!(CALL_TIMEOUT, Duration::from_secs(300));
 }
 
 /// FR-021: Manuell asks for everything, Auto only for destroying, Plan runs reading and refuses

@@ -4,8 +4,8 @@
  * 044 FR-031a, research R14), or for an encrypted folder in it (spec 048 FR-030a, FR-031): read,
  * read and write, or deny. A folder's question names the model and whether it runs on this device
  * or in the cloud; its answer is kept only with "Erlaubnis merken", and for cloud models only with
- * "auch für Cloud-Modelle" too. Rust stores the answer; without an answer in 60 s it refuses this
- * one call. Questions that arrive together wait in line. Only its buttons answer it; Escape does
+ * "auch für Cloud-Modelle" too. Rust stores the answer; the question waits
+ * for it as long as the agent does. Questions that arrive together wait in line. Only its buttons answer it; Escape does
  * nothing (spec 065 FR-042).
  *
  * The same question asks for the contacts (spec 051 FR-030, research R15): "Einmal erlauben" holds
@@ -17,7 +17,6 @@
  */
 import { invoke } from '@tauri-apps/api/core'
 import { toast } from 'vue-sonner'
-import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import type { FilesAgentChoice } from '@bindings/FilesAgentChoice'
 import type { FilesAgentPermissionRequest } from '@bindings/FilesAgentPermissionRequest'
 import type { AgentView } from '@bindings/AgentView'
@@ -27,8 +26,9 @@ const BUILTIN_AGENT = 'builtin'
 
 const { t } = useI18n()
 const { errString } = useErrorString()
-const queue = ref<FilesAgentPermissionRequest[]>([])
-const current = computed(() => queue.value[0])
+const { current, remove, ready } = useConsentQueue<FilesAgentPermissionRequest>(
+  'files-agent-permission-request',
+)
 const remember = ref(false)
 const alsoCloud = ref(false)
 watch(
@@ -38,52 +38,12 @@ watch(
     alsoCloud.value = false
   },
 )
-let unlisten: UnlistenFn | undefined
-const requestTimeouts = new Map<string, ReturnType<typeof setTimeout>>()
-const PERMISSION_REQUEST_TIMEOUT_MS = 60_000
-
 const emit = defineEmits<{
-  ready: []
+  /** Whether the dialog hears the questions of an agent. */
+  ready: [listening: boolean]
 }>()
 
-function removeRequest(requestId: string): void {
-  const timeout = requestTimeouts.get(requestId)
-  if (timeout) clearTimeout(timeout)
-  requestTimeouts.delete(requestId)
-  queue.value = queue.value.filter((request) => request.requestId !== requestId)
-}
-
-onMounted(async () => {
-  try {
-    unlisten = await listen<FilesAgentPermissionRequest>(
-      'files-agent-permission-request',
-      (event) => {
-        const request = event.payload
-        queue.value.push(request)
-        requestTimeouts.set(
-          request.requestId,
-          setTimeout(
-            () => removeRequest(request.requestId),
-            PERMISSION_REQUEST_TIMEOUT_MS,
-          ),
-        )
-      },
-    )
-  } catch (error) {
-    console.error(
-      '[files] listening for agent permission requests failed',
-      error,
-    )
-  } finally {
-    emit('ready')
-  }
-})
-
-onBeforeUnmount(() => {
-  unlisten?.()
-  for (const timeout of requestTimeouts.values()) clearTimeout(timeout)
-  requestTimeouts.clear()
-})
+void ready.then((listening) => emit('ready', listening))
 
 const contacts = computed(() => current.value?.kind === 'contacts')
 const external = computed(
@@ -124,18 +84,17 @@ async function answerAsync(
   choice: FilesAgentChoice,
   keep = false,
 ): Promise<void> {
-  const request = queue.value.shift()
+  const request = current.value
   if (!request) return
-  const timeout = requestTimeouts.get(request.requestId)
-  if (timeout) clearTimeout(timeout)
-  requestTimeouts.delete(request.requestId)
+  const [kept, cloud] = [remember.value, alsoCloud.value]
+  remove(request.requestId)
   const folder = request.folder !== undefined
   await invoke('files_agent_permission_answer', {
     args: {
       requestId: request.requestId,
       choice,
-      remember: request.kind === 'contacts' ? keep : folder && remember.value,
-      alsoCloud: folder && remember.value && alsoCloud.value,
+      remember: request.kind === 'contacts' ? keep : folder && kept,
+      alsoCloud: folder && kept && cloud,
     },
   }).catch((error: unknown) => {
     toast.error(t('errors.answerFailed'), {

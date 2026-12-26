@@ -104,7 +104,8 @@ pub(super) fn wait(context: &HttpContext, query: &str) -> Response<Body> {
     let Some(id) = fields.get("id") else {
         return page(StatusCode::BAD_REQUEST, None, "invalid_request");
     };
-    match context.oauth.collect(id, Instant::now()) {
+    let silence = context.core.limits.page_silence;
+    match context.oauth.collect(id, silence, Instant::now()) {
         Ok(Collected::Waiting) => page(StatusCode::OK, Some(id), ""),
         Ok(Collected::Redirect(location)) => {
             let mut response = respond(StatusCode::FOUND, "text/plain; charset=utf-8", "");

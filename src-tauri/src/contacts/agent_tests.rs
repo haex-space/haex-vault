@@ -3,7 +3,6 @@
 //! covers a call, what is kept of an answer, and that a refusal looks like a missing contact.
 
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
 use super::*;
 use crate::contacts::model::{ContactInput, Head, ValueInput, ValueUpsert, ValuesPatch};
@@ -37,7 +36,7 @@ fn window(
     PermissionPrompt,
     Arc<Mutex<Vec<FilesAgentPermissionRequest>>>,
 ) {
-    let prompt = PermissionPrompt::with_timeout(Duration::from_secs(5));
+    let prompt = PermissionPrompt::default();
     let asked = Arc::new(Mutex::new(Vec::new()));
     if let Some(answer) = answer {
         let (seen, answering) = (asked.clone(), prompt.clone());

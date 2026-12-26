@@ -35,7 +35,8 @@ pub type Emitter<Q> = Arc<dyn Fn(&str, &Q) -> bool + Send + Sync>;
 struct Inner<Q, A> {
     emitter: Mutex<Option<Emitter<Q>>>,
     pending: Mutex<HashMap<String, oneshot::Sender<A>>>,
-    timeout: Duration,
+    /// How long an asker that gives up waits.
+    patience: Duration,
     register: ConsentRegister,
 }
 
@@ -64,18 +65,30 @@ impl<Q, A> Clone for PromptPark<Q, A> {
     }
 }
 
+impl<Q: Parked<A> + 'static, A: Send + 'static> Default for PromptPark<Q, A> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl<Q: Parked<A> + 'static, A: Send + 'static> PromptPark<Q, A> {
-    pub fn new(timeout: Duration) -> Self {
-        Self::in_register(timeout, crate::consent::register().clone())
+    /// The questions wait until they are answered or their asker is gone.
+    pub fn new() -> Self {
+        Self::with_patience(Duration::MAX)
+    }
+
+    /// `patience` counts only for what says so ([`Parked::asker_gives_up`]).
+    pub fn with_patience(patience: Duration) -> Self {
+        Self::in_register(patience, crate::consent::register().clone())
     }
 
     /// With a register of its own, for a test.
-    pub(crate) fn in_register(timeout: Duration, register: ConsentRegister) -> Self {
+    pub(crate) fn in_register(patience: Duration, register: ConsentRegister) -> Self {
         Self {
             inner: Arc::new(Inner {
                 emitter: Mutex::new(None),
                 pending: Mutex::new(HashMap::new()),
-                timeout,
+                patience,
                 register,
             }),
         }
@@ -126,7 +139,7 @@ impl<Q: Parked<A> + 'static, A: Send + 'static> PromptPark<Q, A> {
                 biased;
                 _ = cancel.cancelled() => Err(PromptEnd::Cancelled),
                 answer = receiver => answer.map_err(|_| PromptEnd::Cancelled),
-                _ = tokio::time::sleep(self.inner.timeout) => Err(PromptEnd::Expired),
+                _ = tokio::time::sleep(self.inner.patience), if question.asker_gives_up() => Err(PromptEnd::Expired),
             }
         } else {
             Err(PromptEnd::NoWindow)

@@ -10,7 +10,7 @@ use serde_json::json;
 use super::cdp::Connection;
 use super::error::BrowserError;
 use super::executor::BrowserEnv;
-use super::prompts::{new_browser_prompts, BrowserPromptKind, BrowserQuestion};
+use super::prompts::{new_browser_prompts, BrowserPromptKind, BrowserPrompts, BrowserQuestion};
 use super::session::{Session, MAX_TABS};
 use super::sessions::SessionHooks;
 use super::sites::{Site, Verdict};
@@ -118,6 +118,10 @@ fn session(mode: PermissionMode, allow: bool) -> (Arc<Session>, Arc<Mutex<Vec<Br
         });
         true
     }));
+    (session_asking(mode, prompts), asked)
+}
+
+fn session_asking(mode: PermissionMode, prompts: BrowserPrompts) -> Arc<Session> {
     let session = Session::new(
         "s1".to_owned(),
         Caller::ExternalAgent {
@@ -133,7 +137,7 @@ fn session(mode: PermissionMode, allow: bool) -> (Arc<Session>, Arc<Mutex<Vec<Br
         },
     );
     session.set_mode(mode);
-    (session, asked)
+    session
 }
 
 #[tokio::test]
@@ -399,4 +403,38 @@ async fn a_harmless_request_does_not_use_up_the_allowance_of_an_action() {
     assert_eq!(session.check_send("t1", &personal).await, Verdict::Go);
 
     assert!(kinds(&asked).is_empty(), "the allowance covered it");
+}
+
+/// Spec 126 FR-032: a question a page set off ends with the agent's call, also when the call is
+/// dropped halfway, and a stopped agent's pages ask nothing until its next call.
+#[tokio::test]
+async fn a_page_question_ends_when_the_agent_is_stopped() {
+    let prompts = new_browser_prompts();
+    let (tell, mut asked) = tokio::sync::mpsc::unbounded_channel();
+    prompts.set_emitter(Arc::new(move |_: &str, _: &BrowserQuestion| {
+        tell.send(()).is_ok()
+    }));
+    let session = session_asking(PermissionMode::Auto, prompts);
+    let personal = post("https://example.org/api", Some("email=a%40b.de&password=x"));
+    let ask = || {
+        let (session, personal) = (Arc::clone(&session), personal.clone());
+        tokio::spawn(async move { session.check_send("t1", &personal).await })
+    };
+
+    let call = session.call_starts();
+    let waiting = ask();
+    asked.recv().await.expect("asked");
+    assert!(session.questions_open());
+    drop(call);
+    assert_eq!(waiting.await.unwrap(), Verdict::Refuse("stopped"));
+    assert!(!session.questions_open());
+    assert_eq!(ask().await.unwrap(), Verdict::Refuse("stopped"));
+    assert!(asked.try_recv().is_err(), "nothing was asked");
+
+    // After a call that finished, a page asks for as long as the session lives.
+    session.call_starts().finish();
+    let waiting = ask();
+    asked.recv().await.expect("asked again");
+    session.cancel.cancel();
+    assert_eq!(waiting.await.unwrap(), Verdict::Refuse("stopped"));
 }

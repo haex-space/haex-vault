@@ -125,11 +125,6 @@ pub struct Fixture {
 }
 
 pub fn fixture() -> Fixture {
-    fixture_with(Duration::from_secs(300))
-}
-
-/// A fixture whose call prompts end after `call_timeout`.
-pub fn fixture_with(call_timeout: Duration) -> Fixture {
     let dir = tempfile::tempdir().expect("tempdir");
     let database = Database::open(DatabaseConfig {
         path: dir.path().join("vault.db"),
@@ -170,7 +165,7 @@ pub fn fixture_with(call_timeout: Duration) -> Fixture {
             tell.send((id.to_owned(), question.clone())).is_ok()
         },
     ));
-    let calls: CallPrompts = PromptPark::new(call_timeout);
+    let calls: CallPrompts = PromptPark::new();
     let (tell, call_asked) = mpsc::unbounded_channel();
     calls.set_emitter(Arc::new(move |id: &str, question: &CallQuestion| {
         tell.send((id.to_owned(), question.clone())).is_ok()

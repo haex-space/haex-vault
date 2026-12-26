@@ -248,10 +248,6 @@ pub(super) fn tab_error(error: TabError) -> NativeError {
             "user_declined",
             "The user declined to send this to the website.",
         ),
-        TabError::Refused("no_answer") => NativeError::new(
-            "no_answer",
-            "The user did not answer in time; nothing was sent.",
-        ),
         TabError::Refused("plan_mode") => NativeError::new(
             "plan_mode",
             "The approval mode of this agent lets nothing be sent to a website.",

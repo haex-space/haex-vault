@@ -171,7 +171,7 @@ impl Acting<'_> {
             tokio::select! {
                 answered = &mut answer, if tracker.asked && !allowed => {
                     let answered = answered.unwrap_or_else(|_| {
-                        Err(NativeError::new("no_answer", "The user did not answer in time."))
+                        Err(NativeError::new("unavailable", "The question ended without an answer."))
                     });
                     if let Err(error) = answered {
                         if tracker.completed {

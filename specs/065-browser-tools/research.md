@@ -265,7 +265,7 @@ auseinanderlaufen).
   kommt): `NativeExecutor::run` bekommt einen `NativeCall { caller, mode }`; der MCP-Zugang führt
   native Aktionen direkt aus statt über das Fenster und beachtet `confirmsItself` in `call_gate`.
 - Die **Rückfragen** des Browsers (Website zulassen, Absenden, erste Anmeldung, Eingreifen erbeten,
-  Download über 100 MB, von einer Seite geöffneter Tab) parken auf `prompt_park.rs` mit 5 Minuten,
+  Download über 100 MB, von einer Seite geöffneter Tab) parken auf `prompt_park.rs` ohne Frist (Spec 126 FR-032),
   im Fenster als ein Dialog mit Arten, wie der Aufrufdialog aus 021 PR C.
 
 **Begründung**: Eine Rechte-Funktion für Liste und Prüfung (021 R3); keine neue Tabelle; dieselbe

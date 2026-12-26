@@ -47,7 +47,16 @@ pub struct Consent<A> {
 pub trait Parked<A> {
     /// `None` only for something the user is not asked.
     fn consent(&self) -> Option<Consent<A>>;
+
+    /// Whether whoever asks gives up after the time the park was made with. A question to the user
+    /// has no such end of its own (FR-032): it ends with its asker.
+    fn asker_gives_up(&self) -> bool {
+        false
+    }
 }
+
+/// Event that tells the window the id of a question that closed, however that happened.
+pub const EVENT_QUESTION_CLOSED: &str = "consent-question-closed";
 
 /// What became of a decision.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -80,11 +89,15 @@ pub struct OpenQuestion {
     pub missing: Option<Missing>,
 }
 
+/// Hears the id of every question that closed.
+pub type ClosedNotice = Arc<dyn Fn(&str) + Send + Sync>;
+
 struct Inner {
     /// The oldest first.
     entries: Mutex<Vec<Entry>>,
     /// How many are open.
     open: watch::Sender<usize>,
+    closed: Mutex<Option<ClosedNotice>>,
 }
 
 /// The open questions. Cheap to clone.
@@ -96,6 +109,7 @@ impl Default for ConsentRegister {
         Self(Arc::new(Inner {
             entries: Mutex::new(Vec::new()),
             open: watch::Sender::new(0),
+            closed: Mutex::new(None),
         }))
     }
 }
@@ -175,9 +189,27 @@ impl ConsentRegister {
         }
     }
 
+    /// Set from `setup()`, so that the window takes away what nobody waits for any more.
+    pub fn on_closed(&self, notice: ClosedNotice) {
+        *lock_or_recover(&self.0.closed) = Some(notice);
+    }
+
     /// Closes a question that was answered or ended elsewhere, before its ticket is dropped.
     pub(crate) fn close(&self, id: &str) {
-        self.change(|entries| entries.retain(|entry| entry.id != id));
+        let mut closed = false;
+        self.change(|entries| {
+            let before = entries.len();
+            entries.retain(|entry| entry.id != id);
+            closed = entries.len() < before;
+        });
+        if !closed {
+            return;
+        }
+        // Outside the locks: it runs code of the window.
+        let notice = lock_or_recover(&self.0.closed).clone();
+        if let Some(notice) = notice {
+            notice(id);
+        }
     }
 
     fn change(&self, change: impl FnOnce(&mut Vec<Entry>)) {

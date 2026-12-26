@@ -9,7 +9,6 @@
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
 use async_trait::async_trait;
 use haex_crdt::rusqlite::params;
@@ -91,7 +90,7 @@ struct Scene {
 
 impl Scene {
     fn new() -> Self {
-        Self::with_confirm(SyncRuleConfirm::with_timeout(Duration::from_secs(5)), true)
+        Self::with_confirm(SyncRuleConfirm::default(), true)
     }
 
     /// `answering`: whether the window answers at all.

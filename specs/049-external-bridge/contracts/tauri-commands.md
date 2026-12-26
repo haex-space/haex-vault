@@ -76,7 +76,7 @@ gemerkten Entscheidungen in den Listen, alle mit `connected: false`.
 // Rust-Typ BridgePromptEvent; die Frage selbst ist BridgeQuestion.
 type BridgePromptEvent = {
   promptId: string
-  expiresAt: number
+  expiresAt: number | null // null: Zulassung, endet 10 s nach der letzten Verbindung des Clients
   question: BridgeQuestion
 }
 type BridgeQuestion = { client: BridgeClientRef } & (

@@ -62,7 +62,7 @@ Ablauf des Ausführers `ContactsShareAgent` (Rust, `contacts/agent_share.rs`):
 1. `ContactsAgent::grants(Read)` (fragt wie bisher „Einmal erlauben / Immer erlauben / Ablehnen“, das
    betrifft nur **Lesen**), Kontakt über den Dienst laden, `hidden()` (keine Auskunft, ob er existiert).
 2. `Auswahl` des Agenten gegen `contacts_share_options` einschränken (nie erweitern, FR-031).
-3. `ContactShareConfirm::ask(request)` (`PromptPark`, 120 s, Abbruch des Zuges bricht ab). Jedes Mal, ohne
+3. `ContactShareConfirm::ask(request)` (`PromptPark`, ohne Frist, Abbruch des Zuges bricht ab). Jedes Mal, ohne
    Merken, in jedem Modus außer „Plan“ (dort lehnt der Chat `Risky` weiter ab).
 4. Bestätigt: Weitergabe aus der **bestätigten** Auswahl bauen (`contacts_share_build`-Logik), Ergebnis
    zurück. Abgelehnt, abgebrochen oder abgelaufen: `NativeError::new("denied_by_user")` ohne Inhalt

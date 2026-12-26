@@ -497,8 +497,9 @@ aufbauen; prüfen, dass keine Werkzeuge, Daten oder mehr als ein Dialog je Agent
   den lokalisierten Namen der Aktion, ihr Ziel und ihre Eingaben ohne Geheimnisse zeigen und
   Erlauben und Ablehnen anbieten. Rückfragen mehrerer Aufrufe MÜSSEN nacheinander erscheinen, die
   älteste zuerst.
-- **FR-023**: Eine Rückfrage MUSS nach einer Wartezeit (ab Werk 5 Minuten) mit „keine Antwort vom
-  Nutzer“ enden, ohne auszuführen. Ist HaexVault nicht im Vordergrund, MUSS HaexVault mit einer
+- **FR-023** (geändert durch Spec 126 FR-032): Eine Rückfrage MUSS stehen bleiben, bis der Nutzer
+  antwortet oder niemand mehr auf die Antwort wartet: Der Aufruf wurde abgebrochen oder die Verbindung
+  ist beendet. Dann endet sie, ohne auszuführen. Ist HaexVault nicht im Vordergrund, MUSS HaexVault mit einer
   Systembenachrichtigung auf eine Rückfrage aufmerksam machen, wo das Gerät das anbietet.
 
 **Delegates**
@@ -594,7 +595,7 @@ aufbauen; prüfen, dass keine Werkzeuge, Daten oder mehr als ein Dialog je Agent
 - Für den eingebauten Agenten ändert sich nichts: Er behält seine Freigabestufe aus den
   Chat-Einstellungen, bekommt nie Geheimnisse (034) und hat keine Rechte je Erweiterung über 018
   hinaus.
-- Die Wartezeit der Rückfrage (5 Minuten), die Aufbewahrung des Protokolls (30 Tage) und die
+- Die Aufbewahrung des Protokolls (30 Tage) und die
   Grenze der offenen Registrierungsdialoge (3) sind übliche Werte und in der Planung änderbar.
 - ADR-0005 ist für diese Spec reserviert (ADR-0006); die Entscheidung über Weg und Anmeldung des
   Zugangs gehört dorthin.

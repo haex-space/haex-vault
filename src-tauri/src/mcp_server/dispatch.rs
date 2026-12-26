@@ -106,6 +106,18 @@ pub async fn reach(core: &Core, agent: Uuid) -> Reach {
     }
 }
 
+/// Whether the rights `agent` has now still cover `tool_name`.
+async fn still_permitted(
+    core: &Core,
+    agent: &SessionAgent,
+    tools: &Tools<'_>,
+    tool_name: &str,
+) -> bool {
+    let reach = reach(core, agent.id).await;
+    let rights = core.live.rights(agent.id);
+    rights.is_some_and(|rights| Callee::permitted(tools, &rights, &reach, tool_name).is_some())
+}
+
 /// Runs `tool_name` for `agent` when its rights and its approval mode let it, and logs the call.
 /// `seen` says the agent's tool list held the tool during this connection: when it is gone since,
 /// its extension was removed and the call is `unavailable` (US4 scenario 4).
@@ -264,6 +276,14 @@ pub async fn call(
             let mut question = question(agent, callee, entry.target.clone(), shown);
             question.memory_page = approved.as_ref().map(memory_calls::shown);
             match ask(core, &question, cancel).await {
+                // The question may have waited for long; a right taken away meanwhile counts.
+                Ok(CallDecision::Allow)
+                    if !still_permitted(core, agent, &tools, tool_name).await =>
+                {
+                    entry.asked = true;
+                    entry.outcome = Outcome::DeniedRights;
+                    (not_allowed(), false)
+                }
                 Ok(CallDecision::Allow) => {
                     entry.asked = true;
                     let work = run(core, agent, callee, input, native_mode, cancel, &mut entry);
@@ -279,19 +299,12 @@ pub async fn call(
                     };
                     (error_result("user_declined", message, None), false)
                 }
-                Err(PromptEnd::Expired) => {
-                    entry.asked = true;
-                    entry.outcome = Outcome::NoAnswer;
-                    let result =
-                        error_result("no_answer", "The user did not answer in time.", None);
-                    (result, false)
-                }
                 // A revocation ends the prompt with a refusal (FR-027).
                 Err(PromptEnd::Cancelled) if link.reason() == Some(CloseReason::Revoked) => {
                     entry.outcome = Outcome::DeniedRights;
                     (not_allowed(), false)
                 }
-                Err(PromptEnd::Cancelled | PromptEnd::NoWindow) => {
+                Err(_) => {
                     entry.outcome = Outcome::Unavailable;
                     (unavailable(), false)
                 }
@@ -352,7 +365,6 @@ async fn ask(
         .await;
     let reason = match &answer {
         Ok(_) => PromptClosedReason::Answered,
-        Err(PromptEnd::Expired) => PromptClosedReason::Timeout,
         Err(_) => PromptClosedReason::Cancelled,
     };
     (core.notify)(Notice::PromptClosed(PromptClosed { request_id, reason }));

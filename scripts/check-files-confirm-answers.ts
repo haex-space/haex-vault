@@ -1,24 +1,34 @@
 // Run with `pnpm check:files`. Issue #1336 (UI-2), rule
 // haex-vault-ui-feedback: a confirmation closes as soon as it is answered, so an answer that does
 // not reach the backend shows as a toast; otherwise the person believes it answered while the
-// backend waits until its timeout. The same holds for dismissing the copy notice.
+// backend waits for it. The same holds for dismissing the copy notice.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { reactive, watch } from 'vue'
+import { computed, reactive, shallowRef, watch } from 'vue'
+import { composablePath, runComposable } from './lib/composable-sandbox.ts'
 import { loadScriptSetup } from './lib/script-setup-sandbox.ts'
 
 /** The doubles every case shares: an `invoke` that fails, and the toasts shown. */
 function failing() {
   const toasts: string[] = []
+  const listeners: Record<string, (event: { payload: unknown }) => void> = {}
+  const listen = async (
+    event: string,
+    listener: (event: { payload: unknown }) => void,
+  ) => {
+    listeners[event] = listener
+    return () => {}
+  }
   return {
     toasts,
+    listeners,
     imports: {
       '@tauri-apps/api/core': {
         invoke: async () => {
           throw new Error('backend gone')
         },
       },
-      '@tauri-apps/api/event': { listen: async () => () => {} },
+      '@tauri-apps/api/event': { listen },
       'vue-sonner': {
         toast: { error: (message: string) => toasts.push(message) },
       },
@@ -29,6 +39,23 @@ function failing() {
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
 
+const request = {
+  requestId: 'r1',
+  agentId: 'builtin',
+  kind: 'storage',
+  folders: [],
+  options: [],
+}
+
+/** The real queue of the confirmations, listening through the double of `imports`. */
+function consentQueue(imports: Record<string, unknown>) {
+  return runComposable(
+    composablePath('useConsentQueue'),
+    (specifier) => imports[specifier],
+    { computed, shallowRef, onBeforeUnmount: () => {} },
+  ).useConsentQueue
+}
+
 /** Loads a queue-based confirmation, puts one request in line and answers it with `answer`. */
 async function answerFails(
   file: string,
@@ -38,30 +65,62 @@ async function answerFails(
     unknown
   > = {},
 ) {
-  const { toasts, imports, ...globals } = failing()
+  const { toasts, listeners, imports, ...globals } = failing()
   const { bindings = ['answerAsync'], imports: more, ...autoImports } = extra
-  const dialog = loadScriptSetup<Record<string, unknown>>(
-    file,
-    ['queue', ...bindings],
-    {
-      ...globals,
-      imports: { ...imports, ...more },
-      autoImports: { reactive, ...autoImports },
+  const dialog = loadScriptSetup<Record<string, unknown>>(file, bindings, {
+    ...globals,
+    imports: { ...imports, ...more },
+    autoImports: {
+      reactive,
+      useConsentQueue: consentQueue(imports),
+      ...autoImports,
     },
-  )
-  ;(dialog.queue as { value: unknown[] }).value = [
-    {
-      requestId: 'r1',
-      agentId: 'builtin',
-      kind: 'storage',
-      folders: [],
-      options: [],
-    },
-  ]
+  })
+  await flush()
+  if (dialog.queue) (dialog.queue as { value: unknown[] }).value = [request]
+  else
+    for (const [event, listener] of Object.entries(listeners))
+      if (event !== 'consent-question-closed') listener({ payload: request })
   await answer(dialog)
   await flush()
   return toasts
 }
+
+test('a question leaves the queue when nobody waits for it any more', async () => {
+  const { listeners, imports } = failing()
+  const { current, ready } = consentQueue(imports)('asked')
+  await ready
+  listeners.asked!({ payload: request })
+  listeners.asked!({ payload: { ...request, requestId: 'r2' } })
+  assert.equal(current.value.requestId, 'r1', 'the oldest first')
+  listeners['consent-question-closed']!({ payload: 'r1' })
+  assert.equal(
+    current.value,
+    undefined,
+    'the next one does not slip under a click on the first',
+  )
+  await new Promise((resolve) => setTimeout(resolve, 700))
+  assert.equal(current.value.requestId, 'r2')
+  listeners['consent-question-closed']!({ payload: 'r2' })
+  assert.equal(current.value, undefined)
+})
+
+test('a queue says whether it hears the questions', async () => {
+  const without = async (broken: string) => {
+    const { listeners, imports } = failing()
+    const real = imports['@tauri-apps/api/event'].listen
+    imports['@tauri-apps/api/event'].listen = async (event, listener) => {
+      if (event === broken) throw new Error('no listener')
+      return real(event, listener)
+    }
+    const listening = await consentQueue(imports)('asked').ready
+    return [listening, 'asked' in listeners]
+  }
+  assert.deepEqual(await without('nothing'), [true, true])
+  assert.deepEqual(await without('asked'), [false, false])
+  // It still hears the questions; one may stay until it is answered.
+  assert.deepEqual(await without('consent-question-closed'), [true, true])
+})
 
 test('a failed answer to a contact share confirmation is a toast', async () => {
   const toasts = await answerFails(
@@ -107,7 +166,7 @@ test('a failed answer to the folder chooser of an extension is a toast', async (
         (d.shown as { value: unknown }).value,
         { kind: 'cancel' },
       ),
-    { bindings: ['answer', 'shown'], watch },
+    { bindings: ['queue', 'answer', 'shown'], watch },
   )
   assert.deepEqual(toasts, ['errors.answerFailed'])
 })
