@@ -20,7 +20,6 @@ const { t } = useI18n()
 const { errString } = useErrorString()
 const appearance = useAppearance()
 const setAppearance = useActionOrThrow('settings.appearance.set')
-const busy = ref(false)
 
 const choice = computed<ColorChoice>(
   () => appearance.appearance.value[props.control],
@@ -35,15 +34,13 @@ const reasons = computed(() => [
 const titleId = computed(() => `appearance-${props.control}-title`)
 
 async function selectAsync(next: ColorChoice) {
-  if (busy.value) return
-  busy.value = true
+  // Every pick is written, in order (`useAppearance` queues them): the native colour input
+  // reports many while dragging, and the last one has to stay.
   try {
     await setAppearance({ [props.control]: next })
     emit('saved')
   } catch (error: unknown) {
     emit('failed', errString(error))
-  } finally {
-    busy.value = false
   }
 }
 </script>
@@ -59,7 +56,6 @@ async function selectAsync(next: ColorChoice) {
     <SettingsColorSwatches
       :control="control"
       :model-value="choice"
-      :disabled="busy"
       :labelledby="titleId"
       @select="selectAsync"
     />

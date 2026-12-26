@@ -55,6 +55,15 @@ function rowText(row: ImportReport['needsAttention'][number]): string {
         >{{ report.imported }}</span
       >
     </SettingsRow>
+    <SettingsRow :title="t('passwords.import.report.folders')">
+      <span class="tabular-nums">{{ report.folders }}</span>
+    </SettingsRow>
+    <SettingsRow :title="t('passwords.import.report.attachments')">
+      <span class="tabular-nums">{{ report.attachments }}</span>
+    </SettingsRow>
+    <SettingsRow :title="t('passwords.import.report.passkeys')">
+      <span class="tabular-nums">{{ report.passkeys }}</span>
+    </SettingsRow>
     <SettingsRow :title="t('passwords.import.report.trashed')">
       <span class="tabular-nums">{{ report.trashed }}</span>
     </SettingsRow>

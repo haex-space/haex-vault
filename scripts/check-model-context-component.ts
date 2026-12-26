@@ -6,6 +6,7 @@ import { ref, type Ref } from 'vue'
 
 import * as context from '../src/lib/models/contextSetting.ts'
 import { loadScriptSetup } from './lib/script-setup-sandbox.ts'
+import { deferred } from './lib/deferred.ts'
 
 type Input = { modelId: string } & context.ContextSetting
 type Action = (input: Input) => Promise<unknown>
@@ -21,16 +22,6 @@ const report: context.ContextReport = {
   freeMib: null,
   yarn: null,
   effective: null,
-}
-
-function deferred<T>() {
-  let resolve!: (value: T) => void
-  let reject!: (reason: Error) => void
-  const promise = new Promise<T>((yes, no) => {
-    resolve = yes
-    reject = no
-  })
-  return { promise, resolve, reject }
 }
 
 function loadContextSetting(overrides: Partial<Record<string, Action>> = {}) {

@@ -233,7 +233,7 @@ export function toPatch(initial: Draft, draft: Draft): PatchOut {
   if (draft.password !== initial.password) patch.password = draft.password
   if (draft.otp.mode === 'clear') {
     patch.otpSecret = null
-  } else if (draft.otp.mode === 'set') {
+  } else if (draft.otp.mode === 'set' && draft.otp.text.trim() !== '') {
     patch.otpSecret = draft.otp.text
     if (draft.otp.digits !== null) patch.otpDigits = draft.otp.digits
     if (draft.otp.period !== null) patch.otpPeriod = draft.otp.period

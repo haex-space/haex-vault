@@ -62,7 +62,7 @@ per-device rows.
 **Per-vault data**:
 Rows that apply to the whole vault across every device. Examples:
 `providers`, `models`, `chat_threads`, `chat_messages`,
-`vault_preferences` entries (see below). Sync-tracked, no
+`preferences` entries (see below). Sync-tracked, no
 device-discriminator column.
 
 **Per-device data**:
@@ -91,7 +91,7 @@ tokenizer repo, provider id).
 **Provider**:
 An entry in `providers`: `local` (llama.cpp in-process), `api_key`
 (external HTTP API such as Anthropic), or `cli_delegate` (spawn an
-external CLI — design pass open).
+external CLI; specs 007, 094, 096).
 
 **Tool installation** (spec 094):
 One version of one CLI tool (Claude Code, Codex) for one operating system
@@ -410,8 +410,9 @@ _Avoid_: "Tab" for these alone when the window manager's tabs could be meant;
 say "Tab des Eintrags".
 
 **Einstellungskategorie (settings category) / Unteransicht** (spec 023):
-A group in the settings' sidebar — Allgemein, Darstellung, Modelle, Agenten,
-Föderation (`SETTINGS_CATEGORIES` in `src/lib/settings/registry.ts`). A
+A group in the settings' sidebar — Allgemein, KI, Cloud-Speicher, Chat,
+Erweiterungen, Föderation, and Entwickler while developer mode is on
+(`SETTINGS_CATEGORIES` in `src/lib/settings/registry.ts`). A
 category with several areas starts with an overview that leads into
 **Unteransichten**; every category and sub-view is an **Ort** of the settings
 tab. Settings apply to the vault on every device; only the Gerätename, the

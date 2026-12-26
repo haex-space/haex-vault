@@ -3,6 +3,9 @@
 // password manager recognizes it by nothing else. Pure, so `scripts/check-passwords-usage.ts` runs
 // it without vue.
 
+import type { TrashTarget } from './scope.ts'
+import { descendantIds, type TreeGroup } from './tree.ts'
+
 export type ItemUsage = { itemId: string; features: readonly string[] }
 
 export type UsageWarning = {
@@ -10,6 +13,27 @@ export type UsageWarning = {
   features: string[]
   /** The entries a function uses. */
   itemIds: string[]
+}
+
+/** The entries a delete of `targets` takes: the targeted ones and everything in the targeted
+ * folders and their subfolders. */
+export function deletedItemIds(
+  targets: readonly TrashTarget[],
+  groups: readonly TreeGroup[],
+  items: readonly { id: string; groupId: string | null }[],
+): string[] {
+  const folders = new Set<string>()
+  const ids = new Set<string>()
+  for (const target of targets) {
+    if (target.kind === 'item') ids.add(target.id)
+    else {
+      folders.add(target.id)
+      for (const id of descendantIds(groups, target.id)) folders.add(id)
+    }
+  }
+  for (const item of items)
+    if (item.groupId !== null && folders.has(item.groupId)) ids.add(item.id)
+  return [...ids]
 }
 
 /** The warning for a set of entries, or `null` when no function uses any of them. The delete is

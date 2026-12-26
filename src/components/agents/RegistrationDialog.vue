@@ -32,6 +32,8 @@ const draft = ref<RightsDraft>(rightsDraftOf(null))
 const choices = ref<ProfileChoice[]>([])
 const profileId = ref(STANDARD_PROFILE_ID)
 const remember = ref(false)
+/** The buttons rest for a moment when another agent's question takes this one's place. */
+const swapping = useSwapDelay(() => store.shown?.requestId)
 
 const options = computed(() =>
   choices.value.map((choice) => ({
@@ -178,6 +180,7 @@ async function answerAsync(register: boolean) {
           type="button"
           size="sm"
           variant="outline"
+          :disabled="swapping"
           data-testid="mcp-registration-deny"
           @click="answerAsync(false)"
         >
@@ -186,6 +189,7 @@ async function answerAsync(register: boolean) {
         <UiButton
           type="button"
           size="sm"
+          :disabled="swapping"
           data-testid="mcp-registration-register"
           @click="answerAsync(true)"
         >

@@ -1,4 +1,4 @@
-import type { Ref } from 'vue'
+import { shallowReactive, type Ref } from 'vue'
 
 /**
  * A turn that keeps running in a conversation the person left (spec 068 research R1: several
@@ -18,6 +18,18 @@ export interface ParkedStream {
   retryingMessageId: string | null
 }
 
+/** A send being set up: its turn has no message to stream into yet. */
+export interface SendSetup {
+  /** The conversation that was open when it was sent; `null` for a new one. */
+  threadId: string | null
+  idempotencyKey: string
+  /** The host was asked for the turn: only an abort stops it now. */
+  invoked: boolean
+  cancelled: boolean
+  /** Puts the message back where the person can send it again. */
+  restore: () => void
+}
+
 export interface StreamRefs {
   streamingMessageId: Ref<string | null>
   streamingThreadId: Ref<string | null>
@@ -29,6 +41,57 @@ export interface StreamRefs {
 
 export function useChatStreams(refs: StreamRefs) {
   const parked = new Map<string, ParkedStream>()
+  const setups = shallowReactive(new Set<SendSetup>())
+
+  function beginSetup(
+    threadId: string | null,
+    idempotencyKey: string,
+    restore: () => void,
+  ): SendSetup {
+    const setup = {
+      threadId,
+      idempotencyKey,
+      restore,
+      invoked: false,
+      cancelled: false,
+    }
+    setups.add(setup)
+    refs.turnSetupPending.value = true
+    refs.busy.value = true
+    return setup
+  }
+
+  /** The send of `threadId` that is being set up, if any. */
+  function setupOf(threadId: string | null): SendSetup | undefined {
+    return [...setups].find((setup) => setup.threadId === threadId)
+  }
+
+  function pendingSetups(): SendSetup[] {
+    return [...setups]
+  }
+
+  function isSettingUp(threadId: string | null): boolean {
+    return setupOf(threadId) !== undefined
+  }
+
+  /** `busy` describes the open conversation only: its turn runs or is being set up. */
+  function syncBusy(openThreadId: string | null) {
+    refs.busy.value =
+      isSettingUp(openThreadId) ||
+      (openThreadId !== null && isRunning(openThreadId))
+  }
+
+  function endSetup(setup: SendSetup, openThreadId: string | null) {
+    setups.delete(setup)
+    refs.turnSetupPending.value = setups.size > 0
+    syncBusy(openThreadId)
+  }
+
+  /** Cancels a send the host was not asked for yet. */
+  function cancelSetup(setup: SendSetup, openThreadId: string | null) {
+    setup.cancelled = true
+    endSetup(setup, openThreadId)
+  }
 
   /**
    * Parks the turn of the open conversation unless `nextThreadId` is that same conversation. A turn
@@ -92,6 +155,8 @@ export function useChatStreams(refs: StreamRefs) {
   function switchTo(threadId: string | null) {
     parkActive(threadId)
     restore(threadId)
+    refs.busy.value =
+      refs.streamingMessageId.value !== null || isSettingUp(threadId)
   }
 
   function parkedForMessage(messageId: string): ParkedStream | undefined {
@@ -142,6 +207,13 @@ export function useChatStreams(refs: StreamRefs) {
   }
 
   return {
+    beginSetup,
+    setupOf,
+    pendingSetups,
+    isSettingUp,
+    syncBusy,
+    endSetup,
+    cancelSetup,
     parkActive,
     registerParked,
     restore,

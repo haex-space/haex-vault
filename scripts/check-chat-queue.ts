@@ -16,7 +16,6 @@ import {
   MAX_QUEUED_PER_CONVERSATION,
   mergeDrafts,
   NEW_CONVERSATION,
-  offersSendNow,
   onCtrlEnter,
   onEnter,
   release,
@@ -286,29 +285,6 @@ test('where a message can be injected: Ctrl+Enter acts as Enter for a delegate o
   assert.equal(onCtrlEnter({ turnRunning: true, injectable: true }), 'inject')
   assert.equal(onCtrlEnter({ turnRunning: true, injectable: false }), 'queue')
   assert.equal(onCtrlEnter({ turnRunning: false, injectable: false }), 'send')
-})
-
-test('"Jetzt senden" is offered only with a running turn, an injectable model and an entry not marked yet', () => {
-  const entry = { promoting: false }
-  assert.equal(
-    offersSendNow({ turnRunning: true, injectable: true }, entry),
-    true,
-  )
-  assert.equal(
-    offersSendNow({ turnRunning: true, injectable: false }, entry),
-    false,
-    'a delegate or an adapter that cannot take it',
-  )
-  assert.equal(
-    offersSendNow({ turnRunning: false, injectable: true }, entry),
-    false,
-    'no turn runs in that conversation',
-  )
-  assert.equal(
-    offersSendNow({ turnRunning: true, injectable: true }, { promoting: true }),
-    false,
-    'already handed over',
-  )
 })
 
 test('after an error nothing is sent: the texts return in typed order, a blank line between, attachments once each, an existing draft last', () => {

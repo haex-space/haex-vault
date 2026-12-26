@@ -277,7 +277,8 @@ export function moveWindowToWorkspace(
  * Builds a fresh `WmState` from a persisted layout (or an empty one, before Phase 7 wires the
  * real backend call). Steps match data-model.md's "Wiederherstellen": drop tabs with an
  * unresolvable `appId` and any window left without one (FR-025); repair a dangling
- * `activeTabId`/`workspaceId`; clamp geometry into `area` (FR-026); re-derive dense `stack` from
+ * `activeTabId`/`workspaceId`; clamp geometry into `area` (FR-026, not in compact mode, which
+ * keeps the remembered geometry, FR-028); re-derive dense `stack` from
  * the persisted order; fall back to one default workspace if none survive (FR-018, FR-025).
  * `compact` follows the app window's width (spec 045 research R1), which `area` no longer equals
  * once the dock takes space; without it, `area`'s width stands in, as at first load.
@@ -322,11 +323,13 @@ export function hydrate(
       ? source.workspaceId
       : defaultWorkspace.id
     const firstApp = getAppDefinition(firstTab.appId, apps)
-    const geometry = clampGeometry(
-      source,
-      firstApp?.minSize ?? { width: 0, height: 0 },
-      area,
-    )
+    const geometry = compact
+      ? {}
+      : clampGeometry(
+          source,
+          firstApp?.minSize ?? { width: 0, height: 0 },
+          area,
+        )
     const window: WmWindow = {
       ...source,
       ...geometry,
@@ -358,7 +361,8 @@ export function hydrate(
 
 /** Keeps the window manager's live area in sync with the area its windows actually get (T049; spec 045:
  * the app window minus a space-reserving dock), recomputing `compact` from `viewportWidth`, the app
- * window's own width (spec 045 research R1), and re-clamping every window's stored (normal) geometry into the new area — the same clamp
+ * window's own width (spec 045 research R1), and re-clamping every window's stored (normal) geometry into the new area (not in compact
+ * mode, whose area says nothing about where a normal window belongs) — the same clamp
  * `hydrate` applies at load time (FR-026), now also on a live resize, so shrinking never leaves a
  * window positioned or sized outside the visible area. Compact/maximized display itself needs no
  * clamp here: `windowDisplayRect` (geometry.ts) already resolves that per-render without touching
@@ -378,6 +382,7 @@ export function updateArea(
 ): string[] {
   state.area = area
   state.compact = viewportWidth <= COMPACT_MAX_WIDTH
+  if (state.compact) return []
 
   const changedWindowIds: string[] = []
   for (const window of state.windows) {

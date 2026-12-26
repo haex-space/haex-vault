@@ -13,7 +13,7 @@
       "scripts/check-chat-state.ts": 1532,
       "scripts/check-cli-tools.ts": 778,
       "scripts/check-mcp-actions.ts": 680,
-      "scripts/check-settings.ts": 539,
+      "scripts/check-settings.ts": 518,
       "scripts/check-wm-header.ts": 741,
       "scripts/check-wm-state.ts": 513,
       "scripts/cli-tools/add-version.ts": 547,

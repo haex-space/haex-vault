@@ -95,6 +95,19 @@ test('the TOTP is replaced, cleared or left alone', () => {
   assert.deepEqual(toPatch(initial, clear), { otpSecret: null })
 })
 
+test('a replacement left empty keeps the stored TOTP secret', () => {
+  const initial = draftFromDetail(DETAIL, '')
+  const draft = cloneDraft(initial)
+  draft.otp = {
+    mode: 'set',
+    text: '  ',
+    digits: null,
+    period: null,
+    algorithm: null,
+  }
+  assert.deepEqual(toPatch(initial, draft), {})
+})
+
 test('tags compare as a set, not by order', () => {
   const initial = draftFromDetail(DETAIL, '')
   const reordered = cloneDraft(initial)
