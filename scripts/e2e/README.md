@@ -18,7 +18,7 @@ Common options:
 | Option              | Meaning                                                                |
 | ------------------- | ---------------------------------------------------------------------- |
 | `--app <path>`      | Test this already-built application instead of building one.           |
-| `--grep <text>`     | Run only scenarios whose name contains the text.                       |
+| `--grep <text>`     | Run only scenarios whose name contains the text (no pattern).          |
 | `--scenario <name>` | Run only the scenario with exactly this name; repeatable.              |
 | `--keep`            | Keep the run's material (screenshots, logs) for passing scenarios too. |
 
