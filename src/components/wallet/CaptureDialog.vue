@@ -20,8 +20,6 @@ const { t } = useI18n()
 const { errString } = useErrorString()
 const router = useTabRouter()
 const { pickOneAsync } = usePickedFile()
-const { tabId, windowId } = useWmTab()
-const wm = useWindowManagerStore()
 const { scanFileAsync, scanImageAsync, pdfBytesAsync } = usePassCapture()
 const shared = useWalletCaptureStore()
 
@@ -96,17 +94,6 @@ watch(
   { immediate: true },
 )
 
-/**
- * Tabs stay mounted behind `v-show` and a window can be minimized: the preview must not keep the
- * camera on while its tab or window is out of sight, so the step falls back to the choice.
- */
-const shown = computed(() => {
-  const window = wm.windows.find((candidate) => candidate.id === windowId)
-  return !window || (!window.minimized && window.activeTabId === tabId)
-})
-watch(shown, (visible) => {
-  if (!visible && step.value === 'camera') step.value = 'choose'
-})
 onBeforeUnmount(() => {
   // A load still pending sees a new run and drops its own session.
   run += 1

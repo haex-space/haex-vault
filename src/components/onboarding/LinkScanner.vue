@@ -33,8 +33,10 @@ const props = defineProps<Props>()
 const emit = defineEmits<{ close: [] }>()
 
 const { t } = useI18n()
-const { isAndroid } = useDeviceCapabilities()
+const { isAndroid, readyAsync } = useDeviceCapabilities()
 const { scanImageAsync } = usePassCapture()
+const { tabId, windowId } = useWmTab()
+const wm = useWindowManagerStore()
 /** What is read: the code of a vault (QR, a text) or the codes of a pass (every format). */
 const codesMode = props.acceptCodes !== undefined
 /** Where the words of the hint and the failures are: a pass names other ways out than a link. */
@@ -101,7 +103,7 @@ let asking = false
 
 const deps: CameraDeps<Found> = {
   begin: async () => {
-    asking = true
+    asking = (await readyAsync())?.platform === 'android'
     try {
       await invoke('camera_scan_begin')
     } catch (error) {
@@ -288,6 +290,18 @@ async function begin() {
   if (native.value) await openNative()
   else await open()
 }
+
+/**
+ * Tabs stay mounted behind `v-show` and a window can be minimized: the camera must not stay on
+ * while the tab or the window of the scanner is out of sight.
+ */
+const shown = computed(() => {
+  const window = wm.windows.find((candidate) => candidate.id === windowId)
+  return !window || (!window.minimized && window.activeTabId === tabId)
+})
+watch(shown, (visible) => {
+  if (!visible) void release()
+})
 
 function onVisibility() {
   if (document.visibilityState === 'hidden') onLeave()
