@@ -99,22 +99,28 @@ function toggle(id: string, on: boolean) {
     : chosen.value.filter((candidate) => candidate !== id)
 }
 
+/** The test extensions installed now, and those the listed suites were read with. */
+const extensionIds = computed(() =>
+  props.status.testExtensions?.map((ext) => ext.id).join(','),
+)
+let loadedIds: string | undefined
+
 async function loadSuitesAsync() {
+  const ids = extensionIds.value
   try {
     suites.value = await invoke<SuiteInfo[]>('selftest_suites')
+    loadedIds = ids
     chosen.value = suites.value.map((suite) => suite.id)
   } catch (error: unknown) {
     toast.error(`${t('settings.selfTest.run.loadFailed')}: ${errString(error)}`)
   }
 }
 
-// An installed or removed test extension changes the suites on offer.
-watch(
-  () => props.status.testExtensions?.map((ext) => ext.id).join(','),
-  () => {
-    if (!running.value) void loadSuitesAsync()
-  },
-)
+// An installed or removed test extension changes the suites on offer; during a run the list stays
+// and is read again when the run ends.
+watch([extensionIds, running], ([ids, busy]) => {
+  if (!busy && ids !== loadedIds) void loadSuitesAsync()
+})
 
 async function startAsync() {
   if (running.value || block.value !== null || chosen.value.length === 0) return
