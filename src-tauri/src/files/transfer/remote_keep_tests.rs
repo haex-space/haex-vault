@@ -9,7 +9,6 @@ use super::*;
 use crate::files::transfer::local::{Hooks, Outcome, Removal, Waiting};
 use crate::files::transfer::remote::run_kept;
 use crate::files::transfer::remote_plan::prepare_remote;
-use crate::files::FilesErrorCode;
 use crate::remote_storage::test_support::{vault, FakeStore};
 
 /// How a session ends early, once so many bytes were read.
@@ -78,16 +77,20 @@ impl Fixture {
         left(self.target.path())
     }
 
-    /// One session: starts the copy, or goes on with the row that is there.
-    async fn session(&self, end: Option<End>, answer: Option<ConflictChoice>) -> Session {
-        let job = RemoteJob {
+    fn job(&self) -> RemoteJob {
+        RemoteJob {
             op: TransferOp::Copy,
             from: device(&self.fake),
             sources: vec![self.path.to_owned()],
             to: Side::Device,
             target: self.target.path().to_string_lossy().into_owned(),
             known_free: false,
-        };
+        }
+    }
+
+    /// One session: starts the copy, or goes on with the row that is there.
+    async fn session(&self, end: Option<End>, answer: Option<ConflictChoice>) -> Session {
+        let job = self.job();
         let (closing, given_up) = (CancellationToken::new(), CancellationToken::new());
         let keep = Keep {
             db: self.db.clone(),

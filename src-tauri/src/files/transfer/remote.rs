@@ -85,6 +85,8 @@ struct Run<'h, 'a> {
     emptied: Vec<EncSource>,
     /// Notes how far a copy is, for the time after the vault was closed (spec 125 US4).
     keeper: Option<Keeper>,
+    /// The target of a copy that can be noted: only folders below it are made.
+    below: Option<&'h Path>,
 }
 
 /// Runs a prepared job to its end; `retries` are the waits before trying a call again.
@@ -108,6 +110,12 @@ pub(super) fn run_kept(
     mut hooks: Hooks<'_>,
     keep: Option<Keep>,
 ) -> Outcome {
+    // Also when it cannot be noted: a target that is gone is not made anew.
+    let below = keep.as_ref().and_then(|_| keep::keepable(job, plan));
+    let keeper = match keep.map(|keep| Keeper::begin(keep, job, plan)).transpose() {
+        Ok(keeper) => keeper.flatten(),
+        Err(error) => return Outcome::Failed(error),
+    };
     let mut run = Run {
         job,
         handle,
@@ -118,7 +126,8 @@ pub(super) fn run_kept(
         done: Totals::default(),
         for_all: None,
         emptied: Vec::new(),
-        keeper: keep.and_then(|keep| Keeper::begin(keep, job, plan)),
+        keeper,
+        below: below.map(|_| Path::new(&job.target)),
     };
     let mut result = run.items(&plan.items);
     // A move leaves the device folders it emptied behind; they go too.

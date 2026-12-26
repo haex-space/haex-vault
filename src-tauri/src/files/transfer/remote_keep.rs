@@ -1,6 +1,6 @@
 //! Keeping a copy for the time after the vault was closed (spec 125 US4, research R8). While a copy
 //! from another device into a folder of this one runs, its row says how far it is; a copy whose row is
-//! there already goes on where that row ends.
+//! there already goes on where that row ends; one that cannot be read fails, or it would stay behind.
 //!
 //! Only the closing of the vault leaves the partial data and the row. When the copy is done, cancelled
 //! or failed, both go. A write of the row that fails never stops the copy: then less is kept.
@@ -22,6 +22,7 @@ use crate::diagnostic_log::now_ms;
 use crate::file_sync::place_device::hex;
 use crate::files::local::ops::io_error;
 use crate::files::transfer::entries::{entry_name, free_name, sync_folder};
+use crate::files::{FilesError, FilesErrorCode};
 use crate::remote_storage::Protocol;
 use crate::vault_gate::VaultDb;
 
@@ -55,7 +56,7 @@ pub(super) struct Kept {
 }
 
 /// Whether a job is kept: a copy of another device into an ordinary folder of this one.
-fn keepable(job: &RemoteJob, plan: &Plan) -> Option<String> {
+pub(super) fn keepable(job: &RemoteJob, plan: &Plan) -> Option<String> {
     let (TransferOp::Copy, Side::Storage(from), Side::Device) = (job.op, &job.from, &job.to) else {
         return None;
     };
@@ -66,8 +67,14 @@ fn keepable(job: &RemoteJob, plan: &Plan) -> Option<String> {
 
 impl Keeper {
     /// The row of the job: the one an earlier session left, or a new one.
-    pub(super) fn begin(keep: Keep, job: &RemoteJob, plan: &Plan) -> Option<Self> {
-        let source_id = keepable(job, plan)?;
+    pub(super) fn begin(
+        keep: Keep,
+        job: &RemoteJob,
+        plan: &Plan,
+    ) -> Result<Option<Self>, FilesError> {
+        let Some(source_id) = keepable(job, plan) else {
+            return Ok(None);
+        };
         let found = keep
             .db
             .read_blocking(|q| interrupted::load(q, keep.device, &keep.id));
@@ -76,7 +83,10 @@ impl Keeper {
             Ok(None) => None,
             Err(error) => {
                 log::warn!("files: could not read an interrupted copy: {error}");
-                return None;
+                return Err(FilesError::new(
+                    FilesErrorCode::Unsupported,
+                    "the interrupted copies are not available",
+                ));
             }
         };
         if state.is_none() {
@@ -92,16 +102,16 @@ impl Keeper {
                 .write_blocking(|tx| interrupted::insert(tx, keep.device, &copy, now_ms()));
             if let Err(error) = written {
                 log::warn!("files: a copy cannot be kept for later: {error}");
-                return None;
+                return Ok(None);
             }
         }
-        Some(Self {
+        Ok(Some(Self {
             keep,
             target: PathBuf::from(&job.target),
             // What was read from the row is in it.
             noted: state.is_some(),
             state: state.unwrap_or_default(),
-        })
+        }))
     }
 
     /// How many items an earlier session finished.
@@ -250,11 +260,11 @@ impl Run<'_, '_> {
         new
     }
 
-    /// Makes `folder` with those above it. A copy that is noted makes only those below its target: a
+    /// Makes `folder` with those above it. A copy that can be noted makes only those below its target: a
     /// target that is not there is on a drive that is gone, and nothing belongs in its place.
     pub(super) fn make_folders(&self, folder: &Path) -> Result<(), Stop> {
-        let made = match &self.keeper {
-            Some(keeper) => make_below(&keeper.target, folder),
+        let made = match self.below {
+            Some(target) => make_below(target, folder),
             None => std::fs::create_dir_all(folder),
         };
         made.map_err(|error| Stop::Failed(io_error(error, folder)))
@@ -346,7 +356,9 @@ impl Run<'_, '_> {
             self.done.bytes += item.size;
             return Ok(());
         }
-        let (mut path, mut replace) = (current.place.clone(), false);
+        // The name it was about to get, which can be the answer to a question of the earlier session.
+        let named = current.last_step.as_ref().map(|step| &step.path);
+        let (mut path, mut replace) = (named.unwrap_or(&current.place).clone(), false);
         if std::fs::symlink_metadata(&path).is_ok() {
             let name = entry_name(&path)?.to_string_lossy().into_owned();
             match self.choose(&name)? {

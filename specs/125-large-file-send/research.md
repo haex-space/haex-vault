@@ -156,7 +156,8 @@ SHA-256 means the atomic rename succeeded; the app marks that item done. A missi
 destination that does not match is treated as a real name conflict and is never silently skipped or overwritten.
 
 The part file is hashed while it is written; a continued copy hashes what is there once before it goes on. A name that
-is taken when the copy goes on asks again: the earlier answer was for what was there then. A part file without a usable
+is taken when the copy goes on asks again: the earlier answer was for what was there then. Another name the user had
+chosen just before the end is kept. A part file without a usable
 checkpoint starts again from zero, and the transfer says so (FR-013). The same goes for one whose bytes up to the
 checkpoint do not have the hash noted with it: it lies in an ordinary folder, where others can change it. For the same
 reason it is opened without following a link, nothing of it is changed before its hash was compared, and a file that
@@ -175,7 +176,8 @@ before they read its row, so none of them deletes what another has begun.
 **A target that is not there**: its drive may only be unplugged, with the part file on it. The sweep and a copy that
 ends then keep the row, so the partial data can still go later. "Fortsetzen" is refused, instead of making the folder
 anew where the drive belongs. A running copy makes only folders below its target for the same reason; when the target
-goes away under it, it fails and keeps the row. Only "Verwerfen" forgets it, as the folder may be
+goes away under it, it fails and keeps the row. A target that leads to another folder now, as through a new link, is
+refused in the same way. Only "Verwerfen" forgets it, as the folder may be
 deleted for good. The sweep looks at the age again once it has taken the copy: it may have gone on since.
 
 **A part file that cannot be deleted**: a copy that no longer needs it, because its file was left out or has its name

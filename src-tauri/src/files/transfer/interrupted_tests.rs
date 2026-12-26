@@ -224,6 +224,8 @@ fn a_copy_does_not_go_on_into_a_folder_that_is_not_there() {
     assert!(!target.exists(), "it is not made anew");
     std::fs::create_dir(&target).unwrap();
     copy.may_go_on(&target, || Ok(())).expect("it is back");
+    let elsewhere = copy.may_go_on(folder.path(), || Ok(()));
+    assert_eq!(elsewhere.unwrap_err().code, FilesErrorCode::NotFound);
 }
 
 fn fits(copy: &Interrupted, free: u64) -> bool {

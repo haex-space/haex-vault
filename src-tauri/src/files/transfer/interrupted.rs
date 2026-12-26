@@ -176,15 +176,16 @@ impl Interrupted {
         }
     }
 
-    /// Whether the copy can go on into `target`, the folder it began in: it is still there and has room
-    /// for the rest. A missing one is not made anew, as its drive may only be unplugged. An error of
+    /// Whether the copy can go on into `target`, where its folder leads now: it is the same one, still there and
+    /// has room for the rest. A missing one is not made anew, as its drive may only be unplugged. An error of
     /// `check` ends it.
     pub fn may_go_on(
         &self,
         target: &Path,
         check: impl Fn() -> std::result::Result<(), FilesError>,
     ) -> std::result::Result<(), FilesError> {
-        if !target.is_dir() {
+        // The paths of the row would not lie in another one.
+        if target != Path::new(&self.target) || !target.is_dir() {
             return Err(FilesError::new(
                 FilesErrorCode::NotFound,
                 "the target folder is not there",

@@ -3,23 +3,25 @@
 
 use super::*;
 
+/// Changes the schema, which the CRDT write path does not do.
+#[allow(clippy::disallowed_methods)]
+fn schema(copy: &Fixture, sql: &str) {
+    copy.db
+        .with_connection(|conn| Ok(conn.execute_batch(sql)?))
+        .expect("schema");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_part_file_the_row_does_not_name_does_not_stay() {
     let (copy, _) = film(Some("v1"));
-    // A trigger is schema, which the CRDT write path does not create.
-    #[allow(clippy::disallowed_methods)]
-    let schema = |sql: &str| {
-        copy.db
-            .with_connection(|conn| Ok(conn.execute_batch(sql)?))
-            .expect("schema");
-    };
     schema(
+        &copy,
         "CREATE TRIGGER refused BEFORE UPDATE ON haex_files_interrupted_no_sync \
          BEGIN SELECT RAISE(ABORT, 'refused'); END;",
     );
     copy.closed_at(300_000).await;
     assert!(copy.files().is_empty(), "nothing could find it again");
-    schema("DROP TRIGGER refused");
+    schema(&copy, "DROP TRIGGER refused");
     assert_eq!(copy.go_on().await.outcome, Outcome::Done);
     copy.is_complete();
 }
@@ -78,4 +80,49 @@ fn only_folders_below_the_target_are_made() {
     make_below(&target, &below).expect("there already");
     std::fs::write(target.join("datei"), "").unwrap();
     assert!(make_below(&target, &target.join("datei")).is_err());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_copy_that_cannot_be_noted_does_not_make_its_target_either() {
+    let (copy, _) = film(Some("v1"));
+    schema(
+        &copy,
+        "CREATE TRIGGER refused BEFORE INSERT ON haex_files_interrupted_no_sync \
+         BEGIN SELECT RAISE(ABORT, 'refused'); END;",
+    );
+    let target = copy.target.path();
+    std::fs::remove_dir(target).unwrap();
+    assert!(matches!(copy.go_on().await.outcome, Outcome::Failed(_)));
+    assert!(!target.exists());
+    std::fs::create_dir(target).unwrap();
+    assert_eq!(copy.go_on().await.outcome, Outcome::Done);
+    copy.is_complete();
+}
+
+/// Copied from the start without it, the row and its part file would stay behind.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_row_that_cannot_be_read_ends_the_copy() {
+    let (copy, _) = film(Some("v1"));
+    copy.closed_at(300_000).await;
+    let plan = Plan::of_items(copy.row().expect("a row").items);
+    let keep = Keep {
+        db: copy.db.clone(),
+        device: copy.device,
+        id: "copy".to_owned(),
+        closing: CancellationToken::new(),
+        given_up: CancellationToken::new(),
+    };
+    schema(&copy, "DROP TABLE haex_files_interrupted_no_sync");
+    assert!(Keeper::begin(keep, &copy.job(), &plan).is_err());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_name_chosen_before_the_end_is_still_the_name() {
+    let (copy, _) = before_the_name().await;
+    let chosen = copy.target.path().join("film (2).mp4");
+    copy.change(|file| file.last_step.as_mut().expect("noted").path = chosen);
+    let session = copy.go_on().await;
+    assert_eq!(session.outcome, Outcome::Done);
+    assert_eq!(session.asked, [""; 0]);
+    assert_eq!(copy.files(), [("film (2).mp4".to_owned(), body())]);
 }
