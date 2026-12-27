@@ -39,9 +39,12 @@ use crate::locks::lock_or_recover;
 mod checks;
 #[path = "session_grants.rs"]
 mod grants;
+#[path = "session_halt.rs"]
+mod halt;
 #[path = "session_pause.rs"]
 mod pause;
 
+pub(super) use halt::RunningCall;
 pub use pause::Front;
 
 mod page_events;
@@ -85,8 +88,8 @@ pub struct Session {
     /// Questions a page set off that are open now (submitting, a new tab); an action waits for
     /// them before it reports.
     questions: AtomicUsize,
-    /// The agent's last call was cancelled: until the next one nobody waits for an answer.
-    halted: tokio::sync::watch::Sender<bool>,
+    /// The call that operates the pages, and whether it was cancelled.
+    page_call: Mutex<halt::PageCall>,
     /// Popup targets claimed from the browser but not yet adopted or closed.
     pending_opened_tabs: AtomicUsize,
     opened_tabs_changed: Notify,
@@ -176,7 +179,7 @@ impl Session {
             consent: AtomicU8::new(0),
             armed: Mutex::default(),
             questions: AtomicUsize::new(0),
-            halted: tokio::sync::watch::Sender::new(false),
+            page_call: Mutex::default(),
             pending_opened_tabs: AtomicUsize::new(0),
             opened_tabs_changed: Notify::new(),
             numbered: AtomicU32::new(0),

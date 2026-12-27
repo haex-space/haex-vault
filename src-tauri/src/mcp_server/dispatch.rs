@@ -22,7 +22,7 @@ use super::callee::{Callee, Tools};
 use super::command_tool;
 use super::connection::now_millis;
 use super::extension_tools;
-use super::grants::{DataRights, Reach};
+use super::grants::{DataRights, Reach, Rights};
 use super::hello::CloseReason;
 use super::live::Link;
 use super::memory_calls;
@@ -87,23 +87,29 @@ impl CallSlots {
 /// `files` and `contacts` of its agent profile (spec 083 FR-032, FR-033) and the native actions that
 /// serve external agents. A failed read opens no data scope.
 pub async fn reach(core: &Core, agent: Uuid) -> Reach {
+    rights_now(core, agent).await.1
+}
+
+/// The rights of `agent` as the vault says now, none when it is gone, and its [`reach`].
+async fn rights_now(core: &Core, agent: Uuid) -> (Rights, Reach) {
     let device = core.device;
-    let data = core
+    let (rights, data) = core
         .db
-        .read(move |q| {
-            let rights = registry::load_rights(q, device, agent)?;
-            Ok((rights.files.grants(), rights.contacts.rows()))
-        })
+        .read(move |q| registry::load_rights(q, device, agent))
         .await
-        .map(|(files, contacts)| DataRights::of(&files, &contacts))
+        .map(|rights| {
+            let data = DataRights::of(&rights.files.grants(), &rights.contacts.rows());
+            (rights, data)
+        })
         .unwrap_or_else(|error| {
-            log::warn!("mcp server: could not read an agent's data rights: {error}");
-            DataRights::default()
+            log::warn!("mcp server: could not read an agent's rights: {error}");
+            (Rights::default(), DataRights::default())
         });
-    Reach {
+    let reach = Reach {
         data,
         native: core.native.external_ids(),
-    }
+    };
+    (rights, reach)
 }
 
 /// Whether the rights `agent` has now still cover `tool_name`.
@@ -113,9 +119,8 @@ async fn still_permitted(
     tools: &Tools<'_>,
     tool_name: &str,
 ) -> bool {
-    let reach = reach(core, agent.id).await;
-    let rights = core.live.rights(agent.id);
-    rights.is_some_and(|rights| Callee::permitted(tools, &rights, &reach, tool_name).is_some())
+    let (rights, reach) = rights_now(core, agent.id).await;
+    Callee::permitted(tools, &rights, &reach, tool_name).is_some()
 }
 
 /// Runs `tool_name` for `agent` when its rights and its approval mode let it, and logs the call.

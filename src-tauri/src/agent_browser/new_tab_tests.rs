@@ -7,6 +7,9 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use serde_json::json;
 
+#[path = "halt_tests.rs"]
+mod halt;
+
 use super::cdp::Connection;
 use super::error::BrowserError;
 use super::executor::BrowserEnv;
@@ -403,38 +406,4 @@ async fn a_harmless_request_does_not_use_up_the_allowance_of_an_action() {
     assert_eq!(session.check_send("t1", &personal).await, Verdict::Go);
 
     assert!(kinds(&asked).is_empty(), "the allowance covered it");
-}
-
-/// Spec 126 FR-032: a question a page set off ends with the agent's call, also when the call is
-/// dropped halfway, and a stopped agent's pages ask nothing until its next call.
-#[tokio::test]
-async fn a_page_question_ends_when_the_agent_is_stopped() {
-    let prompts = new_browser_prompts();
-    let (tell, mut asked) = tokio::sync::mpsc::unbounded_channel();
-    prompts.set_emitter(Arc::new(move |_: &str, _: &BrowserQuestion| {
-        tell.send(()).is_ok()
-    }));
-    let session = session_asking(PermissionMode::Auto, prompts);
-    let personal = post("https://example.org/api", Some("email=a%40b.de&password=x"));
-    let ask = || {
-        let (session, personal) = (Arc::clone(&session), personal.clone());
-        tokio::spawn(async move { session.check_send("t1", &personal).await })
-    };
-
-    let call = session.call_starts();
-    let waiting = ask();
-    asked.recv().await.expect("asked");
-    assert!(session.questions_open());
-    drop(call);
-    assert_eq!(waiting.await.unwrap(), Verdict::Refuse("stopped"));
-    assert!(!session.questions_open());
-    assert_eq!(ask().await.unwrap(), Verdict::Refuse("stopped"));
-    assert!(asked.try_recv().is_err(), "nothing was asked");
-
-    // After a call that finished, a page asks for as long as the session lives.
-    session.call_starts().finish();
-    let waiting = ask();
-    asked.recv().await.expect("asked again");
-    session.cancel.cancel();
-    assert_eq!(waiting.await.unwrap(), Verdict::Refuse("stopped"));
 }

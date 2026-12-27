@@ -9,6 +9,7 @@ use std::time::Duration;
 
 use mcp_fixture::{call, error_code, fixture};
 
+use haex_lib::agent_profiles::{resolve, store, Subject};
 use haex_lib::mcp_server::agent_log::Outcome;
 use haex_lib::mcp_server::grants::{OperateLevel, Rights};
 use haex_lib::mcp_server::hello::CloseReason;
@@ -91,8 +92,14 @@ async fn a_yes_does_not_bring_back_a_right_taken_away_while_the_question_was_ope
     });
     let (id, _) = fx.next_call().await;
     let agent_id = fx.agent_id("claude-code").await;
-    let live = &server.core().live;
-    live.set_rights(agent_id, &Rights::default()).await;
+    // Only the vault knows yet: no connection heard of the change.
+    fx.db
+        .write(move |tx| {
+            let (profile, _) = resolve::profile_of(tx, &Subject::Agent(agent_id))?;
+            store::set_rights(tx, profile, &Rights::default())
+        })
+        .await
+        .expect("the right is taken away");
     fx.answer_call(&id, CallDecision::Allow);
     let result = pending.await.expect("call");
     assert_eq!(error_code(&result).as_deref(), Some("not_allowed"));

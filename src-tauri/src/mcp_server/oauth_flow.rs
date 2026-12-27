@@ -3,7 +3,6 @@
 //! a grant registers the agent with a fresh refresh token as its credential, handed out once by the
 //! code exchange; a refresh rotates it; an expired, revoked or blocked agent gets no token.
 
-use std::future::Future;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -28,7 +27,7 @@ pub(super) async fn decide(
     pending: String,
     client: Client,
 ) {
-    let (decision, refresh) = match ask(&core, &client, page_gone(&core, &oauth, &pending)).await {
+    let (decision, refresh) = match ask(&core, &oauth, &pending, &client).await {
         Some((agent, refresh)) => (Decision::Granted { agent }, Some(refresh)),
         None => (Decision::Denied, None),
     };
@@ -48,8 +47,9 @@ async fn page_gone(core: &Core, oauth: &OAuthState, pending: &str) {
 /// dialog ended without an answer.
 async fn ask(
     core: &Arc<Core>,
+    oauth: &OAuthState,
+    pending: &str,
     client: &Client,
-    gone: impl Future<Output = ()>,
 ) -> Option<(Uuid, Credential)> {
     let slug = oauth_rows::slug_of(client.name.as_deref());
     let client_name = client.name.clone().unwrap_or_else(|| slug.clone());
@@ -109,7 +109,7 @@ async fn ask(
             .ask(&question, &core.token, |id| request_id = id.to_owned());
         tokio::select! {
             answer = asking => answer,
-            () = gone => Err(PromptEnd::Cancelled),
+            () = page_gone(core, oauth, pending) => Err(PromptEnd::Cancelled),
         }
     };
     let reason = match &answer {
@@ -155,6 +155,10 @@ async fn ask(
         client_name,
         client_id: client.id.clone(),
     };
+    // The page may have got its refusal since the last look; then nothing is stored.
+    if !oauth.claim(pending, core.limits.page_silence, Instant::now()) {
+        return None;
+    }
     let previous_id = previous.map(|agent| agent.id);
     let _agent_guard = match previous_id {
         Some(id) => Some(core.live.synchronize(id).await),

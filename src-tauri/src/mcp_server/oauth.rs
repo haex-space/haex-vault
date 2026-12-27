@@ -196,6 +196,8 @@ struct Pending {
     decision: Option<(Decision, Option<Credential>)>,
     /// When its page last asked.
     seen: Instant,
+    /// The user said yes and the agent is being stored: the page waits, however late it comes.
+    storing: bool,
 }
 
 struct CodeGrant {
@@ -288,7 +290,7 @@ impl OAuthState {
         let mut inner = self.inner();
         inner
             .pending
-            .retain(|_, pending| now.duration_since(pending.seen) < PENDING_TTL);
+            .retain(|_, pending| pending.storing || now.duration_since(pending.seen) < PENDING_TTL);
         if inner.pending.len() >= MAX_PENDING {
             return Err(OAuthError::TooMany);
         }
@@ -298,9 +300,22 @@ impl OAuthState {
                 request,
                 decision: None,
                 seen: now,
+                storing: false,
             },
         );
         Ok((id, client))
+    }
+
+    /// Takes authorization `id` for storing its agent; `false` when it is over: its page was silent
+    /// for `silence` or already got its refusal. From here only [`Self::settle`] ends it, so an
+    /// agent is never stored for a page that was refused.
+    pub fn claim(&self, id: &str, silence: Duration, now: Instant) -> bool {
+        let mut inner = self.inner();
+        let Some(pending) = inner.pending.get_mut(id) else {
+            return false;
+        };
+        pending.storing = pending.decision.is_none() && now.duration_since(pending.seen) < silence;
+        pending.storing
     }
 
     /// The user decided; a grant brings the new credential the code hands out.
@@ -330,7 +345,7 @@ impl OAuthState {
         match inner.pending.get_mut(id) {
             None => return Ok(Collected::Unknown),
             Some(pending) if pending.decision.is_none() => {
-                if now.duration_since(pending.seen) < silence {
+                if pending.storing || now.duration_since(pending.seen) < silence {
                     pending.seen = now;
                     return Ok(Collected::Waiting);
                 }

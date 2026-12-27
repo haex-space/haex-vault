@@ -334,3 +334,43 @@ fn an_authorization_whose_page_fell_silent_is_given_up() {
         "its dialog ends"
     );
 }
+
+/// Refusing a late page and storing its agent exclude each other, whichever comes first.
+#[test]
+fn an_agent_is_stored_only_for_a_page_that_was_not_refused() {
+    let oauth = OAuthState::default();
+    let (start, silence) = (Instant::now(), Duration::from_secs(180));
+    let client = oauth
+        .register_client(None, vec![REDIRECT.into()])
+        .expect("registered");
+    let open = || {
+        let (id, _) = oauth
+            .begin(request(&client.id, REDIRECT), start)
+            .expect("open");
+        id
+    };
+    let late = start + silence;
+
+    let refused = open();
+    assert!(matches!(
+        oauth.collect(&refused, silence, late),
+        Ok(Collected::Redirect(_))
+    ));
+    assert!(!oauth.claim(&refused, silence, late), "it got its refusal");
+    assert!(!oauth.claim(&open(), silence, late), "its page is gone");
+
+    let stored = open();
+    assert!(oauth.claim(&stored, silence, start));
+    assert_eq!(
+        oauth.collect(&stored, silence, late),
+        Ok(Collected::Waiting),
+        "the late page waits for its agent"
+    );
+    let agent = Uuid::new_v4();
+    let refresh = Credential::generate().expect("random");
+    oauth.settle(&stored, Decision::Granted { agent }, Some(refresh));
+    let Ok(Collected::Redirect(location)) = oauth.collect(&stored, silence, late) else {
+        panic!("settled");
+    };
+    assert!(location.contains("code="), "{location}");
+}

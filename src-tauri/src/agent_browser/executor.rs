@@ -29,7 +29,7 @@ use super::frames::FrameAccess;
 use super::prompts::{BrowserPrompts, ClosedNotice};
 use super::read;
 use super::screenshot::{self, Screenshot};
-use super::session::Session;
+use super::session::{RunningCall, Session};
 use super::sessions::{BrowserSessions, NoSession};
 use super::sites::{check_document, may_operate, with_scheme, Verdict};
 use super::tab::TabError;
@@ -194,18 +194,19 @@ impl NativeExecutor for BrowserTools {
         };
         let ended = session.cancel.child_token();
         let forward = tokio_util::task::AbortOnDropHandle::new({
-            let (cancel, ended, session) = (cancel.clone(), ended.clone(), Arc::clone(&session));
+            let (cancel, ended) = (cancel.clone(), ended.clone());
+            let (session, id) = (Arc::clone(&session), running.id);
             tokio::spawn(async move {
                 tokio::select! {
                     _ = cancel.cancelled() => {}
                     _ = session.until_paused(), if pauses => {}
                     _ = ended.cancelled() => {}
                 }
-                session.halt();
                 ended.cancel();
+                session.halt(id);
             })
         });
-        let serving = self.serve(&session, action_id, input_value, call, &ended);
+        let serving = self.serve(&session, &running, action_id, input_value, call, &ended);
         tokio::pin!(serving);
         let mut outcome = tokio::select! {
             outcome = &mut serving => outcome,
@@ -282,6 +283,7 @@ impl BrowserTools {
     async fn serve(
         &self,
         session: &Arc<Session>,
+        running: &RunningCall,
         action_id: &str,
         input_value: Value,
         call: &NativeCall,
@@ -340,6 +342,7 @@ impl BrowserTools {
 
         let connection = self.connection().await?;
         let mut tabs = session.tabs_of(&connection).await;
+        running.operates(cancel)?;
         let access = FrameAccess {
             session,
             rights: &rights,
