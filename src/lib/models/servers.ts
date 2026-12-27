@@ -61,7 +61,7 @@ export function parseLevels(text: string): string[] | null {
 
 /** What a server's model list says a model produces (spec 012 FR-024); `null`/absent: it says
  * nothing, which is an ordinary chat model. */
-export type ModelKind = 'text' | 'image' | 'audio' | 'other'
+export type ModelKind = 'text' | 'image' | 'video' | 'audio' | 'other'
 
 /** The part of a model's capability record these helpers read. */
 export interface DescribedCapabilities {
@@ -71,23 +71,11 @@ export interface DescribedCapabilities {
   user?: UserStatement | null
 }
 
-export const KIND_ORDER: ModelKind[] = ['text', 'image', 'audio', 'other']
-
 /** The effort levels the field offers for a model that reasons: what OpenAI-style servers take. */
 export const LEVEL_SUGGESTION = ['low', 'medium', 'high']
 
 export function kindOf(capabilities?: DescribedCapabilities | null): ModelKind {
   return capabilities?.kind ?? 'text'
-}
-
-/** The models by kind, in a fixed order, without empty groups. */
-export function groupByKind<
-  T extends { capabilities?: DescribedCapabilities | null },
->(models: T[]): { kind: ModelKind; models: T[] }[] {
-  return KIND_ORDER.map((kind) => ({
-    kind,
-    models: models.filter((m) => kindOf(m.capabilities) === kind),
-  })).filter((group) => group.models.length > 0)
 }
 
 /** Whether the server itself says if a model takes images (`true`/`false`), or `null` when it does

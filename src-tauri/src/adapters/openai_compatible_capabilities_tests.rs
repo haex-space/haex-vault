@@ -64,6 +64,7 @@ fn the_model_type_tells_chat_models_from_the_others() {
     for (model_type, kind) in [
         ("text_generation", ModelKind::Text),
         ("image_generation", ModelKind::Image),
+        ("video_generation", ModelKind::Video),
         ("audio_generation", ModelKind::Audio),
         ("classification", ModelKind::Other),
     ] {

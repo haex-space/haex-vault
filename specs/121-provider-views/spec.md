@@ -175,7 +175,8 @@ without removing the endpoint.
 
 In the Models section Mara sees every model the provider listed, with a filter field, the counts (models, favorites, hidden),
 a star per model (the favorites of 120), a switch per model (shown or hidden in the picker), "Enable all" / "Disable all", a
-"Refresh models" action and an "Add model" action. Hidden models are listed in a group of their own at the end. A hidden model does not appear in the model picker or its search
+"Refresh models" action and an "Add model" action. The models are one list whose order never
+changes with a star or a switch. A hidden model does not appear in the model picker or its search
 (120), nor in the model lists of extensions and agents; it is not deleted and a refresh does not bring it back. "Add model"
 takes a model identifier the provider has not listed yet (a new model before the next refresh, a model an endpoint serves
 without listing it) and an optional display name; an added model is offered like a listed one and can be edited and removed again. For
@@ -350,8 +351,9 @@ registry and see the new locations covered.
 - **FR-020**: The Models section MUST list every model the provider listed, with a filter field, the counts of models,
   favorites and hidden models, a favorite star per model (the same favorites as 120 FR-015, one list), a per-model switch
   (shown or hidden), "Enable all" and "Disable all" for the listed models, a "Refresh models" action and an "Add model"
-  action. Favorites come first, then the other shown models, then the hidden ones in a group of their own; models are
-  grouped by kind as the endpoint page does today.
+  action. The models MUST be one list, without groups, ordered by name; starring, hiding or showing a model MUST NOT move
+  it. What a model produces (text, image, video, audio, other) is a badge on its row, and a set star is yellow (revised by
+  the operator 2026-12-26; before, favorites came first, then the kinds, then the hidden models as groups).
 - **FR-021**: A hidden model MUST NOT be offered in the picker, in the search, in an extension's model list or in an agent's;
   it MUST remain usable by a running chat until that chat changes its model, and MUST NOT be deleted from the stored model
   list.
