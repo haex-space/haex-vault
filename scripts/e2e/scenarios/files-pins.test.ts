@@ -93,6 +93,30 @@ scenario('files-pins', { timeoutMs: 240_000 }, async (ctx) => {
     ])
     ctx.step('pinned and unpinned by dragging, the folders stay')
 
+    // A change of the contacts loads the sidebar's sources again; its sections stay meanwhile.
+    await instance.exec(
+      `const places = document.querySelector('[data-testid="files-places"]')
+       window.__placesLeft = false
+       new MutationObserver(() => {
+         if (!places.isConnected) window.__placesLeft = true
+       }).observe(document.body, { childList: true, subtree: true })`,
+    )
+    unwrap(
+      'emit',
+      await instance.invoke('plugin:event|emit', {
+        event: 'vault-data-changed',
+        payload: { tables: ['haex_contacts'] },
+      }),
+    )
+    // Long enough for the reload to start and end: it empties the sidebar at its start, if at all.
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+    assert.equal(
+      await instance.exec<boolean>('return window.__placesLeft'),
+      false,
+      'the section left the sidebar while its sources loaded',
+    )
+    ctx.step('the sidebar stays while its sources load again')
+
     // A known place goes by its own context menu too, and comes back from the open folder's menu.
     const place = await instance.exec<string>(
       `return document.querySelector('[data-testid^="files-place-"]').dataset.testid`,

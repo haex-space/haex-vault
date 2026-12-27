@@ -3,13 +3,16 @@
 
 use std::sync::Arc;
 
-use haex_crdt::{AuthContext, Authorization, Database, GuardedWriteOptions, SqlGuard};
+use haex_crdt::{
+    AuthContext, Authorization, Database, GuardedWriteOptions, SqlGuard, StaticMigrationSource,
+};
 
 use super::*;
 use crate::extensions::sql::test_support::{own, t};
+use crate::identity::haex_migration_source;
 use crate::storage::query;
 use crate::sync::replica::synced_tables;
-use crate::sync::test_support::open_vault;
+use crate::sync::test_support::{open_vault, open_vault_config};
 
 /// A vault under `dir` whose extension owns `t:pairs`, keyed by two columns and synced, as an
 /// extension installed before haex-crdt 0.6 left it, and the synced `t:pages`.
@@ -106,6 +109,28 @@ fn a_synced_extension_table_keyed_by_two_columns_stays_on_the_device_out_of_the_
         2,
         "a second open"
     );
+}
+
+/// The migrations run before the bootstrap hook that takes the table out of the sync, so none of
+/// them may refuse the vault for a table it did not touch.
+#[test]
+fn a_pending_migration_does_not_refuse_the_vault_before_the_table_is_out_of_the_sync() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    vault_with_a_pair_table(dir.path());
+
+    let mut migrations = haex_migration_source().0.clone();
+    migrations.insert(
+        "zz_pending".into(),
+        "ALTER TABLE chat_threads ADD COLUMN pending TEXT".to_owned(),
+    );
+    let mut config = open_vault_config(dir.path());
+    config.migration_source = Arc::new(StaticMigrationSource(migrations));
+    let db = Database::open(config).expect("open with a pending migration");
+
+    // Fails when the column is missing, so the migration ran.
+    assert_eq!(count(&db, "SELECT count(pending) FROM chat_threads"), 0);
+    assert_eq!(count(&db, "SELECT count(*) FROM t:pairs"), 2);
+    assert!(owns(&db), "the table is out of the sync");
 }
 
 #[test]
