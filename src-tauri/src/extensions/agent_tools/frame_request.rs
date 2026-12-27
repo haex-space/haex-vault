@@ -1,6 +1,6 @@
 //! A frame for an agent's call (spec 018, research R9): Rust asks haex-vault's window with the event
 //! `extension-agent-frame`; the window uses an open tab of the extension in the active workspace or
-//! opens one minimized, and answers with `extension_agent_frame_ready` once the frame's port is
+//! opens one minimized (drawn behind the active window for the self-test), and answers with `extension_agent_frame_ready` once the frame's port is
 //! ready, or with `null`.
 
 use std::collections::HashMap;
@@ -45,11 +45,13 @@ impl FrameRequests {
     }
 
     /// Asks for a frame of `extension_id`: its id once ready, `None` when the window could not
-    /// provide one or did not answer within `wait`.
+    /// provide one or did not answer within `wait`. `drawn`: the frame must be drawn, not
+    /// minimized.
     pub async fn request(
         &self,
         emit: &impl Emit,
         extension_id: Uuid,
+        drawn: bool,
         wait: Duration,
     ) -> Option<String> {
         let request_id = Uuid::new_v4().to_string();
@@ -57,7 +59,11 @@ impl FrameRequests {
         self.pending().insert(request_id.clone(), answer);
         emit.emit(
             AGENT_FRAME,
-            json!({ "extensionId": extension_id.to_string(), "requestId": request_id }),
+            json!({
+                "extensionId": extension_id.to_string(),
+                "requestId": request_id,
+                "drawn": drawn,
+            }),
         );
         let frame = tokio::time::timeout(wait, answered).await;
         self.pending().remove(&request_id);
@@ -75,17 +81,22 @@ impl FrameRequests {
 
 /// The agent's way to an extension's frame in haex-vault's window: a frame from the window, then the
 /// frame session's MCP connection.
-pub struct WindowLinks(pub AppHandle);
+pub struct WindowLinks {
+    pub app: AppHandle,
+    /// The frame must be drawn: a video does not play in one that was never drawn (spec 111).
+    pub drawn: bool,
+}
 
 #[async_trait]
 impl Links for WindowLinks {
     async fn open(&self, extension_id: Uuid) -> Result<(Arc<FrameSession>, Arc<McpLink>), String> {
-        let host = self.0.state::<AppState>().extensions();
+        let host = self.app.state::<AppState>().extensions();
         let frame = host
             .agent_frames
             .request(
-                &WindowEmitter(self.0.clone()),
+                &WindowEmitter(self.app.clone()),
                 extension_id,
+                self.drawn,
                 AGENT_FRAME_WAIT,
             )
             .await
@@ -95,7 +106,7 @@ impl Links for WindowLinks {
             .get(&frame)
             .filter(|session| session.extension_id == extension_id)
             .ok_or("the frame of the extension closed")?;
-        let send = to_frame(WindowEmitter(self.0.clone()), frame);
+        let send = to_frame(WindowEmitter(self.app.clone()), frame);
         let link = tokio::time::timeout(LINK_WAIT, session.mcp.link(send))
             .await
             .map_err(|_| "the extension did not connect in time".to_owned())?

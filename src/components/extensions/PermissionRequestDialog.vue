@@ -10,10 +10,13 @@
  * can also become the extension's default (it starts ticked when there is none; when the default
  * cannot take the job the question says so and it starts unticked). A
  * consent to send a job outside this device (US4) names the provider, its host and place and what
- * would be sent. A web target on this computer or in the own network gets a warning of its own
+ * would be sent. During a self-test run and in the published test vault no answer is kept (spec 111):
+ * "Merken" is not offered there. A web target on this computer or in the own network gets a warning of its own
  * (spec 123), stronger when it names every port.
  */
+import { invoke } from '@tauri-apps/api/core'
 import { toast } from 'vue-sonner'
+import type { SelfTestStatus } from '@bindings/SelfTestStatus'
 import { MODEL_DESTINATION_KIND } from '~/lib/extensions/modelConsent'
 import { MODEL_KIND, startingEffort } from '~/lib/extensions/modelGrants'
 
@@ -24,6 +27,17 @@ const store = useExtensionPermissionsStore()
 /** Whether "remember" starts ticked: not for an encrypted folder (spec 048 FR-036). */
 const rememberByDefault = () => store.shown?.kind !== 'encryptedFolder'
 const remember = ref(rememberByDefault())
+/** Rust keeps no answer now (spec 111 FR-018), so the question offers none to keep. */
+const untilClose = ref(false)
+
+async function readUntilCloseAsync() {
+  try {
+    const status = await invoke<SelfTestStatus>('selftest_status')
+    untilClose.value = status.published || status.activeRun !== null
+  } catch {
+    // Rust enforces it either way.
+  }
+}
 const folderKind = computed(() => store.shown?.kind === 'encryptedFolder')
 const modelKind = computed(() => store.shown?.kind === MODEL_KIND)
 const destinationKind = computed(
@@ -50,6 +64,8 @@ watch(
   () => store.shown?.requestId,
   () => {
     remember.value = rememberByDefault()
+    untilClose.value = false
+    if (store.shown) void readUntilCloseAsync()
     modelId.value = store.shown?.target ?? ''
     effort.value = effortOf(modelId.value)
     makeDefault.value = !store.shown?.defaultModel
@@ -169,7 +185,10 @@ async function answerAsync(decision: 'allow' | 'deny') {
         >
           {{ t(classWarning) }}
         </ExtensionsPermissionWarning>
-        <label class="flex items-center gap-2 text-sm">
+        <p v-if="untilClose" class="text-xs text-muted-foreground">
+          {{ t('extensions.permissionRequest.untilClose') }}
+        </p>
+        <label v-else class="flex items-center gap-2 text-sm">
           <ShadcnCheckbox
             v-model="remember"
             data-testid="extension-permission-remember"
@@ -180,10 +199,13 @@ async function answerAsync(decision: 'allow' | 'deny') {
               : t('extensions.permissionRequest.remember')
           }}
         </label>
-        <p v-if="folderKind && !remember" class="text-xs text-muted-foreground">
+        <p
+          v-if="!untilClose && folderKind && !remember"
+          class="text-xs text-muted-foreground"
+        >
           {{ t('extensions.encryptedChooser.untilReload') }}
         </p>
-        <p v-if="remember" class="text-xs text-muted-foreground">
+        <p v-if="!untilClose && remember" class="text-xs text-muted-foreground">
           {{
             store.shown.deviceScoped
               ? t('extensions.permissionRequest.scopeDevice')

@@ -55,6 +55,10 @@ onBeforeUnmount(() => {
         @changed="status = $event"
       />
       <SettingsDeveloperGuideView />
+      <SettingsDeveloperTestExtensionView
+        :status="status"
+        @installed="readAsync"
+      />
       <SettingsDeveloperRunView
         :status="status"
         @started="running = true"

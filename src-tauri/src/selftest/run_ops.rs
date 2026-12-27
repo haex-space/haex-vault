@@ -2,7 +2,7 @@
 //! `contracts/commands.md`): list the suites, admit and start a run, read and save a report, delete
 //! a run. Kept free of the app handle so each can be tested on its own.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -24,8 +24,10 @@ use super::suite::Suite;
 use super::KIND;
 use crate::error::{HaexError, Result};
 use crate::extensions::agent_tools::tool::Links;
+use crate::extensions::registry::list::effective_manifest;
 use crate::local_data::clear::{authorize, clear_rows, ClearEnv};
 use crate::local_data::report::LocalDataReport;
+use crate::storage::query::Query;
 use crate::vault_gate::VaultDb;
 
 /// A check as the page lists it.
@@ -44,6 +46,11 @@ pub struct CheckInfo {
 #[ts(export, export_to = "../../src/types/bindings/")]
 pub struct SuiteInfo {
     pub id: String,
+    /// The name an extension gives its suite; the app's suites are named by the page.
+    pub name: Option<String>,
+    /// The title of the extension that delivers the suite; `null` for the app's.
+    pub extension: Option<String>,
+    /// The app's checks; an extension's checks are its own and arrive with its results.
     #[ts(type = "Array<import(\"./CheckInfo.js\").CheckInfo>")]
     pub checks: Vec<CheckInfo>,
 }
@@ -54,6 +61,8 @@ pub fn suite_infos(suites: &[Suite]) -> Vec<SuiteInfo> {
         .iter()
         .map(|suite| SuiteInfo {
             id: suite.id.to_owned(),
+            name: None,
+            extension: None,
             checks: suite
                 .checks
                 .iter()
@@ -63,6 +72,21 @@ pub fn suite_infos(suites: &[Suite]) -> Vec<SuiteInfo> {
                     depends_on: check.depends_on.iter().map(|id| (*id).to_owned()).collect(),
                 })
                 .collect(),
+        })
+        .collect()
+}
+
+/// The suites of the installed test extensions, as `<extension id>/<suite id>`, after the app's.
+pub fn extension_suite_infos(found: &[TestExtension]) -> Vec<SuiteInfo> {
+    found
+        .iter()
+        .flat_map(|ext| {
+            ext.suites.iter().map(|suite| SuiteInfo {
+                id: ext_suite_id(ext.id, &suite.id),
+                name: Some(suite.name.clone()),
+                extension: Some(ext.title.clone()),
+                checks: Vec::new(),
+            })
         })
         .collect()
 }
@@ -230,7 +254,7 @@ pub fn delete_run(
     reports: Option<&Path>,
 ) -> Result<LocalDataReport> {
     let _deleting = guard
-        .begin("delete-run")
+        .begin_work("delete-run")
         .map_err(|_| HaexError::LocalDataBusy {
             kind_id: KIND.to_owned(),
             reason: "a self-test run or report operation is active".to_owned(),
@@ -273,8 +297,13 @@ pub async fn read_report(
     current: &Environment,
 ) -> Result<Report> {
     let id = run_id.to_owned();
-    let (run, results) = db
-        .read(move |q| Ok((store::read_run(q, &id)?, store::read_results(q, &id)?)))
+    let (run, results, titles) = db
+        .read(move |q| {
+            let run = store::read_run(q, &id)?;
+            let results = store::read_results(q, &id)?;
+            let titles = titles_of(q, &results)?;
+            Ok((run, results, titles))
+        })
         .await?;
     let run = run.ok_or_else(|| invalid(format!("there is no run {run_id}")))?;
     let (folder, id) = (log_folder.to_path_buf(), run_id.to_owned());
@@ -287,7 +316,30 @@ pub async fn read_report(
         .map_err(|error| invalid(format!("the log could not be read: {error}")))?
         // A log that cannot be read is said in the report, not left out of it unseen.
         .unwrap_or_else(|error| vec![format!("the log could not be read: {error}")]);
-    report::build(&run, &results, current, lines)
+    let mut report = report::build(&run, &results, current, lines)?;
+    for result in &mut report.results {
+        result.source_name = titles.get(&result.source).cloned();
+    }
+    Ok(report)
+}
+
+/// The titles of the extensions that delivered `results`, by id. One that is no longer installed
+/// has none: the report then names it by its id only.
+fn titles_of(
+    q: &mut impl Query,
+    results: &[store::ResultRow],
+) -> haex_crdt::Result<BTreeMap<String, String>> {
+    let sources: BTreeSet<&str> = results.iter().map(|row| row.source.as_str()).collect();
+    let mut titles = BTreeMap::new();
+    for source in sources {
+        let Ok(id) = Uuid::parse_str(source) else {
+            continue;
+        };
+        if let Some((_, manifest)) = effective_manifest(q, id)? {
+            titles.insert(source.to_owned(), manifest.title().to_owned());
+        }
+    }
+    Ok(titles)
 }
 
 /// Writes `<run_id>.json` and `<run_id>.txt` into `folder`; returns the path of the JSON.
