@@ -73,16 +73,17 @@ pub(super) async fn copy_inner(
         Outcome::Cancelled => return Err(StepError::Cancelled),
         Outcome::Failed(error) => return Err(error.into()),
     }
+    // Asked first, so that an edit of the copy while the source is checked is noticed.
+    let copied = sink.stat(path).await?.ok_or_else(changed_meanwhile)?;
     // A source that changed while it was copied is copied again by the next run.
     let now = source.stat(path).await?;
     if now.as_ref().map(seen) != Some(seen(planned)) {
-        discard(target, from, path, replaces.then(|| seen(planned))).await;
+        discard(target, from, path, &copied, replaces.then(|| seen(planned))).await;
         return Err(changed_meanwhile().into());
     }
-    let copied = sink.stat(path).await?.ok_or_else(changed_meanwhile)?;
     if copied.size != planned.size {
         // The copy's own facts never equal the source's, so the next run copies again.
-        discard(target, from, path, replaces.then(|| seen(&copied))).await;
+        discard(target, from, path, &copied, replaces.then(|| seen(&copied))).await;
         return Err(FilesError::new(
             FilesErrorCode::Broken,
             "the copy has another size than the file",
@@ -130,9 +131,23 @@ pub(super) async fn still_listed(
 /// Takes back a copy that must not count (spec 061 edge cases). One that replaced nothing is
 /// removed. One that replaced a file cannot be undone: the state notes it for its side and
 /// `replaced`, which the source no longer equals, for the source, so the next run writes over it
-/// instead of setting it aside as a conflict.
-async fn discard(target: &Target<'_>, from: SyncRuleSide, path: &str, replaced: Option<Seen>) {
+/// instead of setting it aside as a conflict. A file that is no longer the one that was `copied` is
+/// somebody's edit: it stays, and the next run finds it changed.
+pub(super) async fn discard(
+    target: &Target<'_>,
+    from: SyncRuleSide,
+    path: &str,
+    copied: &Facts,
+    replaced: Option<Seen>,
+) {
     let sink = target.place(from.other());
+    match sink.stat(path).await {
+        Ok(Some(now)) if seen(&now) == seen(copied) => {}
+        _ => {
+            log::warn!("file_sync: a copy that must not count changed meanwhile and stays");
+            return;
+        }
+    }
     let Some(source) = replaced else {
         if let Err(error) = sink.delete(path).await {
             log::warn!(
@@ -140,9 +155,6 @@ async fn discard(target: &Target<'_>, from: SyncRuleSide, path: &str, replaced: 
                 error.message
             );
         }
-        return;
-    };
-    let Ok(Some(copied)) = sink.stat(path).await else {
         return;
     };
     let mut row = StateRow {
@@ -153,7 +165,7 @@ async fn discard(target: &Target<'_>, from: SyncRuleSide, path: &str, replaced: 
         hash: None,
     };
     set_side(&mut row, from, Some(source));
-    set_side(&mut row, from.other(), Some(seen(&copied)));
+    set_side(&mut row, from.other(), Some(seen(copied)));
     // `write` logs what fails.
     let _ = write(target, move |tx, device, rule| {
         store::put_state(tx, device, rule, &row)

@@ -42,6 +42,36 @@ pub struct StoragePlace {
 }
 
 impl StoragePlace {
+    /// Gives a file that a failed move left under the temporary path `at` (the first that is there)
+    /// its old path `from` again. The folder comes first: the old name may be taken in another one.
+    async fn put_back(&self, at: &[&str], from: &str) {
+        let (folder, name) = split(from);
+        for path in at {
+            match self.files.stat(&self.at(path)).await {
+                Err(error) if is_not_found(&error) => continue,
+                _ => {}
+            }
+            let (now_in, temp) = split(path);
+            let mut back = Ok(());
+            if now_in != folder {
+                back = self
+                    .transfer(TransferOp::Move, self.at(path), self.at(folder))
+                    .await;
+            }
+            if back.is_ok() {
+                let waiting = self.at(&join(folder, temp));
+                back = self.files.rename_back(&waiting, name).await.map(|_| ());
+            }
+            if let Err(error) = back {
+                log::warn!(
+                    "file_sync: a file keeps a temporary name: {}",
+                    error.message
+                );
+            }
+            return;
+        }
+    }
+
     pub fn new(files: Arc<StorageFiles>, root: impl Into<String>) -> Self {
         let root = root.into();
         let root = format!("/{}", root.trim_matches('/'));
@@ -291,21 +321,22 @@ impl Place for StoragePlace {
         }
         let temp = format!(".haex-move-{}", uuid::Uuid::new_v4());
         let waiting = join(from_folder, &temp);
-        self.files.rename(&self.at(from), &temp).await?;
+        let moved = join(to_folder, &temp);
+        // Each step can have worked although it answers with an error (a move whose last request
+        // failed), so what comes back is looked for in every place it can be in.
+        if let Err(error) = self.files.rename(&self.at(from), &temp).await {
+            self.put_back(&[&waiting], from).await;
+            return Err(error);
+        }
         if let Err(error) = self
             .transfer(TransferOp::Move, self.at(&waiting), self.at(to_folder))
             .await
         {
-            if let Err(back) = self.files.rename_back(&self.at(&waiting), from_name).await {
-                log::warn!("file_sync: a file keeps a temporary name: {}", back.message);
-            }
+            self.put_back(&[&waiting, &moved], from).await;
             return Err(error);
         }
-        let moved = self.at(&join(to_folder, &temp));
-        if let Err(error) = self.files.rename(&moved, to_name).await {
-            if let Err(back) = self.files.rename_back(&moved, from_name).await {
-                log::warn!("file_sync: a file keeps a temporary name: {}", back.message);
-            }
+        if let Err(error) = self.files.rename(&self.at(&moved), to_name).await {
+            self.put_back(&[&moved], from).await;
             return Err(error);
         }
         Ok(())

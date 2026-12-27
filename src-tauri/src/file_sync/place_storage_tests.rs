@@ -237,3 +237,18 @@ async fn a_move_onto_a_folders_name_leaves_the_file_where_it_is() {
         Some(&b"aa"[..])
     );
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_failed_move_goes_back_although_its_old_name_is_taken_in_the_other_folder() {
+    let fake = Arc::new(FakeStore::new());
+    fake.insert(BUCKET, "Fotos/neu/.haex-move-1", b"aa");
+    fake.insert(BUCKET, "Fotos/neu/a.jpg", b"other");
+    place(&fake, "/Fotos")
+        .put_back(&[".haex-move-1", "neu/.haex-move-1"], "a.jpg")
+        .await;
+    assert_eq!(fake.keys(BUCKET), ["Fotos/a.jpg", "Fotos/neu/a.jpg"]);
+    assert_eq!(
+        fake.object(BUCKET, "Fotos/a.jpg").as_deref(),
+        Some(&b"aa"[..])
+    );
+}

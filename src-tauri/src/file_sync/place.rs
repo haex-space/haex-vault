@@ -6,8 +6,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use async_trait::async_trait;
+use sha2::{Digest, Sha256};
 use tokio_util::sync::CancellationToken;
 
+use super::place_device::hex;
 use crate::files::local::edit::portable_name;
 use crate::files::transfer::remote::Side;
 use crate::files::{FilesError, FilesErrorCode};
@@ -15,6 +17,9 @@ use crate::remote_storage::LinkRoute;
 
 /// The folder in a place that mirrored deletions go to where there is no system trash.
 pub const RULE_TRASH: &str = ".haex-trash";
+
+/// The bytes a name of 255 leaves beside the mark of [`trash_name`].
+const NAME_BESIDE_MARK: usize = 255 - 9;
 
 /// What a place says about one file.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -130,11 +135,25 @@ pub fn join(folder: &str, name: &str) -> String {
 /// The path of the rule trash for `path` in the run `run`.
 pub fn trash_path(run: &str, path: &str) -> String {
     // A name that does not work on every system is cleaned: the trash is written like any place.
-    let path: Vec<String> = path
-        .split('/')
-        .map(|part| portable_name(part, "_", usize::MAX, usize::MAX))
-        .collect();
+    let path: Vec<String> = path.split('/').map(trash_name).collect();
     format!("{RULE_TRASH}/{run}/{}", path.join("/"))
+}
+
+/// `name` in the rule trash. A cleaned one gets a mark of the name it had, so two names that clean
+/// to the same one stay apart.
+fn trash_name(name: &str) -> String {
+    let cleaned = portable_name(name, "_", usize::MAX, usize::MAX);
+    if cleaned == name {
+        return cleaned;
+    }
+    let mark = &hex(&Sha256::digest(name))[..8];
+    let cleaned = portable_name(name, "_", NAME_BESIDE_MARK, usize::MAX);
+    let (stem, ending) = match cleaned.rfind('.') {
+        Some(dot) if dot > 0 => cleaned.split_at(dot),
+        _ => (cleaned.as_str(), ""),
+    };
+    let stem = if stem.is_empty() { "_" } else { stem };
+    format!("{stem}-{mark}{ending}")
 }
 
 /// The error for a place whose root is gone or unreadable (FR-022).

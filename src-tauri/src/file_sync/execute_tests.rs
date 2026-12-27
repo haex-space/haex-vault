@@ -327,3 +327,56 @@ async fn a_file_changed_after_the_listing_is_neither_replaced_nor_trashed() {
     assert_eq!(target.paths(), ["x.txt", "y.txt", "z.txt"]);
     assert_eq!(target.content("x.txt").unwrap(), b"edited");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_copy_taken_back_leaves_an_edit_made_meanwhile() {
+    let (_dir, db, rule) = setup();
+    let (source, target) = (MemPlace::new(), MemPlace::new());
+    let cancel = CancellationToken::new();
+    let listing = Listing::default();
+    let progress = Reporter::silent();
+    let here = Target {
+        db: &db,
+        device: DEVICE,
+        rule: &rule,
+        run_id: "run1",
+        source: &source,
+        target: &target,
+        source_listing: &listing,
+        target_listing: &listing,
+        state: &[],
+        cancel: &cancel,
+        progress: &progress,
+    };
+    target.put("x.txt", b"copy", 1);
+    let copied = target.stat("x.txt").await.unwrap().unwrap();
+    let replaced = Seen {
+        size: 9,
+        mtime_ms: 9,
+    };
+    let state = || {
+        db.read_blocking(|r| Ok(store::state(r, DEVICE, "r1")))
+            .unwrap()
+            .unwrap()
+    };
+
+    target.put("x.txt", b"edited", 2);
+    copy::discard(&here, SyncRuleSide::Source, "x.txt", &copied, None).await;
+    assert_eq!(target.content("x.txt").unwrap(), b"edited");
+    let replaces = Some(replaced);
+    copy::discard(&here, SyncRuleSide::Source, "x.txt", &copied, replaces).await;
+    assert!(state().is_empty(), "the edit is not taken for the copy");
+
+    target.put("x.txt", b"copy", 1);
+    copy::discard(
+        &here,
+        SyncRuleSide::Source,
+        "x.txt",
+        &copied,
+        Some(replaced),
+    )
+    .await;
+    assert_eq!(state()[0].target, Some(seen(&copied)));
+    copy::discard(&here, SyncRuleSide::Source, "x.txt", &copied, None).await;
+    assert!(target.paths().is_empty());
+}
