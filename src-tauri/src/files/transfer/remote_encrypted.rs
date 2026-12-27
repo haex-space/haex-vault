@@ -115,7 +115,7 @@ impl<'h> Run<'h, '_> {
             (Some(source), Place::Device { path, replace }) => {
                 let reading = self.open_source(source)?;
                 self.download(path, *replace, move |run, part| {
-                    run.decrypt_into(reading, part)
+                    run.decrypt_into(reading, part).map(|()| None)
                 })
             }
             (Some(source), Place::Encrypted(rel)) if self.same_bucket() => {

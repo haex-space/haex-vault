@@ -52,6 +52,13 @@ const title = computed(() =>
 useFilesPanelStart(context, source, path)
 
 const folder = useFilesFolder(source, path)
+// A copy continued after the vault was opened (spec 125 US4) belongs to no panel; a folder without a
+// watch shows its file only after loading again.
+const transfersStore = useFilesTransfersStore()
+watch(
+  () => transfersStore.continued,
+  () => void folder.reload(),
+)
 const { driveNotice, openOnDrive, unlocking, unlockOpen, onNeedsPassword } =
   useFilesPanelDrive({ context, source, path, folder })
 // Shares (spec 056 US2).
