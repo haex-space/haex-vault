@@ -142,6 +142,21 @@ fn the_pause_before_reconnecting_starts_over_after_a_connection_that_watched() {
 }
 
 #[test]
+fn a_server_that_refuses_idle_is_asked_less_and_less_often() {
+    let s = polling();
+    s.server.lock().unwrap().refuses_idle = true;
+    let started = Instant::now();
+    s.watch("INBOX").unwrap();
+    wait_until("the fourth login", || s.commands_with("LOGIN") >= 4);
+    // Pauses of 200, 400 and 800 ms; without the growth it would be 600 ms.
+    assert!(
+        started.elapsed() >= Duration::from_millis(1400),
+        "{:?}",
+        started.elapsed()
+    );
+}
+
+#[test]
 fn a_refused_login_ends_the_watch_instead_of_trying_again() {
     let s = polling();
     let mut imap = s.imap();

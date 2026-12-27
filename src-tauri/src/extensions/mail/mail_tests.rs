@@ -225,6 +225,21 @@ fn a_failed_send_tells_a_wrong_password_and_an_unreachable_server_from_a_refusal
         .unwrap_err();
     assert_eq!(refused.details, Some(json!({ "kind": AUTH_REFUSED })));
 
+    // The code of a refused login, but the server only wants encryption first.
+    s.server.lock().unwrap().needs_starttls = true;
+    let unencrypted = s
+        .call(
+            "extension_mail_send_message",
+            json!({ "smtp": s.smtp(), "message": outgoing("x") }),
+        )
+        .unwrap_err();
+    assert_eq!(unencrypted.details, None);
+    assert!(
+        unencrypted.message.contains("STARTTLS"),
+        "{}",
+        unencrypted.message
+    );
+
     // A port that was just free: nothing listens there.
     let port = std::net::TcpListener::bind("127.0.0.1:0")
         .unwrap()

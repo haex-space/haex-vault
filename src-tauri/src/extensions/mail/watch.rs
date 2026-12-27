@@ -281,13 +281,13 @@ async fn connected(
         .map_err(|_| MailError::Timeout)??;
         report.new_messages(count);
         *seen = Some(current);
-        *pause = FIRST_RETRY;
         if idle {
             let mut handle = session.idle();
             tokio::time::timeout(WATCH_OPERATION_TIMEOUT, handle.init())
                 .await
                 .map_err(|_| MailError::Timeout)?
                 .map_err(imap_err)?;
+            *pause = FIRST_RETRY;
             let (waiting, _interrupt) = handle.wait_with_timeout(IDLE_RENEW);
             tokio::select! {
                 () = stop.cancelled() => return Ok(()),
@@ -298,6 +298,7 @@ async fn connected(
                 .map_err(|_| MailError::Timeout)?
                 .map_err(imap_err)?;
         } else {
+            *pause = FIRST_RETRY;
             tokio::select! {
                 () = stop.cancelled() => return Ok(()),
                 () = tokio::time::sleep(interval) => {}

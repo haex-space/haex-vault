@@ -2,8 +2,9 @@
 //! through [`super::authorize`] at its real target before anything is read or written. Contents
 //! travel as base64, as the SDK sends and expects them.
 
+use std::collections::HashMap;
 use std::io::Read;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
 use base64::Engine;
@@ -15,7 +16,7 @@ use crate::extensions::bridge::dispatch::CallContext;
 use crate::extensions::error::{BridgeError, ExtensionErrorCode};
 use crate::files::encrypted::format::is_folder_prefix;
 use crate::files::picked;
-use crate::files::transfer::entries::Written;
+use crate::remote_storage::fold_name;
 
 pub const MODULE: &str = module_path!();
 
@@ -224,11 +225,34 @@ fn not_a_link(target: &Path) -> std::io::Result<()> {
     }
 }
 
+/// The files a copy wrote, by their folded path: names a target may take for one share a key.
+type CopiedFiles = HashMap<String, Vec<PathBuf>>;
+
+/// Refuses `target` when it is a file the copy just wrote, reached under another spelling. Two
+/// files that only differ in case, side by side at the target, are none.
+fn not_just_written(copied: &[PathBuf], target: &Path) -> std::io::Result<()> {
+    for path in copied {
+        match same_file::is_same_file(path, target) {
+            Ok(false) => {}
+            Ok(true) => {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::AlreadyExists,
+                    "two names of the source are one name at the target",
+                ))
+            }
+            // Nothing is there yet.
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(())
+}
+
 /// Copies the tree at `from` (already checked at its real target) to `to`. A symbolic link inside
 /// the tree is left out: its target was never checked and may be one of haex-vault's own places. For
 /// the same reason nothing is written through a link that already lies below `to`. It fails rather
-/// than overwrite what it `wrote` itself: two names of the source may be one at the target.
-fn copy_tree(from: &Path, to: &Path, written: &Written) -> std::io::Result<()> {
+/// than overwrite what it `copied` itself: two names of the source may be one at the target.
+fn copy_tree(from: &Path, to: &Path, copied: &mut CopiedFiles) -> std::io::Result<()> {
     if !std::fs::metadata(from)?.is_dir() {
         std::fs::copy(from, to)?;
         return Ok(());
@@ -243,17 +267,14 @@ fn copy_tree(from: &Path, to: &Path, written: &Written) -> std::io::Result<()> {
         let target = to.join(entry.file_name());
         not_a_link(&target)?;
         if kind.is_dir() {
-            copy_tree(&entry.path(), &target, written)?;
+            copy_tree(&entry.path(), &target, copied)?;
         } else {
-            let path = target.to_string_lossy();
-            if written.holds(&path) && std::fs::symlink_metadata(&target).is_ok() {
-                return Err(std::io::Error::new(
-                    std::io::ErrorKind::AlreadyExists,
-                    "two names of the source are one name at the target",
-                ));
-            }
+            let same_name = copied
+                .entry(fold_name(&target.to_string_lossy()))
+                .or_default();
+            not_just_written(same_name, &target)?;
             std::fs::copy(entry.path(), &target)?;
-            written.add(&path);
+            same_name.push(target);
         }
     }
     Ok(())
@@ -266,7 +287,7 @@ pub fn copy(ctx: &CallContext, params: &Value) -> Result<Value, BridgeError> {
     if to.starts_with(&from) {
         return Err(invalid("cannot copy a folder into itself"));
     }
-    copy_tree(&from, &to, &Written::default()).map_err(|e| failed("copy", e))?;
+    copy_tree(&from, &to, &mut CopiedFiles::new()).map_err(|e| failed("copy", e))?;
     Ok(Value::Null)
 }
 

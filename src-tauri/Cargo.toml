@@ -329,6 +329,8 @@ flate2 = { version = "1", default-features = false, features = ["rust_backend"] 
 # typo-tolerant name matching and its
 # thumbnails (only the decoders it needs, SIMD downscaling).
 walkdir = "2.5"
+# Whether two paths are one file, for the copy of the filesystem API; already used by walkdir.
+same-file = "1"
 frizbee = "0.13"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
 fast_image_resize = { version = "6.1", features = ["image"] }

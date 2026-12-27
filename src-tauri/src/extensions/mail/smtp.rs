@@ -185,6 +185,10 @@ fn transport(config: &ServerConfig) -> Result<AsyncSmtpTransport<Tokio1Executor>
 /// What a failed send means: a refused login, a refusing or busy server, or no working connection.
 fn send_error(config: &ServerConfig, error: &SmtpError) -> MailError {
     match error.status().map(u16::from) {
+        // The same code before any login: the server wants encryption first (RFC 3207).
+        Some(530) if error.to_string().to_ascii_uppercase().contains("STARTTLS") => {
+            MailError::Smtp("the server requires an encrypted connection (STARTTLS)".into())
+        }
         // Authentication required, mechanism too weak, credentials invalid (RFC 4954).
         Some(530 | 534 | 535) => MailError::Auth,
         Some(_) if error.is_transient() => {
