@@ -390,7 +390,7 @@ mod storage {
             fake.fail_once(Op::ListDir, StorageError::Network)
         })
         .await;
-        assert_eq!(end, Ok(SearchEnd::Incomplete));
+        assert_eq!(end, Ok(SearchEnd::Incomplete { truncated: false }));
     }
 
     #[tokio::test]

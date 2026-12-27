@@ -94,7 +94,7 @@ const MAX_ENDING_BYTES: usize = 20;
 /// `name` made to pass [`check_name`]: every character a system refuses becomes `with` (empty
 /// drops it), no space or dot stays at the end, a device name gets a `_` in front, and the stem is
 /// cut to `max_bytes` (at most [`MAX_NAME`]) and `max_chars`, the ending staying. Empty when
-/// nothing is left.
+/// nothing is left or fits.
 pub(crate) fn portable_name(name: &str, with: &str, max_bytes: usize, max_chars: usize) -> String {
     let mut cleaned = String::with_capacity(name.len());
     for c in name.chars() {
@@ -110,13 +110,26 @@ pub(crate) fn portable_name(name: &str, with: &str, max_bytes: usize, max_chars:
         cleaned.insert(0, '_');
     }
     let max_bytes = max_bytes.min(MAX_NAME);
+    let cut = cut_name(&cleaned, max_bytes, max_chars);
+    // Cutting can leave a device name.
+    if is_device_name(&cut) {
+        return cut_name(&format!("_{cut}"), max_bytes, max_chars);
+    }
+    cut
+}
+
+/// `cleaned` with its stem cut to the limits; an ending that leaves no room for a stem goes.
+fn cut_name(cleaned: &str, max_bytes: usize, max_chars: usize) -> String {
+    let end = |c: char| c == '.' || c.is_whitespace();
     if cleaned.len() <= max_bytes && cleaned.chars().count() <= max_chars {
-        return cleaned;
+        return cleaned.to_owned();
     }
     let ending = cleaned
         .rfind('.')
         .filter(|dot| *dot > 0 && cleaned.len() - dot <= MAX_ENDING_BYTES + 1)
-        .map_or("", |dot| &cleaned[dot..]);
+        .map(|dot| &cleaned[dot..])
+        .filter(|ending| ending.len() < max_bytes && ending.chars().count() < max_chars)
+        .unwrap_or_default();
     let room_bytes = max_bytes.saturating_sub(ending.len());
     let room_chars = max_chars.saturating_sub(ending.chars().count());
     let stem: String = cleaned[..cleaned.len() - ending.len()]
@@ -126,6 +139,9 @@ pub(crate) fn portable_name(name: &str, with: &str, max_bytes: usize, max_chars:
         .map(|(_, c)| c)
         .collect();
     let stem = stem.trim_end_matches(end);
+    if stem.is_empty() && ending.is_empty() {
+        return String::new();
+    }
     let stem = if stem.is_empty() { "_" } else { stem };
     format!("{stem}{ending}")
 }

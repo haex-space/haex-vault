@@ -121,9 +121,22 @@ pub enum SearchEnd {
     Done {
         truncated: bool,
     },
-    /// The walk is through, but some folders could not be listed.
-    Incomplete,
+    /// Some folders could not be listed; `truncated` as for [`Self::Done`].
+    Incomplete {
+        truncated: bool,
+    },
     Cancelled,
+}
+
+impl SearchEnd {
+    /// The end of a search that was not cancelled.
+    pub(super) fn of(truncated: bool, incomplete: bool) -> Self {
+        if incomplete {
+            Self::Incomplete { truncated }
+        } else {
+            Self::Done { truncated }
+        }
+    }
 }
 
 /// The typos a needle may hold: one up to five characters, else two (research R6).
@@ -301,7 +314,7 @@ pub async fn search_storage(
             .max_time
             .is_some_and(|limit| started.elapsed() >= limit)
         {
-            return Ok(SearchEnd::Done { truncated: true });
+            return Ok(SearchEnd::of(true, incomplete));
         }
         let entries = match files.list(&folder).await {
             Ok(entries) => entries,
@@ -343,7 +356,7 @@ pub async fn search_storage(
             found += 1;
             if found >= options.limits.max_hits {
                 emit(batch);
-                return Ok(SearchEnd::Done { truncated: true });
+                return Ok(SearchEnd::of(true, incomplete));
             }
         }
         drop(matcher);
@@ -351,11 +364,7 @@ pub async fn search_storage(
             emit(batch);
         }
     }
-    Ok(if incomplete {
-        SearchEnd::Incomplete
-    } else {
-        SearchEnd::Done { truncated: false }
-    })
+    Ok(SearchEnd::of(false, incomplete))
 }
 
 /// What the window hears of a search.
@@ -372,7 +381,7 @@ pub enum FilesSearchEvent {
         dirs: u64,
     },
     /// The walk is through, or a limit stopped it (`truncated`); `incomplete`: some folders could
-    /// not be listed.
+    /// not be listed, or the search was cancelled.
     Done {
         truncated: bool,
         incomplete: bool,

@@ -280,8 +280,7 @@ impl Run<'_, '_> {
                 self.wrote(&target, put)
             }
             Placement::Replace(target) => {
-                let put = self.replacing(&target, |run| run.copy_to(source, &target));
-                self.wrote(&target, put)
+                self.replacing(&target, |run| run.copy_to(source, &target))
             }
         }
     }
@@ -388,8 +387,7 @@ impl Run<'_, '_> {
                 self.wrote(&target, put)
             }
             Placement::Replace(target) => {
-                let put = self.replacing(&target, |run| run.move_to(source, &target));
-                self.wrote(&target, put)
+                self.replacing(&target, |run| run.move_to(source, &target))
             }
         }
     }

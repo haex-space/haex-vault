@@ -118,6 +118,23 @@ async fn a_folder_of_this_device_is_shared_once_with_a_contact() {
     .expect("of");
     assert_eq!(found.map(|s| s.id), Some(share.id.clone()));
 
+    // The same root without anybody, still without the share's id: Ben loses his access.
+    let nobody = super::save(&here, args(&fotos, "Urlaub", Vec::new()))
+        .await
+        .expect("save without grants");
+    assert_eq!(nobody.id, share.id);
+    assert!(nobody.grants.is_empty(), "{:?}", nobody.grants);
+    super::save(
+        &here,
+        args(
+            &fotos,
+            "Urlaub",
+            vec![grant(ben.member.vault, FileShareLevel::ReadWrite)],
+        ),
+    )
+    .await
+    .expect("save with Ben again");
+
     let contact = anna
         .db
         .read(move |q| Ok(received::stored(q, &ben.member.vault)?))

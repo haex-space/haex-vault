@@ -335,7 +335,7 @@ impl<E: AgentEnv> FilesAgent<E> {
         };
         let truncated = match end {
             SearchEnd::Done { truncated } => truncated,
-            SearchEnd::Incomplete => true,
+            SearchEnd::Incomplete { .. } => true,
             SearchEnd::Cancelled => return Err(cancelled()),
         };
         hits.sort_by_key(|hit| std::cmp::Reverse(hit.score));

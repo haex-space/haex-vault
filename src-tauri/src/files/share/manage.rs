@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::store::{self, FileShareGrantRow, FileShareRow, NewFileShare};
-use super::{FileShareItemKind, FileShareLevel, FileShareSourceState};
+use super::{source_text, FileShareItemKind, FileShareLevel, FileShareSourceState};
 use crate::contacts::card::received;
 use crate::files::local::{resolve, OwnPlaces};
 use crate::files::peer::connect::key_of;
@@ -230,7 +230,15 @@ pub async fn save_from(
     }
     here.db
         .write(move |tx| {
-            let before = match &args.share_id {
+            // Saving a root that is shared already changes that share, also without its id.
+            let existing = match (&args.share_id, &new) {
+                (Some(id), _) => Some(id.clone()),
+                (None, Some((path, _))) => {
+                    source_text(&args.source).map(|source| store::share_id(&device, &source, path))
+                }
+                (None, None) => None,
+            };
+            let before = match &existing {
                 Some(id) => store::grants_of(tx, id)?,
                 None => Vec::new(),
             };

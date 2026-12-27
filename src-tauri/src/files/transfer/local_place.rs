@@ -68,7 +68,9 @@ impl Run<'_, '_> {
     /// folder, so never across file systems) and goes for good only once `put` succeeded; after a
     /// cancel or failure, what `put` left at `target` goes and the old entry comes back. A move
     /// whose source did not go is complete at the target, so the new entry stays: parts of the
-    /// source may be gone already.
+    /// source may be gone already. A put that left something out for its name counts as failed: the
+    /// old entry comes back, and the source is still whole. `target` is noted as written once the
+    /// new entry stays.
     pub(super) fn replacing(
         &mut self,
         target: &Path,
@@ -80,13 +82,20 @@ impl Run<'_, '_> {
         let name = entry_name(target)?.to_string_lossy();
         let aside = folder.join(format!(".{name}.haex-old-{}", uuid::Uuid::new_v4()));
         std::fs::rename(target, &aside).map_err(|error| io_error(error, target))?;
-        match put(self) {
-            Ok(()) => remove(&aside, Removal::Permanent).map_err(Stop::from),
-            Err(stop @ Stop::SourceStays(_)) => {
+        let refused = self.refused.len();
+        // What `put` writes below `target` counts only when it stays.
+        let before = std::mem::take(&mut self.written);
+        let put = put(self);
+        let below = std::mem::replace(&mut self.written, before);
+        let complete = self.refused.len() == refused;
+        match put {
+            Ok(()) | Err(Stop::SourceStays(_)) if complete => {
+                self.written.extend(below);
+                self.written.add(&target.to_string_lossy());
                 remove(&aside, Removal::Permanent)?;
-                Err(stop)
+                put
             }
-            Err(stop) => {
+            put => {
                 let _ = remove(target, Removal::Permanent);
                 if let Err(error) = std::fs::rename(&aside, target) {
                     log::warn!(
@@ -96,7 +105,7 @@ impl Run<'_, '_> {
                         error.kind()
                     );
                 }
-                Err(stop)
+                put
             }
         }
     }

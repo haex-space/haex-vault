@@ -34,7 +34,7 @@ pub async fn search_passed(
             return SearchEnd::Cancelled;
         }
         if found >= options.limits.max_hits {
-            return SearchEnd::Done { truncated: true };
+            return SearchEnd::of(true, incomplete);
         }
         let Ok(prefix) = folder_prefix(&root.view_of(&dir)) else {
             continue;
@@ -84,16 +84,14 @@ pub async fn search_passed(
         found += counted;
         match end {
             Ok(SearchEnd::Done { truncated: false }) => {}
-            Ok(SearchEnd::Incomplete) => incomplete = true,
-            Ok(other) => return other,
+            Ok(SearchEnd::Done { truncated: true }) => return SearchEnd::of(true, incomplete),
+            Ok(SearchEnd::Incomplete { truncated: true }) => return SearchEnd::of(true, true),
+            Ok(SearchEnd::Incomplete { truncated: false }) => incomplete = true,
+            Ok(SearchEnd::Cancelled) => return SearchEnd::Cancelled,
             Err(error) => incomplete |= leaves_incomplete(&error),
         }
     }
-    if incomplete {
-        SearchEnd::Incomplete
-    } else {
-        SearchEnd::Done { truncated: false }
-    }
+    SearchEnd::of(false, incomplete)
 }
 
 #[cfg(test)]

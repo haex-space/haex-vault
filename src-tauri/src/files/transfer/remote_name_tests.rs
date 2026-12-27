@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use super::tests::{folder, job, run_job, storage};
 use crate::files::storage_source::StorageFiles;
+use crate::files::test_support::ignores_case;
 use crate::files::transfer::local::Outcome;
 use crate::files::transfer::remote::Side;
 use crate::files::transfer::{ConflictChoice, TransferOp};
@@ -74,6 +75,9 @@ async fn a_download_never_replaces_another_spelling_of_what_it_wrote() {
     fake.insert("b", "Fotos/foto.jpg", b"zweites");
     let from = storage(&fake, "b");
     let (_dir, target) = folder();
+    if ignores_case(&target) {
+        return;
+    }
     std::fs::create_dir_all(target.join("Fotos")).unwrap();
     std::fs::write(target.join("Fotos/foto.jpg"), "da").unwrap();
 
@@ -97,6 +101,9 @@ async fn a_download_never_replaces_another_spelling_of_what_it_wrote() {
 async fn an_upload_to_real_folders_never_replaces_another_spelling_of_what_it_wrote() {
     let fake = Arc::new(FakeStore::new());
     let (_dir, real) = folder();
+    if ignores_case(&real) {
+        return;
+    }
     let sources = [real.join("Foto.jpg"), real.join("foto.jpg")];
     std::fs::write(&sources[0], "erstes").unwrap();
     std::fs::write(&sources[1], "zweites").unwrap();

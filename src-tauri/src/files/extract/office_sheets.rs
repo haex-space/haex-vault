@@ -130,16 +130,66 @@ struct Cell {
     text: String,
 }
 
+impl Cell {
+    fn of(element: &BytesStart<'_>) -> Self {
+        let value = [
+            "office:value",
+            "office:date-value",
+            "office:time-value",
+            "office:boolean-value",
+            "office:string-value",
+        ]
+        .iter()
+        .find_map(|name| attribute(element, name));
+        Self {
+            repeats: repeats(element, "table:number-columns-repeated"),
+            value,
+            text: String::new(),
+        }
+    }
+
+    /// `<text:s text:c="3"/>` stands for three spaces.
+    fn push_spaces(&mut self, element: &BytesStart<'_>) {
+        let room = ENOUGH.saturating_sub(self.text.len());
+        let count = repeats(element, "text:c").min(room);
+        self.text.extend(std::iter::repeat_n(' ', count));
+    }
+}
+
+/// The row of an ods that is being read.
+#[derive(Default)]
+struct Row {
+    text: String,
+    /// The column of the next cell, and of the last written one.
+    column: usize,
+    written: usize,
+}
+
+impl Row {
+    fn push(&mut self, cell: Cell) {
+        let text = cell.value.unwrap_or(cell.text);
+        let end = self.column.saturating_add(cell.repeats).min(MAX_COLUMNS);
+        if !text.is_empty() {
+            while self.column < end && self.text.len() <= ENOUGH {
+                self.text
+                    .extend(std::iter::repeat_n('\t', self.column - self.written));
+                self.text.push_str(&text);
+                self.written = self.column;
+                self.column += 1;
+            }
+        }
+        self.column = end;
+    }
+}
+
 /// The sheets of the `content.xml` of an ods; `None` without a table.
 fn ods(xml: &[u8]) -> Option<String> {
     let mut reader = quick_xml::Reader::from_reader(xml);
     let mut buf = Vec::new();
     let mut out = String::new();
     let mut tables = 0usize;
-    let mut row = String::new();
+    let mut row = Row::default();
     let mut row_repeats = 1;
-    // The column of the next cell, and of the row's last written one.
-    let (mut column, mut written) = (0usize, 0usize);
     let mut cell: Option<Cell> = None;
     let mut in_paragraph = false;
     while out.len() <= ENOUGH {
@@ -154,23 +204,16 @@ fn ods(xml: &[u8]) -> Option<String> {
                     out.push_str(&format!("## {name}\n"));
                 }
                 b"table:table-row" => {
-                    row.clear();
+                    row = Row::default();
                     row_repeats = repeats(&element, "table:number-rows-repeated");
-                    (column, written) = (0, 0);
                 }
                 b"table:table-cell" | b"table:covered-table-cell" => {
-                    cell = Some(Cell {
-                        repeats: repeats(&element, "table:number-columns-repeated"),
-                        value: [
-                            "office:value",
-                            "office:date-value",
-                            "office:time-value",
-                            "office:boolean-value",
-                        ]
-                        .iter()
-                        .find_map(|name| attribute(&element, name)),
-                        text: String::new(),
-                    });
+                    cell = Some(Cell::of(&element));
+                }
+                b"text:s" => {
+                    if let Some(cell) = cell.as_mut() {
+                        cell.push_spaces(&element);
+                    }
                 }
                 b"text:p" => {
                     in_paragraph = true;
@@ -182,10 +225,14 @@ fn ods(xml: &[u8]) -> Option<String> {
             },
             Event::Empty(element) => match element.name().as_ref() {
                 b"table:table-cell" | b"table:covered-table-cell" => {
-                    let count = repeats(&element, "table:number-columns-repeated");
-                    column = column.saturating_add(count).min(MAX_COLUMNS);
+                    row.push(Cell::of(&element));
                 }
-                b"text:s" | b"text:tab" | b"text:line-break" => {
+                b"text:s" => {
+                    if let Some(cell) = cell.as_mut() {
+                        cell.push_spaces(&element);
+                    }
+                }
+                b"text:tab" | b"text:line-break" => {
                     if let Some(cell) = cell.as_mut() {
                         cell.text.push(' ');
                     }
@@ -205,27 +252,16 @@ fn ods(xml: &[u8]) -> Option<String> {
             Event::End(element) => match element.name().as_ref() {
                 b"text:p" => in_paragraph = false,
                 b"table:table-cell" | b"table:covered-table-cell" => {
-                    let Some(done) = cell.take() else {
-                        continue;
-                    };
-                    let text = done.value.unwrap_or(done.text);
-                    let end = column.saturating_add(done.repeats).min(MAX_COLUMNS);
-                    if !text.is_empty() {
-                        while column < end && row.len() <= ENOUGH {
-                            row.extend(std::iter::repeat_n('\t', column - written));
-                            row.push_str(&text);
-                            written = column;
-                            column += 1;
-                        }
+                    if let Some(done) = cell.take() {
+                        row.push(done);
                     }
-                    column = end;
                 }
-                b"table:table-row" if !row.is_empty() => {
+                b"table:table-row" if !row.text.is_empty() => {
                     for _ in 0..row_repeats {
                         if out.len() > ENOUGH {
                             break;
                         }
-                        out.push_str(&row);
+                        out.push_str(&row.text);
                         out.push('\n');
                     }
                 }

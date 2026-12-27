@@ -12,6 +12,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::env::AgentEnv;
 use super::exec::FilesAgent;
+use super::nested::replaced_folders;
 use super::reach::{blocking, cancelled, entry_json, files_error, Place};
 use crate::chat::tools::native_action::NativeError;
 use crate::files::access::Want;
@@ -243,12 +244,21 @@ impl<E: AgentEnv> FilesAgent<E> {
         // What a replacing move would remove at the target.
         if let (ConflictChoice::Replace, Place::Device) = (choice, &to) {
             let target = self.device(&input.to, Want::Write, false).await?;
-            let replaced: Vec<PathBuf> = input
-                .paths
-                .iter()
-                .filter_map(|path| Path::new(path).file_name())
-                .map(|name| target.join(name))
-                .collect();
+            let on_device = matches!(from, Place::Device);
+            let paths = input.paths.clone();
+            let replaced = blocking(move || {
+                let replaced = paths.iter().map(Path::new).filter_map(|source| {
+                    let target = target.join(source.file_name()?);
+                    // What a storage's folder would replace is not known here: all of it counts.
+                    Some(if on_device {
+                        replaced_folders(source, &target)
+                    } else {
+                        vec![target]
+                    })
+                });
+                Ok(replaced.flatten().collect::<Vec<PathBuf>>())
+            })
+            .await?;
             self.gate_device_below(&replaced, &cancel).await?;
         }
 

@@ -4,6 +4,7 @@
 
 use std::collections::HashSet;
 use std::ffi::OsStr;
+use std::fs::File;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -14,7 +15,7 @@ use crate::files::{FilesError, FilesErrorCode};
 use crate::locks::lock_or_recover;
 use crate::remote_storage::fold_name;
 
-/// The paths a transfer or a copy wrote. A target that ignores case or normalisation reports
+/// The paths a transfer wrote. A target that ignores case or normalisation reports
 /// another spelling of one ([`fold_name`]) as taken, and replacing it would lose what was just
 /// written. The very spelling that was written is not held: a retry asks about it as about any
 /// other. Clones share the paths, so a retry knows them too.
@@ -47,6 +48,15 @@ impl Written {
             .above
             .extend(fold.ancestors().skip(1).map(Path::to_path_buf));
         paths.made.insert(fold);
+    }
+
+    /// Takes over what `other` holds.
+    pub(super) fn extend(&self, other: Self) {
+        let other = std::mem::take(&mut *lock_or_recover(&other.0));
+        let mut paths = lock_or_recover(&self.0);
+        paths.spelled.extend(other.spelled);
+        paths.made.extend(other.made);
+        paths.above.extend(other.above);
     }
 
     /// Whether `path` is another spelling of an entry that was written, lies in one, or holds one.
@@ -151,11 +161,21 @@ pub(crate) fn place_new(
             Ok(())
         }
         Err(error) if error.kind() == ErrorKind::AlreadyExists => Err(error),
-        // ponytail: without hard links (FAT, the shared storage of Android) an entry made between
-        // these two calls is replaced; the upgrade is a rename that refuses, one per system.
-        Err(_) if std::fs::symlink_metadata(target).is_ok() => Err(ErrorKind::AlreadyExists.into()),
-        Err(_) => rename(part, target),
+        Err(_) => place_without_links(part, target, rename),
     }
+}
+
+/// [`place_new`] where there are no hard links (FAT, the shared storage of Android): an empty file
+/// takes the name, which only works when it is free, and the part replaces that one.
+fn place_without_links(
+    part: &Path,
+    target: &Path,
+    rename: &dyn Fn(&Path, &Path) -> std::io::Result<()>,
+) -> std::io::Result<()> {
+    drop(File::create_new(target)?);
+    rename(part, target).inspect_err(|_| {
+        let _ = std::fs::remove_file(target);
+    })
 }
 
 /// The first name `<stem> (n)<ext>` that is free in `folder`, counting from 2.

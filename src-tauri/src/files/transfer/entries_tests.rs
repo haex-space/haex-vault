@@ -22,3 +22,25 @@ fn written_paths_are_known_under_every_spelling() {
     assert!(!written.holds("/ziel/Fotos/Stra\u{df}e"), "as written");
     assert!(!written.holds("/ziel/Fotos"), "as written");
 }
+
+#[test]
+fn without_hard_links_a_new_file_never_replaces_another() {
+    let dir = tempfile::tempdir().unwrap();
+    let (part, target) = (dir.path().join("part"), dir.path().join("neu.txt"));
+    std::fs::write(&part, "neu").unwrap();
+    let rename = |from: &Path, to: &Path| std::fs::rename(from, to);
+
+    std::fs::write(&target, "da").unwrap();
+    let error = place_without_links(&part, &target, &rename).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::AlreadyExists);
+    assert_eq!(std::fs::read_to_string(&target).unwrap(), "da");
+
+    std::fs::remove_file(&target).unwrap();
+    let refuse = |_: &Path, _: &Path| Err(ErrorKind::PermissionDenied.into());
+    place_without_links(&part, &target, &refuse).unwrap_err();
+    assert!(!target.exists(), "the name is free again");
+
+    place_without_links(&part, &target, &rename).unwrap();
+    assert_eq!(std::fs::read_to_string(&target).unwrap(), "neu");
+    assert!(!part.exists());
+}

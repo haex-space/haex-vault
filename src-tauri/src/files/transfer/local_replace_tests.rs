@@ -8,6 +8,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::tests::{folder, job, names};
 use super::*;
+use crate::files::test_support::ignores_case;
 
 /// Runs `job` with no question answered and `rename` standing in for the file system.
 fn run_renaming(
@@ -162,6 +163,9 @@ fn a_replacing_move_whose_source_does_not_go_keeps_the_new_target() {
 #[test]
 fn replace_for_all_never_takes_another_spelling_of_what_the_move_wrote() {
     let (_dir, real) = folder();
+    if ignores_case(&real) {
+        return;
+    }
     std::fs::create_dir_all(real.join("von")).unwrap();
     std::fs::create_dir_all(real.join("nach")).unwrap();
     std::fs::write(real.join("von/Foto.jpg"), "erstes").unwrap();

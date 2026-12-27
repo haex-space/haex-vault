@@ -136,3 +136,15 @@ fn repeated_cells_of_an_ods_stop_at_the_text_limit() {
     assert!(truncated);
     assert!(text.starts_with("## A & B\n7\t7\t7"));
 }
+
+#[test]
+fn an_ods_cell_is_read_from_its_attributes_and_keeps_its_spaces() {
+    let bytes = zipped(&[(
+        "content.xml",
+        r#"<office:document-content><table:table table:name="A"><table:table-row><table:table-cell office:value="7"/><table:table-cell table:number-columns-repeated="2"/><table:table-cell office:string-value="nur hier"/><table:table-cell><text:p>a<text:s text:c="3"/>b<text:s></text:s>c</text:p></table:table-cell></table:table-row></table:table></office:document-content>"#,
+    )]);
+    assert_eq!(
+        text(from_bytes("x.ods", &bytes)).trim_end(),
+        "## A\n7\t\t\tnur hier\ta   b c"
+    );
+}

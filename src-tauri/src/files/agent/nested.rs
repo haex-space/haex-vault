@@ -33,11 +33,32 @@ fn encrypted_at(path: &Path) -> Vec<PathBuf> {
         .map(Path::to_path_buf);
     let below = walkdir::WalkDir::new(path)
         .follow_links(false)
+        // A link is renamed, moved or deleted itself, not what it points to.
+        .follow_root_links(false)
         .into_iter()
         .filter_map(Result::ok)
         .filter(|entry| entry.file_type().is_dir() && is_encrypted_folder(entry.path()))
         .map(walkdir::DirEntry::into_path);
     above.chain(below).collect()
+}
+
+/// The folders at `target` that moving `source` there with "replace" removes. Two folders merge, so
+/// only what their children replace counts; an encrypted folder never merges.
+pub(super) fn replaced_folders(source: &Path, target: &Path) -> Vec<PathBuf> {
+    let is_dir = |path: &Path| std::fs::symlink_metadata(path).is_ok_and(|meta| meta.is_dir());
+    if !is_dir(target) {
+        return Vec::new();
+    }
+    if !is_dir(source) || is_encrypted_folder(target) {
+        return vec![target.to_path_buf()];
+    }
+    let Ok(children) = std::fs::read_dir(source) else {
+        return vec![target.to_path_buf()];
+    };
+    children
+        .filter_map(Result::ok)
+        .flat_map(|child| replaced_folders(&child.path(), &target.join(child.file_name())))
+        .collect()
 }
 
 /// Whether `path` of a storage leads into an encrypted folder or holds one.

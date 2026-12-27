@@ -12,12 +12,13 @@ use super::search_device::search_passed;
 use super::storage_source::StorageFiles;
 use crate::locks::lock_or_recover;
 
-/// Tells the window how a search ended; a cancelled one ends without a word.
+/// Tells the window how a search ended. A cancelled one did not see every folder: the window has
+/// moved on when it cancelled the search itself, but still waits when a drive was released.
 fn send_end(channel: &tauri::ipc::Channel<FilesSearchEvent>, end: SearchEnd) {
     let (truncated, incomplete) = match end {
         SearchEnd::Done { truncated } => (truncated, false),
-        SearchEnd::Incomplete => (false, true),
-        SearchEnd::Cancelled => return,
+        SearchEnd::Incomplete { truncated } => (truncated, true),
+        SearchEnd::Cancelled => (false, true),
     };
     let _ = channel.send(FilesSearchEvent::Done {
         truncated,

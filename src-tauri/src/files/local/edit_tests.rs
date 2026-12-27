@@ -144,3 +144,23 @@ fn a_cleaned_name_passes_the_check() {
         }
     }
 }
+
+#[test]
+fn a_cut_name_stays_in_its_limits_and_is_no_device_name() {
+    for name in ["a.txt", "CONa.txt", "ä.txt", "a.b", "NUL", "ää"] {
+        for limit in 0..9 {
+            for (bytes, chars) in [(limit, usize::MAX), (usize::MAX, limit)] {
+                let cut = portable_name(name, "_", bytes, chars);
+                assert!(
+                    cut.len() <= bytes && cut.chars().count() <= chars,
+                    "{name:?} to {limit} -> {cut:?}"
+                );
+                assert!(
+                    cut.is_empty() || check_name(&cut).is_ok(),
+                    "{name:?} to {limit} -> {cut:?}"
+                );
+            }
+        }
+    }
+    assert_eq!(portable_name("CONa.txt", "_", 7, usize::MAX), "_CO.txt");
+}
