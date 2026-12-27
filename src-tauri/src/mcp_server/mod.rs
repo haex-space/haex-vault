@@ -4,6 +4,7 @@
 //! a vault is open (FR-001, FR-002).
 
 pub mod agent_log;
+mod approval;
 mod attach;
 mod callee;
 pub mod command_tool;

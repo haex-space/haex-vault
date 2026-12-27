@@ -21,6 +21,7 @@ use haex_lib::chat::tools::native_action::{NativeCall, NativeError, NativeExecut
 use haex_lib::chat::tools::permission::PermissionMode;
 use haex_lib::mcp_server::grants::{OperateLevel, Rights};
 use haex_lib::mcp_server::hello::CloseReason;
+use haex_lib::mcp_server::prompts::CallDecision;
 use haex_lib::storage::models::{self, IntegrityStatus, ModelRow, SourceKind};
 use haex_lib::storage::preferences::{insert_or_update, PrefScope};
 use haex_lib::storage::providers::{self, Provider, ProviderCapability, ProviderKind};
@@ -85,19 +86,11 @@ async fn set_chat_mode(fx: &Fixture, mode: &'static str) {
         .expect("set the chat permission mode");
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_delegate_s_native_action_sees_the_chat_mode_of_the_call_not_of_the_start() {
-    let fx = fixture();
-    let recorder = Arc::new(Recorder::default());
-    fx.native.add(recorder.clone());
-    let mut catalog = test_catalog();
-    catalog.push(change_action());
-    fx.catalog.replace(catalog);
-    set_chat_mode(&fx, "auto").await;
-    let server = fx.server().await;
+/// The start of a delegate whose model may write in `scope`.
+async fn access(fx: &Fixture, scope: &str) -> HaexAccess {
     let profile = fx
         .profile(Rights {
-            operate: [("settings.device".to_owned(), OperateLevel::Write)]
+            operate: [(scope.to_owned(), OperateLevel::Write)]
                 .into_iter()
                 .collect(),
             ..Default::default()
@@ -146,11 +139,23 @@ async fn a_delegate_s_native_action_sees_the_chat_mode_of_the_call_not_of_the_st
         })
         .await
         .expect("the model joins");
-    let haex = fx
-        .delegates
+    fx.delegates
         .server_for(DelegateVendor::Claude, Some(THREAD), MODEL)
         .await
-        .expect("a model of the active profile gets HaexVault");
+        .expect("a model of the active profile gets HaexVault")
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_delegate_s_native_action_sees_the_chat_mode_of_the_call_not_of_the_start() {
+    let fx = fixture();
+    let recorder = Arc::new(Recorder::default());
+    fx.native.add(recorder.clone());
+    let mut catalog = test_catalog();
+    catalog.push(change_action());
+    fx.catalog.replace(catalog);
+    set_chat_mode(&fx, "auto").await;
+    let server = fx.server().await;
+    let haex = access(&fx, "settings.device").await;
     let (agent, _helper) = fx.delegate(&haex.args).await.expect("connected");
     wait_for_tools(&agent).await;
 
@@ -164,5 +169,27 @@ async fn a_delegate_s_native_action_sees_the_chat_mode_of_the_call_not_of_the_st
         [PermissionMode::Auto, PermissionMode::Manual],
         "the second call runs in the mode the user set meanwhile"
     );
+    server.stop(CloseReason::Disabled).await;
+}
+
+/// Spec 126 FR-032: the question may wait for long, so a yes counts under the mode that holds then.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_yes_does_not_run_a_call_that_the_mode_refuses_meanwhile() {
+    let mut fx = fixture();
+    set_chat_mode(&fx, "auto").await;
+    let server = fx.server().await;
+    let haex = access(&fx, "chat.write").await;
+    let (agent, _helper) = fx.delegate(&haex.args).await.expect("connected");
+    wait_for_tools(&agent).await;
+    let pending = tokio::spawn({
+        let agent = agent.peer().clone();
+        async move { call(&agent, "chat_thread_delete").await }
+    });
+    let (id, _) = fx.next_call().await;
+    set_chat_mode(&fx, "plan").await;
+    fx.answer_call(&id, CallDecision::Allow);
+    let result = pending.await.expect("call");
+    assert_eq!(error_code(&result).as_deref(), Some("plan_mode"));
+    assert!(fx.window_calls().is_empty(), "{:?}", fx.window_calls());
     server.stop(CloseReason::Disabled).await;
 }

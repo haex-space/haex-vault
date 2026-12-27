@@ -235,7 +235,9 @@ impl NativeExecutor for BrowserTools {
             };
         }
         forward.abort();
-        if !ended.is_cancelled() {
+        // `forward` may not have run yet.
+        let stopped = cancel.is_cancelled() || (pauses && session.is_paused());
+        if !stopped && !ended.is_cancelled() {
             running.finish();
         }
         if let Ok(reply) = &mut outcome {

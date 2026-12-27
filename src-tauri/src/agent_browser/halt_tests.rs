@@ -122,3 +122,19 @@ async fn giving_back_asks_about_a_website_after_a_halted_call() {
         Verdict::Refuse("site_not_allowed")
     );
 }
+
+/// A closed tab drops the question its page set off; no later action waits for it.
+#[tokio::test]
+async fn a_question_of_a_closed_tab_is_not_open_any_more() {
+    let (session, _prompts, mut asked) = session_heard();
+    let personal = post("https://example.org/api", Some("email=a%40b.de&password=x"));
+    let watching = tokio::spawn({
+        let session = Arc::clone(&session);
+        async move { session.check_send("t1", &personal).await }
+    });
+    asked.recv().await.expect("asked");
+    assert!(session.questions_open());
+    watching.abort();
+    assert!(watching.await.expect_err("aborted").is_cancelled());
+    assert!(!session.questions_open());
+}

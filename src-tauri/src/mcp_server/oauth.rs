@@ -322,6 +322,8 @@ impl OAuthState {
     pub fn settle(&self, id: &str, decision: Decision, refresh: Option<Credential>) {
         if let Some(pending) = self.inner().pending.get_mut(id) {
             pending.decision = Some((decision, refresh));
+            // Stored or not: from here it expires like any other its page never collects.
+            pending.storing = false;
         }
     }
 

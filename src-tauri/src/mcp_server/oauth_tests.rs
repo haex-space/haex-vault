@@ -9,7 +9,7 @@ use uuid::Uuid;
 
 use super::oauth::{
     parse_authorize, redirect_allowed, redirect_matches, verify_pkce, AuthorizeRequest, Collected,
-    Decision, OAuthError, OAuthState, ACCESS_TTL, CODE_TTL, MAX_CLIENTS, MAX_PENDING,
+    Decision, OAuthError, OAuthState, ACCESS_TTL, CODE_TTL, MAX_CLIENTS, MAX_PENDING, PENDING_TTL,
 };
 use super::oauth_rows::slug_of;
 use super::registry::Credential;
@@ -373,4 +373,31 @@ fn an_agent_is_stored_only_for_a_page_that_was_not_refused() {
         panic!("settled");
     };
     assert!(location.contains("code="), "{location}");
+}
+
+/// A page that never comes for its result does not keep its place for good.
+#[test]
+fn a_stored_agent_nobody_collects_gives_its_place_back() {
+    let oauth = OAuthState::default();
+    let start = Instant::now();
+    let client = oauth
+        .register_client(None, vec![REDIRECT.into()])
+        .expect("registered");
+    let begin = |now| oauth.begin(request(&client.id, REDIRECT), now);
+    let ids: Vec<_> = (0..MAX_PENDING)
+        .map(|_| begin(start).expect("open").0)
+        .collect();
+    for id in &ids {
+        assert!(oauth.claim(id, SILENCE, start));
+    }
+    let late = start + PENDING_TTL;
+    assert_eq!(
+        begin(late).err(),
+        Some(OAuthError::TooMany),
+        "they are being stored"
+    );
+    for id in &ids {
+        oauth.settle(id, Decision::Denied, None);
+    }
+    assert!(begin(late).is_ok());
 }
