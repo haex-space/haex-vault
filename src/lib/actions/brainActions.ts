@@ -1,7 +1,8 @@
 // The knowledge base of haex-brain (its spec 001, contracts/chat-tools.md, task T068): ask and search
-// the wiki, show where a claim comes from, re-check a quote, offer knowledge and list proposals, and
-// the user's own decisions: a new page, a source's rating and a kept full copy. They run in Rust
-// (`runner: 'native'`, `src-tauri/src/brain/tools.rs`) for the built-in agent only; the three user
+// the wiki, show where a claim comes from, re-check a quote, list disagreements and viewpoints, offer
+// knowledge and list proposals, and the user's own decisions: a new page, a settled disagreement, a
+// source's rating and a kept full copy. They run in Rust
+// (`runner: 'native'`, `src-tauri/src/brain/tools.rs`) for the built-in agent only; the user
 // actions ask the user every call outside Plan mode, which blocks changes. Permanent removal is no action. Pure,
 // relative `.ts` imports only.
 import type { ActionDefinition, JsonSchema } from './types.ts'
@@ -104,10 +105,36 @@ export const BRAIN_ACTIONS: readonly ActionDefinition[] = [
     ...NATIVE,
   },
   {
+    id: 'brain.disagreements',
+    titleKey: 'actions.brain.disagreements',
+    description: `List the open disagreements of the knowledge base, oldest first: both claims in full with their sources, why they disagree and how certain that is. Show both sides; the user settles one with brain_decide. ${QUOTED}`,
+    input: { type: 'object', properties: { expert: EXPERT } },
+    result: { type: 'object' },
+    scope: 'knowledge.read',
+    effect: 'read',
+    ...NATIVE,
+  },
+  {
+    id: 'brain.viewpoints',
+    titleKey: 'actions.brain.viewpoints',
+    description: `Show who holds which position on a question, each with its holder, date and sources, and the user's own positions. The positions are not ranked: show all of them. ${QUOTED}`,
+    input: {
+      type: 'object',
+      properties: {
+        question: { type: 'string', description: 'The question.' },
+      },
+      required: ['question'],
+    },
+    result: { type: 'object' },
+    scope: 'knowledge.read',
+    effect: 'read',
+    ...NATIVE,
+  },
+  {
     id: 'brain.propose',
     titleKey: 'actions.brain.propose',
     description:
-      'Offer a claim to the knowledge base with the exact quote from its source. The source is fetched (only a permitted source) and the quote checked against it; the result is the stage, the check results or the reason for a rejection, and the claim it became. The page must exist: the user creates pages with brain_add_page.',
+      'Offer a claim to the knowledge base with the exact quote from its source. The source is fetched (only a permitted source) and the quote checked against it; the result is the stage, the check results or the reason for a rejection, the claim it became, and any disagreement found. The page must exist: the user creates pages with brain_add_page.',
     input: {
       type: 'object',
       properties: {
@@ -229,6 +256,43 @@ export const BRAIN_ACTIONS: readonly ActionDefinition[] = [
         },
       },
       required: ['expert', 'title'],
+    },
+    result: { type: 'object' },
+    scope: 'knowledge.user',
+    effect: 'write',
+    ...NATIVE,
+  },
+  {
+    id: 'brain.decide',
+    titleKey: 'actions.brain.decide',
+    description:
+      'Record what the user decided about an open disagreement: trust one claim, hold both open, their own position, or a false alarm when the claims do not contradict each other. Only what the user said, never your own judgement. It cannot be decided again. The user approves every call.',
+    input: {
+      type: 'object',
+      properties: {
+        disagreementId: {
+          type: 'string',
+          description: 'The id of the disagreement.',
+        },
+        decision: {
+          type: 'string',
+          enum: ['trust', 'hold_both', 'own_position', 'false_alarm'],
+        },
+        claimId: {
+          type: 'string',
+          description: 'Only for trust: the id of the claim the user trusts.',
+        },
+        position: {
+          type: 'string',
+          description: "Only for own_position: the user's position.",
+        },
+        reason: {
+          type: 'string',
+          description:
+            "The user's reason; needed for every decision but false_alarm, which takes none.",
+        },
+      },
+      required: ['disagreementId', 'decision'],
     },
     result: { type: 'object' },
     scope: 'knowledge.user',

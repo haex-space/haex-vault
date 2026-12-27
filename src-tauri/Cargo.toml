@@ -236,12 +236,14 @@ haex-passgen = { git = "https://github.com/haex-space/vault-sdk", rev = "7e2ea0c
 # brain; brain-core names its result. brain-store ships the brain's numbered schema migrations, which
 # the vault runs through its own migration source (haex-brain T066), and reads and writes through
 # the vault's haex-crdt transactions (its R17). brain-kb is the facade the vault's port adapters and
-# chat tools serve (haex-brain T067, T068). The vault is the brain's only host. The four crates share
-# one revision of haexhub/haex-brain.
-brain-sources = { git = "https://github.com/haexhub/haex-brain", rev = "a9b5d06f1756d4fd2677332ebf4eb8b4e4e7516e" }
-brain-core = { git = "https://github.com/haexhub/haex-brain", rev = "a9b5d06f1756d4fd2677332ebf4eb8b4e4e7516e" }
-brain-store = { git = "https://github.com/haexhub/haex-brain", rev = "a9b5d06f1756d4fd2677332ebf4eb8b4e4e7516e" }
-brain-kb = { git = "https://github.com/haexhub/haex-brain", rev = "a9b5d06f1756d4fd2677332ebf4eb8b4e4e7516e" }
+# chat tools serve (haex-brain T067, T068). brain-run asks a language model to help with an intake; the
+# vault gives it the model of the running turn (haex-brain T088). The vault is the brain's only host.
+# The five crates share one revision of haexhub/haex-brain.
+brain-sources = { git = "https://github.com/haexhub/haex-brain", rev = "e0a0be90ad77f2693d43ad16d84ba91894e6a0cf" }
+brain-core = { git = "https://github.com/haexhub/haex-brain", rev = "e0a0be90ad77f2693d43ad16d84ba91894e6a0cf" }
+brain-store = { git = "https://github.com/haexhub/haex-brain", rev = "e0a0be90ad77f2693d43ad16d84ba91894e6a0cf" }
+brain-kb = { git = "https://github.com/haexhub/haex-brain", rev = "e0a0be90ad77f2693d43ad16d84ba91894e6a0cf" }
+brain-run = { git = "https://github.com/haexhub/haex-brain", rev = "e0a0be90ad77f2693d43ad16d84ba91894e6a0cf" }
 # Versions of bundles, compared as the format parses them (effective bundle = highest, R11).
 semver = "1"
 # Verifies the vendor's signature of a CLI tool release before it is installed (spec 122 research R2).

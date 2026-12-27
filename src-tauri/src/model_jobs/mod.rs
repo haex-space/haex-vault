@@ -66,4 +66,6 @@ mod state_tests;
 mod trace_tests;
 
 pub(crate) use job::Need;
+pub(crate) use runner::{start_failure, stream_failure};
 pub(crate) use state::{JobOwner, JobRegistry};
+pub(crate) use trace::cut_off;
