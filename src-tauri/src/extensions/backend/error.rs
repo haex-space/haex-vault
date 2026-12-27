@@ -13,7 +13,7 @@ use crate::extensions::error::{BridgeError, ExtensionErrorCode};
 /// One variant per class of FR-017.
 #[derive(Debug, Clone, PartialEq)]
 pub enum InvocationError {
-    /// The extension has none, or the frame is a development frame.
+    /// The extension has none.
     NoBackend,
     /// The wall clock ran out, queue time included.
     Timeout,

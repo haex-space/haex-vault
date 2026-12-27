@@ -29,13 +29,13 @@ fn a_bundle_without_a_backend_block_has_no_backend() {
 }
 
 #[test]
-fn a_development_frame_has_no_backend() {
+fn a_development_frame_never_runs_the_component_of_an_installed_bundle() {
     let s = setup(&fixtures::echo());
     let mut dev = s.ctx.clone();
     dev.session = s.ctx.host.frames.open_dev(s.extension, "tab-dev", None);
     assert_eq!(
         load(&dev, &RunBounds::DEFAULT).err(),
-        Some(InvocationError::NoBackend)
+        Some(InvocationError::Cancelled)
     );
 }
 

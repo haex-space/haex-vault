@@ -456,6 +456,22 @@ pub fn unload(db: &VaultDb, id: Uuid) -> Result<()> {
     }
 }
 
+/// The id of every registration in this vault file, on any device, in a fixed order.
+pub fn registered_ids(db: &VaultDb) -> Result<Vec<Uuid>> {
+    let rows = db.read_blocking(|q| {
+        q.query_map(
+            "SELECT id FROM dev_extensions_no_sync ORDER BY id",
+            &[],
+            |r| r.get::<_, String>(0),
+        )
+    })?;
+    // A row with another id refuses the deletion (`dev_unload`), and no call runs under it.
+    Ok(rows
+        .iter()
+        .filter_map(|id| Uuid::parse_str(id).ok())
+        .collect())
+}
+
 pub fn unload_all_if_no_protected_data(db: &VaultDb) -> Result<Vec<Uuid>> {
     crate::extensions::dev_unload::unload_all_if_no_protected_data(db)
 }
