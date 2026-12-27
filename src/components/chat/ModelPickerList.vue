@@ -125,7 +125,7 @@ const shortcutSlot = computed(
           <Icon
             name="lucide:star"
             class="size-4"
-            :class="row.favorite ? '[&_g]:fill-current' : ''"
+            :class="row.favorite ? 'text-favorite [&_path]:fill-current' : ''"
             :aria-hidden="true"
           />
         </UiButtonIcon>
