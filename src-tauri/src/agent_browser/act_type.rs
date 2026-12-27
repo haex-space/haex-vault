@@ -45,7 +45,7 @@ impl Acting<'_> {
             target
         } else {
             let asked = Instant::now();
-            self.approve(tab, "browser.type", Effect::Change, &target, Vec::new())
+            self.approve("browser.type", Effect::Change, &target, Vec::new())
                 .await?;
             self.still(asked, target, self.target(tab, json!({ "focus": element })))
                 .await?
@@ -86,7 +86,8 @@ impl Acting<'_> {
                 (Effect::Change, Vec::new())
             };
             let asked = Instant::now();
-            self.approve(tab, "browser.type", effect, &target, fields)
+            let submits = self
+                .approve("browser.type", effect, &target, fields)
                 .await?;
             self.still(
                 asked,
@@ -94,6 +95,7 @@ impl Acting<'_> {
                 self.target(tab, json!({ "focusElement": element })),
             )
             .await?;
+            self.arm(tab, submits);
             let entered = self
                 .session
                 .own(input::enter(self.connection, &tab.session))
@@ -122,7 +124,7 @@ impl Acting<'_> {
         }
         self.operable(&target.url)?;
         let asked = Instant::now();
-        self.approve(tab, "browser.select", Effect::Change, &target, Vec::new())
+        self.approve("browser.select", Effect::Change, &target, Vec::new())
             .await?;
         self.still(
             asked,

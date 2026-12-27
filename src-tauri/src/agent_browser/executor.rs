@@ -84,10 +84,7 @@ impl BrowserTools {
                     Box::pin(async move { env.filter().await })
                 })
             },
-            owned: {
-                let sessions = sessions.clone();
-                Arc::new(move |target| sessions.owns_target(target))
-            },
+            owned: sessions.owner_check(),
         });
         Self {
             env,

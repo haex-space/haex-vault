@@ -291,32 +291,18 @@ impl Acting<'_> {
         }
     }
 
-    /// Asks what the approval table asks for `effect`; an allowed submit arms the tab.
+    /// Asks what the approval table asks for `effect`; returns whether the user allowed a submit.
+    /// That lets no request go yet: the caller arms the tab ([`Self::arm`]) once the page is known
+    /// to still be the one that was asked about, right before its input.
     async fn approve(
         &self,
-        tab: &Tab,
         tool: &str,
         effect: Effect,
         target: &Target,
         fields: Vec<BrowserField>,
-    ) -> Result<(), NativeError> {
-        self.approve_as(tab, tool, effect, target, fields, true)
-            .await
-    }
-
-    /// [`Self::approve`]; with `arm` false an allowed submit lets no request go (an upload sends
-    /// nothing by itself).
-    async fn approve_as(
-        &self,
-        tab: &Tab,
-        tool: &str,
-        effect: Effect,
-        target: &Target,
-        fields: Vec<BrowserField>,
-        arm: bool,
-    ) -> Result<(), NativeError> {
+    ) -> Result<bool, NativeError> {
         let kind = match need(self.mode, effect) {
-            Need::Run => return Ok(()),
+            Need::Run => return Ok(false),
             Need::Refuse(code) => {
                 return Err(NativeError::new(
                     code,
@@ -340,10 +326,14 @@ impl Acting<'_> {
             grants_site: false,
         };
         self.tools.ask(self.session, question, self.cancel).await?;
-        if arm && kind == BrowserPromptKind::Submit {
+        Ok(kind == BrowserPromptKind::Submit)
+    }
+
+    /// Lets the next changing request of `tab` go when the user allowed a submit (`submits`).
+    fn arm(&self, tab: &Tab, submits: bool) {
+        if submits {
             self.session.arm(&tab.id);
         }
-        Ok(())
     }
 
     /// The element to act on once a question asked at `asked` was answered: `before`, or, after
@@ -359,10 +349,7 @@ impl Acting<'_> {
         }
         match again.await {
             Ok(now) if now.same(&before) => Ok(now),
-            outcome => {
-                self.session.disarm();
-                Err(outcome.err().unwrap_or_else(view_changed))
-            }
+            outcome => Err(outcome.err().unwrap_or_else(view_changed)),
         }
     }
 
@@ -400,7 +387,8 @@ impl Acting<'_> {
         }
         let (effect, fields) = click_effect(&target);
         let asked = Instant::now();
-        self.approve(tab, "browser.click", effect, &target, fields)
+        let submits = self
+            .approve("browser.click", effect, &target, fields)
             .await?;
         let target = self
             .still(
@@ -409,6 +397,7 @@ impl Acting<'_> {
                 self.target(tab, json!({ "target": element })),
             )
             .await?;
+        self.arm(tab, submits);
         tab.take_refusal();
         let events = tab.events();
         let clicked = self

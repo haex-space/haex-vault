@@ -152,11 +152,13 @@ impl Acting<'_> {
         let first = self.focused(tab, call.element).await?;
         let (effect, fields) = key_effect(&press, &first);
         let asked = Instant::now();
-        self.approve(tab, "browser.press_key", effect, &first, fields)
+        let submits = self
+            .approve("browser.press_key", effect, &first, fields)
             .await?;
         let first = self
             .still(asked, first, self.focused(tab, call.element))
             .await?;
+        self.arm(tab, submits);
         tab.take_refusal();
         let events = tab.events();
         let mut approved = (
@@ -177,10 +179,15 @@ impl Acting<'_> {
                 let seen = (now.kind.clone(), now.name.clone(), now.url.clone(), effect);
                 if seen != approved {
                     let asked = Instant::now();
-                    self.approve(tab, "browser.press_key", effect, &now, fields)
-                        .await
-                        .inspect_err(|_| self.session.disarm())?;
-                    self.still(asked, now, self.focused(tab, None)).await?;
+                    let again = async {
+                        let submits = self
+                            .approve("browser.press_key", effect, &now, fields)
+                            .await?;
+                        self.still(asked, now, self.focused(tab, None)).await?;
+                        Ok::<bool, NativeError>(submits)
+                    };
+                    let submits = again.await.inspect_err(|_| self.session.disarm())?;
+                    self.arm(tab, submits);
                     approved = seen;
                 }
             }
@@ -343,7 +350,7 @@ impl Acting<'_> {
         }
         self.operable(&target.url)?;
         let asked = Instant::now();
-        self.approve(tab, "browser.media", Effect::Change, &target, Vec::new())
+        self.approve("browser.media", Effect::Change, &target, Vec::new())
             .await?;
         let target = self
             .still(

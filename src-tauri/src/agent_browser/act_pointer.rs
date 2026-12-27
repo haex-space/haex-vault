@@ -233,11 +233,13 @@ impl Acting<'_> {
         self.operable(&located.target.url)?;
         let (effect, fields) = click_effect(&located.target);
         let asked = Instant::now();
-        self.approve(tab, "browser.click_at", effect, &located.target, fields)
+        let submits = self
+            .approve("browser.click_at", effect, &located.target, fields)
             .await?;
         if asked.elapsed() >= THOUGHT {
             self.unchanged(tab, point, named, &located).await?;
         }
+        self.arm(tab, submits);
         tab.take_refusal();
         let events = tab.events();
         let clicked = self
@@ -272,20 +274,13 @@ impl Acting<'_> {
         label: String,
         before: &Located,
     ) -> Result<(), NativeError> {
-        let outcome = async {
-            self.shown(tab).await?;
-            let now = self.locate(tab, point, label).await?;
-            if now.same(before) {
-                Ok(())
-            } else {
-                Err(view_error(ViewError::Changed))
-            }
+        self.shown(tab).await?;
+        let now = self.locate(tab, point, label).await?;
+        if now.same(before) {
+            Ok(())
+        } else {
+            Err(view_error(ViewError::Changed))
         }
-        .await;
-        if outcome.is_err() {
-            self.session.disarm();
-        }
-        outcome
     }
 
     /// `browser.hover` with a position: the pointer rests there. It only reads, as hovering does.
@@ -341,12 +336,14 @@ impl Acting<'_> {
             ..Target::default()
         };
         let asked = Instant::now();
-        self.approve(tab, "browser.drag", effect, &asked_about, fields)
+        let submits = self
+            .approve("browser.drag", effect, &asked_about, fields)
             .await?;
         if asked.elapsed() >= THOUGHT {
             self.unchanged(tab, from, grab_label, &grab).await?;
             self.unchanged(tab, to, drop_label, &dropped).await?;
         }
+        self.arm(tab, submits);
         tab.take_refusal();
         let intercepts = tab.events();
         let events = tab.events();

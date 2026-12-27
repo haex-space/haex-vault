@@ -315,6 +315,16 @@ impl BrowserSessions {
         })
     }
 
+    /// [`Self::owns_target`] for the browser, which the sessions hold: it must not hold them, too.
+    pub(super) fn owner_check(&self) -> Arc<dyn Fn(&str) -> bool + Send + Sync> {
+        let shared = Arc::downgrade(&self.shared);
+        Arc::new(move |target| {
+            shared
+                .upgrade()
+                .is_some_and(|shared| BrowserSessions { shared }.owns_target(target))
+        })
+    }
+
     /// Whether a live session holds the page target `target`; the tracker filters of the pages no
     /// session holds are the browser's own ([`super::filter_watch`]).
     pub fn owns_target(&self, target: &str) -> bool {

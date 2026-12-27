@@ -96,7 +96,8 @@ impl Acting<'_> {
             (Effect::Change, Vec::new())
         };
         let asked = Instant::now();
-        self.approve(tab, "browser.download", effect, &target, fields)
+        let submits = self
+            .approve("browser.download", effect, &target, fields)
             .await?;
         let target = self
             .still(
@@ -111,6 +112,7 @@ impl Acting<'_> {
             .await
             .map(|tree| frames_of(&tree))
             .unwrap_or_else(|_| vec![tab.target.clone()]);
+        self.arm(tab, submits);
         tab.take_refusal();
         let events = self.connection.subscribe(None);
         let moved = self
@@ -350,13 +352,12 @@ impl Acting<'_> {
             target.field.clone()
         };
         let asked = Instant::now();
-        self.approve_as(
-            tab,
+        // An upload sends nothing by itself, so what the user allows arms nothing.
+        self.approve(
             "browser.upload",
             Effect::Submit,
             &target,
             vec![shown(&field, &file_name, false)],
-            false,
         )
         .await?;
         self.still(
