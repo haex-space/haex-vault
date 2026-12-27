@@ -199,3 +199,28 @@ fn a_vault_without_a_paused_link_is_not_removed_as_one() {
     ));
     assert_eq!(snapshot(&paths.folder("ben")), ben);
 }
+
+#[test]
+fn a_paused_vault_whose_database_is_already_gone_can_still_be_removed() {
+    let (_dir, paths) = setup();
+    let database = paths.database("anna");
+    fs::write(get_paused_marker_path(&database), b"").unwrap();
+    fs::remove_file(&database).unwrap();
+
+    remove_paused_vault(&database, "anna").unwrap();
+    assert!(!paths.folder("anna").exists());
+}
+
+#[test]
+fn a_paused_vault_whose_database_cannot_go_is_left_to_the_next_start() {
+    let (_dir, paths) = setup();
+    let database = paths.database("anna");
+    fs::write(get_paused_marker_path(&database), b"").unwrap();
+    // A folder in the place of the database is no file to remove.
+    fs::remove_file(&database).unwrap();
+    fs::create_dir(&database).unwrap();
+
+    assert!(remove_paused_vault(&database, "anna").is_err());
+    assert!(get_pending_marker_path(&database).exists());
+    assert!(!get_paused_marker_path(&database).exists());
+}

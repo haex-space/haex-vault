@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use super::cleanup::{at_start, reclaim_test_files, scratch_of};
+use super::cleanup::{at_start, reclaim_old_scratch, reclaim_test_files, scratch_of};
 use super::declaration;
 use super::extension_files;
 use super::run_log::LogLevelControl;
@@ -237,4 +237,31 @@ async fn the_test_files_of_the_cut_off_run_go_and_those_of_other_runs_stay() {
 
     assert!(!own.exists());
     assert!(other.exists());
+}
+
+#[tokio::test]
+async fn the_scratch_folder_of_a_run_cut_off_by_an_older_version_goes() {
+    let _turn = turn_async().await;
+    let (_dir, vault) = vault();
+    let root = tempfile::tempdir().expect("scratch");
+    let cut = uuid::Uuid::new_v4().to_string();
+    let own = root.path().join(&cut);
+    let other = root.path().join(uuid::Uuid::new_v4().to_string());
+    for folder in [&own, &other] {
+        std::fs::create_dir(folder).expect("dir");
+        std::fs::write(folder.join("big.bin"), [1u8; 8]).expect("file");
+    }
+
+    vault
+        .write_blocking(move |tx| declaration::mark_run_active(tx, &cut, "standard"))
+        .expect("mark");
+    reclaim_old_scratch(&vault, root.path())
+        .await
+        .expect("reclaimed");
+
+    assert!(!own.exists());
+    assert!(
+        other.exists(),
+        "a run of another process may still write there"
+    );
 }
