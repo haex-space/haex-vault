@@ -130,6 +130,16 @@ fn folders_without_a_name_and_a_parent_loop_are_copied_as_they_are() {
     let report =
         write(&db, |tx| copy(tx, &[group_target(&a)], None, &suffix())).expect("copy loop");
     assert_eq!(report.groups_created, 2);
+
+    // Both selected: they lie in each other, and one of them stands for the two.
+    let both = [group_target(&a), group_target(&b)];
+    let report = write(&db, |tx| copy(tx, &both, None, &suffix())).expect("copy both");
+    assert_eq!(report.groups_created, 2);
+    write(&db, |tx| groups::move_targets(tx, &both, None)).expect("move both");
+    let top = format!(
+        "SELECT COUNT(*) FROM haex_passwords_groups WHERE id = '{a}' AND parent_id IS NULL"
+    );
+    assert_eq!(count(&db, &top), 1, "the move to the top breaks the loop");
 }
 
 #[test]

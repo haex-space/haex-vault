@@ -1,7 +1,12 @@
 //! Tag names above the limit of the vault are shortened before an import writes, so one long name
-//! of a source does not stop the run. The full name stays as a custom field of the entry.
+//! of a source does not stop the run. The full name stays as a custom field of the entry, and names
+//! that become one are reported.
 
-use super::ImportModel;
+use std::collections::BTreeMap;
+
+use super::{ImportModel, Problem};
+use crate::passwords::ids::fold;
+use crate::passwords::model::AttentionKind;
 use crate::passwords::model::KeyValueInput;
 use crate::passwords::snapshots::SnapshotKeyValue;
 use crate::passwords::tags::MAX_TAG_NAME_CHARS;
@@ -21,7 +26,33 @@ fn shorten(names: &mut [String]) -> Vec<String> {
     full
 }
 
-pub(super) fn bound_tags(model: &mut ImportModel) {
+/// The names of the source behind each written tag: folded written name, then folded and spelled
+/// name of the source.
+type Sources = BTreeMap<String, BTreeMap<String, String>>;
+
+fn note(sources: &mut Sources, names: &[String]) {
+    for name in names {
+        let short: String = name.trim().chars().take(MAX_TAG_NAME_CHARS).collect();
+        sources
+            .entry(fold(&short))
+            .or_default()
+            .entry(fold(name))
+            .or_insert_with(|| name.clone());
+    }
+}
+
+/// Bounds the tag names of `model`. The entries `skipped` are not written, so they merge no tags.
+pub(super) fn bound_tags(model: &mut ImportModel, skipped: &[bool]) {
+    let mut sources = Sources::new();
+    for (item, _) in model.items.iter().zip(skipped).filter(|(_, skip)| !**skip) {
+        note(&mut sources, &item.tags);
+    }
+    for names in sources.into_values().filter(|names| names.len() > 1) {
+        let names: Vec<String> = names.into_values().collect();
+        model
+            .source_problems
+            .push(Problem::field(AttentionKind::TagMerged, &names.join(", ")));
+    }
     for item in &mut model.items {
         for full in shorten(&mut item.tags) {
             item.key_values.push(KeyValueInput {

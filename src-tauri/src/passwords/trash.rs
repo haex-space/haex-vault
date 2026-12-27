@@ -11,10 +11,12 @@
 //! Binary data of removed links is only marked (`orphaned_at`); the clean-up removes it after the
 //! grace period.
 
+use std::collections::{HashMap, HashSet};
+
 use haex_crdt::rusqlite::params;
 use haex_crdt::CrdtTransaction;
 
-use super::groups::{is_in_trash, path_contains};
+use super::groups::is_in_trash;
 use super::model::{Target, TargetKind};
 use super::{binaries, clock, TRASH_GROUP_ID, WALLET_GROUP_ID};
 use crate::error::{HaexError, Result};
@@ -111,35 +113,59 @@ fn check_target(tx: &mut CrdtTransaction<'_>, target: &Target) -> Result<()> {
     Ok(())
 }
 
+/// The folders above `start`, itself included, nearest first. A loop in the data ends.
+fn chain(parents: &HashMap<String, Option<String>>, start: Option<String>) -> Vec<String> {
+    let mut above = Vec::new();
+    let mut seen = HashSet::new();
+    let mut next = start;
+    while let Some(id) = next {
+        if !seen.insert(id.clone()) {
+            break;
+        }
+        next = parents.get(&id).cloned().flatten();
+        above.push(id);
+    }
+    above
+}
+
 /// The targets without repeats and without what lies inside a folder that is a target as well:
-/// whatever is done to the folder takes its content along. Decided before anything moves.
+/// whatever is done to the folder takes its content along. Of folders that lie in each other (a
+/// loop in the data) the first stays. Decided before anything moves.
 pub(super) fn outermost(tx: &mut CrdtTransaction<'_>, targets: &[Target]) -> Result<Vec<Target>> {
+    let parents: HashMap<String, Option<String>> = tx
+        .query_map(
+            "SELECT id, parent_id FROM haex_passwords_groups",
+            params![],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?
+        .into_iter()
+        .collect();
+    let parent_of = |id: &str| parents.get(id).cloned().flatten();
+    let mut folders: HashMap<&str, usize> = HashMap::new();
+    for (at, target) in targets.iter().enumerate() {
+        if target.kind == TargetKind::Group {
+            folders.entry(&target.id).or_insert(at);
+        }
+    }
     let mut kept: Vec<Target> = Vec::new();
-    'targets: for target in targets {
+    for (at, target) in targets.iter().enumerate() {
         if kept.contains(target) {
             continue;
         }
         let above = match target.kind {
-            TargetKind::Item => group_of_item(tx, &target.id)?,
-            TargetKind::Group => tx
-                .query_row(
-                    "SELECT parent_id FROM haex_passwords_groups WHERE id = ?1",
-                    params![target.id],
-                    |r| r.get::<_, Option<String>>(0),
-                )?
-                .flatten(),
+            TargetKind::Item => chain(&parents, group_of_item(tx, &target.id)?),
+            TargetKind::Group => chain(&parents, parent_of(&target.id)),
         };
-        if let Some(above) = above {
-            for other in targets {
-                if other.kind == TargetKind::Group
-                    && other != target
-                    && path_contains(tx, &above, &other.id)?
-                {
-                    continue 'targets;
-                }
-            }
+        // A folder above itself lies in a loop with every folder above it.
+        let in_loop = target.kind == TargetKind::Group && above.contains(&target.id);
+        let covered = above.iter().any(|id| {
+            folders
+                .get(id.as_str())
+                .is_some_and(|other| !in_loop || *other < at)
+        });
+        if !covered {
+            kept.push(target.clone());
         }
-        kept.push(target.clone());
     }
     Ok(kept)
 }

@@ -170,7 +170,6 @@ async fn write_all(
     control: &Control<'_>,
     ledger: &mut Ledger,
 ) -> Result<ImportReport> {
-    super::long_tags::bound_tags(model);
     let skipped: Vec<bool> = model
         .items
         .iter()
@@ -223,6 +222,8 @@ async fn write_all(
     let (converted, left_as_text) = super::apply_references::prepare(&mut model.items, &skipped);
     report.references_converted = converted;
     report.references_left_as_text = left_as_text;
+    // After the references: the field that keeps a full tag name holds it as it was.
+    super::long_tags::bound_tags(model, &skipped);
 
     // Entries, each in a write of its own.
     let mut jobs: Vec<Job> = Vec::new();
