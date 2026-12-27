@@ -38,7 +38,8 @@ class ContactsProvider(private val context: Context) {
      * accounts whose sync adapter uploads changes. Only `READ_CONTACTS` is needed: the accounts come
      * from the provider's rows, not from the account manager. Groups, settings and raw contacts
      * marked deleted keep an account listed after its last contact was deleted, which otherwise
-     * reads as the account having left the phone.
+     * reads as the account having left the phone. Accounts that hold contacts come first: the
+     * first writable one is suggested as the target.
      */
     fun accounts(): JSONArray {
         val uploading = ContentResolver.getSyncAdapterTypes()
@@ -47,15 +48,16 @@ class ContactsProvider(private val context: Context) {
             .toSet()
         val seen = linkedSetOf(Pair("", ""))
         val sources = listOf(
-            RawContacts.CONTENT_URI,
-            Groups.CONTENT_URI,
-            ContactsContract.Settings.CONTENT_URI,
+            Pair(RawContacts.CONTENT_URI, "${RawContacts.DELETED} = 0"),
+            Pair(RawContacts.CONTENT_URI, null),
+            Pair(Groups.CONTENT_URI, null),
+            Pair(ContactsContract.Settings.CONTENT_URI, null),
         )
-        for (source in sources) {
+        for ((source, selection) in sources) {
             resolver.query(
                 source,
                 arrayOf(RawContacts.ACCOUNT_TYPE, RawContacts.ACCOUNT_NAME),
-                null,
+                selection,
                 null,
                 null,
             )?.use { cursor ->

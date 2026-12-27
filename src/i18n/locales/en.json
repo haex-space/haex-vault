@@ -5262,7 +5262,8 @@
       "apart": "Two people",
       "noName": "No name",
       "cancel": "Close",
-      "confirm": "Merge selected"
+      "confirm": "Merge selected",
+      "notAllMerged": "Not every selected contact could be merged. Check the list again."
     },
     "review": {
       "title": "First sync with the phone",

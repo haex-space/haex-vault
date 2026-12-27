@@ -5262,7 +5262,8 @@
       "apart": "Zwei Personen",
       "noName": "Kein Name",
       "cancel": "Schließen",
-      "confirm": "Auswahl zusammenführen"
+      "confirm": "Auswahl zusammenführen",
+      "notAllMerged": "Nicht alle ausgewählten Kontakte ließen sich zusammenführen. Prüfe die Liste noch einmal."
     },
     "review": {
       "title": "Erster Abgleich mit dem Telefon",

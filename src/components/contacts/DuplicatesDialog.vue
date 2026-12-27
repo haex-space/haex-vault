@@ -8,6 +8,7 @@ import type { DuplicatesOverview } from '@bindings/DuplicatesOverview'
 import { toast } from 'vue-sonner'
 import {
   describeContact,
+  expectedMerges,
   hasWork,
   initialSelection,
   mergeArgs,
@@ -90,7 +91,10 @@ async function confirmAsync() {
       args.keepApart.length > 0
     ) {
       // action-exempt: the merge is the person's own decision; no agent action covers it.
-      await duplicates.mergeAsync(args)
+      const merged = await duplicates.mergeAsync(args)
+      if (merged < expectedMerges(args)) {
+        toast.error(t('contacts.duplicates.notAllMerged'))
+      }
     }
     await store.quietReloadAsync()
     if (generation !== loadGeneration || !open.value) return
