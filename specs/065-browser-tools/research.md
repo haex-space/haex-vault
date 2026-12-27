@@ -257,6 +257,7 @@ auseinanderlaufen).
   `enabled`/`user_browser`. Keine Migration der Tabelle nötig.
 - Der **eingebaute Agent** hat dieselbe Form als Geräteeinstellung (`agent_browser.builtin`),
   bearbeitet in „KI → Browser“.
+  _Geändert durch Spec 083 (FR-021): Die Rechte kommen aus den Agentenprofilen; die Geräteeinstellung entfällt._
 - Die Browser-Werkzeuge sind **native Katalogaktionen** (ADR 0011) im Bereich `browser`, mit
   `confirmsItself` für alle ändernden und zerstörenden Werkzeuge. Die allgemeine Freigabe von
   Manuell und Auto entfällt also; der Browser-Dienst fragt selbst, nach Freigabestufe und Art

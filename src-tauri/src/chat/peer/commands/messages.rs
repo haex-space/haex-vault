@@ -51,6 +51,8 @@ pub struct ListArgs {
     pub thread_id: String,
     /// Only messages with an earlier `sortAt` (the next older page).
     pub before: Option<i64>,
+    /// The id of the message `before` belongs to: older ones with the same `sortAt` follow too.
+    pub before_id: Option<String>,
     pub limit: Option<u32>,
 }
 
@@ -131,8 +133,12 @@ pub async fn chat_peer_messages_list(
     args: ListArgs,
 ) -> Result<Vec<PeerMessage>> {
     let thread_id = uuid(&args.thread_id, "threadId")?;
+    let before_id = match &args.before_id {
+        Some(id) => uuid(id, "beforeId")?,
+        None => Uuid::nil(),
+    };
     let page = Page {
-        before: args.before,
+        before: args.before.map(|sort_at| (sort_at, before_id)),
         limit: args.limit.unwrap_or(PAGE).clamp(1, 1_000),
     };
     let own = session(&app)?.me.vault_hex.clone();

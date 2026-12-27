@@ -94,8 +94,8 @@ use catalog::list_catalog;
 use chat::action_commands::{respond_action_call, set_agent_actions};
 use chat::choices::respond_choice;
 use chat::commands::{
-    abort_current_generation, abort_turn_by_id, inspect_attachment, read_attachment_preview,
-    respond_tool_permission, send_message,
+    abort_current_generation, inspect_attachment, read_attachment_preview, respond_tool_permission,
+    send_message,
 };
 use chat::default_model::{model_load_status, resolve_default_model, use_session_model};
 use chat::inject_commands::{chat_inject_message, chat_withdraw_injection};
@@ -174,7 +174,6 @@ use extensions::commands::permissions::{
     extension_permission_set, extension_permissions_list,
 };
 use extensions::commands::running_work::{extension_change_escalate, extension_running_work};
-use hardware::get_hardware_info;
 use instances::{
     active_instance_name, change_vault_passphrase, close_instance, create_instance,
     delete_instance, import_instance, list_instances, open_instance,
@@ -278,8 +277,7 @@ use stt::commands::{
 };
 use tts::commands::{
     assistant_tts_preview, chat_message_speak, chat_message_speak_stop, delete_tts_model,
-    download_tts_voice, list_installed_tts_voices, list_tts_catalog, tts_speech_models,
-    tts_voices_list,
+    download_tts_voice, tts_speech_models, tts_voices_list,
 };
 use voice::{
     cancel_voice_recording, invalidate_stt_model_cache, start_voice_recording, stop_voice_recording,

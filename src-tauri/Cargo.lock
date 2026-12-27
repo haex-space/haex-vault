@@ -5050,6 +5050,7 @@ dependencies = [
  "rustls-platform-verifier",
  "rusty-s3",
  "rxing",
+ "same-file",
  "secp256k1 0.33.1",
  "semver",
  "serde",

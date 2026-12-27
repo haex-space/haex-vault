@@ -31,8 +31,7 @@ Args/Result-Contract-Bruch, nur mehr Events pro Aufruf.
 `idempotencyKey` zielt auf einen noch nicht bestätigten Send in einer neuen Unterhaltung, die ihre
 `threadId` noch nicht zurückgegeben hat. In beiden Fällen bleiben die Antworten anderer
 Unterhaltungen samt ihren offenen Freigaben und Auswahlen unberührt. Ohne beide Angaben bricht er
-alle laufenden Antworten ab, wie bisher. Dazu `abort_turn_by_id(args: { turnId })`: bricht eine Antwort
-über die ID ihrer Assistenten-Nachricht ab; eine Antwort, die nicht läuft, ist kein Fehler.
+alle laufenden Antworten ab, wie bisher.
 
 ## Neue Commands
 

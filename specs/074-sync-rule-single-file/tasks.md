@@ -311,11 +311,11 @@ file rule deletes anything; the exclusion file does not apply.
       registration, the tests and the spec documents; add the old name to `identity/migrations_legacy_names.rs` only
       if a vault already ran it under that name). Push the branch (as the account with write access, then restore the
       account that was active).
-- [ ] T040 Dispatch the CI on the branch (`gh workflow run ci.yml --ref 074-sync-rule-single-file`, E2E runs on `main`
+- [x] T040 Dispatch the CI on the branch (`gh workflow run ci.yml --ref 074-sync-rule-single-file`, E2E runs on `main`
       and on dispatch only) and read the result: the Rust checks, the Android jobs, and the scenarios
       `files-sync-rules`, `agent-sync-rules` and `files-sync-file-rule`. Failures that also fail on `main` are named as
       such in the pull request, with the run that shows it.
-- [ ] T041 Pull request, only after the operator agrees (as `haex-space` through `gh auth switch`, back afterwards;
+- [x] T041 Pull request, only after the operator agrees (as `haex-space` through `gh auth switch`, back afterwards;
       fallback `gh api -X POST …/pulls` on the GraphQL bug). Body: what changed, the migration number, that US1 and US2
       ship together, the test table of the quickstart, which checks ran locally and which only in the CI, the open hand
       check (T042), the Android default-feature clippy if left to the CI. No Claude trailer. Merge with a merge commit

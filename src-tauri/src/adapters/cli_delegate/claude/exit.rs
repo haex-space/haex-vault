@@ -1,5 +1,7 @@
 //! Ends a start or a run that fails: terminates the child, drains stderr and classifies the error.
 
+use tokio_util::task::AbortOnDropHandle;
+
 use super::super::autonomy::{self, AutonomyMode};
 use super::super::process::ChildLifecycle;
 use super::super::DelegateVendor;
@@ -20,7 +22,7 @@ use crate::adapters::AdapterError;
 pub(super) async fn classify_exit_error(
     child: &mut ChildLifecycle,
     stderr_task: tokio::task::JoinHandle<Vec<u8>>,
-    listener_task: Option<tokio::task::JoinHandle<()>>,
+    listener_task: Option<AbortOnDropHandle<()>>,
     autonomy_mode: AutonomyMode,
     fallback: &str,
 ) -> AdapterError {
@@ -51,7 +53,7 @@ pub(super) async fn classify_exit_error(
 pub(super) async fn abandon_start(
     child: &mut ChildLifecycle,
     stderr_task: tokio::task::JoinHandle<Vec<u8>>,
-    listener_task: Option<tokio::task::JoinHandle<()>>,
+    listener_task: Option<AbortOnDropHandle<()>>,
 ) {
     child.terminate_and_reap().await;
     stderr_task.abort();

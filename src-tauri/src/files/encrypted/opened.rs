@@ -25,6 +25,7 @@ use super::source::{EncryptedFile, WINDOW};
 use super::tree::facts;
 use crate::files::storage_source::StorageFiles;
 use crate::files::{FilesError, FilesErrorCode};
+use crate::passwords::attachment_view::copy_file_name;
 
 /// The folder below the app cache that holds the copies.
 pub const FOLDER: &str = "files-opened-encrypted";
@@ -160,12 +161,19 @@ pub async fn copy_for_app_named(
             .map_err(vault_error)?;
     }
     let expected = facts(&version).ok_or_else(damaged)?.sha256;
+    let cleaned;
     let name = match output_name {
         Some(name) => name,
-        None => at
-            .rest
-            .last()
-            .ok_or_else(|| FilesError::invalid_path("not a file"))?,
+        None => {
+            let name = at
+                .rest
+                .last()
+                .ok_or_else(|| FilesError::invalid_path("not a file"))?;
+            // The window's path splits at `/` only; on Windows a name could still lead out, and a
+            // device name stored before it was refused cannot be created there.
+            cleaned = copy_file_name(name);
+            cleaned.as_str()
+        }
     };
     let file = EncryptedFile::open(files, folder, &version).await?;
     let _lease = copies.begin_copy().await?;

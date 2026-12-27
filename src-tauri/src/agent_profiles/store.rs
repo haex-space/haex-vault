@@ -3,7 +3,10 @@
 //! CRDT transaction, so a caller can read and write in one `write`. Deletes are explicit, so each
 //! row leaves its own delete marker (the tables have no cascading foreign key).
 
+use std::collections::HashMap;
+
 use haex_crdt::rusqlite::params;
+use haex_crdt::rusqlite::types::Value;
 use haex_crdt::CrdtTransaction;
 use uuid::Uuid;
 
@@ -154,6 +157,9 @@ pub fn rights_rows(q: &mut impl Query, profile: Uuid) -> haex_crdt::Result<Vec<G
 
 /// Replaces the rights of a profile. The caller has validated them (`grants::validate`). The first
 /// edit of "Standard" writes its profile row too.
+///
+/// Only the rows that differ are written: a row written again is newer than a delete another
+/// device made meanwhile, and would bring a revoked right back.
 pub fn set_rights(
     tx: &mut CrdtTransaction<'_>,
     profile: Uuid,
@@ -162,22 +168,47 @@ pub fn set_rights(
     if profile == STANDARD_PROFILE_ID {
         ensure_standard(tx)?;
     }
-    tx.execute(
-        "DELETE FROM haex_agent_profile_grants WHERE profile_id = ?1",
-        params![profile.to_string()],
-    )?;
+    let mut stored: HashMap<String, (Value, Value)> = tx
+        .query_map(
+            "SELECT id, level, scope_tags FROM haex_agent_profile_grants WHERE profile_id = ?1",
+            params![profile.to_string()],
+            |row| Ok((row.get(0)?, (row.get(1)?, row.get(2)?))),
+        )?
+        .into_iter()
+        .collect();
     for row in rows_of(rights) {
+        let id = grant_id(profile, &row.group, &row.key);
+        let level = Value::Text(row.level.clone());
+        let tags = row.tags.clone().map_or(Value::Null, Value::Text);
+        match stored.remove(&id) {
+            Some(old) if old.0 == level && old.1 == tags => {}
+            Some(_) => {
+                tx.execute(
+                    "UPDATE haex_agent_profile_grants SET level = ?2, scope_tags = ?3 \
+                     WHERE id = ?1",
+                    params![id, row.level, row.tags],
+                )?;
+            }
+            None => {
+                tx.execute(
+                    "INSERT INTO haex_agent_profile_grants (id, profile_id, grant_group, \
+                     grant_key, level, scope_tags) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                    params![
+                        id,
+                        profile.to_string(),
+                        row.group,
+                        row.key,
+                        row.level,
+                        row.tags,
+                    ],
+                )?;
+            }
+        }
+    }
+    for id in stored.into_keys() {
         tx.execute(
-            "INSERT INTO haex_agent_profile_grants (id, profile_id, grant_group, grant_key, level, \
-             scope_tags) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-            params![
-                grant_id(profile, &row.group, &row.key),
-                profile.to_string(),
-                row.group,
-                row.key,
-                row.level,
-                row.tags,
-            ],
+            "DELETE FROM haex_agent_profile_grants WHERE id = ?1",
+            params![id],
         )?;
     }
     Ok(())

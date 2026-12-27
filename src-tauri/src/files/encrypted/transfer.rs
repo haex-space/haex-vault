@@ -25,7 +25,7 @@ use super::source::{EncryptedFile, WINDOW};
 use super::tree::{facts, Item, Version};
 use super::{damaged, new_id, OpenFolder};
 use crate::files::kind::mime_for;
-use crate::files::local::edit::check_name;
+use crate::files::local::edit::{check_name, check_stored_name};
 use crate::files::storage_source::{storage_error, StorageFiles};
 use crate::files::{Entry, FilesError, FilesErrorCode};
 
@@ -147,8 +147,8 @@ impl Decrypting {
     }
 
     /// Whether everything read matches the sidecar's SHA-256.
-    pub fn finish(self) -> Result<(), FilesError> {
-        let sha: [u8; 32] = self.sha.finalize().into();
+    pub fn finish(&self) -> Result<(), FilesError> {
+        let sha: [u8; 32] = self.sha.clone().finalize().into();
         if self.next == self.file.size() && sha == self.expected {
             Ok(())
         } else {
@@ -188,6 +188,7 @@ pub async fn ensure_folder(
             Some((true, Some(id))) => id,
             Some(_) => return Err(FilesError::new(FilesErrorCode::Exists, "the name is taken")),
             None => {
+                check_name(name)?;
                 let entry = new_id();
                 let version = Version {
                     sid: new_id(),
@@ -269,8 +270,11 @@ async fn target(files: &StorageFiles, at: &Located) -> Result<Target, FilesError
     let Some((name, dirs)) = at.rest.split_last() else {
         return Err(FilesError::invalid_path("the encrypted folder is no file"));
     };
-    for part in &at.rest {
-        check_name(part)?;
+    // The file is written; the folders above may be older than the rule, and `ensure_folder`
+    // checks the ones it makes.
+    check_name(name)?;
+    for part in dirs {
+        check_stored_name(part)?;
     }
     let folder = open(files, at).await?;
     let parent = ensure_folder(files, &folder, &[], dirs).await?;

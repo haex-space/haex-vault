@@ -20,7 +20,6 @@ import {
   type RuleRow,
   parentPath,
   pickedFromEntry,
-  shownState,
   showsCloudHint,
   showsDeleteMode,
   targetSides,
@@ -37,17 +36,6 @@ test('the interval stays between one minute and a day', () => {
   assert.equal(intervalSecs(5000), 86_400)
   assert.equal(intervalSecs(Number.NaN), 900)
   assert.equal(intervalSecs(2.4), 120)
-})
-
-test('a rule shows "inactive" while the service does not run, except when paused', () => {
-  assert.equal(shownState('active', true), 'active')
-  assert.equal(shownState('active', false), 'inactive')
-  assert.equal(shownState('paused', false), 'paused')
-})
-
-test('a rule whose source is invalid shows it, also with the service running', () => {
-  assert.equal(shownState('invalidSource', true), 'invalidSource')
-  assert.equal(shownState('invalidSource', false), 'inactive')
 })
 
 test('the dialog asks for a delete mode for a folder source and not for a file (spec 074)', () => {

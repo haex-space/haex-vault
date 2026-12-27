@@ -31,6 +31,8 @@ const store = useAgentBrowserStore()
 
 const shown = computed(() => store.shown)
 const question = computed(() => shown.value?.question ?? null)
+/** The buttons rest for a moment when another question takes this one's place. */
+const swapping = useSwapDelay(() => shown.value?.requestId)
 const waiting = computed(() => Math.max(store.prompts.length - 1, 0))
 const plainHttp = computed(
   () => question.value?.site?.startsWith('http://') === true,
@@ -371,6 +373,7 @@ async function answerAsync(allow: boolean, remembering?: Remember) {
           type="button"
           size="sm"
           variant="outline"
+          :disabled="swapping"
           data-testid="agent-browser-prompt-deny"
           @click="answerAsync(false, remembered(false))"
         >
@@ -379,7 +382,7 @@ async function answerAsync(allow: boolean, remembering?: Remember) {
         <UiButton
           type="button"
           size="sm"
-          :disabled="choosesEntry && !chosenEntry"
+          :disabled="swapping || (choosesEntry && !chosenEntry)"
           data-testid="agent-browser-prompt-allow"
           @click="answerAsync(true, remembered(true))"
         >

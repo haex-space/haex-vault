@@ -212,7 +212,8 @@ pub fn apply(
     store::load(tx, &contact_id)
 }
 
-fn set_in(head: &mut Head, column: &str, text: String) {
+/// Sets the head field named like its column; an unknown name changes nothing.
+pub(crate) fn set_in(head: &mut Head, column: &str, text: String) {
     let field = match column {
         "display_name" => &mut head.display_name,
         "given_name" => &mut head.given_name,

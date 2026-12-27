@@ -14,13 +14,13 @@ use crate::remote_storage::StorageError;
 
 const BUCKET: &str = "b";
 
-fn folder() -> (tempfile::TempDir, PathBuf) {
+pub(super) fn folder() -> (tempfile::TempDir, PathBuf) {
     let dir = tempfile::tempdir().unwrap();
     let real = std::fs::canonicalize(dir.path()).unwrap();
     (dir, real)
 }
 
-fn storage(fake: &Arc<FakeStore>, bucket: &str) -> Side {
+pub(super) fn storage(fake: &Arc<FakeStore>, bucket: &str) -> Side {
     Side::Storage(Arc::new(StorageFiles::new(fake.clone(), access(bucket))))
 }
 

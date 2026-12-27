@@ -2,7 +2,7 @@
 
 **Feature Branch**: `007-cli-delegate`
 **Created**: 2026-09-16
-**Status**: Draft
+**Status**: Implemented (partly superseded by spec 094; open: T021, T021b, T037, T038, T041 and T045 in `tasks.md`)
 **Input**: User description: "CLI delegate backend: allow HaexVault's chat/agent runtime to delegate a
 response to an external CLI-based coding assistant (Claude Code via `claude -p`, or OpenAI Codex via
 `codex app-server --stdio`) as a chosen backend, alongside the existing local and api_key providers.

@@ -43,12 +43,18 @@ pub async fn mode_of(db: &VaultDb, device: &str, verified: &Verified) -> Result<
 /// Whether `vault` is still a contact with a stored card and not blocked (FR-023), asked again on
 /// every request of a contact.
 pub async fn still_contact(db: &VaultDb, vault: [u8; 32]) -> bool {
+    card_allows(db, vault, u64::MAX).await
+}
+
+/// [`still_contact`], and the newest stored card does not outdate a device list of `generation`,
+/// which may name a device removed since (FR-005).
+pub async fn card_allows(db: &VaultDb, vault: [u8; 32], generation: u64) -> bool {
     let caller = ContactsCaller::Internal { feature: FEATURE };
     matches!(
         ContactsService::new(db.clone())
             .card_of_vault(&caller, vault)
             .await,
-        Ok(VaultCard::Stored { .. })
+        Ok(VaultCard::Stored { card, .. }) if generation >= card.card.list_generation
     )
 }
 

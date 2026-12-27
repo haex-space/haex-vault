@@ -200,10 +200,11 @@ pub(super) fn last_delivery(
 /// How many messages one page holds when the window names no limit.
 pub const PAGE: u32 = 200;
 
-/// A page of messages: the newest `limit` before `sort_at` `before` (all when `None`).
+/// A page of messages: the newest `limit` older than the message `before` names by its `sort_at` and
+/// id (all when `None`). The id is needed because messages can share a `sort_at`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Page {
-    pub before: Option<i64>,
+    pub before: Option<(i64, Uuid)>,
     pub limit: u32,
 }
 
@@ -233,9 +234,14 @@ pub fn list(
            d.failed_at IS NOT NULL, d.failed_reason, d.id IS NOT NULL \
          FROM chat_peer_messages m \
          LEFT JOIN chat_deliveries d ON d.message_id = m.id \
-         WHERE m.thread_id = ?1 AND (?2 IS NULL OR m.sort_at < ?2) \
-         ORDER BY m.sort_at DESC, m.id DESC LIMIT ?3",
-        params![thread_id.to_string(), page.before, page.limit],
+         WHERE m.thread_id = ?1 AND (?2 IS NULL OR (m.sort_at, m.id) < (?2, ?3)) \
+         ORDER BY m.sort_at DESC, m.id DESC LIMIT ?4",
+        params![
+            thread_id.to_string(),
+            page.before.map(|(sort_at, _)| sort_at),
+            page.before.map(|(_, id)| id.to_string()),
+            page.limit
+        ],
         |row| {
             let sender_vault: String = row.get(1)?;
             let own_message = sender_vault == own;

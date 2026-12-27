@@ -408,3 +408,21 @@ fn a_folder_rule_over_a_folder_that_holds_a_file_rules_copy_is_refused() {
     );
     assert!(validate(draft(device("/home/c"), device("/home/d")), &others, &own()).is_ok());
 }
+
+#[cfg(unix)]
+#[test]
+fn a_target_linked_into_the_source_overlaps() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = std::fs::canonicalize(dir.path()).unwrap();
+    let (source, link) = (root.join("source"), root.join("link"));
+    std::fs::create_dir_all(source.join("inside")).unwrap();
+    std::os::unix::fs::symlink(source.join("inside"), &link).unwrap();
+    let places = draft(
+        device(&source.to_string_lossy()),
+        device(&link.to_string_lossy()),
+    );
+    assert_eq!(
+        code(validate(places, &[], &own())),
+        SyncRuleErrorCode::Overlap
+    );
+}

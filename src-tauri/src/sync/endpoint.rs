@@ -42,6 +42,9 @@ const BIND_TIMEOUT: Duration = Duration::from_secs(15);
 /// How long a refusing side waits for the refused peer to read the refusal and close, before
 /// it closes itself.
 const REFUSAL_GRACE: Duration = Duration::from_secs(2);
+/// How long opening the handshake stream and the handshake may take together; a peer that keeps
+/// the connection alive and never answers would hold it for good.
+const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(if cfg!(test) { 10 } else { 30 });
 /// The close reason for a connection dropped because another one to that device stays.
 const DUPLICATE: &[u8] = b"duplicate";
 /// How long the router may take to shut down at the session end.

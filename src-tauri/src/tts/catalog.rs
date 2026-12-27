@@ -128,26 +128,6 @@ pub fn pocket_for(language: &str) -> Result<Option<&'static TtsCatalogEntry>, Tt
         .or(of_language()?.next()))
 }
 
-/// An entry with its fit for this machine.
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct TtsCatalogEntryWithFit {
-    #[serde(flatten)]
-    pub entry: TtsCatalogEntry,
-    pub fit: Fit,
-}
-
-/// Every entry with its fit for `hw`.
-pub fn entries_with_fit(hw: &HardwareInfo) -> Result<Vec<TtsCatalogEntryWithFit>, TtsError> {
-    Ok(entries()?
-        .iter()
-        .map(|entry| TtsCatalogEntryWithFit {
-            entry: entry.clone(),
-            fit: fit(entry, hw),
-        })
-        .collect())
-}
-
 /// Whether `entry` fits this machine, judged like chat and speech recognition models.
 pub fn fit(entry: &TtsCatalogEntry, hw: &HardwareInfo) -> Fit {
     classify(

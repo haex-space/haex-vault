@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::store::{self, FileShareGrantRow, FileShareRow, NewFileShare};
-use super::{FileShareItemKind, FileShareLevel, FileShareSourceState};
+use super::{source_text, FileShareItemKind, FileShareLevel, FileShareSourceState};
 use crate::contacts::card::received;
 use crate::files::local::{resolve, OwnPlaces};
 use crate::files::peer::connect::key_of;
@@ -230,8 +230,24 @@ pub async fn save_from(
     }
     here.db
         .write(move |tx| {
+            // Saving a root that is shared already changes that share, also without its id.
+            let existing = match (&args.share_id, &new) {
+                (Some(id), _) => Some(id.clone()),
+                (None, Some((path, _))) => {
+                    source_text(&args.source).map(|source| store::share_id(&device, &source, path))
+                }
+                (None, None) => None,
+            };
+            let before = match &existing {
+                Some(id) => store::grants_of(tx, id)?,
+                None => Vec::new(),
+            };
+            // A grant kept or lowered stays, also a blocked contact's (FR-019).
             for grant in &args.grants {
-                if !may_receive(tx, &grant.vault_pubkey)? {
+                let held = before
+                    .iter()
+                    .any(|old| old.vault_pubkey == grant.vault_pubkey && old.level >= grant.level);
+                if !held && !may_receive(tx, &grant.vault_pubkey)? {
                     return Ok(Err(not_found("no stored card for this vault")));
                 }
             }
@@ -257,7 +273,6 @@ pub async fn save_from(
                 )?,
                 (None, None) => return Ok(Err(not_found("no such share"))),
             };
-            let before = store::grants_of(tx, &id)?;
             for gone in before.iter().filter(|old| {
                 !args
                     .grants

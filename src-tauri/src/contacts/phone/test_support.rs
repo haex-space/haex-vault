@@ -34,6 +34,8 @@ struct Book {
     groups: Vec<FakeGroup>,
     /// Raw contacts whose photo haex-vault wrote, in order.
     photo_writes: Vec<i64>,
+    /// Runs once, during the next apply: the vault changes while haex-vault talks to the phone.
+    on_apply: Option<Box<dyn FnOnce() + Send>>,
 }
 
 /// A group of an account of the fake.
@@ -307,6 +309,11 @@ impl FakePhoneBook {
     /// The raw contacts whose photo haex-vault wrote.
     pub fn photo_writes(&self) -> Vec<i64> {
         self.book().photo_writes.clone()
+    }
+
+    /// Runs `work` during the next apply.
+    pub fn on_next_apply(&self, work: impl FnOnce() + Send + 'static) {
+        self.book().on_apply = Some(Box::new(work));
     }
 
     /// The next apply fails as a whole, as an `OperationApplicationException` does.

@@ -2,19 +2,21 @@
 //! through [`super::authorize`] at its real target before anything is read or written. Contents
 //! travel as base64, as the SDK sends and expects them.
 
+use std::collections::HashMap;
 use std::io::Read;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
 use base64::Engine;
 use serde_json::{json, Map, Value};
 
 use super::dialogs::document_failed;
-use super::{authorize, Access, Reach};
+use super::{authorize, authorize_entry, Access, Reach};
 use crate::extensions::bridge::dispatch::CallContext;
 use crate::extensions::error::{BridgeError, ExtensionErrorCode};
 use crate::files::encrypted::format::is_folder_prefix;
 use crate::files::picked;
+use crate::remote_storage::fold_name;
 
 pub const MODULE: &str = module_path!();
 
@@ -145,14 +147,26 @@ pub fn mkdir(ctx: &CallContext, params: &Value) -> Result<Value, BridgeError> {
     Ok(Value::Null)
 }
 
-/// `{path, recursive?}`: removes a file, an empty folder, or with `recursive` a folder tree.
+/// Removes a file or a link itself; Windows removes a link to a folder only as a folder.
+fn remove_entry(path: &Path, metadata: &std::fs::Metadata) -> std::io::Result<()> {
+    #[cfg(windows)]
+    if std::os::windows::fs::FileTypeExt::is_symlink_dir(&metadata.file_type()) {
+        return std::fs::remove_dir(path);
+    }
+    #[cfg(not(windows))]
+    let _ = metadata;
+    std::fs::remove_file(path)
+}
+
+/// `{path, recursive?}`: removes a file, an empty folder, or with `recursive` a folder tree. Of a
+/// link only the link goes.
 pub fn remove(ctx: &CallContext, params: &Value) -> Result<Value, BridgeError> {
     let recursive = params.get("recursive").and_then(Value::as_bool) == Some(true);
     let reach = if recursive { Reach::Tree } else { Reach::Path };
-    let path = authorize(ctx, path_param(params, "path")?, Access::Write, reach)?;
+    let path = authorize_entry(ctx, path_param(params, "path")?, Access::Write, reach)?;
     let metadata = std::fs::symlink_metadata(&path).map_err(|e| failed("remove", e))?;
     let removed = if !metadata.is_dir() {
-        std::fs::remove_file(&path)
+        remove_entry(&path, &metadata)
     } else if recursive {
         std::fs::remove_dir_all(&path)
     } else {
@@ -190,10 +204,11 @@ pub fn stat(ctx: &CallContext, params: &Value) -> Result<Value, BridgeError> {
     }))
 }
 
-/// `{from, to}`: both ends need writing, and a folder takes its whole tree along.
+/// `{from, to}`: both ends need writing, and a folder takes its whole tree along. A link at either
+/// end is moved or replaced itself.
 pub fn rename(ctx: &CallContext, params: &Value) -> Result<Value, BridgeError> {
-    let from = authorize(ctx, path_param(params, "from")?, Access::Write, Reach::Tree)?;
-    let to = authorize(ctx, path_param(params, "to")?, Access::Write, Reach::Tree)?;
+    let from = authorize_entry(ctx, path_param(params, "from")?, Access::Write, Reach::Tree)?;
+    let to = authorize_entry(ctx, path_param(params, "to")?, Access::Write, Reach::Tree)?;
     std::fs::rename(&from, &to).map_err(|e| failed("rename", e))?;
     Ok(Value::Null)
 }
@@ -210,10 +225,34 @@ fn not_a_link(target: &Path) -> std::io::Result<()> {
     }
 }
 
+/// The files a copy wrote, by their folded path: names a target may take for one share a key.
+type CopiedFiles = HashMap<String, Vec<PathBuf>>;
+
+/// Refuses `target` when it is a file the copy just wrote, reached under another spelling. Two
+/// files that only differ in case, side by side at the target, are none.
+fn not_just_written(copied: &[PathBuf], target: &Path) -> std::io::Result<()> {
+    for path in copied {
+        match same_file::is_same_file(path, target) {
+            Ok(false) => {}
+            Ok(true) => {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::AlreadyExists,
+                    "two names of the source are one name at the target",
+                ))
+            }
+            // Nothing is there yet.
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(())
+}
+
 /// Copies the tree at `from` (already checked at its real target) to `to`. A symbolic link inside
 /// the tree is left out: its target was never checked and may be one of haex-vault's own places. For
-/// the same reason nothing is written through a link that already lies below `to`.
-fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
+/// the same reason nothing is written through a link that already lies below `to`. It fails rather
+/// than overwrite what it `copied` itself: two names of the source may be one at the target.
+fn copy_tree(from: &Path, to: &Path, copied: &mut CopiedFiles) -> std::io::Result<()> {
     if !std::fs::metadata(from)?.is_dir() {
         std::fs::copy(from, to)?;
         return Ok(());
@@ -228,9 +267,14 @@ fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
         let target = to.join(entry.file_name());
         not_a_link(&target)?;
         if kind.is_dir() {
-            copy_tree(&entry.path(), &target)?;
+            copy_tree(&entry.path(), &target, copied)?;
         } else {
-            std::fs::copy(entry.path(), target)?;
+            let same_name = copied
+                .entry(fold_name(&target.to_string_lossy()))
+                .or_default();
+            not_just_written(same_name, &target)?;
+            std::fs::copy(entry.path(), &target)?;
+            same_name.push(target);
         }
     }
     Ok(())
@@ -243,7 +287,7 @@ pub fn copy(ctx: &CallContext, params: &Value) -> Result<Value, BridgeError> {
     if to.starts_with(&from) {
         return Err(invalid("cannot copy a folder into itself"));
     }
-    copy_tree(&from, &to).map_err(|e| failed("copy", e))?;
+    copy_tree(&from, &to, &mut CopiedFiles::new()).map_err(|e| failed("copy", e))?;
     Ok(Value::Null)
 }
 

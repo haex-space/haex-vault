@@ -205,3 +205,50 @@ async fn a_tree_is_listed_in_one_request_and_its_folders_are_prefixes() {
     );
     assert!(p.implies_folders());
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_move_with_a_new_name_ignores_the_old_name_in_the_other_folder() {
+    let fake = filled();
+    fake.insert(BUCKET, "Fotos/neu/a.jpg", b"other");
+    let p = place(&fake, "/Fotos");
+    p.rename("a.jpg", "neu/b.jpg").await.unwrap();
+    assert_eq!(
+        fake.object(BUCKET, "Fotos/neu/b.jpg").as_deref(),
+        Some(&b"aa"[..])
+    );
+    assert_eq!(
+        fake.object(BUCKET, "Fotos/neu/a.jpg").as_deref(),
+        Some(&b"other"[..])
+    );
+    assert_eq!(fake.object(BUCKET, "Fotos/a.jpg"), None);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_move_onto_a_folders_name_leaves_the_file_where_it_is() {
+    let fake = filled();
+    fake.insert(BUCKET, "Fotos/neu/b.jpg/x", b"x");
+    let error = place(&fake, "/Fotos")
+        .rename("a.jpg", "neu/b.jpg")
+        .await
+        .unwrap_err();
+    assert_eq!(error.code, FilesErrorCode::Exists);
+    assert_eq!(
+        fake.object(BUCKET, "Fotos/a.jpg").as_deref(),
+        Some(&b"aa"[..])
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_failed_move_goes_back_although_its_old_name_is_taken_in_the_other_folder() {
+    let fake = Arc::new(FakeStore::new());
+    fake.insert(BUCKET, "Fotos/neu/.haex-move-1", b"aa");
+    fake.insert(BUCKET, "Fotos/neu/a.jpg", b"other");
+    place(&fake, "/Fotos")
+        .put_back(&[".haex-move-1", "neu/.haex-move-1"], "a.jpg")
+        .await;
+    assert_eq!(fake.keys(BUCKET), ["Fotos/a.jpg", "Fotos/neu/a.jpg"]);
+    assert_eq!(
+        fake.object(BUCKET, "Fotos/a.jpg").as_deref(),
+        Some(&b"aa"[..])
+    );
+}

@@ -5,7 +5,7 @@
 //! [`AT_ONCE`] at a time. Nothing here touches the vault database: callers pass the cached rows in
 //! and write back what changed.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
 use futures::{StreamExt, TryStreamExt};
@@ -32,7 +32,7 @@ pub const MAX_HEAD: usize = 64 * 1024;
 const MAX_SIDECAR: usize = 64 * 1024;
 
 /// The most objects under one encrypted folder: sidecars and content objects of 100 000 entries.
-const MAX_OBJECTS: usize = 250_000;
+pub(super) const MAX_OBJECTS: usize = 250_000;
 
 const CALL: Duration = Duration::from_secs(30);
 
@@ -198,6 +198,8 @@ pub async fn read_head(
 /// What one load of a folder found.
 #[derive(Debug, Default)]
 pub struct LoadedFolder {
+    /// Every sidecar the listing held, opened or not.
+    pub listed: HashSet<Id>,
     /// Every sidecar that opened: from the cache or read now.
     pub versions: Vec<EntryRow>,
     /// The sidecars read now, for the cache.
@@ -244,6 +246,7 @@ pub async fn load_folder(
             loaded.foreign = loaded.foreign.saturating_add(1);
         }
     }
+    loaded.listed = listed.iter().map(|(sid, _)| *sid).collect();
     let mut cached: HashMap<Id, EntryRow> = cached.into_iter().map(|row| (row.sid, row)).collect();
     let mut wanted = Vec::new();
     for (sid, etag) in listed {

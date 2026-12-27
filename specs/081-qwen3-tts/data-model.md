@@ -21,7 +21,8 @@ beside the model.
 | `temperature`                         | string                      | new, Pocket only    | Pocket sampling temperature (FR-015); `0.3` for `pocket-de-v4`, `0.7` for the others.                                                       |
 
 `default_for(language)` becomes `pocket_for(language)`: the Pocket entry of the language (standard before 24l).
-The default (Qwen3-TTS where the build runs it, else Pocket; FR-012) is in `tts::choice`.
+The default (Pocket TTS on every platform, FR-012 as changed 2026-11-06; Qwen3-TTS speaks only when chosen) is in
+`tts::choice`.
 
 ## Device preferences (`PrefScope::Device`, saved on selection)
 

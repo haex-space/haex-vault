@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-07
 
-**Status**: Ready for implementation
+**Status**: Implemented
 
 **Input**: User description: "ich möchte die menü punkte in den einstellungen überarbeiten. 1. "Allgemein" soll die Unterpunkte "Grundeinstellung" und "Erscheinungsbild" bekommen 2. unter grundeinstellung möchte ich Sprache, Vaultname und Vaultpasswort anpassen können 3. unter erscheinungsbild soll das Theme und der Workspace Hintergrund festgelegt werden können"
 
@@ -101,6 +101,8 @@ Als Nutzer lege ich ein Bild als Hintergrund für meine Workspaces fest oder ent
 - **FR-002**: The category "Allgemein" MUST open an overview with exactly two entries, "Grundeinstellung" and "Erscheinungsbild", each with icon and one-line description.
 - **FR-003**: "Grundeinstellung" MUST contain language, a row leading to the vault-password view, device name and session restore.
 - **FR-004**: "Erscheinungsbild" MUST contain color scheme, workspace background and every appearance control that "Darstellung" contained before (accent, window, container, text and component tints, window hint, import, export, reset).
+  - **Changed by spec 116**: the accent control is now named primary (next to secondary and
+    tertiary), with a new default colour.
 - **FR-005**: The settings search MUST lead each single setting of FR-003 and FR-004 to the sub-view it is on.
 - **FR-006**: Before a vault is open, the interface language MUST be German when the system language is German and English otherwise; the device MUST NOT persist a language choice of its own.
 - **FR-007**: The start screen MUST offer a language choice that switches the interface at once and lasts until the app restarts.

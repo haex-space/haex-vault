@@ -4,6 +4,8 @@
 //! research R-D1.
 
 use std::fs;
+use std::io::ErrorKind;
+use std::path::Path;
 
 use serde::Deserialize;
 use tauri::{AppHandle, State};
@@ -15,7 +17,7 @@ use crate::state::AppState;
 use super::cleanup::take_back;
 use super::events::emit_instance_list_changed;
 use super::paths::{get_pending_marker_path, validate_instance_name, vault_paths};
-use super::paused::is_paused;
+use super::paused::{self, is_paused};
 use super::vault_lock::{probe, Probe};
 use super::vault_paths::VaultPaths;
 
@@ -48,12 +50,60 @@ pub fn delete_vault(paths: &VaultPaths, name: &str, active: Option<&str>) -> Res
         });
     }
 
-    let guard = match probe(&database).map_err(|reason| HaexError::Io { reason })? {
+    remove_database(&database)?;
+
+    if !take_back(&database) {
+        log::warn!("vault deleted, its leftovers wait for the next startup cleanup");
+    }
+    Ok(())
+}
+
+/// Removes the vault `name` whose link is paused (spec 106), like [`delete_vault`] does: not
+/// while another process holds it, which may be the one that links into it.
+pub fn remove_paused_vault(database: &Path, name: &str) -> Result<()> {
+    if !is_paused(database) {
+        return Err(HaexError::NotFound {
+            name: name.to_string(),
+        });
+    }
+    remove_database(database)?;
+    if !take_back(database) {
+        return Err(HaexError::Io {
+            reason: "the vault could not be removed completely".into(),
+        });
+    }
+    Ok(())
+}
+
+/// Takes the vault's lock, writes the `.pending` marker and removes the database under it. The
+/// marker of a paused link goes before the database: cut off in between, the vault is one to finish
+/// deleting, not a paused one without a database. A database already gone is no error.
+fn remove_database(database: &Path) -> Result<()> {
+    let guard = match probe(database).map_err(|reason| HaexError::Io { reason })? {
         Probe::Free(guard) => guard,
         Probe::Held => return Err(HaexError::VaultAlreadyOpenElsewhere),
     };
+    let marker = get_pending_marker_path(database);
     fs::write(&marker, b"")?;
-    if let Err(error) = fs::remove_file(&database) {
+    let was_paused = is_paused(database);
+    if let Err(error) = paused::clear(database) {
+        // The paused marker counts more than the pending one, so nothing has changed yet.
+        let _ = fs::remove_file(&marker);
+        return Err(error.into());
+    }
+    if let Err(error) = fs::remove_file(database) {
+        if error.kind() == ErrorKind::NotFound {
+            drop(guard);
+            return Ok(());
+        }
+        if was_paused {
+            // Without its paused marker a half-filled vault would look like a whole one.
+            return Err(HaexError::Io {
+                reason: format!(
+                    "could not remove the vault database ({error}); the next start finishes it"
+                ),
+            });
+        }
         // Keep the marker if rollback cannot remove it: startup will finish the explicit delete
         // request rather than exposing a vault whose state is uncertain.
         if let Err(marker_error) = fs::remove_file(&marker) {
@@ -66,10 +116,6 @@ pub fn delete_vault(paths: &VaultPaths, name: &str, active: Option<&str>) -> Res
         return Err(error.into());
     }
     drop(guard);
-
-    if !take_back(&database) {
-        log::warn!("vault deleted, its leftovers wait for the next startup cleanup");
-    }
     Ok(())
 }
 

@@ -11,6 +11,7 @@ use tauri::AppHandle;
 
 use crate::chat::attachments::MAX_ANY_BYTES;
 use crate::error::{HaexError, Result};
+use crate::files::local::edit::portable_name;
 use crate::local_data::folders::LocalFolder;
 
 /// Name of the folder inside the app's cache folder that holds the staged files.
@@ -22,19 +23,19 @@ const STAGED_LIFETIME: Duration = Duration::from_secs(24 * 60 * 60);
 /// The name shown for a paste that arrives without a usable one.
 const FALLBACK_NAME: &str = "pasted";
 
-/// The name the attachment is listed under: the last component only, without anything that is not
-/// allowed in a file name on some platform, so a name cannot lead out of its folder.
+/// The name the attachment is listed under: the last component only, without what a system refuses
+/// in a name (dropped, not replaced; [`portable_name`]) and without a leading dot, so a name cannot
+/// lead out of its folder.
 pub fn safe_name(raw: &str) -> String {
     let last = raw.rsplit(['/', '\\']).next().unwrap_or_default();
-    let cleaned: String = last
-        .chars()
-        .filter(|c| !c.is_control() && !matches!(c, '<' | '>' | ':' | '"' | '|' | '?' | '*'))
-        .collect();
-    let cleaned = cleaned.trim().trim_matches('.');
+    let portable = |name: &str| portable_name(name, "", usize::MAX, usize::MAX);
+    // Dropping characters can bring a dot to the front, and dropping that dot a device name.
+    let cleaned = portable(last);
+    let cleaned = portable(cleaned.trim_start_matches(|c: char| c == '.' || c.is_whitespace()));
     if cleaned.is_empty() {
         FALLBACK_NAME.to_string()
     } else {
-        cleaned.to_string()
+        cleaned
     }
 }
 

@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-01
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description: "The nine manual checks M1 to M9 of spec 024 (own-device sync) run as
 automatic end-to-end scenarios on the rig of spec 016: several real application processes with their

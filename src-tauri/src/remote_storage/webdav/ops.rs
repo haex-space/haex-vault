@@ -181,6 +181,9 @@ impl WebDavStore {
         to: &str,
         deadline: Instant,
     ) -> Result<(), StorageError> {
+        if !to.ends_with('/') {
+            self.refuse_folder(access, to, deadline).await?;
+        }
         for attempt in 0..2 {
             let status = {
                 let _permit = self.permit(access, deadline).await?;
@@ -201,6 +204,8 @@ impl WebDavStore {
                 .status()
             };
             match status {
+                // Some members were refused while others went through.
+                StatusCode::MULTI_STATUS => return Err(status_error(&verb, status)),
                 status if status.is_success() => return Ok(()),
                 StatusCode::CONFLICT if attempt == 0 => {
                     self.make_parents(access, to, deadline).await?;
@@ -209,6 +214,27 @@ impl WebDavStore {
             }
         }
         Err(StorageError::NotFound)
+    }
+
+    /// Refuses the file destination `key` when a folder has that name: `Overwrite: T` deletes
+    /// the destination first, a folder with everything in it (RFC 4918 section 9.8.4).
+    async fn refuse_folder(
+        &self,
+        access: &Access,
+        key: &str,
+        deadline: Instant,
+    ) -> Result<(), StorageError> {
+        match self.propfind(access, key, 0, deadline).await {
+            Ok(entries) if entries.iter().any(|e| e.name.is_empty() && e.is_dir) => {
+                Err(StorageError::Unsupported)
+            }
+            Ok(_) | Err(StorageError::NotFound) => Ok(()),
+            // The server may send `x` on to `x/`, which `file_error` answers with `NotFound`.
+            Err(error) => match self.file_error(access, key, error, deadline).await {
+                StorageError::NotFound => Err(StorageError::Unsupported),
+                error => Err(error),
+            },
+        }
     }
 
     /// Deletes `key` (a file, or a folder with everything in it); one that is gone is fine.
@@ -230,6 +256,9 @@ impl WebDavStore {
         )
         .await?;
         match response.status() {
+            StatusCode::MULTI_STATUS => {
+                Err(status_error(&Method::DELETE, StatusCode::MULTI_STATUS))
+            }
             status if status.is_success() => Ok(()),
             StatusCode::NOT_FOUND => Ok(()),
             status => Err(status_error(&Method::DELETE, status)),

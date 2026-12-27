@@ -53,6 +53,32 @@ fn only_the_device_ends_of_a_remote_job_count() {
     assert!(!remote_touches(&between, Path::new(STICK)));
 }
 
+#[test]
+fn a_job_into_a_storage_of_the_drive_touches_it() {
+    // An encrypted folder on the drive is written as a storage rooted on this device.
+    let on_device = || {
+        Side::Storage(Arc::new(StorageFiles::new(
+            Arc::new(FakeStore::new()),
+            crate::remote_storage::local_fs::access_of(Path::new("/")),
+        )))
+    };
+    let into = remote(
+        Side::Device,
+        &["/home/u/a.txt"],
+        on_device(),
+        "/media/u/STICK/safe",
+    );
+    assert!(remote_touches(&into, Path::new(STICK)));
+    let out_of = remote(
+        on_device(),
+        &["/media/u/STICK/safe/a"],
+        Side::Device,
+        "/home/u",
+    );
+    assert!(remote_touches(&out_of, Path::new(STICK)));
+    assert!(!remote_touches(&out_of, Path::new("/media/u/OTHER")));
+}
+
 /// A copy that waits on a taken name until it is answered or cancelled; the receiver hears every
 /// event as JSON.
 fn waiting_copy(

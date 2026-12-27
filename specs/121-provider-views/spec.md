@@ -2,7 +2,7 @@
 
 **Feature Branch**: `121-provider-views`
 **Created**: 2026-12-17
-**Status**: Draft
+**Status**: Implemented (live check T020 open; the "Check for update" action of FR-007 is not built, it comes with spec 122)
 **Input**: User description (operator, 2026-12-17): "Adopt the provider configuration of T3 Code in haex-vault. Every provider
 should be a menu; a click opens a view of its own in which everything about that provider can be configured. Check what in
 T3 Code is worth taking over."

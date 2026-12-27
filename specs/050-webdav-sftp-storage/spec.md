@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-11
 
-**Status**: Draft
+**Status**: Implemented (open: the manual checks T094 and T095, which records their findings)
 
 **Input**: User description: "WebDAV- und SFTP-Speicher als weitere Cloud-Speicher-Protokolle neben S3
 (Spec 038). Erst WebDAV, dann SFTP. Beide sollen genauso behandelt werden wie S3-Speicher:

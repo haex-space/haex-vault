@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-11
 
-**Status**: Draft
+**Status**: Implemented (open: measuring, E2E and hand checks T001, T012, T017, T020, T022, T031, T043, T044, T047 and the polish T040–T042)
 
 **Input**: User description: "Das Window-Design der Apps nochmal anpassen, um den Platz im Window-Header besser
 auszunutzen. Heute sind im Header nur der Tab-Name und die Fensterbuttons. Mehr Menüs (Buttons und Inputs) sollen dort
@@ -464,3 +464,9 @@ the window buttons stay in place and nothing throws.
 - A phone is a compact window (spec 015, FR-036); the header rules apply there with its narrow-width case from the start.
 - Contacts, passwords, chat, the marketplace and the other system apps keep their own first row until their own spec
   moves it (FR-027).
+  _Contacts, passwords, Wallet and the marketplace were moved by spec 093 (#998–#1003)._
+
+## Delivery
+
+Merged pull requests: #947 (spec, plan, tasks), #958 (header and Settings), #965 (extension channel), #966 (file browser),
+haex-space/vault-sdk#112 (SDK `header` API). Follow-ups: #964, #969, #978, #984, #985, #986, #1028 and #1031.

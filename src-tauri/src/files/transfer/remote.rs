@@ -23,7 +23,7 @@ use tokio::io::AsyncReadExt;
 use tokio::runtime::Handle;
 use tokio::time::Instant;
 
-use super::entries::sync_folder;
+use super::entries::Written;
 use super::local::{Hooks, Outcome, Totals};
 use super::{ConflictChoice, TransferOp, TransferProgress};
 use crate::files::local::ops::io_error;
@@ -81,8 +81,11 @@ struct Run<'h, 'a> {
     totals: Totals,
     done: Totals,
     for_all: Option<ConflictChoice>,
+    /// The first item left out for its name; the others go on, then the transfer fails with it.
+    refused: Option<FilesError>,
     /// Folders a move out of encrypted folders leaves, for the end.
     emptied: Vec<EncSource>,
+    written: &'h Written,
     /// Notes how far a copy is, for the time after the vault was closed (spec 125 US4).
     keeper: Option<Keeper>,
     /// The target of a copy that can be noted: only folders below it are made.
@@ -125,13 +128,20 @@ pub(super) fn run_kept(
         totals: plan.totals,
         done: Totals::default(),
         for_all: None,
+        refused: None,
         emptied: Vec::new(),
+        written: &plan.written,
         keeper,
         below: below.map(|_| Path::new(&job.target)),
     };
-    let mut result = run.items(&plan.items);
-    // A move leaves the device folders it emptied behind; they go too.
-    if result.is_ok() && job.op == TransferOp::Move && matches!(job.from, Side::Device) {
+    let mut result = run.items(plan);
+    // A move leaves the device folders it emptied behind; they go too, unless an item stayed: an
+    // empty folder left out for its name must not.
+    if result.is_ok()
+        && run.refused.is_none()
+        && job.op == TransferOp::Move
+        && matches!(job.from, Side::Device)
+    {
         for folder in &plan.folders {
             remove_empty(folder);
         }
@@ -143,7 +153,7 @@ pub(super) fn run_kept(
         keeper.end(result.is_ok());
     }
     match result {
-        Ok(()) | Err(Stop::Skipped) => Outcome::Done,
+        Ok(()) | Err(Stop::Skipped) => run.refused.map_or(Outcome::Done, Outcome::Failed),
         Err(Stop::Cancelled) => Outcome::Cancelled,
         Err(Stop::Failed(error)) => Outcome::Failed(error),
     }
@@ -189,130 +199,16 @@ impl Run<'_, '_> {
         }
     }
 
-    fn items(&mut self, items: &[Item]) -> Result<(), Stop> {
-        let finished = self.keeper.as_ref().map_or(0, Keeper::items_done);
-        for (index, item) in items.iter().enumerate() {
-            if index < finished {
-                self.done.items += u64::from(!item.folder);
-                self.done.bytes += item.size;
-                continue;
-            }
-            self.item(item)?;
-            if let Some(keeper) = &mut self.keeper {
-                keeper.finished(index + 1);
-            }
-        }
-        Ok(())
-    }
-
-    fn item(&mut self, item: &Item) -> Result<(), Stop> {
-        self.check()?;
-        if let Some(source) = item.encrypted.as_ref().filter(|source| source.relink) {
-            return self.relink(item, source);
-        }
-        if item.folder {
-            self.make_folder(item)?;
-        } else {
-            let before = self.done.bytes;
-            let begun = self.keeper.as_ref().and_then(Keeper::current).cloned();
-            if let Some(begun) = begun {
-                match self.go_on(item, &begun) {
-                    Err(Stop::Skipped) => {
-                        self.done.bytes = before;
-                        self.skipped(item);
-                    }
-                    went_on => {
-                        went_on?;
-                        self.done.items += 1;
-                        self.report();
-                    }
-                }
-                return Ok(());
-            }
-            let Some(place) = self.resolve(&item.rel)? else {
-                self.skipped(item);
-                return Ok(());
-            };
-            match self.send(item, &place) {
-                // On this device only the source can have changed, which no choice of a name solves.
-                Err(Stop::Failed(error))
-                    if error.code == FilesErrorCode::Conflict
-                        && !matches!(place, Place::Device { .. }) =>
-                {
-                    self.done.bytes = before;
-                    if !self.after_conflict(item, place)? {
-                        self.skipped(item);
-                        return Ok(());
-                    }
-                }
-                Err(Stop::Skipped) => {
-                    self.done.bytes = before;
-                    self.skipped(item);
-                    return Ok(());
-                }
-                sent => sent?,
-            }
-            self.done.items += 1;
-            self.report();
-        }
-        if self.job.op == TransferOp::Move {
-            self.remove_source(item)?;
-        }
-        Ok(())
-    }
-
-    fn skipped(&mut self, item: &Item) {
-        self.done.items += 1;
-        self.done.bytes += item.size;
-        self.report();
-    }
-
-    /// The target changed while the file went up (spec 056 FR-036, research R7): the question as
-    /// for a taken name; "Ersetzen" sends again over what is there now, "Beide behalten" under a
-    /// free name. Returns whether the file was sent. A second conflict ends the transfer.
-    /// `ponytail:` between the question and the new `begin_upload` the target is not checked; the
-    /// upgrade is a version in the `ObjectStore` trait itself.
-    fn after_conflict(&mut self, item: &Item, place: Place) -> Result<bool, Stop> {
-        let name = item.rel.last().cloned().unwrap_or_default();
-        let choice = self.choose(&name)?;
-        let place = match (choice, place) {
-            (ConflictChoice::Skip, _) => return Ok(false),
-            (ConflictChoice::KeepBoth, Place::Key(key)) => Place::Key(self.free_key(&key)?),
-            (_, place) => place,
-        };
-        self.send(item, &place)?;
-        Ok(true)
-    }
-
-    fn make_folder(&mut self, item: &Item) -> Result<(), Stop> {
-        match self.place_of(&item.rel, true)? {
-            Place::Encrypted(rel) => {
-                self.encrypted_folder(&rel)?;
-            }
-            Place::Device { path, .. } => {
-                self.make_folders(&path)?;
-                if let (true, Some(folder)) = (self.keeper.is_some(), path.parent()) {
-                    sync_folder(folder);
-                }
-            }
-            Place::Key(key) => {
-                if !self.taken(&Place::Key(key.clone()))? {
-                    let files = self.target_storage().expect("a key is on a storage");
-                    self.retried(|| {
-                        self.handle.block_on(files.store().put(
-                            files.access(),
-                            &key,
-                            Vec::new(),
-                            soon(),
-                        ))
-                    })?;
-                }
-            }
-        }
-        Ok(())
-    }
-
+    /// Sends `item` to `place`; a download notes its own target, which may differ.
     fn send(&mut self, item: &Item, place: &Place) -> Result<(), Stop> {
+        self.send_to(item, place)?;
+        if let Place::Key(key) = place {
+            self.written.add(key);
+        }
+        Ok(())
+    }
+
+    fn send_to(&mut self, item: &Item, place: &Place) -> Result<(), Stop> {
         if item.encrypted.is_some() || matches!(place, Place::Encrypted(_)) {
             return self.send_encrypted(item, place);
         }
@@ -324,7 +220,7 @@ impl Run<'_, '_> {
             }
             (Side::Storage(from), Place::Device { path, replace }) => {
                 let from = Arc::clone(from);
-                self.download(path, *replace, |run, part| {
+                self.download(path, *replace, item.modified_ms, |run, part| {
                     run.fetch(&from, &item.from, item.size, part)
                 })
             }
@@ -364,27 +260,6 @@ impl Run<'_, '_> {
             ))),
         }
     }
-
-    /// After a move: the source goes (a device file for good, an object of a storage, a file of
-    /// an encrypted folder with its versions).
-    fn remove_source(&mut self, item: &Item) -> Result<(), Stop> {
-        if let Some(source) = &item.encrypted {
-            return self.remove_encrypted(source);
-        }
-        match &self.job.from {
-            Side::Device => {
-                if !item.folder {
-                    std::fs::remove_file(&item.from)
-                        .map_err(|error| io_error(error, Path::new(&item.from)))?;
-                }
-                Ok(())
-            }
-            Side::Storage(files) => self.retried(|| {
-                self.handle
-                    .block_on(files.store().delete(files.access(), &item.from, soon()))
-            }),
-        }
-    }
 }
 
 #[path = "remote_download.rs"]
@@ -393,6 +268,8 @@ mod download;
 mod encrypted;
 #[path = "remote_encrypted_move.rs"]
 mod encrypted_move;
+#[path = "remote_items.rs"]
+mod items;
 #[path = "remote_keep.rs"]
 mod keep;
 #[path = "remote_place.rs"]
@@ -402,6 +279,12 @@ mod resume;
 #[path = "remote_upload.rs"]
 mod upload;
 
+#[cfg(test)]
+#[path = "remote_name_tests.rs"]
+mod name_tests;
+#[cfg(test)]
+#[path = "remote_retry_tests.rs"]
+mod retry_tests;
 #[cfg(test)]
 #[path = "remote_sftp_tests.rs"]
 mod sftp_tests;

@@ -3,7 +3,86 @@
 use std::collections::HashSet;
 use std::time::{Duration, Instant};
 
+use v4l::buffer::Metadata;
+
 use super::*;
+
+/// The driver's queue as `v4l`'s memory-mapped stream uses it: `next` queues the buffer it took
+/// out last and waits; a buffer that is queued already is refused with `EINVAL`.
+#[derive(Default)]
+struct SlowCamera {
+    queued: HashSet<usize>,
+    last: usize,
+    started: bool,
+    /// How many waits still run out.
+    stalls: u32,
+    meta: Metadata,
+}
+
+impl CaptureBuffers for SlowCamera {
+    type Item = [u8];
+
+    fn start(&mut self) -> io::Result<()> {
+        self.started = true;
+        Ok(())
+    }
+
+    fn stop(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+impl<'a> CaptureStream<'a> for SlowCamera {
+    fn queue(&mut self, index: usize) -> io::Result<()> {
+        if self.queued.insert(index) {
+            Ok(())
+        } else {
+            Err(io::Error::from_raw_os_error(22))
+        }
+    }
+
+    fn dequeue(&mut self) -> io::Result<usize> {
+        if self.stalls > 0 {
+            self.stalls -= 1;
+            return Err(io::Error::new(io::ErrorKind::TimedOut, "VIDIOC_DQBUF"));
+        }
+        let index = *self.queued.iter().min().expect("a queued buffer");
+        self.queued.remove(&index);
+        self.last = index;
+        Ok(index)
+    }
+
+    fn next(&'a mut self) -> io::Result<(&'a [u8], &'a Metadata)> {
+        if self.started {
+            self.queue(self.last)?;
+        } else {
+            for index in 0..BUFFERS as usize {
+                self.queue(index)?;
+            }
+            self.start()?;
+        }
+        self.dequeue()?;
+        self.meta.bytesused = 2;
+        Ok((&[0xFF, 0xD8], &self.meta))
+    }
+}
+
+#[test]
+fn pictures_keep_coming_after_waits_that_ran_out() {
+    let mut source = CaptureSource {
+        stream: SlowCamera {
+            stalls: 2,
+            ..SlowCamera::default()
+        },
+        waiting: false,
+    };
+
+    let pictures: Vec<usize> = (0..5)
+        .map(|_| source.next_frame().expect("no camera failure").len())
+        .collect();
+
+    assert_eq!(pictures, [0, 0, 0, 2, 2]);
+}
 
 #[test]
 #[ignore = "needs a camera"]

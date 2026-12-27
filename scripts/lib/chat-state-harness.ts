@@ -148,7 +148,7 @@ const DEFAULT_INVOKE_HANDLERS: Record<string, InvokeHandler> = {
 }
 
 const RETURN_STATEMENT = `
-    return { send, abort, abortAll, newChat, streams, selectThread, handleToken, handleRetry, handleTurnComplete, handleToolCall,
+    return { send, abort, abortAll, newChat, canRetrySend, streams, selectThread, handleToken, handleRetry, handleTurnComplete, handleToolCall,
       reasoningByMessage, pendingStreamEvents: chatTranscript.pendingStreamEvents,
       historyDuration, startEditing, saveThreadTitle, cancelEditing,
       requestDelete, confirmDelete,

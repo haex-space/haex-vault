@@ -164,3 +164,27 @@ fn trashing_what_is_already_in_the_trash_deletes_it_for_good() {
         0
     );
 }
+
+#[test]
+fn a_selected_folder_takes_what_is_selected_inside_it_along() {
+    let (_dir, db) = open_test_vault();
+    let folder = group(&db, "Work", None);
+    let sub = group(&db, "Sub", Some(&folder));
+    let id = item_in(&db, Some(&sub));
+    let targets = [group_target(&folder), group_target(&sub), item_target(&id)];
+    let parent = "SELECT parent_id FROM haex_passwords_groups WHERE id = ?1";
+    let place = "SELECT group_id FROM haex_passwords_group_items WHERE item_id = ?1";
+    let affected = write(&db, |tx| trash::trash(tx, &targets)).expect("trash");
+    assert_eq!(affected, 1);
+    assert_eq!(cell(&db, place, &id).as_deref(), Some(sub.as_str()));
+    // Restoring the same selection does not pull the inner ones out either.
+    let targets = [item_target(&id), group_target(&sub), group_target(&folder)];
+    write(&db, |tx| trash::restore(tx, &targets)).expect("restore");
+    assert_eq!(cell(&db, place, &id).as_deref(), Some(sub.as_str()));
+    assert_eq!(cell(&db, parent, &sub).as_deref(), Some(folder.as_str()));
+    // A move keeps the structure as well.
+    let other = group(&db, "Other", None);
+    write(&db, |tx| groups::move_targets(tx, &targets, Some(&other))).expect("move");
+    assert_eq!(cell(&db, place, &id).as_deref(), Some(sub.as_str()));
+    assert_eq!(cell(&db, parent, &folder).as_deref(), Some(other.as_str()));
+}

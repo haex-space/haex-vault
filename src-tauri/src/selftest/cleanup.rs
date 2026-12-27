@@ -6,7 +6,7 @@
 //! A run changes no row that syncs, so there is nothing to reset in the vault itself.
 
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use uuid::Uuid;
 
@@ -52,23 +52,46 @@ fn empty_folder(scratch: &Path) -> io::Result<usize> {
     Ok(removed)
 }
 
-/// Removes the test files of the run this vault was cut off in (research A5). They lie in the
-/// system's temporary directory, which other instances use too, so only that run's folder goes.
-/// Call it before [`at_start`], which forgets the run.
-pub async fn reclaim_test_files(db: &VaultDb, temp: &Path) -> Result<()> {
+/// Where the runs of `vault` write under the scratch folder `root`. The cache is shared by every
+/// process of the app, so each vault empties only its own.
+pub fn scratch_of(root: &Path, vault: &str) -> PathBuf {
+    root.join(vault)
+}
+
+/// The run this vault was cut off in, if its id is one.
+async fn cut_off_run(db: &VaultDb) -> Result<Option<Uuid>> {
     let state = db.read(|q| declaration::read_state(q)).await?;
-    let Some(Ok(run_id)) = state.active_run.map(|id| Uuid::parse_str(&id)) else {
-        return Ok(());
-    };
-    let folder = extension_files::folder(temp, &run_id.to_string());
+    Ok(state.active_run.and_then(|id| Uuid::parse_str(&id).ok()))
+}
+
+async fn remove_folder(folder: PathBuf) -> Result<()> {
     tokio::task::spawn_blocking(move || extension_files::remove(&folder))
         .await
         .map_err(|error| HaexError::Io {
             reason: error.to_string(),
         })?
-        .map_err(|error| HaexError::Io {
-            reason: error.to_string(),
-        })
+        .map_err(HaexError::from)
+}
+
+/// Removes the scratch folder of a run cut off by a version that wrote it directly below `root`,
+/// not below the vault's own folder. Call it before [`at_start`], which forgets the run.
+pub async fn reclaim_old_scratch(db: &VaultDb, root: &Path) -> Result<()> {
+    let Some(run_id) = cut_off_run(db).await? else {
+        return Ok(());
+    };
+    let folder = root.join(run_id.to_string());
+    remove_folder(folder).await
+}
+
+/// Removes the test files of the run this vault was cut off in (research A5). They lie in the
+/// system's temporary directory, which other instances use too, so only that run's folder goes.
+/// Call it before [`at_start`], which forgets the run.
+pub async fn reclaim_test_files(db: &VaultDb, temp: &Path) -> Result<()> {
+    let Some(run_id) = cut_off_run(db).await? else {
+        return Ok(());
+    };
+    let folder = extension_files::folder(temp, &run_id.to_string());
+    remove_folder(folder).await
 }
 
 /// Cleans up after a run that did not end. Call it when the vault session starts, before a run can.
@@ -137,8 +160,16 @@ pub async fn run_at_start(app: &tauri::AppHandle, state: &crate::state::AppState
     let Ok(db) = state.database() else {
         return;
     };
+    let Ok(Some(vault)) = state.active_name() else {
+        return;
+    };
     let scratch = match LocalFolder::SelfTestScratch.in_cache(app) {
-        Ok(scratch) => scratch,
+        Ok(root) => {
+            if let Err(error) = reclaim_old_scratch(&db, &root).await {
+                log::warn!(target: TARGET, "self-test cleanup: old scratch files stayed: {error}");
+            }
+            scratch_of(&root, &vault)
+        }
         Err(error) => {
             log::warn!(target: TARGET, "self-test cleanup: no scratch folder: {error}");
             return;

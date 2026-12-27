@@ -20,6 +20,8 @@ const question = computed<PresenceQuestion | null>(() =>
 )
 const picked = ref('0')
 const passphrase = ref('')
+/** The buttons rest for a moment when another question takes this one's place. */
+const swapping = useSwapDelay(() => store.shown?.promptId)
 const now = ref(Date.now())
 let ticker: ReturnType<typeof setInterval> | undefined
 
@@ -176,6 +178,7 @@ async function answerAsync(confirm: boolean) {
           type="button"
           size="sm"
           variant="outline"
+          :disabled="swapping"
           data-testid="bridge-presence-deny"
           @click="answerAsync(false)"
         >
@@ -185,7 +188,7 @@ async function answerAsync(confirm: boolean) {
           type="submit"
           form="bridge-presence-form"
           size="sm"
-          :disabled="!canConfirm"
+          :disabled="swapping || !canConfirm"
           data-testid="bridge-presence-confirm"
         >
           {{ t('browserBridge.presence.confirm') }}

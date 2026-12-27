@@ -417,6 +417,17 @@ internen Speicher und die SD-Karte wie auf dem Desktop.
 
 - **FR-017**: Der Nutzer MUSS Ordner anlegen und Einträge umbenennen können. Ein vorhandener Name
   MUSS mit Grund abgelehnt werden.
+  _Ergänzt (Betreiber, 2026-12-25): Jeder Name, den HaexVault schreibt, MUSS unter Windows, macOS,
+  Linux und Android gültig sein. Es gibt eine Regel, unabhängig vom laufenden System: nicht leer,
+  höchstens 255 Bytes, keines der Zeichen `/ \ : * ? " < > |` und kein Steuerzeichen, kein Punkt oder
+  Leerzeichen am Ende, kein Gerätename von Windows (CON, PRN, AUX, NUL, COM1–9, LPT1–9, auch mit
+  Endung, in jeder Schreibung). Sie gilt für Anlegen, Umbenennen, Kopieren, Verschieben,
+  Herunterladen, Hochladen und das Schreiben für andere Geräte. In einem Transfer schlägt nur die
+  betroffene Datei mit Grund fehl, die anderen laufen weiter; beim Verschieben bleibt ihre Quelle.
+  Vorhandene Einträge mit einem anderen Namen, auch in verschlüsselten Ordnern, bleiben sichtbar,
+  lesbar, umbenennbar und löschbar. Kopien für die App des Systems und Namen, die nicht von einer
+  Datei stammen (Browser-Downloads, Anhänge, von Erweiterungen gespeicherte Dateien, Konfliktkopien),
+  bereinigt HaexVault, statt sie abzulehnen._
 - **FR-017a**: Mit der Maus MUSS ein Klick einen Eintrag auswählen und ein Doppelklick ihn öffnen;
   Enter und Leertaste MÜSSEN ihn ebenfalls öffnen. Auf Touch MUSS ein Tippen ihn öffnen, solange
   nichts ausgewählt ist.

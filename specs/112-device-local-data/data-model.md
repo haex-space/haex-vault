@@ -29,6 +29,11 @@ that the person should close other readers and retry compaction.
 
 ## First classification
 
+The authoritative list is `src-tauri/src/local_data/registry.rs`; later specs added kinds and tables there
+(`message-history` of spec 117, `self-test-state`, `brain` of haex-brain, `crdt-state`), and since spec 118 the kind
+`sync-state` holds the crate's held
+groups, held rows and origin progress (`haex_crdt_*`).
+
 From the migrations; the list is re-read from a migrated vault by the test of research R2. **P** protected, **C** clearable.
 **R** at own risk (R6): deletable one extension at a time after a warning the person acknowledges, never by "delete
 everything". A protected line with "owner" in the reason is protected until its owning spec says what a person loses (R3).
@@ -54,7 +59,7 @@ everything". A protected line with "owner" in the reason is protected until its 
 | `chat-delivery`         | P     | `chat_outbox_no_sync`, `chat_outbox_sealed_no_sync`, `chat_relay_cursors_no_sync`                                                                                     | Unsent messages would be lost, and the cursors give repeated downloads                                          |
 | `chat-gate`             | P     | `chat_gate_notices_no_sync`, `chat_gate_received_answers_no_sync`, `chat_gate_answer_sequences_no_sync`                                                               | owner: part of the contact gate (spec 099), to confirm                                                          |
 | `migration-journals`    | P     | `extension_migrations_applied_no_sync`, `extension_purges_applied_no_sync`, `haex_maintenance_no_sync`, `haex_app_migrations_no_sync`, `haex_crdt_migrations_no_sync` | They say what ran; deleting them reruns steps or lets an older build open a newer file                          |
-| `sync-state`            | P     | `sync_progress_no_sync`, `sync_parked_groups_no_sync`                                                                                                                 | Deleting forces full resyncs and loses data received but not yet applied                                        |
+| `sync-state`            | P     | `haex_crdt_held_groups_no_sync`, `haex_crdt_held_rows_no_sync`, `haex_crdt_origin_progress_no_sync`                                                                   | Deleting forces full resyncs and loses data received but not yet applied                                        |
 | `sync-rules`            | P     | `haex_sync_rules_no_sync`, `haex_sync_rule_files_no_sync`, `haex_sync_rule_pending_no_sync`                                                                           | owner: the rules are a person's own set-up (ADR 0018), to confirm                                               |
 | `device-settings`       | P     | `haex_diagnostic_log_no_sync` (the level), `device_presence_no_sync`, `haex_file_device_access_no_sync`                                                               | Settings of this device, not data                                                                               |
 | `contacts-link`         | P     | `haex_contacts_phone_known_no_sync`, `pending_links_no_sync`                                                                                                          | owner: says which raw contact on the phone belongs to which contact                                             |

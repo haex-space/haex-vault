@@ -8,6 +8,7 @@ import type { SyncRuleState } from "./SyncRuleState";
  */
 export type SyncRuleStatus = { state: SyncRuleState, reason: string | null, pendingDeletes: number, conflicts: number,
 /**
- * The conflict copies of the last run, to find them (Story 3, scenario 4).
+ * The conflict copies of this session's runs that are still there, to find them (Story 3,
+ * scenario 4).
  */
 conflictCopies: Array<string>, errors: Array<SyncRuleFileError>, ignored: number, ignoreErrors: Array<SyncRuleIgnoreLine>, deviations: number, };

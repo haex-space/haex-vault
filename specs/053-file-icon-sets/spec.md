@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-14
 
-**Status**: Draft
+**Status**: Implemented (open: the manual check T065 and the notice to the operator T066)
 
 **Input**: User description: „ich möchte im dateibrowser gerne die icons für ordner und dateien
 austauschbar haben. zum einen möchte ich gerne 2-3 icon sets ausliefern, aber dem nutzer auch die

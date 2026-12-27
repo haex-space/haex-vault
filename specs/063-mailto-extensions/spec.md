@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-26
 
-**Status**: Draft
+**Status**: Implemented (T025, the checks, open)
 
 **Input**: User description: "Tippt der Nutzer im Adressbuch bei einer E-Mail-Adresse auf „Mail
 schreiben“, ruft HaexVault weiterhin die Funktion des Betriebssystems auf (mailto:). Zusätzlich sollen

@@ -9,7 +9,8 @@ use tokio_util::sync::CancellationToken;
 use super::encrypted::device::DeviceRoot;
 use super::encrypted::route::{located_at, located_entry};
 use super::search::{
-    matcher_for, search_storage, SearchEnd, SearchHit, SearchLimits, SearchOptions,
+    leaves_incomplete, matcher_for, search_storage, SearchEnd, SearchHit, SearchLimits,
+    SearchOptions,
 };
 use super::storage_source::{folder_prefix, StorageFiles};
 
@@ -27,12 +28,13 @@ pub async fn search_passed(
     emit: &mut (dyn FnMut(Vec<SearchHit>) + Send),
 ) -> SearchEnd {
     let query = query.trim();
+    let mut incomplete = false;
     for dir in passed {
         if cancel.is_cancelled() {
             return SearchEnd::Cancelled;
         }
         if found >= options.limits.max_hits {
-            return SearchEnd::Done { truncated: true };
+            return SearchEnd::of(true, incomplete);
         }
         let Ok(prefix) = folder_prefix(&root.view_of(&dir)) else {
             continue;
@@ -81,11 +83,15 @@ pub async fn search_passed(
         .await;
         found += counted;
         match end {
-            SearchEnd::Done { truncated: false } => {}
-            other => return other,
+            Ok(SearchEnd::Done { truncated: false }) => {}
+            Ok(SearchEnd::Done { truncated: true }) => return SearchEnd::of(true, incomplete),
+            Ok(SearchEnd::Incomplete { truncated: true }) => return SearchEnd::of(true, true),
+            Ok(SearchEnd::Incomplete { truncated: false }) => incomplete = true,
+            Ok(SearchEnd::Cancelled) => return SearchEnd::Cancelled,
+            Err(error) => incomplete |= leaves_incomplete(&error),
         }
     }
-    SearchEnd::Done { truncated: false }
+    SearchEnd::of(false, incomplete)
 }
 
 #[cfg(test)]

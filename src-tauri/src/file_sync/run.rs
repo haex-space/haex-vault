@@ -2,7 +2,7 @@
 //! (FR-022), plan, read the hashes the plan asks for and plan again, execute, and note the result
 //! on the rule and in the run log (FR-043).
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 use tokio_util::sync::CancellationToken;
 
@@ -20,6 +20,10 @@ use super::store::{self, PendingRow, StateRow};
 use crate::files::FilesErrorCode;
 use crate::remote_storage::LinkRoute;
 use crate::vault_gate::VaultDb;
+
+mod listing;
+
+use listing::{emptied, listed, name, skip_reason};
 
 /// Who runs a rule, and when.
 pub struct RunContext<'a> {
@@ -51,6 +55,8 @@ pub struct RunReport {
     pub ignored: usize,
     pub trashed: Vec<TrashedFile>,
     pub conflict_copies: Vec<String>,
+    /// Every file and folder the run listed on either side; `None` when it did not get that far.
+    pub present: Option<BTreeSet<String>>,
     /// Every file action, for the log.
     pub items: Vec<RunItem>,
     /// Where the time of the run went.
@@ -89,6 +95,7 @@ impl RunReport {
             ignored: 0,
             trashed: Vec::new(),
             conflict_copies: Vec::new(),
+            present: None,
             items: Vec::new(),
             timings: RunTimings::default(),
         }
@@ -347,6 +354,8 @@ async fn run_inner(
         ignored: plan.ignored,
         trashed: executed.trashed,
         conflict_copies: executed.conflict_copies,
+        // A file rule lists its one file only, so it cannot tell whether a copy is gone.
+        present: (!rule.is_file_rule()).then(|| listed(&scanned)),
         items,
         timings: RunTimings::default(),
     }
@@ -391,9 +400,9 @@ pub(super) fn plan_for(
     // A conflict copy may land on either side, so its name is free on both.
     let conflict_name = |path: &str, taken: &[String]| {
         conflict_path(path, device_name, today, &|candidate| {
-            scanned.source.files.contains_key(candidate)
-                || scanned.target.files.contains_key(candidate)
-                || taken.iter().any(|name| name == candidate)
+            [&scanned.source, &scanned.target].iter().any(|listing| {
+                listing.files.contains_key(candidate) || listing.folders.contains(candidate)
+            }) || taken.iter().any(|name| name == candidate)
         })
     };
     build(&Inputs {
@@ -443,47 +452,6 @@ async fn drop_stale_pending(
         .await;
     if let Err(error) = written {
         log::warn!("file_sync: stale waiting deletions could not be dropped: {error}");
-    }
-}
-
-/// The side that lists no files although the state knows files there (FR-022). An empty target
-/// on a first run is fine.
-fn emptied(rule: &SyncRule, scanned: &Scanned, state: &[StateRow]) -> Option<SyncRuleSide> {
-    let mut known: BTreeMap<SyncRuleSide, bool> = BTreeMap::new();
-    for row in state {
-        if row.source.is_some() {
-            known.insert(SyncRuleSide::Source, true);
-        }
-        if row.target.is_some() {
-            known.insert(SyncRuleSide::Target, true);
-        }
-    }
-    [
-        (SyncRuleSide::Source, &scanned.source),
-        (SyncRuleSide::Target, &scanned.target),
-    ]
-    .into_iter()
-    .find(|(side, listing)| {
-        // The copy of a file rule is copied again when it is gone: it is no emptied place.
-        let copy_of_a_file_rule = rule.is_file_rule() && *side == SyncRuleSide::Target;
-        !copy_of_a_file_rule && known.contains_key(side) && listing.files.is_empty()
-    })
-    .map(|(side, _)| side)
-}
-
-/// The detail of a skipped file in the log; the window translates it.
-fn skip_reason(reason: SkipReason) -> &'static str {
-    match reason {
-        SkipReason::Link => "link",
-        SkipReason::NoAccess => "noAccess",
-        SkipReason::BadName => "badName",
-    }
-}
-
-fn name(side: SyncRuleSide) -> &'static str {
-    match side {
-        SyncRuleSide::Source => "source",
-        SyncRuleSide::Target => "target",
     }
 }
 

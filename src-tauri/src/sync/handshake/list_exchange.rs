@@ -1,6 +1,6 @@
 //! Pushing and receiving device lists during a handshake.
 
-use super::{HandshakeError, MAX_PUSHED_LISTS};
+use super::{HandshakeError, OnApplied, MAX_PUSHED_LISTS};
 use crate::storage::query;
 use crate::sync::device_list::{self, SignedList};
 use crate::sync::replica::Replica;
@@ -105,14 +105,17 @@ pub(super) async fn load_lists(
     Ok(device_list::valid_lists(&rows, &vault))
 }
 
-/// Stores every pushed list that checks out on its own, then re-reads the
-/// valid lists; a pushed list without its base stays invalid.
+/// Stores every pushed list that checks out on its own, tells `on_applied`, then re-reads the
+/// valid lists; a pushed list without its base stays invalid. Storing and telling run in a task of
+/// their own: a handshake that is given up in between must not leave a stored list nobody heard of,
+/// since the same list pushed again changes nothing.
 pub(super) async fn store_pushed(
     replica: &Arc<Replica>,
     vault: [u8; 32],
     pushed: Vec<(Vec<u8>, [u8; 64])>,
     lists: BTreeMap<[u8; 32], SignedList>,
-) -> Result<(BTreeMap<[u8; 32], SignedList>, bool), HandshakeError> {
+    on_applied: &OnApplied,
+) -> Result<BTreeMap<[u8; 32], SignedList>, HandshakeError> {
     let fresh: Vec<SignedList> = pushed
         .iter()
         .filter_map(|(payload, signature)| {
@@ -127,27 +130,25 @@ pub(super) async fn store_pushed(
         .filter(|signed| !lists.contains_key(&signed.hash))
         .collect();
     if fresh.is_empty() {
-        return Ok((lists, false));
+        return Ok(lists);
     }
     let writer = Arc::clone(replica);
-    tokio::task::spawn_blocking(move || {
-        crate::sync::column_signer::write_and_reload(writer.db(), |tx| {
-            for signed in &fresh {
-                device_list::insert(tx, signed)?;
-            }
-            // Spec 051 FR-010: a main device renews its business card with the new list.
-            if !fresh.is_empty() {
+    let on_applied = Arc::clone(on_applied);
+    tokio::spawn(async move {
+        tokio::task::spawn_blocking(move || {
+            crate::sync::column_signer::write_and_reload(writer.db(), |tx| {
+                for signed in &fresh {
+                    device_list::insert(tx, signed)?;
+                }
+                // Spec 051 FR-010: a main device renews its business card with the new list.
                 crate::contacts::card::own_card::refresh_quietly(tx);
-            }
-            Ok(())
+                Ok(())
+            })
         })
+        .await??;
+        on_applied(BTreeSet::from(["device_lists".to_owned()]));
+        Ok::<_, HandshakeError>(())
     })
     .await??;
-    Ok((load_lists(replica, vault).await?, true))
-}
-
-pub(super) fn notify_applied(on_applied: &(dyn Fn(BTreeSet<String>) + Send + Sync), changed: bool) {
-    if changed {
-        on_applied(BTreeSet::from(["device_lists".to_owned()]));
-    }
+    load_lists(replica, vault).await
 }

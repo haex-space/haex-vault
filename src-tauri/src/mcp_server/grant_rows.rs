@@ -335,13 +335,20 @@ fn browser_of(rows: &[GrantRow]) -> Option<BrowserRights> {
         }
         if let Some(site) = row.key.strip_prefix(REQUEST_PREFIX) {
             if let (Ok(site), Some(rule)) = (Site::parse(site), RequestRule::parse(&row.level)) {
-                browser.requests.insert(site, rule);
+                // Two rows can name one website (`shop.example.` and `shop.example`): the
+                // refusal stays, whichever is read last.
+                if browser.requests.get(&site) != Some(&RequestRule::Deny) {
+                    browser.requests.insert(site, rule);
+                }
             }
             continue;
         }
         let (Ok(site), Some(level)) = (Site::parse(&row.key), SiteLevel::parse(&row.level)) else {
             continue;
         };
+        if (browser.sites.get(&site)).is_some_and(|grant| !grant.level.opens()) {
+            continue;
+        }
         let fill_remembered = level == SiteLevel::Operate && row.tags.as_deref() == Some(FILL_TAGS);
         browser.sites.insert(
             site,

@@ -351,7 +351,7 @@ pub fn copy(
         }
     }
     let mut report = CopyReport::default();
-    for target in targets {
+    for target in &super::trash::outermost(tx, targets)? {
         match target.kind {
             TargetKind::Item => {
                 // A deleted entry, or one in the trash, is skipped and counted.

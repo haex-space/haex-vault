@@ -78,6 +78,12 @@ impl BlockSender {
         Ok(block)
     }
 
+    /// Whether [`Self::take`] gives at least `blocks` blocks in a row. Only the sender takes blocks,
+    /// so the answer holds until it does.
+    pub fn has_room(&self, blocks: usize) -> bool {
+        self.free.len() >= blocks
+    }
+
     /// Passes a filled block on. It always fits: there are never more blocks than the queue holds.
     /// Returns `false` if the receiver is behind; the block is then dropped and its memory freed.
     pub fn send(&self, block: Block) -> bool {

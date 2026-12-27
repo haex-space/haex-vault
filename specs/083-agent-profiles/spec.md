@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-05
 
-**Status**: Draft (clarified 2026-11-05: a registration that expires keeps its profile, the profile switch from the
+**Status**: Implemented (open: the checks T062, T064, T065 and T119) (clarified 2026-11-05: a registration that expires keeps its profile, the profile switch from the
 chat header comes later; revised 2026-11-10: an external agent has no approval mode of its own, and the page "Agenten
 und Modelle" is gone, see FR-017 and FR-035; revised 2026-12-10: an external agent is in exactly one profile
 whose rights always apply to it; revised 2026-12-12: there is no active profile, and an external agent and a provider

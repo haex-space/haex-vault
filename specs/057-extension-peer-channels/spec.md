@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-22
 
-**Status**: Draft
+**Status**: Implemented (open: the relay path E2E T081 and the manual quickstart T087)
 
 **Input**: User description: "Kanäle zwischen Erweiterungsrahmen auf Geräten verschiedener Vaults,
 zuerst für den Mehrspielermodus von haex-doom. Eine neue Berechtigungsart `peers` (Aktion `connect`).

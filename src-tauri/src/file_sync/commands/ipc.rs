@@ -57,10 +57,10 @@ pub async fn sync_rules_update(
     let (db, device) = here(&app)?;
     let own = app.state::<FilesState>().own.clone();
     let sync = app.state::<FileSyncState>();
-    sync.cancel_and_wait(id.clone()).await;
+    let hold = sync.cancel_and_wait(id.clone()).await;
     let result = update(&db, &device, &own, &id, draft).await;
     sync.send(Command::Reload);
-    sync.release_cancel(id);
+    drop(hold);
     let rule = result?;
     Ok(view_one(&app, rule))
 }
@@ -73,14 +73,13 @@ pub async fn sync_rules_set_enabled(
 ) -> Result<SyncRuleView, SyncRuleError> {
     let (db, device) = here(&app)?;
     let sync = app.state::<FileSyncState>();
-    if !enabled {
-        sync.cancel_and_wait(id.clone()).await;
-    }
+    let hold = match enabled {
+        true => None,
+        false => Some(sync.cancel_and_wait(id.clone()).await),
+    };
     let result = set_enabled(&db, &device, &id, enabled).await;
     sync.send(Command::Reload);
-    if !enabled {
-        sync.release_cancel(id.clone());
-    }
+    drop(hold);
     let rule = result?;
     Ok(view_one(&app, rule))
 }
@@ -89,10 +88,10 @@ pub async fn sync_rules_set_enabled(
 pub async fn sync_rules_delete(app: AppHandle, id: String) -> Result<(), SyncRuleError> {
     let (db, device) = here(&app)?;
     let sync = app.state::<FileSyncState>();
-    sync.cancel_and_wait(id.clone()).await;
+    let hold = sync.cancel_and_wait(id.clone()).await;
     let result = delete(&db, &device, &id).await;
     sync.send(Command::Reload);
-    sync.release_cancel(id);
+    drop(hold);
     result?;
     Ok(())
 }
@@ -108,8 +107,7 @@ pub async fn sync_rules_run_now(app: AppHandle, id: String) -> Result<(), SyncRu
 #[tauri::command]
 pub async fn sync_rules_cancel(app: AppHandle, id: String) -> Result<(), SyncRuleError> {
     let sync = app.state::<FileSyncState>();
-    sync.cancel_and_wait(id.clone()).await;
-    sync.release_cancel(id);
+    drop(sync.cancel_and_wait(id).await);
     Ok(())
 }
 
@@ -137,7 +135,7 @@ pub async fn sync_rules_pending_resolve(
     let was_running = sync
         .session()
         .is_some_and(|session| lock_or_recover(&session.shared).running.contains(&id));
-    sync.cancel_and_wait(id.clone()).await;
+    let hold = sync.cancel_and_wait(id.clone()).await;
     let result = async {
         let source = open_rule_place(&app, &rule, SyncRuleSide::Source)
             .await
@@ -160,7 +158,7 @@ pub async fn sync_rules_pending_resolve(
         .map_err(place_error)
     }
     .await;
-    sync.release_cancel(id.clone());
+    drop(hold);
     if was_running {
         sync.send(Command::Run(id.clone()));
     }

@@ -180,18 +180,24 @@ test('stopping stops the turn of the open conversation only', async () => {
   assert.deepEqual(aborted, ['b', 'a'])
 })
 
-test('closing the tab stops every turn', async () => {
-  const { state, aborted } = chatWithTwoThreads()
+test('closing the tab stops every turn of this tab only', async () => {
+  const turns: unknown[] = []
+  const { state } = chatWithTwoThreads({
+    abortAsync: async (threadId: string, _key: null, turnId: string) => {
+      turns.push([threadId, turnId])
+    },
+  })
   await startTurnsInBothThreads(state)
   assert.equal(state.streams.anyRunning(), true)
 
   await state.abortAll()
 
-  assert.deepEqual(
-    aborted,
-    [undefined],
-    'one call without a conversation: all turns',
-  )
+  // Never the call without a conversation: it would stop the turns of other tabs too. The turn is
+  // named, so one that another tab started in the same conversation meanwhile goes on.
+  assert.deepEqual(turns.sort(), [
+    ['a', 'answer-a'],
+    ['b', 'answer-b'],
+  ])
 })
 
 test('a new conversation starts while a turn runs and the turn keeps streaming', async () => {

@@ -21,6 +21,7 @@ export const usePasswordsDraftsStore = defineStore('passwordsDrafts', () => {
   return {
     keep: stash.keep,
     take: stash.take,
+    holds: stash.holds,
     dropTab: stash.dropTab,
   }
 })

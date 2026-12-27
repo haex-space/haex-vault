@@ -134,3 +134,42 @@ fn the_preview_counts_what_the_file_holds_and_names_the_problems() {
     assert_eq!(preview.duplicates, 1);
     assert!(preview.warnings.contains(&"totp_invalid".to_string()));
 }
+
+#[tokio::test]
+async fn long_tags_keep_their_full_names_and_a_merge_is_reported() {
+    let (_dir, db, vault_db) = vault();
+    let long = "x".repeat(64);
+    let (first, second) = (format!("{long}{{REF:U@T:Source}}"), format!("{long}B"));
+    let mut one = item("One");
+    one.tags = vec![first.clone()];
+    let mut two = item("Two");
+    two.tags = vec![second.clone()];
+    let mut source = item("Source");
+    source.username = Some("alice".into());
+
+    let report = import(
+        &vault_db,
+        model_of(vec![one, two, source]),
+        &ExistingKeys::new(),
+        OnDuplicate::Skip,
+        None,
+        None,
+    )
+    .await
+    .result
+    .expect("import");
+
+    assert_eq!(count(&db, "SELECT COUNT(*) FROM haex_passwords_tags"), 1);
+    for full in [&first, &second] {
+        let kept = "SELECT value FROM haex_passwords_item_key_values WHERE value = ?1";
+        assert_eq!(text(&db, kept, full).as_ref(), Some(full));
+    }
+    let merged: Vec<_> = report
+        .needs_attention
+        .iter()
+        .filter(|row| row.kind == AttentionKind::TagMerged)
+        .collect();
+    assert_eq!(merged.len(), 1);
+    let field = merged[0].field.as_deref().unwrap_or_default();
+    assert!(field.contains(&first) && field.contains(&second), "{field}");
+}

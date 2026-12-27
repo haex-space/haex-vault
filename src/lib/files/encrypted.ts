@@ -3,7 +3,7 @@
 
 import type { SourceRef } from '../../types/bindings/SourceRef.ts'
 
-import { isRemoteStorage } from './registry.ts'
+import { isRemoteStorage, SHARE_PREFIX } from './registry.ts'
 
 /** What `Entry` carries about encryption (bindings `EncryptedInfo`); restated here because the
  * generated `Entry` imports without file extensions, which `node --test` cannot load. */
@@ -52,21 +52,25 @@ export type DeleteInput = {
   /** The open folder is, or lies in, an encrypted folder. */
   inEncrypted: boolean
   entries: readonly EncryptedEntry[]
-  /** On another device or a contact's share: whether that device deletes into its trash. */
+  /** On another own device: whether that device deletes into its trash. */
   remoteTrash?: boolean
 }
 
 /**
  * Whether deleting asks first because it is for good (spec 044 FR-023, spec 048 FR-046): on
  * Android, in a storage, and in or of an encrypted folder, which has no trash. On another device
- * only that device's trash counts (spec 056 FR-038).
+ * only that device's trash counts (spec 056 FR-038); a contact's share may lie in a storage, so
+ * it always asks.
  */
 export function asksBeforeDelete(input: DeleteInput): boolean {
   if (
     input.source.kind === 'storage' &&
     isRemoteStorage(input.source.storageId)
   )
-    return input.remoteTrash !== true
+    return (
+      input.source.storageId.startsWith(SHARE_PREFIX) ||
+      input.remoteTrash !== true
+    )
   return (
     input.android ||
     input.source.kind === 'storage' ||

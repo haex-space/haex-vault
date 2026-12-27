@@ -50,3 +50,12 @@ impl Opener for PathOpener {
 pub fn picked(path: &Path) -> PickedFile {
     PickedFile(path.to_string_lossy().into_owned())
 }
+
+/// Whether the file system of the empty `folder` takes two spellings of a name for one: a test that
+/// needs both side by side cannot run there.
+pub(crate) fn ignores_case(folder: &Path) -> bool {
+    std::fs::write(folder.join("probe"), "").unwrap();
+    let ignores = folder.join("PROBE").exists();
+    std::fs::remove_file(folder.join("probe")).unwrap();
+    ignores
+}

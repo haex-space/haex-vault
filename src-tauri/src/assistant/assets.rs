@@ -107,7 +107,7 @@ pub async fn assistant_readiness(
         .await?
         .speaking;
     // The model that speaks and the language's Pocket model as its reserve (spec 081 FR-010a):
-    // a missing reserve is fetched by `download_assistant_assets`.
+    // a missing reserve is fetched by `download_tts_voice`.
     let voices = [
         Some(speaking),
         tts::commands::reserve_needed(speaking, language)?,
@@ -139,32 +139,4 @@ pub async fn assistant_readiness(
     Ok(Readiness {
         missing: missing(&facts),
     })
-}
-
-/// Downloads what the assistant can fetch by itself: the selected speech recognition model, the
-/// voice of `language`. Progress arrives as the shared
-/// `model-download-progress`.
-#[tauri::command]
-pub async fn download_assistant_assets(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    language: String,
-) -> Result<()> {
-    let stt = crate::voice::resolve_stt_catalog_entry(&app).await?;
-    crate::stt::commands::download_stt_model(app.clone(), state.clone(), stt.id.clone()).await?;
-    // The chosen speech model, else the default (Qwen3-TTS, spec 081 FR-012), with the language's
-    // Pocket model as its reserve.
-    let voice = tts::commands::resolve_speech_model(&app, voice_language(&language))
-        .await?
-        .wanted();
-    state
-        .gate()
-        .run(tts::commands::ensure_installed_with_reserve(
-            &app,
-            &state,
-            voice,
-            voice_language(&language),
-        ))
-        .await??;
-    Ok(())
 }

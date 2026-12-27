@@ -15,10 +15,10 @@ use zeroize::Zeroizing;
 
 use crate::files::peer::client::PeerLinks;
 use crate::files::peer::exact::ExactBytes;
+use crate::files::peer::listing::listing_of;
 use crate::files::peer::wire::{
-    Caller, Expected, FailCode, Op, Reply, WireEntry, WireKind, WireRoot, MAX_LIST, MAX_PART,
+    Caller, Expected, FailCode, Op, Reply, WireRoot, MAX_LIST, MAX_PART,
 };
-use crate::passwords::clock::format_millis;
 use crate::remote_storage::{
     Access, Addressing, Credentials, DirListing, EndpointScope, LinkRoute, Location, ObjectHead,
     ObjectInfo, ObjectStore, PasswordCredentials, Protocol, ProviderKind, StorageError,
@@ -147,15 +147,6 @@ pub fn storage_error_of(code: FailCode) -> StorageError {
         FailCode::TooLarge => StorageError::TooLarge,
         FailCode::Unsupported => StorageError::Unsupported,
         FailCode::SourceUnavailable | FailCode::Busy | FailCode::Internal => StorageError::Network,
-    }
-}
-
-fn info_of(prefix: &str, entry: &WireEntry) -> ObjectInfo {
-    ObjectInfo {
-        key: format!("{prefix}{}", entry.name),
-        size: entry.size,
-        last_modified: format_millis(entry.modified_ms.unwrap_or(0)),
-        etag: entry.etag.clone(),
     }
 }
 
@@ -361,14 +352,7 @@ impl ObjectStore for PeerStore {
         let Reply::Entries(entries) = reply else {
             return Err(unexpected());
         };
-        let mut listing = DirListing::default();
-        for entry in &entries {
-            match entry.kind {
-                WireKind::File => listing.objects.push(info_of(prefix, entry)),
-                WireKind::Folder => listing.prefixes.push(format!("{prefix}{}/", entry.name)),
-            }
-        }
-        Ok(listing)
+        listing_of(prefix, &entries)
     }
 
     async fn copy(&self, _: &Access, _: &str, _: &str, _: Instant) -> Result<(), StorageError> {

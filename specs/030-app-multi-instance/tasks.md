@@ -22,7 +22,7 @@ None — no new dependency, no new file structure beyond tests
 
 ## Phase 2: Foundational (blocking)
 
-- [ ] T001 In `src/lib/wm/apps.ts`, change the `system.chat` entry's
+- [x] T001 In `src/lib/wm/apps.ts`, change the `system.chat` entry's
       `multiInstance` from `false` to `true`. Leave every other field of
       that entry, and the entire `system.settings` entry, unchanged.
 
@@ -42,7 +42,7 @@ first tab and its conversation are untouched (spec.md Independent Test).
 
 ### Tests for User Story 1
 
-- [ ] T002 [P] [US1] In `scripts/check-wm-state.ts`, add cases using the
+- [x] T002 [P] [US1] In `scripts/check-wm-state.ts`, add cases using the
       real `WM_APPS` registry (not the synthetic `MULTI_APP`) mirroring the
       existing T051/T052 cases: `openApp` with `system.chat` twice opens
       two windows; `addTab` with `system.chat` appends a second tab in the
@@ -51,7 +51,7 @@ first tab and its conversation are untouched (spec.md Independent Test).
       collapsing them. Also add one case confirming `system.settings`
       still activates its existing tab instead of opening a second one
       (no regression).
-- [ ] T003 [P] [US1] Add
+- [x] T003 [P] [US1] Add
       `scripts/e2e/scenarios/chat-multi-instance.test.ts` (pattern:
       `scripts/e2e/scenarios/tab-content-isolation.test.ts`): open Chat,
       send a message via the stand-in provider; open Chat again through
@@ -63,7 +63,7 @@ first tab and its conversation are untouched (spec.md Independent Test).
 
 ### Implementation for User Story 1
 
-- [ ] T004 [US1] Run `pnpm check:wm-state` and confirm T002's new cases
+- [x] T004 [US1] Run `pnpm check:wm-state` and confirm T002's new cases
       pass without any change beyond T001 (per research.md R1, the
       mechanism needs no code change — this step is verification, not
       implementation).
@@ -81,7 +81,7 @@ one tab, activated and focused (spec.md Independent Test).
 
 ### Tests for User Story 2
 
-- [ ] T005 [US2] Extend `scripts/e2e/scenarios/chat-multi-instance.test.ts`
+- [x] T005 [US2] Extend `scripts/e2e/scenarios/chat-multi-instance.test.ts`
       (T003) with a Settings check: open Settings, open it again via the
       Launcher and via "+", and confirm both times the existing tab is
       activated/focused rather than a second one appearing.
@@ -98,11 +98,11 @@ tsconfig.scripts.json --noEmit`, `pnpm format:check`, `pnpm
 check:wm-state` (T002/T004), and the new e2e scenario (T003/T005)
       via `pnpm test:e2e -- --grep chat-multi-instance`; fix anything that
       fails.
-- [ ] T007 Add the amendment blockquote to `specs/015-workspace-shell/spec.md`
+- [x] T007 Add the amendment blockquote to `specs/015-workspace-shell/spec.md`
       FR-017 (same style as Spec 022's note on FR-023) recording that Chat
       is a multi-instance app as of this spec; leave the original FR-017
       wording in place as the historical record (research.md R2).
-- [ ] T008 [P] Add the corresponding amendment to
+- [x] T008 [P] Add the corresponding amendment to
       `specs/020-tab-navigation/spec.md`'s Assumptions entry ("Mittelklick
       oder Strg+Klick ... weil alle ausgelieferten Apps Einzelinstanz-Apps
       sind"), noting that this is no longer true for Chat as of this spec.

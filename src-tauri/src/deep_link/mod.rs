@@ -124,8 +124,8 @@ pub fn watch_opened_links(app: &AppHandle) {
 }
 
 /// Looks into the inbox while the vault is open and passes what another process left to the
-/// window, which comes to the front. Started wherever a vault session starts (`instances/open.rs`
-/// and `instances/import.rs`).
+/// window, which comes to the front. Started with the other services of a vault session
+/// (`instances/session_services.rs`).
 pub fn start_for_active_instance(app: &AppHandle) {
     let Ok(dir) = inbox_dir(app) else {
         return;

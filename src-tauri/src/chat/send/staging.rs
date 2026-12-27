@@ -35,6 +35,37 @@ pub(super) async fn cleanup_staged_send(
     })
 }
 
+/// A persisted send whose turn has not started yet.
+pub(super) struct Staged {
+    pub(super) db: VaultDb,
+    pub(super) user_message_id: Uuid,
+    pub(super) thread_id: Uuid,
+    pub(super) is_new_thread: bool,
+}
+
+impl Staged {
+    /// Passes `step` on; a failed one takes the send back first, so a retry sends anew.
+    pub(super) async fn or_take_back<T>(&self, step: Result<T>) -> Result<T> {
+        let error = match step {
+            Ok(value) => return Ok(value),
+            Err(error) => error,
+        };
+        if let Err(cleanup_error) = cleanup_staged_send(
+            self.db.clone(),
+            self.user_message_id,
+            self.thread_id,
+            self.is_new_thread,
+        )
+        .await
+        {
+            return Err(HaexError::CrdtInit {
+                reason: format!("starting the turn: {error}; {cleanup_error}"),
+            });
+        }
+        Err(error)
+    }
+}
+
 /// Writes the user turn of `turn` with the model of `session`, or finds the send it repeats.
 pub(super) async fn persist_send(
     db: &VaultDb,

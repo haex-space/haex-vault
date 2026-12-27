@@ -221,3 +221,41 @@ async fn a_problem_at_one_place_does_not_stop_the_import_and_is_reported_without
     assert!(!format!("{report:?}").contains(MARKER));
     assert!(!report::render_text(&report).contains(MARKER));
 }
+
+#[tokio::test]
+async fn a_tag_above_the_limit_is_shortened_and_the_report_counts_what_arrived() {
+    let (_dir, db, vault_db) = vault();
+    let long = "t".repeat(80);
+    let mut model = with_attachments();
+    model.items[0].tags.push(long.clone());
+    model.items[0].passkeys.push(passkey("count"));
+    let report = import(
+        &vault_db,
+        model,
+        &ExistingKeys::new(),
+        OnDuplicate::Create,
+        None,
+        None,
+    )
+    .await
+    .result
+    .expect("import");
+    assert_eq!(
+        (report.folders, report.attachments, report.passkeys),
+        (0, 3, 1)
+    );
+    assert_eq!(
+        count(
+            &db,
+            "SELECT COUNT(*) FROM haex_passwords_tags WHERE LENGTH(name) = 64"
+        ),
+        1
+    );
+    assert_eq!(
+        count(
+            &db,
+            "SELECT COUNT(*) FROM haex_passwords_item_key_values WHERE LENGTH(value) = 80"
+        ),
+        1
+    );
+}

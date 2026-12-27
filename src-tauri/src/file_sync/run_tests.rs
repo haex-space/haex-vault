@@ -188,6 +188,8 @@ struct Tripwire {
     stats: AtomicUsize,
     after: usize,
     fail_ignore_write: bool,
+    /// A file that is written to again each time the place is asked for a file.
+    grows: Option<PathBuf>,
 }
 
 #[async_trait]
@@ -198,6 +200,11 @@ impl Place for Tripwire {
     async fn stat(&self, path: &str) -> Result<Option<Facts>, FilesError> {
         if self.stats.fetch_add(1, Ordering::SeqCst) + 1 == self.after {
             self.cancel.cancel();
+        }
+        if let Some(file) = &self.grows {
+            let mut content = std::fs::read(file).unwrap();
+            content.push(b'.');
+            std::fs::write(file, content).unwrap();
         }
         self.inner.stat(path).await
     }

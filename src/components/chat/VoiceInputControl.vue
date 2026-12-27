@@ -46,7 +46,6 @@ const { getPrefAsync } = usePreferences()
 
 const state = ref<RecordingState>('idle')
 const autoSend = ref(true)
-const noSpeechDetected = ref(false)
 
 const finishLabel = computed(() =>
   autoSend.value
@@ -148,7 +147,6 @@ async function startRecording() {
     (state.value !== 'idle' && state.value !== 'error')
   )
     return
-  noSpeechDetected.value = false
   startPending = true
   try {
     await invoke('start_voice_recording')
@@ -186,7 +184,7 @@ async function finishRecording(result?: TranscriptionResult | null) {
     state.value = 'idle'
     if (transcription.interrupt) return
     if (!transcription.text.trim()) {
-      noSpeechDetected.value = true
+      toast.error(t('voiceControl.noSpeechDetected'))
       return
     }
     emit('transcript', transcription.text, autoSend.value)
@@ -260,12 +258,5 @@ async function cancelRecording() {
           class="size-4"
       /></UiButtonIcon>
     </template>
-    <span
-      v-if="noSpeechDetected"
-      class="text-xs text-muted-foreground"
-      role="status"
-    >
-      {{ t('voiceControl.noSpeechDetected') }}
-    </span>
   </div>
 </template>

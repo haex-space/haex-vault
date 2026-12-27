@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-17
 
-**Status**: Draft
+**Status**: Implemented (manual T049 open)
 
 **Input**: User description (operator, 2026-12-17): an extension must be able to open a WebSocket, through the host and
 never past it. The host holds the connection; the frame gets a handle and events. The connection is checked against the

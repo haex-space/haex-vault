@@ -278,3 +278,58 @@ async fn what_sends_nothing_personal_runs_without_a_question() {
     );
     scene.browser.stop().await.unwrap();
 }
+
+/// The answer is for the element the question named: one that became another while the user
+/// thought is not clicked.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_button_swapped_while_the_user_thinks_is_not_clicked() {
+    let Some(scene) = scene_with(true, SiteLevel::Operate).await else {
+        return;
+    };
+    let page = scene
+        .auto(
+            "browser.open",
+            json!({ "url": scene.site.url("/swap.html") }),
+        )
+        .await
+        .expect("the page");
+    *scene.allow.lock().unwrap() = true;
+    *scene.delay.lock().unwrap() = Duration::from_secs(2);
+    let swapped = scene
+        .auto(
+            "browser.click",
+            json!({ "tab": "t1", "element": element(&page, "Senden")["n"] }),
+        )
+        .await
+        .expect_err("another button now");
+    assert_eq!(swapped.code, "view_changed");
+    assert_eq!(asked(&scene).len(), 1);
+    assert_eq!(scene.site.count("POST", "/send"), 0);
+    scene.browser.stop().await.unwrap();
+}
+
+/// Typing may put an element in front of the field; Enter must not go to the one that now has the
+/// field's number.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn enter_is_not_sent_when_typing_renumbered_the_page() {
+    let Some(scene) = scene_with(true, SiteLevel::Operate).await else {
+        return;
+    };
+    let page = scene
+        .auto(
+            "browser.open",
+            json!({ "url": scene.site.url("/shift.html") }),
+        )
+        .await
+        .expect("the page");
+    let shifted = scene
+        .auto(
+            "browser.type",
+            json!({ "tab": "t1", "element": element(&page, "Nachricht")["n"], "text": "x", "submit": true }),
+        )
+        .await
+        .expect_err("the number names another element now");
+    assert_eq!(shifted.code, "view_changed");
+    assert_eq!(scene.site.count("POST", "/send"), 0);
+    scene.browser.stop().await.unwrap();
+}

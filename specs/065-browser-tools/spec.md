@@ -633,6 +633,7 @@ asking the user to take over.
   erlaubten Websites je mit „lesen“ oder „bedienen“ und gesperrte Websites (FR-047), die Stufe für alle anderen Websites (FR-043)
   und, ab US6, ob der Browser des Nutzers erlaubt ist (ab Werk nein).
 - **FR-006**: Der eingebaute Agent MUSS dieselbe Rechtegruppe in „KI → Browser“ haben, ab Werk aus.
+  _Geändert durch Spec 083 (FR-021): Die Rechte des eingebauten Agenten stehen im Agentenprofil, das für das Modell gilt, nicht mehr in „KI → Browser“._
 - **FR-007**: Eine Website außerhalb der erlaubten, für die auch keine Stufe „alle Websites“
   gilt (FR-043), MUSS vor dem Laden eine Rückfrage auslösen mit
   „Erlauben“ (bis zum Ende der Browser-Sitzung) und „Ablehnen“ und der Auswahl „Für diese Website
@@ -701,6 +702,7 @@ asking the user to take over.
   (dort abgelehnt); die Rückfrage bietet „Für diese Website merken“. Gemerkt trägt HaexVault danach
   ohne Rückfrage ein, bis der Nutzer es in den Rechten des Agenten zurücknimmt; ohne Merken fragt
   HaexVault beim nächsten Mal wieder. Wechselt der Eintrag oder passen mehrere, fragt HaexVault immer.
+  _Geändert durch Spec 083 (FR-021): Die Passwort-Rechte des eingebauten Agenten kommen aus dem Agentenprofil, nicht aus „KI → Browser“._
 - **FR-022**: Felder, die HaexVault mit Anmeldedaten oder anderen Daten aus dem Passwortmanager gefüllt
   hat, und alle Passwortfelder MÜSSEN beim Lesen der Seite und auf Bildschirmfotos für den Agenten
   verdeckt sein.

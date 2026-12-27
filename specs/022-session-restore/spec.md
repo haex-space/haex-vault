@@ -2,7 +2,7 @@
 
 **Feature Branch**: `022-session-restore`
 **Created**: 2026-09-25
-**Status**: Draft
+**Status**: Implemented (open: the manual checks T019, T025, T027, T030 and T034)
 **Input**: Betreiberentscheidung vom 2026-09-25 beim Test von Spec 020: Welche
 Arbeitsbereiche, Fenster und Tabs offen sind, wird standardmäßig nicht mehr
 über das Ende einer Vault-Session hinaus gespeichert. Wer seine Sitzung
@@ -306,6 +306,8 @@ Vault.
   damit auf allen Geräten aus, die nicht selbst „Nur auf diesem Gerät“ gewählt
   haben. Einen ausgeschalteten Gerätewert bei eingeschaltetem Vault-Wert
   (US3 AS2) setzen nur die Aktionen; die Ansicht zeigt ihn als „Aus“.
+  - **Geändert (Spec 023 FR-024)**: Die Auswahl ist ein Schalter „ein/aus“ mit einem Wert für die
+    ganze Vault; die Option „Nur auf diesem Gerät“ entfällt.
 - **FR-005**: Eine Änderung der Einstellung MUSS auf diesem Gerät sofort
   wirken, ohne Neustart: Beginnt sie zu gelten, wird die aktuelle Sitzung ab
   sofort gespeichert; hört sie auf zu gelten, gilt FR-007.
