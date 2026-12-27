@@ -28,8 +28,8 @@ pub async fn system_permissions_list(app: AppHandle) -> Result<Vec<SystemPermiss
 }
 
 /// Shows the system's question unless it is answered for good, and gives the outcome; `None` where
-/// the system has no such permission. For all files the system may open a page instead, and the
-/// state is the one at that moment.
+/// the system has no such permission. A second question waits for the first. For all files the
+/// system may open a page instead, which is not waited for, and the state is the one at that moment.
 #[tauri::command]
 pub async fn system_permission_request(
     app: AppHandle,
