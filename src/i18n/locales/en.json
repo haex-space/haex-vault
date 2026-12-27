@@ -47,14 +47,12 @@
       "loadingDeviceInfo": "Loading device info…"
     },
     "link": {
-      "title": "Link vault",
+      "title": "Link with a vault",
       "intro": "On a main device, open “Federation” and show a code, then scan it here. The vault is only created once the main device agrees.",
       "code": "Code from the main device",
       "codePlaceholder": "ABCD-EFGH-IJKL-MNOP-QRST-UV",
       "scan": "Scan QR code",
-      "more": "Enter code",
       "serversTaken": "Server settings taken over from your other device ({count})",
-      "serversShow": "Show",
       "serversDropped": "Some servers of the QR code could not be taken over. Check the servers below.",
       "camera": {
         "region": "Camera",
@@ -84,10 +82,7 @@
       "submit": "Link",
       "cancel": "Cancel",
       "retry": "Try again",
-      "openVault": "Open vault",
       "searchingHint": "The code has to be showing on the main device right now.",
-      "done": "The vault “{name}” is linked.",
-      "doneHint": "Open it with the passphrase you just chose.",
       "failedHint": "Nothing was created on this device.",
       "state": {
         "searching": "Looking for the main device …",
@@ -101,7 +96,15 @@
         "rejected": "The main device declined the link.",
         "incompatible": "This device and the main device run versions that cannot sync. Update the older one.",
         "connection_lost": "The connection was lost."
-      }
+      },
+      "formTitle": "Choose a passphrase",
+      "progressTitle": "Linking the vault",
+      "manual": "Enter the data by hand",
+      "servers": "Own servers",
+      "back": "Back",
+      "deviceNameMissing": "Give this device a name.",
+      "vaultNameTaken": "This device already has a vault with this name.",
+      "opening": "Opening the vault …"
     },
     "import": {
       "button": "Open vault file",
@@ -934,6 +937,11 @@
           "name": "Sync rules",
           "purpose": "The rules that copy files between places.",
           "reason": "These are your own rules for copying files; deleting them removes every rule and you would have to set them up again."
+        },
+        "interrupted-copies": {
+          "name": "Interrupted copies",
+          "purpose": "Copies from other devices that were running when the vault was closed and can go on.",
+          "reason": "Without these entries, half-copied files would be left behind; discard a copy in the Files app instead."
         },
         "device-settings": {
           "name": "Settings of this device",
@@ -2606,10 +2614,16 @@
         "sendPublic": "An ordinary report fits a public ticket in the project’s repository: attach the saved file.",
         "sendPrivate": "A security finding or a confidential report goes over the private channel, never into a public ticket."
       },
+      "testExtension": {
+        "title": "Test extension",
+        "missing": "No test extension is installed. Its suites check what only runs inside a real extension; the suites of the app run without it.",
+        "install": "Install test extension"
+      },
       "run": {
         "title": "Run",
         "suites": "Suites",
         "noSuites": "No suites.",
+        "fromExtension": "From the extension {title}",
         "start": "Run",
         "stop": "Stop",
         "stopping": "Stopping after this check…",
@@ -4216,6 +4230,7 @@
       "remember": "Remember",
       "scopeVault": "Then holds on all your devices.",
       "scopeDevice": "Then holds on this device only. HaexVault asks again on your other devices.",
+      "untilClose": "The answer holds only until the vault is closed.",
       "allow": "Allow",
       "deny": "Deny",
       "encryptedFolder": "Folder “{folder}” in the cloud storage “{storage}”",
@@ -4497,6 +4512,8 @@
       "waiting": "Waiting for {device}",
       "waitingUnnamed": "Waiting for the other device",
       "restarted": "Started over",
+      "interrupted": "Interrupted",
+      "discard": "Discard",
       "sourceChanged": "The file changed on the other device while it was being copied. Try again to get the new version."
     },
     "view": {

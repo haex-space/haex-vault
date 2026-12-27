@@ -128,3 +128,19 @@ export function selectShard(
     (_, position) => position % shard.total === shard.index - 1,
   )
 }
+
+/** The scenarios of `known` the options ask for: by `--grep`, by `--scenario`, then the shard of these. */
+export function selectScenarios(
+  known: string[],
+  options: Pick<CliOptions, 'grep' | 'scenarios' | 'shard'>,
+): string[] {
+  const { grep, scenarios, shard } = options
+  return selectShard(
+    known.filter(
+      (name) =>
+        (grep === undefined || name.includes(grep)) &&
+        (scenarios === undefined || scenarios.includes(name)),
+    ),
+    shard,
+  )
+}

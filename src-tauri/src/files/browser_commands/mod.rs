@@ -7,6 +7,7 @@
 pub mod change;
 pub mod drives;
 pub mod encrypted;
+pub mod interrupted;
 pub mod navigate;
 pub mod peers;
 pub mod search;

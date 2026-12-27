@@ -229,3 +229,32 @@ async fn a_log_that_was_verbose_already_is_left_as_it_was() {
     assert!(level.sets.lock().unwrap().is_empty());
     assert_eq!(level.current(), LogLevel::Verbose);
 }
+
+#[tokio::test]
+async fn the_page_hears_of_the_end_once_a_new_run_can_start() {
+    let _turn = turn_async().await;
+    let (_dir, vault, device) = vault();
+    declared(&vault, device);
+    let guard = Arc::new(RunGuard::new());
+    let active_at_end = Arc::new(Mutex::new(None));
+    let (asked, seen) = (Arc::clone(&guard), Arc::clone(&active_at_end));
+    let emit = Arc::new(move |event| {
+        if matches!(&event, HostEvent::State { state, .. } if state == "done") {
+            *seen.lock().unwrap() = Some(asked.active());
+        }
+    });
+    let host = VaultHost::new(
+        vault.clone(),
+        device,
+        false,
+        true,
+        emit,
+        FakeLevel::at(LogLevel::Standard),
+        environment(),
+    );
+    let suites = [suite("platform", vec![check("platform.a", &[], passes)])];
+
+    start(&host, &guard, plan(&suites)).await.expect("run");
+
+    assert_eq!(*active_at_end.lock().unwrap(), Some(None));
+}

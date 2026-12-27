@@ -50,6 +50,7 @@ pub const KINDS: &[KindDef] = &[
     kind("migration-journals", Vault, Protected),
     kind("sync-state", Vault, Protected),
     kind("sync-rules", Vault, Protected),
+    kind("interrupted-copies", Vault, Protected),
     kind("device-settings", Vault, Protected),
     kind("contacts-link", Vault, Protected),
     kind("encrypted-folders", Vault, Protected),
@@ -106,6 +107,7 @@ pub const TABLES: &[(&str, &str)] = &[
     ("haex_sync_rules_no_sync", "sync-rules"),
     ("haex_sync_rule_files_no_sync", "sync-rules"),
     ("haex_sync_rule_pending_no_sync", "sync-rules"),
+    ("haex_files_interrupted_no_sync", "interrupted-copies"),
     ("haex_diagnostic_log_no_sync", "device-settings"),
     ("device_presence_no_sync", "device-settings"),
     ("haex_file_device_access_no_sync", "device-settings"),
@@ -125,6 +127,7 @@ pub const TABLES: &[(&str, &str)] = &[
     ("haex_crdt_configs_no_sync", "crdt-state"),
     ("haex_crdt_dirty_tables_no_sync", "crdt-state"),
     ("haex_crdt_resend_no_sync", "crdt-state"),
+    ("haex_crdt_dropped_columns_no_sync", "crdt-state"),
 ];
 
 /// The definition of a kind of the app, `None` for an extension's kind or an unknown id.

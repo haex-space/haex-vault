@@ -3,7 +3,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use haex_crdt::{Database, SignatureProvider};
+use haex_crdt::{Database, DatabaseConfig, SignatureProvider};
 
 use crate::identity::{installation_id_path, HaexBootstrap};
 use crate::instances::vault_config::vault_config_with;
@@ -33,6 +33,14 @@ pub fn open_vault_limited(
     limit: usize,
     hold_limits: haex_crdt::HoldLimits,
 ) -> Database {
+    let mut config = open_vault_config(dir);
+    config.max_transaction_bytes = limit;
+    config.hold_limits = hold_limits;
+    Database::open(config).expect("open vault")
+}
+
+/// What [`open_vault`] opens the vault under `dir` with, for a test that changes a part of it.
+pub fn open_vault_config(dir: &Path) -> DatabaseConfig {
     let bootstrap = HaexBootstrap::new(installation_id_path(dir));
     let device = bootstrap.signer();
     let mut config = vault_config_with(
@@ -41,13 +49,11 @@ pub fn open_vault_limited(
         bootstrap,
         true,
     );
-    config.max_transaction_bytes = limit;
-    config.hold_limits = hold_limits;
     config.signature_provider = Arc::new(TestProvider {
         signer: test_signers().member(&uuid::Uuid::new_v4().to_string()),
         _device: device,
     });
-    Database::open(config).expect("open vault")
+    config
 }
 
 /// Signs and verifies with a member of [`test_signers`], and keeps the vault's

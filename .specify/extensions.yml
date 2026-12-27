@@ -5,14 +5,6 @@ settings:
   auto_execute_hooks: true
 hooks:
   before_plan:
-  - extension: design
-    command: speckit.design.plan
-    enabled: true
-    optional: false
-    priority: 10
-    prompt: Execute speckit.design.plan?
-    description: Check the feature's UI against DESIGN.md before planning
-    condition: null
   - extension: reuse
     command: speckit.reuse.plan
     enabled: true
@@ -20,6 +12,14 @@ hooks:
     priority: 10
     prompt: Execute speckit.reuse.plan?
     description: Match the feature against existing code before planning
+    condition: null
+  - extension: design
+    command: speckit.design.plan
+    enabled: true
+    optional: false
+    priority: 10
+    prompt: Execute speckit.design.plan?
+    description: Check the feature's UI against DESIGN.md before planning
     condition: null
   after_tasks:
   - extension: reuse
@@ -29,4 +29,22 @@ hooks:
     priority: 10
     prompt: Execute speckit.reuse.tasks?
     description: Check that the tasks carry out the Reuse section
+    condition: null
+  before_implement:
+  - extension: reuse
+    command: speckit.reuse.tasks
+    enabled: true
+    optional: false
+    priority: 10
+    prompt: Execute speckit.reuse.tasks?
+    description: Check the tasks against the Reuse section before implementing them
+    condition: null
+  before_taskstoissues:
+  - extension: reuse
+    command: speckit.reuse.tasks
+    enabled: true
+    optional: false
+    priority: 10
+    prompt: Execute speckit.reuse.tasks?
+    description: Check the tasks against the Reuse section before exporting them
     condition: null

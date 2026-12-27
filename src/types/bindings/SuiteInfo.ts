@@ -3,4 +3,16 @@
 /**
  * A suite as the page lists it.
  */
-export type SuiteInfo = { id: string, checks: Array<import("./CheckInfo.js").CheckInfo>, };
+export type SuiteInfo = { id: string,
+/**
+ * The name an extension gives its suite; the app's suites are named by the page.
+ */
+name: string | null,
+/**
+ * The title of the extension that delivers the suite; `null` for the app's.
+ */
+extension: string | null,
+/**
+ * The app's checks; an extension's checks are its own and arrive with its results.
+ */
+checks: Array<import("./CheckInfo.js").CheckInfo>, };

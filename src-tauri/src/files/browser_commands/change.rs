@@ -4,6 +4,7 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, State};
 use ts_rs::TS;
 
+use super::interrupted::kept_in;
 use super::{blocking, device_entry, device_path, ends_of, place_of, Ends, Place};
 use crate::files::access::Want;
 use crate::files::local::edit;
@@ -101,6 +102,7 @@ pub struct TransferTarget {
 /// device (spec 048 research R17): the ends were checked as for a local transfer (FR-037); the job
 /// is listed and checked (into itself, space) before it starts.
 async fn start_remote(
+    app: &AppHandle,
     state: &AppState,
     transfers: &TransferManager,
     op: TransferOp,
@@ -126,7 +128,7 @@ async fn start_remote(
         Ok((job, plan))
     })
     .await?;
-    transfers.start_remote(state.gate(), job, plan, channel)
+    transfers.start_remote(state.gate(), job, plan, kept_in(app, state), channel)
 }
 
 /// Checks a transfer of `paths` and starts it (FR-018 to FR-023); refusals before the start
@@ -218,7 +220,7 @@ pub async fn files_transfer_start(
             .is_some_and(|target| target.storage.is_some());
     if crosses {
         let to = target.ok_or_else(|| FilesError::invalid_path("no target folder"))?;
-        return start_remote(&state, &transfers, op, ends, to, channel).await;
+        return start_remote(&app, &state, &transfers, op, ends, to, channel).await;
     }
     start_transfer(&state, &files, &transfers, op, &from, &paths, to, channel).await
 }
@@ -259,7 +261,8 @@ pub async fn files_import_dropped(
     let target = target_of(&app, &state, &files, &to).await?;
     if target.storage.is_some() {
         let from = ends_of(&app, &state, &files, &SourceRef::Device, &paths, Want::Read).await?;
-        return start_remote(&state, &transfers, TransferOp::Copy, from, target, channel).await;
+        let op = TransferOp::Copy;
+        return start_remote(&app, &state, &transfers, op, from, target, channel).await;
     }
     start_transfer(
         &state,
@@ -305,9 +308,10 @@ pub fn files_transfer_pause(
 /// Starts a failed transfer again.
 #[tauri::command]
 pub fn files_transfer_retry(
+    app: AppHandle,
     state: State<'_, AppState>,
     transfers: State<'_, TransferManager>,
     transfer_id: String,
 ) -> Result<(), FilesError> {
-    transfers.retry(state.gate(), &transfer_id)
+    transfers.retry(state.gate(), &transfer_id, kept_in(&app, &state))
 }

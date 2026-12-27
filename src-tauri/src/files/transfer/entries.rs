@@ -107,6 +107,26 @@ pub(super) fn place_new(
     }
 }
 
+/// Makes the names in `folder` safe on the disk, so a power loss does not take one that a row counts as
+/// there. Windows cannot do it for a folder, and some file systems refuse it: then the name is as safe
+/// as they make it.
+pub(super) fn sync_folder(folder: &Path) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        // What took the folder's place meanwhile, like a FIFO, is refused instead of waited for.
+        let opened = std::fs::File::options()
+            .read(true)
+            .custom_flags(libc::O_DIRECTORY | libc::O_NONBLOCK)
+            .open(folder);
+        if let Err(error) = opened.and_then(|folder| folder.sync_all()) {
+            log::debug!("files: a folder could not be synced: {error}");
+        }
+    }
+    #[cfg(not(unix))]
+    let _ = folder;
+}
+
 /// The first name `<stem> (n)<ext>` that is free in `folder`, counting from 2.
 pub fn free_name(folder: &Path, name: &str) -> PathBuf {
     let (stem, ext) = match name.rfind('.') {

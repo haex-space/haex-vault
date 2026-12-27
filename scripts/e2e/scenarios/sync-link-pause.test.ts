@@ -9,10 +9,11 @@ import {
 } from '../lib/link-pause.ts'
 import { addThread, expectThreads } from '../lib/sync-flows.ts'
 import {
+  linkFinished,
   linkProgress,
   linkTransferView,
   openFederation,
-  openLinkedVault,
+  waitForLinkedVault,
   pausedLinkCount,
   pausedVaultNames,
 } from '../lib/sync-ui.ts'
@@ -80,12 +81,12 @@ scenario('sync-link-pause', { timeoutMs: 600_000 }, async (ctx) => {
             `the link ended in failure instead of going on (states seen: ${[...seen].join(' ')}; the squirrel ${(await linkTransferView(second.page)).squirrel ? 'shows' : 'does not show'})`,
           )
         }
-        return state === 'done'
+        return await linkFinished(second.page)
       },
       { timeoutMs: CONTINUE_MS, fixed: true },
     )
     ctx.step(`gone on after the break, states seen: ${[...seen].join(' ')}`)
-    await openLinkedVault(second.page, second.passphrase)
+    await waitForLinkedVault(second.page)
     await expectThreads(
       ctx,
       second,

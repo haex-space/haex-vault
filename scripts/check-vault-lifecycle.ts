@@ -11,6 +11,7 @@ import {
   runComposable,
 } from './lib/chat-state-harness.ts'
 import { loadScriptSetup } from './lib/script-setup-sandbox.ts'
+import { openErrorKey } from '../src/lib/onboarding/errorKey.ts'
 import { cliToolErrorCode, unavailableTool } from '../src/lib/cli-tools.ts'
 import { reasonKey } from '../src/lib/marketplace/errors.ts'
 
@@ -117,6 +118,7 @@ function loadUnlockSheet(openAsync: () => Promise<{ name: string }>) {
   }>('src/components/onboarding/UnlockSheet.vue', ['onSubmit', 'passphrase'], {
     imports: {
       'vue-sonner': { toast: { error: (m: string) => errors.push(m) } },
+      '~/lib/onboarding/errorKey': { openErrorKey },
     },
     useInstance: () => ({ openAsync }),
     useFieldLabels: () => ({ password: { value: {} } }),

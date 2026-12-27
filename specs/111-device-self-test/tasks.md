@@ -280,31 +280,44 @@ refused addresses and close appear with outcomes from the real frame.
       extension as `<extension id>/<suite id>` next to the app's. A row must name the suite that was called or one called before it
       in the run (a buffer that could not be read stays for the next suite). `extension_buffers.rs` deletes what a run left in
       the tables of extensions: all of it at the start of a vault session, a run's rows with Delete Run. The page does not list them yet (T050)._
-- [x] T047 [P] [US3] The sources of the project's extension in `extensions/selftest/`: manifest with the tool `selftest_run`
+- [x] T047 [P] [US3] The sources of the project's extension in haextension `apps/haex-selftest`: manifest with the tool `selftest_run`
       (`{ runId, suite, deadlineMs }` to `{ done, count }`), the metadata `selftest.suites`, a migration for its own
       `selftest_results_no_sync` table (extensions may own `_no_sync` tables, `extensions/sql/migrate_rules.rs`).
 - [x] T048 [US3] The file stream suite of the extension: the same checks as
       `scripts/e2e/scenarios/extension-file-streams.test.ts` (open a stream, read ranges, play and seek a video, a refused
       address, close) written to its table; a `node --test` for the check ordering and result rows.
-- [x] T049 [P] [US3] Build the extension into a signed `.xt` with a key from a public seed (ADR 0012) in CI, embed it as a
+- [x] T049 [P] [US3] Build the extension into a signed `.xt` with the maintainers' private key (research A4), embed it as a
       resource (T007), and let `selftest_status` say which test extensions are installed.
-      _Stage F4: the suite logic is in `extensions/selftest/suite.js` (tested by `node --test` in `check:selftest`),
-      `main.js` wires it to the SDK and `build.sh` bundles it into the committed `app.js`. The files the suite streams
-      are written by the app into `haex-selftest-<runId>` in the system temp folder and passed as `files` in the call
-      (research A5); the first open asks the person like any read of an extension. `bundle_tests.rs` builds the signed
-      `.xt` from the sources with the public seed and fails in CI when the embedded `selftest/bundle/selftest.xt` differs;
-      `HAEX_WRITE_SELFTEST_BUNDLE=1` rewrites it. `selftest_status` lists the installed test extensions and their
-      suites as `testExtensions`. CI does not rebuild `app.js` from `main.js`; `build.sh` pins its tools so a rebuild
-      gives the same bytes._
-- [ ] T050 [US3] The page offers to install the project's extension through the normal install flow when none delivering
+      _Stage F4: in haextension `apps/haex-selftest`, the suite logic is in `src/suite.js` (tested by `node --test`),
+      `src/main.js` wires it to the SDK and `build.mjs` bundles it; `haex sign` signs the `.xt`, which is committed here.
+      The files the suite streams are written by the app into `haex-selftest-<runId>` in the system temp folder and passed
+      as `files` in the call (research A5); the first open asks the person like any read of an extension.
+      `bundle_tests.rs` verifies the embedded `selftest/bundle/selftest.xt`. `selftest_status` lists the installed test
+      extensions and their suites as `testExtensions`._
+- [x] T050 [US3] The page offers to install the project's extension through the normal install flow when none delivering
       suites is installed and says so; the suites of the app still run (FR-011); the extension's suites appear in
       `selftest_suites` once installed.
-- [ ] T051 [US3] Put the extension into the published vault in `build_test_vault.rs` (T016) and extend the fingerprint
+      _Stage F5: `BundleSource::SelfTest` hands the embedded bundle to `extension_install_preview` and
+      `extension_install`, so `InstallDialog` checks it and asks for its permissions like for any bundle;
+      `TestExtensionView.vue` offers it while `testExtensions` is empty. `selftest_suites` lists the suites of installed
+      test extensions after the app's as `<extension id>/<suite id>` with their name and the extension's title, and the
+      page shows an extension's results under that suite, not under the app's of the same name._
+- [x] T051 [US3] Put the extension into the published vault in `build_test_vault.rs` (T016) and extend the fingerprint
       constant of T017.
-- [ ] T052 [P] [US3] e2e `scripts/e2e/scenarios/selftest-extension.test.ts` on Linux: a run with the extension, its checks in
+      _Stage F5: `vault_builder.rs` installs the embedded bundle through `install` with every permission left to ask
+      and a fixed install time; two builds still agree. `extension_device_status` joins `published::PER_DEVICE`: a
+      device writes its row when it first starts the extension, so a run leaves the published vault recognisable.
+      `published::CONTENT` is the new fingerprint._
+- [x] T052 [P] [US3] e2e `scripts/e2e/scenarios/selftest-extension.test.ts` on Linux: a run with the extension, its checks in
       the report with the extension as source; a policy that blocks the frame gives a failed check with the reason (SC-002).
-- [ ] T053 [US3] Seeded faults for SC-002 (a policy that blocks the frame, a file that cannot be opened, a stalled step): a
+      _Stage F5: the blocked frame is the extension's file permission set to denied: `files.open` fails with the
+      reason and what needs it is skipped. The scenario showed that a video does not play in a frame that was never
+      drawn, so the host draws the window behind the active one for the self-test (contracts/test-extension.md), and
+      that the page heard of the end before the one-run guard was free, so its start button stayed off._
+- [x] T053 [US3] Seeded faults for SC-002 (a policy that blocks the frame, a file that cannot be opened, a stalled step): a
       test for each that the report names the failing check and a matching cause without running it again (FR-015).
+      _Stage F5: `runner_fault_tests.rs`, one run per fault. The proof that nothing syncs names the tables that were
+      written._
 
 ## Phase 8: User Story 7 - a person sends a report (P2)
 
