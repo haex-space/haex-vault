@@ -28,10 +28,13 @@ impl LinkJoin {
     /// The name and the passphrase of the vault whose link has finished, once. `None` while a link
     /// runs, after a failed one, and when the passphrase was taken or forgotten already.
     pub fn take_finished(&self) -> Option<(String, Arc<Passphrase>)> {
-        let Some(LinkJoinState::Done { vault_name }) = self.status() else {
+        // Held until the passphrase is out: a link started in between would replace it, and the
+        // name of this vault would go with the passphrase of the next one.
+        let slot = self.slot();
+        let Some(LinkJoinState::Done { vault_name }) = slot.as_ref().map(|r| &r.state) else {
             return None;
         };
-        Some((vault_name, self.kept.take()?))
+        Some((vault_name.clone(), self.kept.take()?))
     }
 
     /// Erases the passphrase of a finished link nobody opened: a vault is open now.

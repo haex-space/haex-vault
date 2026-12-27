@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { computed, nextTick, ref, type Ref } from 'vue'
 
-import { errorKey } from '../src/lib/onboarding/errorKey.ts'
+import { errorKey, openErrorKey } from '../src/lib/onboarding/errorKey.ts'
 import {
   isLinkTextInput,
   linkFormFocus,
@@ -82,7 +82,7 @@ function load(doubles: Doubles = {}) {
         'vue-sonner': {
           toast: { error: (message: string) => toasts.push(message) },
         },
-        '~/lib/onboarding/errorKey': { errorKey },
+        '~/lib/onboarding/errorKey': { errorKey, openErrorKey },
         '~/lib/sync/linkForm': { isLinkTextInput, serversTakenOver },
       },
       useDeviceLink: () => ({
@@ -322,6 +322,53 @@ test('a vault that does not open by itself is handed over to be unlocked', async
 
   assert.deepEqual(events, ['linked:Privat', 'update:open:false'])
   assert.equal(toasts.length, 1, 'the reason is a toast')
+})
+
+test('a scan that ends after the person chose to type leaves the form empty', async () => {
+  const { sheet } = load({ whileReading: async () => sheet.onManual() })
+
+  await sheet.onScanned('haex-vault://link')
+
+  assert.equal(sheet.code.value, '')
+  assert.equal(sheet.byHand.value, true)
+})
+
+test('a sheet closed and opened again while the vault opened stays open', async () => {
+  let fail: (error: unknown) => void = () => {}
+  const { sheet, state, events } = await filled({
+    joinOpenAsync: () =>
+      new Promise((_, reject) => {
+        fail = reject
+      }),
+  })
+  await sheet.onSubmit()
+  state.value = { state: 'done', vaultName: 'Privat' }
+  await nextTick()
+
+  sheet.props.open = false
+  await nextTick()
+  sheet.props.open = true
+  await nextTick()
+  fail({ kind: 'CrdtIo' })
+  await nextTick()
+  await nextTick()
+
+  assert.deepEqual(events, ['linked:Privat'])
+})
+
+test('a vault that cannot be read says why', async () => {
+  const { sheet, state, toasts } = await filled({
+    joinOpenAsync: async () => {
+      throw { kind: 'CrdtIo' }
+    },
+  })
+  await sheet.onSubmit()
+
+  state.value = { state: 'done', vaultName: 'Privat' }
+  await nextTick()
+  await nextTick()
+
+  assert.deepEqual(toasts, ['errors.vaultIo'])
 })
 
 test('the focus is on the first field that still needs the person', () => {

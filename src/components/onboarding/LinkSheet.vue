@@ -14,7 +14,7 @@
  * person is inside without entering it again. Nothing is started by a scan alone (spec 085).
  */
 import { toast } from 'vue-sonner'
-import { errorKey } from '~/lib/onboarding/errorKey'
+import { errorKey, openErrorKey } from '~/lib/onboarding/errorKey'
 import { isLinkTextInput, serversTakenOver } from '~/lib/sync/linkForm'
 import type { LinkJoinState } from '@bindings/LinkJoinState'
 
@@ -116,8 +116,12 @@ onMounted(async () => {
   }
 })
 
+/** Counts the resets, so that what ends later can tell whether the sheet is still the same. */
+let sheetRun = 0
+
 /** Back to the first step. The name of this device stays: it does not depend on the code. */
 function reset() {
+  sheetRun += 1
   discardPendingRead()
   step.value = 'start'
   byHand.value = false
@@ -137,6 +141,8 @@ function reset() {
 }
 
 function onManual() {
+  // A scan still being read must not fill the form the person types into.
+  discardPendingRead()
   scannerOpen.value = false
   byHand.value = true
   step.value = 'form'
@@ -243,16 +249,17 @@ async function onCancel() {
  * fails, the vault is there all the same and opens like any other.
  */
 async function openLinkedAsync(name: string) {
+  const run = sheetRun
   try {
     const info = await joinOpenAsync()
     emit('opened', info.name)
   } catch (e: unknown) {
-    toast.error(t(`errors.${errorKey(e)}`, t('errors.openFailed')), {
-      id: 'link-open',
-    })
+    const key = openErrorKey(e) ?? errorKey(e)
+    toast.error(t(`errors.${key}`, t('errors.openFailed')), { id: 'link-open' })
     emit('linked', name)
   }
-  emit('update:open', false)
+  // Closed and opened again while the vault opened: that sheet is not this one's to close.
+  if (run === sheetRun) emit('update:open', false)
 }
 
 watch(state, (now, before) => {
