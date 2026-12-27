@@ -100,7 +100,7 @@ async fn a_replacing_move_needs_a_grant_only_for_what_it_replaces() {
 
     // A file takes the place of the whole folder.
     let replaced = super::nested::replaced_folders(&from.join("offen.txt"), &scene.root);
-    assert_eq!(replaced, [scene.root.clone()]);
+    assert_eq!(replaced, std::slice::from_ref(&scene.root));
 
     // The encrypted folder's own directory is replaced, never merged into.
     std::fs::create_dir_all(from.join(&raw)).unwrap();

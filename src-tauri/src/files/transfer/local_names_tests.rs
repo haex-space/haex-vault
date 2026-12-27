@@ -31,7 +31,7 @@ fn a_move_across_file_systems_keeps_the_source_of_a_refused_file() {
 
 /// Runs `job`, answering "replace", on a file system boundary; returns what it failed with.
 fn refused(job: &Job, written: &Written) -> FilesErrorCode {
-    let totals = prepare(job, |_| None, |_, _| false).unwrap();
+    let totals = prepare(job, |_| None, |_, _| false).expect("prepare the copy");
     let outcome = run_keeping(
         job,
         &totals,
