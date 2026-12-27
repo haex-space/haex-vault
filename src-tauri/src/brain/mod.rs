@@ -2,6 +2,7 @@
 //! lives in the vault database; its schema comes from the `brain-store` crate.
 
 pub mod commands;
+pub mod fetch_once;
 pub mod migration;
 pub mod model_port;
 pub mod ports;

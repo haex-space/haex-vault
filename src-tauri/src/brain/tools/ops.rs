@@ -26,6 +26,7 @@ use super::{
     ADD_PAGE, ASK, DECIDE, DISAGREEMENTS, KEEP_FULL_COPY, PROPOSALS, PROPOSE, RATE_SOURCE, SEARCH,
     VERIFY, VIEWPOINTS, WHERE_FROM,
 };
+use crate::brain::fetch_once::FetchOnce;
 use crate::brain::model_port;
 use crate::chat::tools::native_action::NativeError;
 
@@ -320,6 +321,12 @@ fn propose(
     let parsed = Transactions::read(db, |r| json::proposal_input(r, actor, input))?;
     let Some(model) = model else {
         return Ok((propose::propose(db, env, actor, parsed)?, Value::Null));
+    };
+    // What the runner read serves the fallback too.
+    let fetch = FetchOnce::new(env.fetch);
+    let env = &Env {
+        fetch: &fetch,
+        ..*env
     };
     let recording = Recording {
         model,

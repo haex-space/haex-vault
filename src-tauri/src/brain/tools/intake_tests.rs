@@ -309,5 +309,7 @@ fn a_model_that_fails_or_misreads_leaves_the_text_as_written() {
         assert_eq!(result["stage"], without["stage"], "{result}");
         assert_eq!(result["checks"], without["checks"]);
         assert!(result["model"][says].is_string(), "{result}");
+        // Asked again right away, a web host refuses.
+        assert_eq!(world.fetch.calls(), ["a.txt"]);
     }
 }
