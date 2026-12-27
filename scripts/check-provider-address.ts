@@ -6,9 +6,9 @@ import { test } from 'node:test'
 import {
   acceptsImagesOf,
   addressProblem,
-  groupByKind,
   imagesChoice,
   imagesReported,
+  kindOf,
   levelsText,
   parseLevels,
   showsLevels,
@@ -63,22 +63,10 @@ test('effort levels are words separated by commas or blanks, an empty field stat
 
 const none = { acceptsImages: null, effortLevels: null }
 
-test('models are grouped by kind; a model the server does not describe is a chat model', () => {
-  const models = [
-    { name: 'a', capabilities: { kind: 'image' as const } },
-    { name: 'b', capabilities: null },
-    { name: 'c', capabilities: { kind: 'text' as const } },
-    { name: 'd', capabilities: { kind: 'other' as const } },
-  ]
-  assert.deepEqual(
-    groupByKind(models).map((g) => [g.kind, g.models.map((m) => m.name)]),
-    [
-      ['text', ['b', 'c']],
-      ['image', ['a']],
-      ['other', ['d']],
-    ],
-  )
-  assert.deepEqual(groupByKind([]), [])
+test('a model the server does not describe is a chat model', () => {
+  assert.equal(kindOf(null), 'text')
+  assert.equal(kindOf({ kind: null }), 'text')
+  assert.equal(kindOf({ kind: 'video' }), 'video')
 })
 
 test('the images choice is only needed where the server does not say', () => {

@@ -2067,10 +2067,11 @@
       "refreshing": "Wird gelesen …",
       "statementsIntro": "Was der Server nicht meldet, gibst du hier an; es bleibt auch nach dem nächsten Lesen erhalten. Was er meldet, übernimmt HaexVault selbst.",
       "kind": {
-        "text": "Textmodelle",
-        "image": "Bildmodelle",
-        "audio": "Audiomodelle",
-        "other": "Weitere Modelle"
+        "text": "Text",
+        "image": "Bild",
+        "video": "Video",
+        "audio": "Audio",
+        "other": "Sonstiges"
       },
       "modelsTitle": "Modelle",
       "noModels": "Der Server hat keine Modelle genannt.",
@@ -2112,8 +2113,6 @@
         "endpoint": "OpenAI-kompatibler Server Endpunkt Adresse Schlüssel Modelle Ollama vLLM llama.cpp OpenRouter"
       },
       "models": {
-        "favorites": "Favoriten",
-        "hiddenGroup": "Ausgeblendet",
         "favoritesCount": "keine Favoriten | ein Favorit | {n} Favoriten",
         "hiddenCount": "keines ausgeblendet | eines ausgeblendet | {n} ausgeblendet",
         "enableAll": "Alle einschalten",

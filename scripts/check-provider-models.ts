@@ -1,6 +1,5 @@
 // `pnpm check:provider-models` (spec 121 FR-020 to FR-023): the list of a provider's models in its
-// view: the filter, the counts, the order (favorites, other shown models by kind, hidden last), what
-// "Enable all" and "Disable all" act on, and why an identifier cannot be added.
+// view: the filter, the counts, the order (a star or the switch moves nothing), what "Enable all" and "Disable all" act on, and why an identifier cannot be added.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
@@ -11,7 +10,6 @@ import {
   filterModels,
   idsToSwitch,
   modelCounts,
-  modelSections,
   remoteId,
   type ListedModel,
 } from '../src/lib/providers/modelList.ts'
@@ -27,8 +25,6 @@ function model(remote: string, extra: Partial<ListedModel> = {}): ListedModel {
     ...extra,
   }
 }
-
-const IMAGE = { kind: 'image' as const }
 
 test('the remote id is what follows the provider id, colons in it kept', () => {
   assert.equal(remoteId(`${P}:llama3:8b`), 'llama3:8b')
@@ -69,32 +65,18 @@ test('the counts cover the whole list: models, starred models and hidden models'
   })
 })
 
-test('favorites come first, then the other shown models by kind, hidden models last', () => {
-  const a = model('a')
-  const b = model('b', { capabilities: IMAGE })
-  const c = model('c')
-  const d = model('d', { hidden: true })
-  const e = model('e', { hidden: true })
-  const sections = modelSections([a, b, c, d, e], new Set([c.id, e.id]))
+test('the filter keeps the order, whatever is hidden', () => {
+  const list = [
+    model('a1', { hidden: true }),
+    model('b'),
+    model('a2'),
+    model('a3', { hidden: true }),
+  ]
+  assert.deepEqual(filterModels(list, ''), list)
   assert.deepEqual(
-    sections.map((s) => [s.key, s.models.map((m) => m.name)]),
-    [
-      [{ section: 'favorites' }, ['c']],
-      [{ section: 'kind', kind: 'text' }, ['a']],
-      [{ section: 'kind', kind: 'image' }, ['b']],
-      [{ section: 'hidden' }, ['d', 'e']],
-    ],
+    filterModels(list, 'a').map((m) => m.name),
+    ['a1', 'a2', 'a3'],
   )
-})
-
-test('a hidden favorite is listed with the hidden models and no section is empty', () => {
-  const a = model('a', { hidden: true })
-  const sections = modelSections([a], new Set([a.id]))
-  assert.deepEqual(
-    sections.map((s) => s.key),
-    [{ section: 'hidden' }],
-  )
-  assert.deepEqual(modelSections([], new Set()), [])
 })
 
 test('"Enable all" acts on what is hidden and "Disable all" on what is shown, of what is listed', () => {
