@@ -1,5 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
-import type { LocalNetwork } from '@bindings/LocalNetwork'
+import type { SystemPermissionEntry } from '@bindings/SystemPermissionEntry'
+import type { SystemPermissionState } from '@bindings/SystemPermissionState'
+import { permissionState } from '~/lib/permissions/state'
 
 /** The question that is open right now; callers that come meanwhile wait for the same answer. */
 let pending: { answered: Promise<void>; resolve: () => void } | null = null
@@ -13,24 +15,28 @@ let pending: { answered: Promise<void>; resolve: () => void } | null = null
 export function useLocalNetwork() {
   const open = useState<boolean>('local-network-sheet-open', () => false)
 
-  /** What the system says now; never asks. */
-  async function stateAsync(): Promise<LocalNetwork> {
-    return await invoke<LocalNetwork>('local_network_permission')
+  /** What the system says now; never asks. `null` where it has no such permission. */
+  async function stateAsync(): Promise<SystemPermissionState | null> {
+    return permissionState(
+      await invoke<SystemPermissionEntry[]>('system_permissions_list'),
+      'localNetwork',
+    )
   }
 
   /** Shows the system's own question. */
-  async function requestAsync(): Promise<LocalNetwork> {
-    return await invoke<LocalNetwork>('local_network_request')
+  async function requestAsync(): Promise<void> {
+    await invoke('system_permission_request', { permission: 'localNetwork' })
   }
 
   /** Opens the app's page in the system's settings. */
   async function openSettingsAsync(): Promise<void> {
-    await invoke('local_network_open_settings')
+    await invoke('system_permissions_open_settings')
   }
 
   /**
-   * Before something reaches another device: explains and asks while the system still would, and
-   * comes back once the person answered. Never rejects, so what follows always runs.
+   * Before something reaches another device: explains and asks when the person never answered, and
+   * comes back once they did. One refusal is an answer (spec 127 FR-012). Never rejects, so what
+   * follows always runs.
    */
   async function ensureAskedAsync(): Promise<void> {
     if (pending) return await pending.answered
