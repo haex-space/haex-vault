@@ -21,7 +21,8 @@
 //! two version states flows; each side hands the other's `schema` to its
 //! `on_schema` callback before it decides, also when it then refuses (spec 059).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use tokio::io::AsyncWrite;
 use uuid::Uuid;
@@ -50,9 +51,11 @@ pub(crate) use accept::accept_with;
 pub use dial::dial;
 pub(crate) use dial::dial_with;
 use list_exchange::{
-    effective_ref, list_ref, load_lists, notify_applied, push_if_better, read_pushes_until,
-    store_pushed,
+    effective_ref, list_ref, load_lists, push_if_better, read_pushes_until, store_pushed,
 };
+
+/// Called with the tables a handshake changed.
+pub(crate) type OnApplied = Arc<dyn Fn(BTreeSet<String>) + Send + Sync>;
 
 /// Most device lists a side may push in one handshake.
 const MAX_PUSHED_LISTS: usize = 64;

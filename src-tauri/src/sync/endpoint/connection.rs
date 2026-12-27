@@ -80,7 +80,7 @@ pub(super) async fn run_connection(inner: Arc<Inner>, connection: Connection, si
                     &inner.replica,
                     &local,
                     remote,
-                    inner.on_applied.as_ref(),
+                    &inner.on_applied,
                     &on_schema,
                 )
                 .await
@@ -92,7 +92,7 @@ pub(super) async fn run_connection(inner: Arc<Inner>, connection: Connection, si
                     &inner.replica,
                     &local,
                     remote,
-                    inner.on_applied.as_ref(),
+                    &inner.on_applied,
                     &on_schema,
                 )
                 .await
