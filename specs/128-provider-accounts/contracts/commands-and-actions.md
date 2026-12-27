@@ -11,6 +11,9 @@
 | `delete_provider`             | `id`                       | unchanged; for an account it is refused while a request or sign-in of that account runs          |
 | `cli_tools_remove`            | `vendor`                   | unchanged; removes no account                                                                    |
 
+`cancel_cli_delegate_connect` names no session: it is sent by the dialog that started the sign-in, and a second sign-in of the
+vendor is refused while one is open, so there is no other one it could mean.
+
 `connect_cli_delegate` refuses a `providerId` that does not exist or belongs to another vendor, before the sign-in starts.
 
 The event `delegate-connect-progress` gains `providerId`: the target, or on `success` the account that was written. It stays

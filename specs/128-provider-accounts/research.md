@@ -27,9 +27,10 @@ A read for an account uses:
 1. the entry whose `account` is this provider;
 2. for a row with the **empty** marker only, an entry without `account`; if both exist, the newer one.
 
-Of several rows with an empty marker, only the one with the smallest id may use an entry without `account`; it is the row that
-the present version keeps. A row marked `own` whose entry has not synced yet is "not connected" and never borrows another
-entry (FR-004).
+An entry without `account` names nobody, so it is used only if the vendor has exactly **one** row with the empty marker. If
+there are several (two devices with the present version connected before they synced), none of them uses it: they are "not
+connected" until the person signs one in again or removes all but one (FR-004). A row marked `own` whose entry has not synced
+yet is "not connected" and never borrows another entry.
 
 The first account keeps `device = vault`, so a device with an older version can still use it. Every further account writes its
 provider id into `device`, which the older version neither reads as its own nor deletes when it saves.

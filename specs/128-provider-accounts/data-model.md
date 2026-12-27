@@ -49,5 +49,13 @@ It receives all rows and deletes none by receiving them. It shows and uses one r
 | signs out            | **every** account of the vendor is signed out          | the same; every entry of the vendor is deleted                                    |
 | removes the provider | one account is deleted, and the program on that device | the same                                                                          |
 
+The older version reads only the entry with `device = vault`. Once the first account is removed, on any device, that entry is
+gone and the remaining accounts have another `device` value: Abacus is not connected there until the person signs in on that
+device (with the effect of "signs in" above) or updates it.
+
 The older version has no check that could stop this. The tests listed in [tasks.md](./tasks.md) reproduce its writes on a vault
-with two accounts and prove that this version reads the result without using a wrong account or failing.
+with two accounts and prove that this version reads the result without using a wrong account.
+
+One thing can fail: the older version's sign-in moves the models of the rows it deletes to the surviving row. A chat that had
+selected such a model can report it as not found until a refresh of the survivor's models succeeds; the refresh is skipped
+for a disabled account and keeps the old list when the request fails. Choosing another model ends the state.

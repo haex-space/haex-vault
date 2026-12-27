@@ -18,7 +18,7 @@
 - [ ] T005 [US1] `connect.rs`, `connect/claude_completion.rs`, `connect/abacus_command.rs`, `connect_abacus.rs`: take the target from
       the open sign-in; `providerId` in arguments and progress event; `submit_cli_delegate_code` without a name.
 - [ ] T006 [US1] `delegate_credential.rs`: field `account`; read, save and delete per account (R2). Tests: entry from before; `own` row
-      without its entry; two rows with an empty marker; an older device's newer entry wins for its row only.
+      without its entry; two rows with an empty marker (neither uses it); an older device's newer entry wins for its row only.
 - [ ] T007 [US1] `abacus/run_files.rs`, `abacus/spawn.rs`, `abacus_models.rs`: read the credential of the adapter's `provider_id`; error
       detail with the id (R7).
 - [ ] T008 [US3] `cli_tools/uses.rs`, `runtime.rs`: the lease carries the account; query per account and per vendor (R4).
@@ -31,6 +31,8 @@
       table of `data-model.md`.
 - [ ] T013 [US1] Test for SC-001: stub programs record the sign-in they were given; alternating and parallel requests of two accounts,
       for all three vendors. Also check that the session of each run resolves the profile of its own account.
+- [ ] T013a [US4] Upgrade test for SC-003: rows and entries as the present version writes them, one account per vendor; a request
+      of each vendor gets its sign-in without a new one.
 - [ ] T014 Frontend kept working: `useProviders.ts`, `useDelegateVendor.ts`, `settingsActionHandlers.ts` pass the id of the account they
       show; regenerate the bindings; existing e2e `abacus-connect` and `provider-views` stay green.
 
@@ -64,7 +66,7 @@
 ## Order
 
 T001 → T010. T002 → T003, T004 → T005. T006 → T007, T009. T008 → T009. T011 to T014 after T009. Stage B after A, C after B.
-Stages B and C go into the same release.
+Stages A, B and C go into the same release.
 
 ## Coverage
 

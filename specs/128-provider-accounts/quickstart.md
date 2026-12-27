@@ -11,5 +11,5 @@ Needs two real accounts of one vendor. Steps 1 to 6 on one device, step 7 with a
 5. Send a message in two chats at the same time, one per account. Check on the vendor's usage page that each account was used.
 6. While the first account answers, sign out of the second: it is not refused. Remove the second: the first still answers, and the
    program is still installed.
-7. Connect one account on each of two devices while they are offline to each other, then let them sync. Both devices list both
+7. On a new linked vault with no account of the vendor, connect one account on each of two devices while they are offline to each other, then let them sync. Both devices list both
    accounts with different names, and each answers.

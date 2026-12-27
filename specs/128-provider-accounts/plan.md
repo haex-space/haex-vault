@@ -78,7 +78,8 @@ disk; a number that must never be reused while another account holds a higher on
 | B     | `feat/128-b-accounts-ui`   | the list, the view per account, "Add provider", search, program removal, agent actions                   | several accounts can be connected and managed                       |
 | C     | `feat/128-c-account-names` | the account's name in chat, picker, errors, grants and profiles; two-device e2e; `DESIGN.md`, help texts | each place names the account                                        |
 
-A second account becomes possible only with stage B. Stage C must be in the same release, because without the names a person
+Stages A, B and C go into the same release. Without stage B a second account cannot be added here, but two devices can each
+connect the vendor before they sync, and stage A keeps both rows while the settings still show one. Without stage C a person
 can pick the wrong account (US2). Stage A changes how a sign-in is written, so it is merged only with the tests of SC-003.
 
 ## Risks
