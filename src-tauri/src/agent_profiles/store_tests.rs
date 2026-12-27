@@ -350,7 +350,7 @@ async fn an_unchanged_right_is_not_written_again() {
     let rows =
         v.db.write(move |tx| {
             store::set_rights(tx, profile, &more)?;
-            Ok(store::rights_rows(tx, profile)?.len())
+            store::rights_rows(tx, profile)
         })
         .await
         .expect("second write");
@@ -360,7 +360,10 @@ async fn an_unchanged_right_is_not_written_again() {
         before, after,
         "a rewrite would outlive a delete made elsewhere"
     );
-    assert!(rows > 1, "the new right is stored");
+    assert!(
+        crate::mcp_server::grant_rows::rights_of(rows).commands,
+        "the new right is stored"
+    );
 }
 
 #[tokio::test]

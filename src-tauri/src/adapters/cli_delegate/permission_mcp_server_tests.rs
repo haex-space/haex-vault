@@ -44,5 +44,14 @@ async fn an_approval_call_reaches_the_listener_and_gets_its_decision() {
         .as_str()
         .unwrap()
         .contains("\"behavior\":\"deny\""));
-    task.abort();
+
+    // A run that ends, or never starts, takes its listener with it.
+    drop(task);
+    for _ in 0..500 {
+        if call_approval(&socket, Some(&params)).await.is_err() {
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    panic!("the listener still answers");
 }

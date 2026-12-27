@@ -154,7 +154,7 @@ async fn a_forced_vault_close_kills_the_model_list_program() {
     use std::os::unix::fs::PermissionsExt;
     let dir = tempfile::TempDir::new().unwrap();
     let program = dir.path().join("silent-codex");
-    std::fs::write(&program, "#!/bin/sh\nsleep 5\n").unwrap();
+    std::fs::write(&program, "#!/bin/sh\nsleep 120\n").unwrap();
     std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
     let runtime =
         crate::cli_tools::runtime::DelegateRuntime::for_stub("codex", program, dir.path());
@@ -169,6 +169,8 @@ async fn a_forced_vault_close_kills_the_model_list_program() {
     }
     assert_eq!(children.live(), 1, "registered with the vault");
     children.kill_all();
-    assert!(refresh.await.unwrap().is_err());
+    // Well before the program would end by itself.
+    let ended = tokio::time::timeout(std::time::Duration::from_secs(30), refresh).await;
+    assert!(ended.expect("the program was killed").unwrap().is_err());
     assert_eq!(children.live(), 0);
 }

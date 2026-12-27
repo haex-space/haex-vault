@@ -5,6 +5,8 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader};
 use tokio::sync::oneshot;
+use tokio::task::JoinSet;
+use tokio_util::task::AbortOnDropHandle;
 use uuid::Uuid;
 
 use crate::chat::tools::permission::{self, PermissionMode};
@@ -262,13 +264,15 @@ pub fn start_listener(
     thread_id: Option<Uuid>,
     autonomy_mode: AutonomyMode,
     workspace_root: PathBuf,
-) -> tokio::task::JoinHandle<()> {
-    tokio::spawn(async move {
+) -> AbortOnDropHandle<()> {
+    AbortOnDropHandle::new(tokio::spawn(async move {
+        let mut connections = JoinSet::new();
         loop {
             let Ok((stream, _)) = listener.accept().await else {
                 break;
             };
-            tokio::spawn(serve_connection(
+            while connections.try_join_next().is_some() {}
+            connections.spawn(serve_connection(
                 stream,
                 context.clone(),
                 thread_id,
@@ -276,7 +280,8 @@ pub fn start_listener(
                 workspace_root.clone(),
             ));
         }
-    })
+        while connections.join_next().await.is_some() {}
+    }))
 }
 
 /// The label of the named pipe that stands for the socket `path` on Windows. The app and the
@@ -300,10 +305,12 @@ pub fn start_listener(
     thread_id: Option<Uuid>,
     autonomy_mode: AutonomyMode,
     workspace_root: PathBuf,
-) -> tokio::task::JoinHandle<()> {
-    tokio::spawn(async move {
+) -> AbortOnDropHandle<()> {
+    AbortOnDropHandle::new(tokio::spawn(async move {
+        let mut connections = JoinSet::new();
         while let Ok(Some(stream)) = listener.accept().await {
-            tokio::spawn(serve_connection(
+            while connections.try_join_next().is_some() {}
+            connections.spawn(serve_connection(
                 stream,
                 context.clone(),
                 thread_id,
@@ -311,7 +318,8 @@ pub fn start_listener(
                 workspace_root.clone(),
             ));
         }
-    })
+        while connections.join_next().await.is_some() {}
+    }))
 }
 
 /// Answers the approval requests of one bridge connection, one JSON line each.
