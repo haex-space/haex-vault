@@ -1,7 +1,7 @@
 //! The backend of a development frame: the component file in the project folder.
 
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{mpsc, Arc};
 use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
@@ -191,18 +191,44 @@ fn unloading_ends_the_running_call() {
         fuel: u64::MAX / 2,
         ..RunBounds::DEFAULT
     };
-    std::thread::scope(|scope| {
-        let running = scope.spawn(|| draft.run_with(&long));
-        let start = Instant::now();
-        while s.ctx.host.backend_gate.running(draft.id) == 0 {
-            assert!(start.elapsed() < Duration::from_secs(20), "did not start");
-            std::thread::sleep(Duration::from_millis(5));
-        }
-        dev_clear::unload_and_release(&s.vault, &Arc::clone(&s.ctx.host), s.ctx.device, draft.id)
-            .expect("unload");
-        assert_eq!(
-            running.join().expect("thread"),
-            Err(InvocationError::Cancelled)
-        );
+    // Threads of their own and waits with a bound: a call that is not ended fails, not hangs.
+    let (call_over, call_result) = mpsc::channel();
+    let ctx = draft.ctx.clone();
+    std::thread::spawn(move || call_over.send(run_call(&ctx, &json!({"operation": "go"}), &long)));
+    let start = Instant::now();
+    while s.ctx.host.backend_gate.running(draft.id) == 0 {
+        assert!(start.elapsed() < Duration::from_secs(20), "did not start");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let (unloaded, unload_result) = mpsc::channel();
+    let (vault, host) = (s.vault.clone(), Arc::clone(&s.ctx.host));
+    let (device, id) = (s.ctx.device, draft.id);
+    std::thread::spawn(move || {
+        unloaded.send(dev_clear::unload_and_release(&vault, &host, device, id))
     });
+    let bound = Duration::from_secs(20);
+    unload_result
+        .recv_timeout(bound)
+        .expect("the unload ends")
+        .expect("unload");
+    assert_eq!(
+        call_result.recv_timeout(bound).expect("the call ends"),
+        Err(InvocationError::Cancelled)
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_pipe_in_place_of_the_component_is_refused_without_waiting() {
+    let folder = tempfile::tempdir().expect("folder");
+    let pipe = folder.path().join("backend.wasm");
+    let name = std::ffi::CString::new(pipe.as_os_str().as_encoded_bytes()).expect("path");
+    // SAFETY: `name` is a NUL-terminated path that outlives the call.
+    assert_eq!(unsafe { libc::mkfifo(name.as_ptr(), 0o600) }, 0, "mkfifo");
+    let (sender, opened) = mpsc::channel();
+    std::thread::spawn(move || sender.send(super::open_regular(&pipe).map(drop)));
+    let refused = opened
+        .recv_timeout(Duration::from_secs(10))
+        .expect("the open does not wait for a writer");
+    assert!(refused.is_err());
 }

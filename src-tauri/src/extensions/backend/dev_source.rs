@@ -6,6 +6,7 @@
 //! checks of every host call are those of an installed backend. The messages say what is wrong
 //! with the build, because the one who reads them is the developer.
 
+use std::fs::{File, OpenOptions};
 use std::io::Read;
 use std::path::Path;
 use std::sync::Arc;
@@ -66,18 +67,35 @@ pub fn load(ctx: &CallContext, bounds: &RunBounds) -> Result<Arc<Prepared>, Invo
 
 fn read_component(file: &Path, max: usize) -> Result<Vec<u8>, InvocationError> {
     let missing = || failure("the project has no component file in its public folder");
-    // Asked before the open: opening a pipe would block.
+    // Asked before the open, so that no device is opened.
     if !std::fs::metadata(file).is_ok_and(|found| found.is_file()) {
         return Err(missing());
     }
     let mut bytes = Vec::new();
-    std::fs::File::open(file)
+    open_regular(file)
         .and_then(|open| open.take(max as u64 + 1).read_to_end(&mut bytes))
         .map_err(|_| missing())?;
     if bytes.len() > max {
         return Err(failure("the component file is too large"));
     }
     Ok(bytes)
+}
+
+/// Opens `file` without waiting and refuses what is not a regular file, so a pipe that took its
+/// place after the check before cannot hold the call.
+fn open_regular(file: &Path) -> std::io::Result<File> {
+    let mut options = OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NONBLOCK);
+    }
+    let open = options.open(file)?;
+    if !open.metadata()?.is_file() {
+        return Err(std::io::ErrorKind::InvalidInput.into());
+    }
+    Ok(open)
 }
 
 #[cfg(test)]

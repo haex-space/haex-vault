@@ -154,10 +154,9 @@ impl BackendRuntime {
         bytes: &[u8],
     ) -> Result<Arc<Prepared>, PrepareError> {
         let prepared = self.prepare(bytes)?;
-        lock_or_recover(&self.owners)
-            .entry(extension)
-            .or_default()
-            .insert(prepared.hash);
+        let mut owners = lock_or_recover(&self.owners);
+        let prepared = self.keep(prepared);
+        owners.entry(extension).or_default().insert(prepared.hash);
         Ok(prepared)
     }
 
@@ -169,13 +168,36 @@ impl BackendRuntime {
         bytes: &[u8],
     ) -> Result<Arc<Prepared>, PrepareError> {
         let prepared = self.prepare(bytes)?;
-        let earlier = lock_or_recover(&self.owners)
+        // Held over all three steps: two calls of one rebuild must not evict each other's choice.
+        let mut owners = lock_or_recover(&self.owners);
+        let prepared = self.keep(prepared);
+        let earlier = owners
             .insert(extension, HashSet::from([prepared.hash]))
             .unwrap_or_default();
-        for hash in earlier.iter().filter(|hash| **hash != prepared.hash) {
-            self.forget(hash);
-        }
+        self.evict_unowned(&owners, earlier);
         Ok(prepared)
+    }
+
+    /// Put `prepared` back if it was evicted since it was compiled. Call with `owners` locked;
+    /// the lock order is `owners`, then `cache`.
+    fn keep(&self, prepared: Arc<Prepared>) -> Arc<Prepared> {
+        lock_or_recover(&self.cache)
+            .entry(prepared.hash)
+            .or_insert(prepared)
+            .clone()
+    }
+
+    /// Drop those of `hashes` that no extension uses; the same bytes may serve several.
+    fn evict_unowned(
+        &self,
+        owners: &HashMap<Uuid, HashSet<ComponentHash>>,
+        hashes: HashSet<ComponentHash>,
+    ) {
+        for hash in hashes {
+            if !owners.values().any(|used| used.contains(&hash)) {
+                self.forget(&hash);
+            }
+        }
     }
 
     /// The component compiled before from bytes whose SHA-256 is `hex`, remembered under
@@ -185,22 +207,17 @@ impl BackendRuntime {
     /// update, a disable or a removal drops it, and so does a process start).
     pub fn cached_for(&self, extension: Uuid, hex: &str) -> Option<Arc<Prepared>> {
         let hash = hash_from_hex(hex)?;
+        let mut owners = lock_or_recover(&self.owners);
         let prepared = lock_or_recover(&self.cache).get(&hash).cloned()?;
-        lock_or_recover(&self.owners)
-            .entry(extension)
-            .or_default()
-            .insert(hash);
+        owners.entry(extension).or_default().insert(hash);
         Some(prepared)
     }
 
-    /// Drop every component the calls of `extension` loaded.
+    /// Drop every component the calls of `extension` loaded and no other extension uses.
     pub fn forget_extension(&self, extension: Uuid) {
-        let hashes = lock_or_recover(&self.owners)
-            .remove(&extension)
-            .unwrap_or_default();
-        for hash in hashes {
-            self.forget(&hash);
-        }
+        let mut owners = lock_or_recover(&self.owners);
+        let hashes = owners.remove(&extension).unwrap_or_default();
+        self.evict_unowned(&owners, hashes);
     }
 
     /// Drop a compiled component from the cache (an update, a disable or a removal).
@@ -328,3 +345,7 @@ impl Drop for BackendRuntime {
 #[cfg(test)]
 #[path = "runtime_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "runtime_ownership_tests.rs"]
+mod ownership_tests;

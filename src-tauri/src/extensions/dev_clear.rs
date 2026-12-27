@@ -41,6 +41,15 @@ fn release(db: &VaultDb, host: &ExtensionHost, device: Uuid, id: Uuid) -> Result
     reconcile(db, host, device, unix_millis(std::time::SystemTime::now())).map(drop)
 }
 
+/// Runs `change` with the backend calls of every id in `ids` ended and none starting. The ids
+/// must be distinct: a second change of one extension would wait for the first.
+fn drained<R>(host: &ExtensionHost, ids: &[Uuid], change: impl FnOnce() -> R) -> R {
+    match ids.split_first() {
+        None => change(),
+        Some((id, rest)) => host.backend_change(*id, || drained(host, rest, change)),
+    }
+}
+
 /// The owner of the kind `dev-extensions`: `before` unloads every registered project and removes its
 /// tables. Generic row deletion is skipped because a project may be registered again after unloading.
 pub struct DevExtensionsOwner {
@@ -75,10 +84,14 @@ impl Owner for DevExtensionsOwner {
     }
 
     fn before(&self) -> Result<()> {
-        let unloaded = dev::unload_all_if_no_protected_data(&self.db)?;
+        // Their backend calls end before anything is deleted and none starts until it is over.
+        // A refusal has cancelled those calls too, and changes nothing else.
+        let registered = dev::registered_ids(&self.db)?;
+        let unloaded = drained(&self.host, &registered, || {
+            dev::unload_all_if_no_protected_data(&self.db)
+        })?;
         lock_or_recover(&self.unloaded).extend(unloaded.iter().map(Uuid::to_string));
         for id in &unloaded {
-            self.host.backend_change(*id, || ());
             self.host.permissions.forget_extension(*id);
             self.host.fs.watches.end_all(*id);
             self.host.notifications.close_all(*id);
