@@ -148,9 +148,13 @@ impl MixerInput {
 
     /// Queues a mono tone at [`Self::sample_rate`]. Tones play to the end, even when speech
     /// stops. Never waits, so an output that stopped pulling cannot hold the caller: returns
-    /// `false` when the queue has no room left or the mixer is gone.
+    /// `false` when the queue has no room for the whole tone (nothing is queued then) or the mixer
+    /// is gone.
     pub fn play_tone(&self, samples: &[f32]) -> bool {
         let tones = lock_or_recover(&self.tones);
+        if !tones.has_room(samples.len().div_ceil(BLOCK_LEN)) {
+            return false;
+        }
         samples.chunks(BLOCK_LEN).all(|chunk| {
             let Ok(mut block) = tones.take() else {
                 return false;
