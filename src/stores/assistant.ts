@@ -1,10 +1,12 @@
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
+import type { SystemPermissionEntry } from '@bindings/SystemPermissionEntry'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { useDevice } from '~/composables/useDevice'
 import { usePreferences, type PrefScope } from '~/composables/usePreferences'
 import { restoreWanted, type AssistantMissing } from '~/lib/assistant/indicator'
+import { permissionState } from '~/lib/permissions/state'
 import {
   ENABLED_KEY,
   MUTED_KEY,
@@ -99,15 +101,18 @@ export const useAssistantStore = defineStore('assistant', () => {
   }
 
   /** Switches the assistant on again as the vault was left (FR-002). Quiet when something is
-   * missing now: the toggle shows it is off and a click leads to what is missing. */
+   * missing now, the permission for the microphone included: the toggle shows it is off and a click
+   * leads to what is missing. `assistant.enabled` stays, so the next start tries again. */
   async function restoreAsync(language: string): Promise<void> {
     try {
       const scope = await deviceScopeAsync()
-      const [enabled, muted] = await Promise.all([
+      const [enabled, muted, permissions] = await Promise.all([
         getPrefAsync(scope, ENABLED_KEY),
         getPrefAsync(scope, MUTED_KEY),
+        invoke<SystemPermissionEntry[]>('system_permissions_list'),
       ])
-      if (!restoreWanted(enabled, state.value.enabled)) return
+      const microphone = permissionState(permissions, 'microphone')
+      if (!restoreWanted(enabled, state.value.enabled, microphone)) return
       if ((await missingAsync(language)).length > 0) return
       await setEnabledAsync(true, language)
       if (muted === 'true')
