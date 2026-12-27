@@ -22,7 +22,7 @@ import {
 } from 'vue'
 import type { UnlistenFn } from '@tauri-apps/api/event'
 import type { ChatSearchHit } from '@bindings/ChatSearchHit'
-import type { Message, SendMessageArgs } from '~/composables/useChat'
+import type { Message } from '~/composables/useChat'
 import type { PendingPrompt } from '~/lib/chat/prompts'
 import { promptSubscriptions } from '~/composables/useChatChoices'
 import { useVoiceTranscript } from '~/composables/useVoiceTranscript'
@@ -62,7 +62,6 @@ const busy = ref(false)
 // True from send() until its placeholder rows land — guards a same-thread event arriving first.
 const turnSetupPending = ref(false)
 const lastError = ref<string | null>(null)
-const pendingSend = ref<SendMessageArgs | null>(null)
 
 const {
   permissionMode,
@@ -282,6 +281,7 @@ const {
   abort,
   abortAll,
   newChat,
+  canRetrySend,
   setReasoningExpanded,
   onVoiceTranscript,
   activeAgentCount,
@@ -296,7 +296,6 @@ const {
   errString,
   resetTextarea,
   input,
-  pendingSend,
   turnSetupPending,
   lastError,
   activeModel,
@@ -363,7 +362,7 @@ const { syncFromLocation, ui } = useChatTab({
     lastError,
     streamingMessageId,
     turnSetupPending,
-    parkedTurnRunning: () => streams.parkedThreadIds().length > 0,
+    parkedTurnRunning: () => streams.parkedStreams().length > 0,
     editingThreadId,
     draftTitle,
     editTitleError,
@@ -535,7 +534,7 @@ onBeforeUnmount(() => {
       </ChatAgentHeader>
       <ChatStatusBanners
         :displayed-error="displayedError"
-        :can-retry-send="!!pendingSend"
+        :can-retry-send="canRetrySend"
         :load-error-model-id="loadErrorModelId"
         :loading-label="loadingLabel"
         :tool-notice="toolNotice"

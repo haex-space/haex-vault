@@ -198,3 +198,72 @@ test('a session whose messages cannot be read says so and is read again next tim
   await state.selectThread('b')
   assert.deepEqual(state.messagesByThread.value['b'], [])
 })
+
+test('a message queued in a new conversation stays there when another one is sent to', async () => {
+  let answerNew!: () => void
+  const waiting = new Promise<void>((resolve) => {
+    answerNew = resolve
+  })
+  const state = createChatState({
+    sendMessageAsync: async (request: SendRequest) => {
+      if (!request.threadId) await waiting
+      return answer(request)
+    },
+  })
+  state.input.value = 'first'
+  const sending = state.send()
+  await flush()
+  state.input.value = 'queued behind it'
+  await state.send()
+
+  await state.selectThread('b')
+  state.input.value = 'for b'
+  await state.send()
+  assert.deepEqual(state.queue.chips.value, [], 'not a message of b')
+
+  answerNew()
+  await sending
+  await state.selectThread('new')
+  assert.deepEqual(
+    state.queue.chips.value.map((c: { text: string }) => c.text),
+    ['queued behind it'],
+  )
+})
+
+test('each conversation retries its own failed message', async () => {
+  let fails = true
+  const refuse: Record<string, () => void> = {}
+  const sends: string[] = []
+  const state = createChatState({
+    sendMessageAsync: async (request: SendRequest) => {
+      sends.push(request.content)
+      if (fails)
+        await new Promise((_, reject) => {
+          refuse[request.threadId as string] = () => reject(new Error('gone'))
+        })
+      return answer(request)
+    },
+  })
+  await state.selectThread('a')
+  state.input.value = 'for a'
+  const inA = state.send()
+  await flush()
+  await state.selectThread('b')
+  state.input.value = 'for b'
+  const inB = state.send()
+  await flush()
+  refuse.b!()
+  await inB
+  refuse.a!()
+  await inA
+
+  fails = false
+  assert.equal(state.canRetrySend.value, true)
+  await state.send(true)
+  await state.selectThread('a')
+  assert.notEqual(state.lastError.value, null)
+  await state.send(true)
+
+  assert.deepEqual(sends, ['for a', 'for b', 'for b', 'for a'])
+  assert.equal(state.canRetrySend.value, false)
+})

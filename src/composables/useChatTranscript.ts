@@ -6,6 +6,7 @@
 // `setThreadError`, `clearThreadError`) into `useThreadErrors`; tokens, retry, completion and the
 // turn end stay here.
 import type { Ref } from 'vue'
+import { NEW_CONVERSATION } from '~/lib/chat/messageQueue'
 import type {
   Message,
   MessageCompleteEvent,
@@ -250,8 +251,7 @@ export function useChatTranscript(
     // certificate); every other one shows its reason.
     const message =
       e.kind === undefined ? e.reason : errString({ kind: e.kind })
-    errorsByThread.set(e.threadId, message)
-    if (activeThreadId.value === e.threadId) lastError.value = message
+    setThreadError(e.threadId, message)
     const list = messagesByThread.value[e.threadId] ?? []
     const idx = list.findIndex((m) => m.id === e.messageId)
     const existing = list[idx]
@@ -261,9 +261,9 @@ export function useChatTranscript(
     }
   }
 
-  /** Shows the saved message error for the selected conversation, if any. */
+  /** Shows the saved message error for the selected conversation (`null`: a new one), if any. */
   function activateThreadError(threadId: string | null) {
-    lastError.value = threadId ? (errorsByThread.get(threadId) ?? null) : null
+    lastError.value = errorsByThread.get(threadId ?? NEW_CONVERSATION) ?? null
   }
 
   /** Associates a send/setup error with its conversation without disturbing the open one. */

@@ -13,16 +13,22 @@ interface Row {
   sortAt: number
 }
 
-function open(total: number) {
+const order = (a: Row, b: Row) =>
+  a.sortAt - b.sortAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+
+function open(total: number, sortAt = (i: number) => i + 1) {
   const rows: Row[] = Array.from({ length: total }, (_, i) => ({
-    id: `m${i}`,
+    id: `m${String(i).padStart(3, '0')}`,
     own: true,
-    sortAt: i + 1,
+    sortAt: sortAt(i),
   }))
   let changed: () => Promise<void> = async () => {}
   const commands = {
-    messagesAsync: async (_id: string, before?: number) =>
-      rows.filter((r) => before === undefined || r.sortAt < before).slice(-200),
+    messagesAsync: async (_id: string, before?: Row) =>
+      rows
+        .filter((r) => !before || order(r, before) < 0)
+        .sort(order)
+        .slice(-200),
     protectionAsync: async () => null,
     viewingAsync: async () => {},
     readAsync: async () => {},
@@ -58,10 +64,10 @@ test('older messages load page by page up to the first one', async () => {
   assert.equal(ids().length, 200)
 
   await peer.loadOlder()
-  assert.equal(ids().length, 399, 'one page, sharing the boundary message')
+  assert.equal(ids().length, 400)
   await peer.loadOlder()
   assert.equal(ids().length, 450)
-  assert.equal(ids()[0], 'm0')
+  assert.equal(ids()[0], 'm000')
   assert.equal(new Set(ids()).size, 450)
 })
 
@@ -76,4 +82,23 @@ test('a refresh keeps the older pages while new messages arrive', async () => {
 
   assert.ok(ids().includes('new'))
   assert.ok(ids().includes(oldest))
+})
+
+test('paging goes on through a full page of the same millisecond', async () => {
+  const { peer, ids } = open(450, () => 7)
+  await flush()
+  await peer.loadOlder()
+  await peer.loadOlder()
+  assert.equal(new Set(ids()).size, 450)
+})
+
+test('a refresh keeps the oldest shown message when its millisecond is cut', async () => {
+  const { rows, ids, changed } = open(201, (i) => (i < 3 ? 1 : i))
+  await flush()
+  assert.equal(ids()[0], 'm001')
+  rows.push({ id: 'new', own: true, sortAt: 1000 })
+
+  await changed()
+
+  assert.ok(ids().includes('m001'))
 })

@@ -1,4 +1,4 @@
-import type { Ref } from 'vue'
+import { computed, ref, type Ref } from 'vue'
 import type {
   LoadedModelInfo,
   Message,
@@ -18,7 +18,7 @@ import { messageRow } from '~/lib/chat/messageRow'
 /**
  * Composer send/cancel/new-conversation flow — extracted from
  * `src/pages/chat/[instance].vue` (spec 015-workspace-shell, T006, plan
- * research R10). `input`, `pendingSend` and `turnSetupPending`
+ * research R10). `input` and `turnSetupPending`
  * stay refs the page creates and shares with `useChatTranscript`/
  * `useThreadSidebar` (the same convention those two composables already
  * use for `messagesByThread`/`activeThreadId`/etc.) — this composable
@@ -33,7 +33,6 @@ export function useComposer(
   errString: (e: unknown) => string,
   resetTextarea: () => Promise<void>,
   input: Ref<string>,
-  pendingSend: Ref<SendMessageArgs | null>,
   turnSetupPending: Ref<boolean>,
   lastError: Ref<string | null>,
   activeModel: Ref<LoadedModelInfo | null>,
@@ -74,6 +73,17 @@ export function useComposer(
     handleTurnComplete,
   } = chatTranscript
 
+  /** The send that failed in each conversation, for its retry; a new one's under `NEW_CONVERSATION`. */
+  const failedSends = ref<Record<string, SendMessageArgs>>({})
+  const keyOf = (threadId: string | null) => threadId ?? NEW_CONVERSATION
+  const canRetrySend = computed(
+    () => failedSends.value[keyOf(activeThreadId.value)] !== undefined,
+  )
+  function forgetFailed(key: string) {
+    const { [key]: _, ...others } = failedSends.value
+    failedSends.value = others
+  }
+
   /**
    * Sends the current input and seeds local message placeholders for streaming. While a turn runs in
    * the open conversation, Enter queues the message instead (spec 072 FR-091). `entry` is a queued
@@ -88,14 +98,15 @@ export function useComposer(
       queue.enqueueInput()
       return
     }
-    const retry = retryPending ? pendingSend.value : null
+    const selectedThreadAtStart = activeThreadId.value
+    const failedKey = keyOf(selectedThreadAtStart)
+    const retry = retryPending ? failedSends.value[failedKey] : undefined
     const content = retry?.content ?? entry?.text ?? input.value.trim()
     // A queued message is not held back by the state of the field: it was accepted when it was typed,
     // and a send that cannot start fails into the retry path, never silently.
     if (!content || (sendDisabled.value && !entry)) return
     if (!retry && !entry) input.value = ''
     lastError.value = null
-    const selectedThreadAtStart = activeThreadId.value
     const request =
       retry ??
       (entry
@@ -113,20 +124,20 @@ export function useComposer(
             reasoningOption: effortLevel.value,
             attachments: attachments.value.map((a) => ({ path: a.path })),
           })
-    if (request.threadId) chatTranscript.clearThreadError(request.threadId)
-    pendingSend.value = null
+    chatTranscript.clearThreadError(failedKey)
+    forgetFailed(failedKey)
     const sentAttachments = attachments.value
     if (!retry && !entry) attachments.value = []
     const setup = streams.beginSetup(
       selectedThreadAtStart,
       request.idempotencyKey as string,
       () => {
-        if (retry) pendingSend.value = retry
+        if (retry) failedSends.value[failedKey] = retry
         else
           queue.giveBack(
             entry ?? {
               key: request.idempotencyKey as string,
-              threadId: selectedThreadAtStart ?? NEW_CONVERSATION,
+              threadId: failedKey,
               text: content,
               attachments: sentAttachments,
               effort: request.reasoningOption ?? null,
@@ -144,7 +155,7 @@ export function useComposer(
       const result = await chat.sendMessageAsync(request)
       queue.reportLeftOut(result.excludedAttachments)
       // Messages queued while the first turn of a new conversation was set up belong to it now.
-      queue.adoptNew(result.threadId)
+      if (!request.threadId) queue.adoptNew(result.threadId)
       if (retry) {
         // A replay returns the original IDs without emitting another turn.
         // Recover a completed answer when the initial invoke response was lost.
@@ -258,10 +269,9 @@ export function useComposer(
       // The initial invoke may have been accepted even when its response was
       // lost. Keep the exact same key available for a safe retry; stream
       // errors are handled separately and deliberately do not retry.
-      pendingSend.value = request
+      failedSends.value[failedKey] = request
       const message = errString(e)
-      if (request.threadId)
-        chatTranscript.setThreadError(request.threadId, message)
+      chatTranscript.setThreadError(failedKey, message)
       if (activeThreadId.value === selectedThreadAtStart)
         lastError.value = message
       streams.endSetup(setup, activeThreadId.value)
@@ -356,8 +366,11 @@ export function useComposer(
   /** Stops every turn of this tab, the open conversation's and the parked ones (closing the tab).
    * Other tabs' turns go on. */
   async function abortAll() {
-    const threadIds = new Set(streams.parkedThreadIds())
-    if (streamingThreadId.value) threadIds.add(streamingThreadId.value)
+    const turns = new Map(
+      streams.parkedStreams().map((s) => [s.threadId, s.messageId]),
+    )
+    if (streamingThreadId.value && streamingMessageId.value)
+      turns.set(streamingThreadId.value, streamingMessageId.value)
     const keys = new Set(sendingKeys)
     for (const setup of streams.pendingSetups()) {
       if (setup.invoked) keys.add(setup.idempotencyKey)
@@ -365,7 +378,9 @@ export function useComposer(
     }
     try {
       await Promise.all([
-        ...[...threadIds].map((threadId) => chat.abortAsync(threadId)),
+        ...[...turns].map(([threadId, turnId]) =>
+          chat.abortAsync(threadId, null, turnId),
+        ),
         ...[...keys].map((key) => chat.abortAsync(null, key)),
       ])
     } catch (e: unknown) {
@@ -385,6 +400,11 @@ export function useComposer(
         ...pendingPrompts.value,
       ])
       pendingPrompts.value = []
+    }
+    if (!activeThreadId.value) {
+      // The new conversation on screen is dropped, and a send that failed in it with it.
+      chatTranscript.clearThreadError(NEW_CONVERSATION)
+      forgetFailed(NEW_CONVERSATION)
     }
     streams.switchTo(null)
     activeThreadId.value = null
@@ -418,6 +438,7 @@ export function useComposer(
     abort,
     abortAll,
     newChat,
+    canRetrySend,
     setReasoningExpanded,
     onVoiceTranscript,
     activeAgentCount,

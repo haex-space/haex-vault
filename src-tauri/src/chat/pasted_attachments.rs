@@ -28,8 +28,10 @@ const FALLBACK_NAME: &str = "pasted";
 /// lead out of its folder.
 pub fn safe_name(raw: &str) -> String {
     let last = raw.rsplit(['/', '\\']).next().unwrap_or_default();
-    let visible = last.trim().trim_start_matches('.');
-    let cleaned = portable_name(visible, "", usize::MAX, usize::MAX);
+    let portable = |name: &str| portable_name(name, "", usize::MAX, usize::MAX);
+    // Dropping characters can bring a dot to the front, and dropping that dot a device name.
+    let cleaned = portable(last);
+    let cleaned = portable(cleaned.trim_start_matches(|c: char| c == '.' || c.is_whitespace()));
     if cleaned.is_empty() {
         FALLBACK_NAME.to_string()
     } else {

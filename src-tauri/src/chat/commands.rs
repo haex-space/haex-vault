@@ -224,9 +224,13 @@ pub struct AbortGenerationArgs {
     /// The in-flight send's idempotency key, used before a new conversation has returned its thread id.
     #[serde(default)]
     pub idempotency_key: Option<String>,
+    /// The turn itself (its assistant message id). It wins over the conversation: a turn another tab
+    /// started there meanwhile goes on.
+    #[serde(default)]
+    pub turn_id: Option<Uuid>,
 }
 
-/// Stops the turn of one conversation (`threadId`), or every running turn without one. The other
+/// Stops one turn (`turnId`), the turn of one conversation (`threadId`), or every running turn without one. The other
 /// conversations' turns go on (spec 068 R1).
 #[tauri::command]
 pub async fn abort_current_generation(
@@ -234,6 +238,13 @@ pub async fn abort_current_generation(
     args: Option<AbortGenerationArgs>,
 ) -> Result<()> {
     match args {
+        Some(AbortGenerationArgs {
+            turn_id: Some(turn_id),
+            ..
+        }) => {
+            chat.abort_turn_by_id(turn_id);
+            Ok(())
+        }
         Some(AbortGenerationArgs {
             thread_id: Some(thread_id),
             ..
@@ -253,6 +264,7 @@ pub async fn abort_current_generation(
         | Some(AbortGenerationArgs {
             thread_id: None,
             idempotency_key: None,
+            turn_id: None,
         }) => abort_turn(&chat),
     }
 }

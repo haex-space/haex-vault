@@ -16,6 +16,11 @@ export const COUNTER_FROM = MAX_TEXT_CHARS - 10_000
 /** Messages per page of `chat_peer_messages_list` (`messages::PAGE`). */
 const PAGE = 200
 
+/** The order of `messages::list`: messages of the same millisecond follow each other by id. */
+function isOlder(a: ChatPeerMessage, b: ChatPeerMessage): boolean {
+  return a.sortAt < b.sortAt || (a.sortAt === b.sortAt && a.id < b.id)
+}
+
 /**
  * The messages of one contact conversation (spec 072 US2, FR-021–FR-024): loaded by `sortAt`,
  * refreshed whenever chat rows change (here, on another own device or by a delivery), and marked
@@ -105,18 +110,15 @@ export function usePeerConversation(
 
   /** The newest page and as many older ones as were paged in, so a refresh keeps them all. */
   async function loadAsync(id: string) {
-    const shown = messages.value[0]?.sortAt
+    const shown = messages.value[0]
     let list = await commands.messagesAsync(id)
     let more = list.length >= PAGE
     for (let page = 1; more; page++) {
-      const oldest = list[0]!.sortAt
-      if (page >= pages && (shown === undefined || oldest <= shown)) break
-      // `before` is exclusive: one past the oldest, so messages of the same millisecond are kept.
-      const older = await commands.messagesAsync(id, oldest + 1)
-      const known = new Set(list.map((m) => m.id))
-      const added = older.filter((m) => !known.has(m.id))
-      list = [...added, ...list]
-      more = older.length >= PAGE && added.length > 0
+      const oldest = list[0]!
+      if (page >= pages && (!shown || !isOlder(shown, oldest))) break
+      const older = await commands.messagesAsync(id, oldest)
+      list = [...older, ...list]
+      more = older.length >= PAGE
     }
     return { list, more }
   }

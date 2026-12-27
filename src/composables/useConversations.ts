@@ -98,9 +98,17 @@ export function useConversationCommands() {
       invoke<ChatAttachmentSize>('chat_attachment_size', { file }),
     downloadAsync: (attachmentId: string) =>
       invoke<null>('chat_attachment_download', { args: { attachmentId } }),
-    messagesAsync: (threadId: string, before?: number) =>
+    messagesAsync: (
+      threadId: string,
+      before?: Pick<ChatPeerMessage, 'id' | 'sortAt'>,
+    ) =>
       invoke<ChatPeerMessage[]>('chat_peer_messages_list', {
-        args: { threadId, before: before ?? null, limit: null },
+        args: {
+          threadId,
+          before: before?.sortAt ?? null,
+          beforeId: before?.id ?? null,
+          limit: null,
+        },
       }),
     /** `null` for the notes and conversations with a model (spec 095 US4). */
     protectionAsync: (threadId: string) =>

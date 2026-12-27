@@ -170,9 +170,9 @@ export function useChatStreams(refs: StreamRefs) {
     return parked.has(threadId)
   }
 
-  /** The conversations whose turns run parked. */
-  function parkedThreadIds(): string[] {
-    return [...parked.keys()]
+  /** The turns that run parked. */
+  function parkedStreams(): ParkedStream[] {
+    return [...parked.values()]
   }
 
   /** Whether `threadId` has a turn running, open or parked. */
@@ -221,7 +221,7 @@ export function useChatStreams(refs: StreamRefs) {
     switchTo,
     parkedForMessage,
     isParked,
-    parkedThreadIds,
+    parkedStreams,
     isRunning,
     anyRunning,
     forget,
