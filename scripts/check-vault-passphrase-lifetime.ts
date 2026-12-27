@@ -18,7 +18,7 @@ import {
   runComposable,
 } from './lib/chat-state-harness.ts'
 import { loadScriptSetup } from './lib/script-setup-sandbox.ts'
-import { errorKey } from '../src/lib/onboarding/errorKey.ts'
+import { errorKey, openErrorKey } from '../src/lib/onboarding/errorKey.ts'
 
 const repoRoot = resolvePath(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -43,7 +43,10 @@ function loadUnlockSheet(
     onSubmit: () => Promise<void>
     passphrase: { value: string }
   }>('src/components/onboarding/UnlockSheet.vue', ['onSubmit', 'passphrase'], {
-    imports: { 'vue-sonner': sonner },
+    imports: {
+      'vue-sonner': sonner,
+      '~/lib/onboarding/errorKey': { openErrorKey },
+    },
     useInstance,
     useFieldLabels: () => ({
       input: { value: {} },

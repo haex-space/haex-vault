@@ -21,7 +21,6 @@ export function useLinkFormText(
     disabledRelays: Ref<string[]>
     serversFromLink: Ref<boolean>
     serversOpen: Ref<boolean>
-    moreOpen: Ref<boolean>
     scannerOpen: Ref<boolean>
   },
   parseTextAsync: (text: string) => Promise<LinkText>,
@@ -34,7 +33,6 @@ export function useLinkFormText(
     disabledRelays,
     serversFromLink,
     serversOpen,
-    moreOpen,
     scannerOpen,
   } = form
   const { t } = useI18n()
@@ -93,9 +91,7 @@ export function useLinkFormText(
       serversFromLink.value = next.serversFromLink
       serversOpen.value = false
       if (parsed.droppedServers > 0) {
-        // The message sends the person to the servers, which sit in the closed accordion: show them
-        // instead of the one-line summary.
-        moreOpen.value = true
+        // The message sends the person to the servers, which sit in a closed accordion.
         serversOpen.value = true
         toast.error(t('onboarding.link.serversDropped'), {
           id: 'link-servers-dropped',

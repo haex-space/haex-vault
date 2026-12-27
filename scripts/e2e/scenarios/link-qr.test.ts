@@ -4,10 +4,11 @@ import { unwrap } from '../lib/flows.ts'
 import { addThread, expectThreads, NO_IROH_RELAY } from '../lib/sync-flows.ts'
 import { typeChecked } from '../lib/fields.ts'
 import {
-  linkProgress,
+  exists,
+  linkFinished,
   openFederation,
-  openLinkedVault,
   showLinkText,
+  waitForLinkedVault,
 } from '../lib/sync-ui.ts'
 
 // Spec 085, user stories 3 to 5: the main device's link text (what its QR code carries) fills the
@@ -54,7 +55,12 @@ scenario('link-qr', { timeoutMs: 360_000 }, async (ctx) => {
   )
   await phone.startUnopened()
   await phone.page.click('landing-link')
-  await phone.page.click('link-more')
+  assert.equal(
+    await exists(phone.page, 'link-vault-name'),
+    false,
+    'no field shows before the scan or the way by hand was chosen',
+  )
+  await phone.page.click('link-manual')
   await phone.page.waitForDisplayed('link-code')
   await phone.page.type('link-code', text)
   // Typing is read when the field is left.
@@ -62,7 +68,7 @@ scenario('link-qr', { timeoutMs: 360_000 }, async (ctx) => {
   await phone.page.waitForDisplayed('link-servers-summary', 15_000)
   assert.equal(
     await phone.page.exec<boolean>(
-      `return document.querySelector('[data-testid="link-servers-nostr-default"]') === null`,
+      `return document.querySelector('[data-testid="link-servers-lists"]') === null`,
     ),
     true,
     'the server blocks are folded to one line',
@@ -78,10 +84,10 @@ scenario('link-qr', { timeoutMs: 360_000 }, async (ctx) => {
   await laptop.page.click('link-confirm')
   await ctx.waitFor(
     'the new device to get the vault',
-    async () => (await linkProgress(phone.page)) === 'done',
+    () => linkFinished(phone.page),
     { timeoutMs: 40_000, fixed: true },
   )
-  await openLinkedVault(phone.page, phone.passphrase)
+  await waitForLinkedVault(phone.page)
   await expectThreads(
     ctx,
     phone,

@@ -47,14 +47,12 @@
       "loadingDeviceInfo": "Geräteinformationen werden geladen…"
     },
     "link": {
-      "title": "Tresor verknüpfen",
+      "title": "Mit Vault verknüpfen",
       "intro": "Zeige auf einem Hauptgerät unter „Föderation“ einen Code an und scanne ihn hier. Die Vault entsteht erst, wenn das Hauptgerät zustimmt.",
       "code": "Code vom Hauptgerät",
       "codePlaceholder": "ABCD-EFGH-IJKL-MNOP-QRST-UV",
       "scan": "QR-Code scannen",
-      "more": "Code eingeben",
       "serversTaken": "Server-Einstellungen von deinem anderen Gerät übernommen ({count})",
-      "serversShow": "Anzeigen",
       "serversDropped": "Einige Server aus dem QR-Code konnten nicht übernommen werden. Prüfe die Server unten.",
       "camera": {
         "region": "Kamera",
@@ -84,10 +82,7 @@
       "submit": "Verknüpfen",
       "cancel": "Abbrechen",
       "retry": "Erneut versuchen",
-      "openVault": "Vault öffnen",
       "searchingHint": "Der Code muss auf dem Hauptgerät gerade angezeigt werden.",
-      "done": "Die Vault „{name}“ ist verknüpft.",
-      "doneHint": "Öffne sie mit der Passphrase, die du eben vergeben hast.",
       "failedHint": "Auf diesem Gerät wurde nichts angelegt.",
       "state": {
         "searching": "Suche das Hauptgerät …",
@@ -101,7 +96,15 @@
         "rejected": "Das Hauptgerät hat das Verknüpfen abgelehnt.",
         "incompatible": "Dieses Gerät und das Hauptgerät haben Versionen, die sich nicht synchronisieren lassen. Aktualisiere das ältere.",
         "connection_lost": "Die Verbindung ist abgebrochen."
-      }
+      },
+      "formTitle": "Passphrase festlegen",
+      "progressTitle": "Vault wird verknüpft",
+      "manual": "Daten manuell eingeben",
+      "servers": "Eigene Server",
+      "back": "Zurück",
+      "deviceNameMissing": "Gib diesem Gerät einen Namen.",
+      "vaultNameTaken": "Diesen Namen gibt es auf diesem Gerät schon.",
+      "opening": "Vault wird geöffnet …"
     },
     "import": {
       "button": "Tresor-Datei öffnen",

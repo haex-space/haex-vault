@@ -45,7 +45,7 @@ impl LinkVault {
         app: &AppHandle<R>,
         name: &str,
         device_name: &str,
-        passphrase: Passphrase,
+        passphrase: Arc<Passphrase>,
     ) -> Result<Self> {
         validate_instance_name(name)?;
         passphrase.validate_new()?;
@@ -92,8 +92,9 @@ impl LinkVault {
         }
     }
 
-    /// The link finished: closes the vault and lets it stay. The user opens
-    /// it like any other, with the passphrase they chose.
+    /// The link finished: closes the vault and lets it stay. It opens like any other, with the
+    /// passphrase chosen for it, which [`LinkJoin`](crate::sync::link::join_task::LinkJoin) still
+    /// has at that moment (spec 127, FR-019).
     pub fn keep(self) -> Result<()> {
         let Self {
             db,
@@ -126,7 +127,7 @@ impl LinkVault {
     pub async fn reopen<R: Runtime>(
         app: &AppHandle<R>,
         name: &str,
-        passphrase: Passphrase,
+        passphrase: Arc<Passphrase>,
     ) -> Result<Self> {
         validate_instance_name(name)?;
         let db_path = get_instance_path(app, name)?;
