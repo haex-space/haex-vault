@@ -117,7 +117,7 @@ function commitName() {
       <Icon
         name="lucide:star"
         class="size-4"
-        :class="favorite ? 'text-favorite [&_g]:fill-current' : ''"
+        :class="favorite ? 'text-favorite [&_path]:fill-current' : ''"
         :aria-hidden="true"
       />
     </UiButtonIcon>

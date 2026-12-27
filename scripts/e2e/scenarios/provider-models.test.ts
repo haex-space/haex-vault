@@ -86,7 +86,16 @@ scenario('provider-models', {}, async (ctx) => {
       'true',
   )
   assert.deepEqual(await rows(), ['alpha-one', 'beta-two'])
-  ctx.step('a star does not move the model')
+  /** How the star of a model is painted inside its outline. */
+  const starFill = (model: string) =>
+    instance.exec<string>(
+      `const p = document.querySelector('[data-testid="provider-model-star-' + arguments[0] + '"] svg path'); return p ? getComputedStyle(p).fill : 'no path in the star'`,
+      [model],
+    )
+  assert.equal(await starFill('alpha-one'), 'none', 'a plain star is hollow')
+  const filled = await starFill('beta-two')
+  assert.match(filled, /^(rgb|oklch|color)/, `a favorite is filled: ${filled}`)
+  ctx.step('a star is filled and does not move the model')
 
   await instance.click('provider-model-switch-alpha-one')
   await ctx.waitFor(
