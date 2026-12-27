@@ -61,9 +61,10 @@ per-device rows.
 
 **Per-vault data**:
 Rows that apply to the whole vault across every device. Examples:
-`providers`, `models`, `chat_threads`, `chat_messages`,
-`preferences` entries (see below). Sync-tracked, no
-device-discriminator column.
+`providers`, `models`, `chat_threads`, `chat_messages`. Sync-tracked, no
+device-discriminator column. `preferences` holds both kinds: its
+`vault_device_uuid` is the Vault Scope Sentinel (see below) for an entry of
+the whole vault and a device's UUID for an entry of that device.
 
 **Per-device data**:
 Rows that apply only to a specific device. Composite PK includes
