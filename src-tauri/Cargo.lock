@@ -1019,7 +1019,7 @@ dependencies = [
 [[package]]
 name = "brain-core"
 version = "0.1.0"
-source = "git+https://github.com/haexhub/haex-brain?rev=5b803ab4f5ebc725b79b3338987011b877d495af#5b803ab4f5ebc725b79b3338987011b877d495af"
+source = "git+https://github.com/haexhub/haex-brain?rev=a9b5d06f1756d4fd2677332ebf4eb8b4e4e7516e#a9b5d06f1756d4fd2677332ebf4eb8b4e4e7516e"
 dependencies = [
  "pulldown-cmark",
  "regex",
@@ -1035,7 +1035,7 @@ dependencies = [
 [[package]]
 name = "brain-kb"
 version = "0.1.0"
-source = "git+https://github.com/haexhub/haex-brain?rev=5b803ab4f5ebc725b79b3338987011b877d495af#5b803ab4f5ebc725b79b3338987011b877d495af"
+source = "git+https://github.com/haexhub/haex-brain?rev=a9b5d06f1756d4fd2677332ebf4eb8b4e4e7516e#a9b5d06f1756d4fd2677332ebf4eb8b4e4e7516e"
 dependencies = [
  "brain-core",
  "brain-sources",
@@ -1049,7 +1049,7 @@ dependencies = [
 [[package]]
 name = "brain-sources"
 version = "0.1.0"
-source = "git+https://github.com/haexhub/haex-brain?rev=5b803ab4f5ebc725b79b3338987011b877d495af#5b803ab4f5ebc725b79b3338987011b877d495af"
+source = "git+https://github.com/haexhub/haex-brain?rev=a9b5d06f1756d4fd2677332ebf4eb8b4e4e7516e#a9b5d06f1756d4fd2677332ebf4eb8b4e4e7516e"
 dependencies = [
  "brain-core",
  "flate2",
@@ -1069,7 +1069,7 @@ dependencies = [
 [[package]]
 name = "brain-store"
 version = "0.1.0"
-source = "git+https://github.com/haexhub/haex-brain?rev=5b803ab4f5ebc725b79b3338987011b877d495af#5b803ab4f5ebc725b79b3338987011b877d495af"
+source = "git+https://github.com/haexhub/haex-brain?rev=a9b5d06f1756d4fd2677332ebf4eb8b4e4e7516e#a9b5d06f1756d4fd2677332ebf4eb8b4e4e7516e"
 dependencies = [
  "brain-core",
  "haex-crdt",
@@ -5111,10 +5111,9 @@ dependencies = [
 
 [[package]]
 name = "haex-crdt"
-version = "0.9.1"
-source = "git+https://github.com/haexmas/haex-crdt?tag=v0.9.1#3866da0a708a92f893bba7c737107aa1ae69f0a9"
+version = "0.11.2"
+source = "git+https://github.com/haexmas/haex-crdt?tag=v0.11.2#cbfe1473f890e70c8a80bdd07581de20a767dacf"
 dependencies = [
- "base64 0.22.1",
  "fs2",
  "rusqlite",
  "serde",
