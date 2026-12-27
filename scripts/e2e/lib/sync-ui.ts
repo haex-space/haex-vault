@@ -1,7 +1,7 @@
 // What a scenario reads and does in the device view of the settings ("Föderation") and in the server
 // lists, through the hooks the interface has (contracts/settings-app.md, spec 024). Scenario-facing:
 // no platform specifics, only the page.
-import { waitForWorkspace } from './flows.ts'
+import { unwrap, waitForWorkspace } from './flows.ts'
 import type { FlowInstance } from './flows.ts'
 import { typeChecked } from './fields.ts'
 import type { Device } from './group.ts'
@@ -166,15 +166,15 @@ export interface FormLink {
 
 /**
  * The form "Mit einer Vault verknüpfen" of the start page, filled as a person does it: the code (or
- * the whole link text), a name for the device and for the vault, and a passphrase twice. The code,
- * the device name and the servers sit in the accordion "Code eingeben", which is opened first.
+ * the whole link text), a name for the device and for the vault, and a passphrase twice. The drawer
+ * starts with the scan, so the quiet way "Daten manuell eingeben" is taken first (spec 127).
  */
 export async function submitLinkForm(
   page: FlowInstance,
   link: FormLink,
 ): Promise<void> {
   await page.click('landing-link')
-  await page.click('link-more')
+  await page.click('link-manual')
   await page.waitForDisplayed('link-code')
   await page.type('link-code', link.code)
   await typeChecked(page, 'link-device-name', link.deviceName)
@@ -213,15 +213,26 @@ export function linkTransferView(
   )
 }
 
-/** After a link: open the new vault from the list with its passphrase and wait for its workspace. */
-export async function openLinkedVault(
-  page: FlowInstance,
-  passphrase: string,
-): Promise<void> {
-  await page.click('link-open-vault')
-  await page.waitForDisplayed('#unlock-passphrase')
-  await page.type('#unlock-passphrase', passphrase)
-  await page.click('[type="submit"][form="unlock-form"]')
+/**
+ * Whether the link of the new device is over, for a wait: `true` once it has finished. A link that
+ * failed throws with its reason. The drawer closes when the vault opens (spec 127), so its
+ * `data-state` may never be seen as `done`; the backend is asked instead.
+ */
+export async function linkFinished(page: FlowInstance): Promise<boolean> {
+  const status = unwrap<{ state: string; reason?: string }>(
+    'link_join_status',
+    await page.invoke('link_join_status'),
+  )
+  if (status.state === 'failed')
+    throw new Error(`the link failed: ${status.reason ?? 'no reason given'}`)
+  return status.state === 'done'
+}
+
+/**
+ * After a finished link: the vault opens by itself, without its passphrase being entered again
+ * (spec 127, FR-019). Nothing here enters it, so reaching the workspace is the proof.
+ */
+export async function waitForLinkedVault(page: FlowInstance): Promise<void> {
   await waitForWorkspace(page)
 }
 

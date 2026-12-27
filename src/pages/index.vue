@@ -140,8 +140,8 @@ async function onCreated(name: string) {
   await navigateTo(`/workspace/${encodeURIComponent(name)}`, { replace: true })
 }
 
-/** A link finished: the new vault exists, so it appears in the list and opens like any other, with
- * the passphrase chosen for it. */
+/** A link finished, but its vault did not open by itself: it is in the list and opens like any
+ * other, with the passphrase chosen for it. */
 async function onLinked(name: string) {
   resumedLink.value = null
   await store.syncAsync()
@@ -249,6 +249,7 @@ async function onUnlocked(name: string) {
       v-model:open="linkSheetOpen"
       :resumed="resumedLink"
       :resuming="resumingLink"
+      @opened="onUnlocked"
       @linked="onLinked"
     />
 

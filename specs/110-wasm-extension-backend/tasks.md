@@ -482,11 +482,14 @@ Promise<unknown>` over the bridge method `extension_backend_call` with params `{
 
 ## Phase 10: Follow-ups, not in this phase
 
-- [ ] T062 Open an issue or note for each deferred item so it is not lost: the dev-mode path for a backend from a local file
+- [x] T062 Open an issue or note for each deferred item so it is not lost: the dev-mode path for a backend from a local file
       (research R6), per-device limits and the device pool (design, phase 2), the resource part of the permission dialog,
       background triggers and agent tools without a window (phase 3), device interfaces (USB, serial, PC/SC), a compiled-code
       cache with an integrity tag if T055 shows compile time is a problem, and a model job that goes on without a frame and
-      hands its result to the backend through a completion trigger (research R15, "Why not keep model jobs").
+      hands its result to the backend through a completion trigger (research R15, "Why not keep model jobs"). Done
+      2026-12-27: dev-mode path #1621, limits, device pool and permission dialog #1622, background triggers and agent tools
+      #1623, device interfaces #1624, model jobs without a frame #1625. No issue for the compiled-code cache: T055 found
+      that no remedy is needed for components up to a few MB (research R4).
 
 ---
 

@@ -4,4 +4,4 @@ import type { PickedFile } from "./PickedFile";
 /**
  * The source of a bundle for `extension_install_preview` and `extension_install`.
  */
-export type BundleSource = { "kind": "file", file: PickedFile, } | { "kind": "marketplace", id: string, };
+export type BundleSource = { "kind": "file", file: PickedFile, } | { "kind": "marketplace", id: string, } | { "kind": "selfTest" };

@@ -66,6 +66,17 @@ impl NewInstallation {
         relay_url: &str,
         search_timeout: Duration,
     ) -> Result<LinkJoinState, haex_lib::error::HaexError> {
+        self.start_named("Second laptop", code, relay_url, search_timeout)
+            .await
+    }
+
+    async fn start_named(
+        &self,
+        device_name: &str,
+        code: &str,
+        relay_url: &str,
+        search_timeout: Duration,
+    ) -> Result<LinkJoinState, haex_lib::error::HaexError> {
         self.select();
         let emit = Arc::new(|_: &LinkJoinState| {});
         self.join
@@ -75,7 +86,7 @@ impl NewInstallation {
                 JoinArgs {
                     code: code.to_string(),
                     vault_name: "linked".to_string(),
-                    device_name: "Second laptop".to_string(),
+                    device_name: device_name.to_string(),
                     passphrase: NEW_PASSPHRASE.into(),
                 },
                 JoinConfig {
@@ -338,6 +349,10 @@ async fn cancelling_a_join_waits_until_the_pending_vault_is_removed() {
         .expect("the join starts");
     fresh.join.cancel().await;
 
+    assert!(
+        fresh.join.take_finished().is_none(),
+        "a cancelled link keeps no passphrase"
+    );
     assert_eq!(
         fresh.join.status(),
         Some(LinkJoinState::Failed {
@@ -362,6 +377,20 @@ async fn a_wrong_or_used_code_transfers_nothing() {
         .expect("mock relay");
     let relay_url = relay.url().await.to_string();
     let main = sync_fixture::create_main("main", &relay_url).await;
+
+    // Spec 127 FR-007: a device without a name is refused before anything is created.
+    let unnamed = NewInstallation::new();
+    let refused = unnamed
+        .start_named("  ", "not a code", &relay_url, Duration::from_secs(1))
+        .await;
+    assert!(
+        matches!(
+            refused,
+            Err(haex_lib::error::HaexError::InvalidInput { .. })
+        ),
+        "a blank device name: {refused:?}"
+    );
+    assert!(!unnamed.vault_exists());
 
     // Not even a code: refused at once, without creating a vault.
     let typo = NewInstallation::new();
@@ -398,6 +427,14 @@ async fn a_wrong_or_used_code_transfers_nothing() {
             .filter(|s| matches!(s, LinkJoinState::Done { .. }))
     })
     .await;
+    let (name, passphrase) = first
+        .join
+        .take_finished()
+        .expect("spec 127: the passphrase");
+    assert_eq!(
+        (name.as_str(), passphrase.as_str()),
+        ("linked", NEW_PASSPHRASE)
+    );
 
     let second = NewInstallation::new();
     second

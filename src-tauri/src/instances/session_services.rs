@@ -2,16 +2,19 @@
 //! imported. They were three copies once, and the created vault lacked the extension tools of the
 //! agent (spec 018) until it was opened again.
 
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 
 use crate::chat::session::ChatState;
 use crate::state::AppState;
+use crate::sync::link::join_task::LinkJoin;
 
 /// Starts every service that runs while the vault is open; each ends with the session.
 pub async fn start(app: &AppHandle, state: &AppState, chat: &ChatState) {
     // Spec 111 FR-005: whether this is the published test vault is decided before any service
     // starts; the ones that sync, link or share read it.
     crate::selftest::published::apply_at_unlock(state).await;
+    // Spec 127 FR-020: a vault is open, so the passphrase of a finished link has no use any more.
+    app.state::<LinkJoin>().forget_passphrase();
     // Spec 098: the log of this vault begins here, before any service can write a line; what came
     // before the unlock is not kept.
     crate::diagnostic_log::begin(app, state).await;

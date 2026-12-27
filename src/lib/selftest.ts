@@ -22,19 +22,18 @@ export type Row = {
   result?: ReportResult
 }
 
-export type SuiteRows = { id: string; label: string | null; rows: Row[] }
+export type SuiteRows = { id: string; rows: Row[] }
 
-/** The id the backend lists the suite of a result under: an extension's suite carries the
- * extension, the app's does not. */
-export function suiteIdOf(result: ReportResult): string {
+/** The suite a result belongs to on the page: an extension's results go under its own suite
+ * (`<extension id>/<suite id>`, as `selftest_suites` lists it), never under the app's of that name. */
+export function suiteOf(result: ReportResult): string {
   return result.source === 'app'
     ? result.suite
     : `${result.source}/${result.suite}`
 }
 
 /** The suites in the order the backend lists them, every listed check a row. A check waits until its
- * result arrives; a result no suite listed (an extension's) gets a row under its own suite, after the
- * known ones. */
+ * result arrives; a result no suite listed gets a row under its own suite, after the known ones. */
 export function rowsOf(
   suites: readonly SuiteInfo[],
   results: readonly ReportResult[],
@@ -48,7 +47,6 @@ export function rowsOf(
   const used = new Set<string>()
   const listed: SuiteRows[] = suites.map((suite) => ({
     id: suite.id,
-    label: suite.label,
     rows: suite.checks.map((check) => {
       const key = `${suite.id}/${check.id}`
       const result = found.get(key)
@@ -65,11 +63,10 @@ export function rowsOf(
   for (const result of results) {
     const key = `${result.suite}/${result.checkId}`
     if (result.source === 'app' && used.has(key)) continue
-    let suite =
-      listed.find((candidate) => candidate.id === suiteIdOf(result)) ??
-      listed.find((candidate) => candidate.id === result.suite)
+    const id = suiteOf(result)
+    let suite = listed.find((candidate) => candidate.id === id)
     if (!suite) {
-      suite = { id: result.suite, label: null, rows: [] }
+      suite = { id, rows: [] }
       listed.push(suite)
     }
     suite.rows.push({

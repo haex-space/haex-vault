@@ -449,3 +449,6 @@ async fn a_measurement_of_an_extension_is_judged_on_a_reference_device_only() {
         assert_eq!(row.value, Some(9500.0));
     }
 }
+
+#[path = "runner_fault_tests.rs"]
+mod runner_fault_tests;

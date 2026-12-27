@@ -132,7 +132,7 @@ fn the_suites_of_an_extension_are_listed_under_the_ids_a_start_takes() {
 
     let listed: Vec<String> = infos.iter().map(|info| info.id.clone()).collect();
     assert_eq!(listed.len(), ext.suites.len());
-    assert!(infos.iter().all(|info| info.label.is_some()));
+    assert!(infos.iter().all(|info| info.name.is_some()));
     let chosen = select_all(app_suites(), std::slice::from_ref(&ext), &listed).expect("chosen");
     assert_eq!(chosen.extensions[0].suites.len(), ext.suites.len());
 }

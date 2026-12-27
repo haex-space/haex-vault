@@ -1,5 +1,6 @@
 //! Where the bytes of an install come from (spec 069, FR-010, contracts/commands.md): a file the
-//! user picked, or a bundle the host downloaded from a marketplace and keeps in memory.
+//! user picked, a bundle the host downloaded from a marketplace and keeps in memory, or the test
+//! extension of the self-test the app carries (spec 111 T050).
 
 use std::sync::Arc;
 
@@ -26,6 +27,8 @@ pub enum BundleSource {
     File { file: PickedFile },
     /// A bundle downloaded by `marketplace_download`; `id` is its `PendingBundleRef.id`.
     Marketplace { id: String },
+    /// The test extension of the self-test, embedded in the app (spec 111 T050).
+    SelfTest,
 }
 
 #[derive(Debug, Clone, Deserialize, TS)]
@@ -77,6 +80,10 @@ pub fn read_bundle(
     match source {
         BundleSource::File { file } => Ok(ResolvedBundle {
             bytes: Arc::new(read_bundle_file(opener, file)?),
+            origin: None,
+        }),
+        BundleSource::SelfTest => Ok(ResolvedBundle {
+            bytes: Arc::new(crate::selftest::bundle::BUNDLE.to_vec()),
             origin: None,
         }),
         BundleSource::Marketplace { id } => {
@@ -146,3 +153,6 @@ pub fn install_source(
 #[cfg(test)]
 #[path = "install_marketplace_tests.rs"]
 mod install_marketplace_tests;
+#[cfg(test)]
+#[path = "install_selftest_tests.rs"]
+mod install_selftest_tests;

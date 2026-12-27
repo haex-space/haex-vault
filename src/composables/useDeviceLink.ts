@@ -1,5 +1,6 @@
 import { invoke } from '@tauri-apps/api/core'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
+import type { InstanceInfo } from '@bindings/InstanceInfo'
 import type { LinkCodeInfo } from '@bindings/LinkCodeInfo'
 import type { LinkJoinState } from '@bindings/LinkJoinState'
 import type { LinkJoinStartArgs } from '@bindings/LinkJoinStartArgs'
@@ -61,6 +62,19 @@ export function useDeviceLink() {
     await invoke('link_join_cancel')
   }
 
+  /**
+   * Opens the vault of the link that has just finished, with the passphrase the backend kept from
+   * its start (spec 127). Works once; afterwards the vault opens like any other.
+   */
+  async function joinOpenAsync(): Promise<InstanceInfo> {
+    return await invoke<InstanceInfo>('link_join_open')
+  }
+
+  /** The name the system knows for this device; works with no vault open. */
+  async function suggestedDeviceNameAsync(): Promise<string | null> {
+    return await invoke<string | null>('device_suggested_name')
+  }
+
   /** Tries to continue a paused link now instead of at the next retry (spec 106). */
   async function joinResumeNowAsync(): Promise<void> {
     await invoke('link_join_resume_now')
@@ -118,6 +132,8 @@ export function useDeviceLink() {
     rejectAsync,
     joinStartAsync,
     joinCancelAsync,
+    joinOpenAsync,
+    suggestedDeviceNameAsync,
     joinResumeNowAsync,
     pausedCancelAsync,
     pausedVaultsAsync,

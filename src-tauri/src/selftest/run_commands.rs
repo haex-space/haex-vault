@@ -176,7 +176,7 @@ async fn roots(app: &AppHandle, state: &AppState) -> Result<Roots> {
     Roots::from_app(app, Some(&vault))
 }
 
-/// The suites and their checks, those of installed test extensions included.
+/// The suites and their checks, then the suites of the installed test extensions.
 #[tauri::command]
 pub async fn selftest_suites(app: AppHandle, state: State<'_, AppState>) -> Result<Vec<SuiteInfo>> {
     let db = active_database(&state)?;
@@ -200,9 +200,9 @@ pub async fn selftest_suites(app: AppHandle, state: State<'_, AppState>) -> Resu
         window: Some(Arc::new(window)),
         ..Env::default()
     };
-    let mut infos = suite_infos(&suites::all(&env));
-    infos.extend(extension_suite_infos(&found));
-    Ok(infos)
+    let mut listed = suite_infos(&suites::all(&env));
+    listed.extend(extension_suite_infos(&found));
+    Ok(listed)
 }
 
 /// Starts a run of the chosen suites. A refusal (not eligible, developer mode off, a run is
@@ -301,7 +301,10 @@ pub async fn selftest_start(
         }
         remove_test_files();
     };
-    let links: Arc<dyn Links> = Arc::new(WindowLinks(app.clone()));
+    let links: Arc<dyn Links> = Arc::new(WindowLinks {
+        app: app.clone(),
+        drawn: true,
+    });
     let extensions = extension_plans(&db, &links, &files, chosen.extensions);
     let kind = if published { "published" } else { "custom" };
     if let Err(refused) = begin_run(
@@ -387,7 +390,7 @@ pub async fn selftest_report_save(
     run_id: String,
 ) -> Result<SavedReport> {
     let _saving = RUN
-        .begin("report-save")
+        .begin_work("report-save")
         .map_err(|_| HaexError::LocalDataBusy {
             kind_id: super::KIND.to_owned(),
             reason: "a self-test run or delete is active".to_owned(),

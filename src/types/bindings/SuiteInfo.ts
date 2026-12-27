@@ -5,6 +5,14 @@
  */
 export type SuiteInfo = { id: string,
 /**
- * What the page shows instead of the id: the extension and its name for the suite.
+ * The name an extension gives its suite; the app's suites are named by the page.
  */
-label: string | null, checks: Array<import("./CheckInfo.js").CheckInfo>, };
+name: string | null,
+/**
+ * The title of the extension that delivers the suite; `null` for the app's.
+ */
+extension: string | null,
+/**
+ * The app's checks; an extension's checks are its own and arrive with its results.
+ */
+checks: Array<import("./CheckInfo.js").CheckInfo>, };

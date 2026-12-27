@@ -71,7 +71,10 @@ pub fn start_for_active_instance(app: &AppHandle, state: &AppState, chat: &ChatS
     let token = state.gate().token();
     let registry = Arc::clone(&chat.tool_registry);
     let published = chat.extension_tools.clone();
-    let links: Arc<dyn Links> = Arc::new(WindowLinks(app.clone()));
+    let links: Arc<dyn Links> = Arc::new(WindowLinks {
+        app: app.clone(),
+        drawn: false,
+    });
     let follow = async move {
         let mut due = true;
         loop {
