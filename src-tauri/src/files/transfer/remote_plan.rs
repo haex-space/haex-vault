@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
+use serde::{Deserialize, Serialize};
 use tokio::runtime::Handle;
 use tokio::time::Instant;
 use walkdir::WalkDir;
@@ -56,8 +57,8 @@ pub struct RemoteJob {
     pub known_free: bool,
 }
 
-/// What goes where.
-#[derive(Debug, Clone)]
+/// What goes where. The row of an interrupted copy holds it as JSON (spec 125 US4).
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub(super) struct Item {
     /// A device path or a key.
     pub(super) from: String,
@@ -70,6 +71,7 @@ pub(super) struct Item {
     /// made at the target, never asked.
     pub(super) folder: bool,
     /// A file or folder of an encrypted folder (spec 048); `from` is then empty.
+    #[serde(skip)]
     pub(super) encrypted: Option<EncSource>,
 }
 
@@ -144,6 +146,22 @@ pub struct Plan {
 }
 
 impl Plan {
+    /// The plan of a copy an earlier session began, from its row.
+    pub(super) fn of_items(items: Vec<Item>) -> Self {
+        Self {
+            totals: Totals {
+                items: items.iter().filter(|item| !item.folder).count() as u64,
+                bytes: items.iter().map(|item| item.size).sum(),
+            },
+            items,
+            folders: Vec::new(),
+            target: None,
+            leaving: AtomicU64::new(0),
+            moved: Mutex::default(),
+            written: Written::default(),
+        }
+    }
+
     /// How many files leave an encrypted folder for an ordinary one and still need the window's
     /// yes (FR-019).
     pub fn leaving(&self) -> u64 {

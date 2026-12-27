@@ -18,18 +18,18 @@ use crate::files::FilesErrorCode;
 use crate::remote_storage::test_support::{access, FakeStore, Op};
 use crate::remote_storage::{Protocol, StorageError, VersionedRead};
 
-const NOW: &[Duration] = &[Duration::ZERO];
-const BUCKET: &str = "b";
-const NAME: &str = "film.mp4";
+pub(in super::super) const NOW: &[Duration] = &[Duration::ZERO];
+pub(in super::super) const BUCKET: &str = "b";
+pub(in super::super) const NAME: &str = "film.mp4";
 
 /// What the source does with the next request.
 #[derive(Clone, Copy)]
-enum Step {
+pub(in super::super) enum Step {
     /// Gives so many bytes, then the connection breaks.
     Break(usize),
     Fail(StorageError),
 }
-use Step::{Break, Fail};
+pub(in super::super) use Step::{Break, Fail};
 
 struct Broken;
 
@@ -43,10 +43,14 @@ impl AsyncRead for Broken {
     }
 }
 
-type Asked = Arc<Mutex<Vec<(u64, Option<String>)>>>;
+pub(in super::super) type Asked = Arc<Mutex<Vec<(u64, Option<String>)>>>;
 
 /// Another device with `body` as its file, whose reads carry `mark` and follow `steps`, then work.
-fn source(body: &[u8], mark: Option<&str>, steps: &[Step]) -> (Arc<FakeStore>, Asked) {
+pub(in super::super) fn source(
+    body: &[u8],
+    mark: Option<&str>,
+    steps: &[Step],
+) -> (Arc<FakeStore>, Asked) {
     let fake = Arc::new(FakeStore::new());
     fake.insert(BUCKET, NAME, body);
     let asked = Asked::default();
@@ -73,11 +77,11 @@ fn source(body: &[u8], mark: Option<&str>, steps: &[Step]) -> (Arc<FakeStore>, A
     (fake, asked)
 }
 
-fn body() -> Vec<u8> {
+pub(in super::super) fn body() -> Vec<u8> {
     (0..1_000_000u32).map(|i| (i % 251) as u8).collect()
 }
 
-fn device(fake: &Arc<FakeStore>) -> Side {
+pub(in super::super) fn device(fake: &Arc<FakeStore>) -> Side {
     let mut access = access(BUCKET);
     access.location.protocol = Protocol::Peer;
     Side::Storage(Arc::new(StorageFiles::new(fake.clone(), access)))
@@ -153,7 +157,7 @@ async fn run(fake: &Arc<FakeStore>) -> (Outcome, Vec<WaitNews>, Vec<(String, Vec
     (outcome, news, left(dir.path()))
 }
 
-fn left(dir: &Path) -> Vec<(String, Vec<u8>)> {
+pub(in super::super) fn left(dir: &Path) -> Vec<(String, Vec<u8>)> {
     std::fs::read_dir(dir)
         .expect("target")
         .map(|entry| {
@@ -166,7 +170,7 @@ fn left(dir: &Path) -> Vec<(String, Vec<u8>)> {
         .collect()
 }
 
-fn code(outcome: Outcome) -> FilesErrorCode {
+pub(in super::super) fn code(outcome: Outcome) -> FilesErrorCode {
     match outcome {
         Outcome::Failed(error) => error.code,
         other => panic!("expected a failure, got {other:?}"),

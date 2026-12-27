@@ -8,6 +8,7 @@ use super::{
     PROGRESS_EVERY,
 };
 use crate::files::storage_source::StorageFiles;
+use crate::files::{FilesError, FilesErrorCode};
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::Instant;
 use tauri::ipc::Channel;
@@ -151,4 +152,9 @@ pub fn same_device(a: &std::path::Path, b: &std::path::Path) -> bool {
     {
         a.components().next() == b.components().next()
     }
+}
+
+/// The answer about an id no transfer has.
+pub(super) fn no_transfer() -> FilesError {
+    FilesError::new(FilesErrorCode::NotFound, "no such transfer")
 }

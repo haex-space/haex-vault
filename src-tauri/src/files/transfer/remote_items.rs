@@ -5,18 +5,60 @@ use std::collections::HashSet;
 use std::path::Path;
 use std::sync::Mutex;
 
+use super::keep::Keeper;
 use super::{soon, Place, Run, Side, Stop};
 use crate::files::local::edit::check_copied_name;
 use crate::files::local::ops::io_error;
-use crate::files::transfer::remote_plan::Item;
+use crate::files::transfer::entries::sync_folder;
+use crate::files::transfer::remote_plan::{Item, Plan};
 use crate::files::transfer::{ConflictChoice, TransferOp};
-use crate::files::FilesErrorCode;
+use crate::files::{FilesError, FilesErrorCode};
 use crate::locks::lock_or_recover;
 
+/// Whether every name `item` creates may be made; it comes from a storage or another device, so this
+/// also keeps it below the target.
+fn check_names(item: &Item) -> Result<(), FilesError> {
+    item.rel
+        .iter()
+        .filter(|part| !part.is_empty())
+        .try_for_each(|part| check_copied_name(part))
+}
+
 impl Run<'_, '_> {
+    /// Transfers the items an earlier session did not finish.
+    pub(super) fn items(&mut self, plan: &Plan) -> Result<(), Stop> {
+        let finished = self.keeper.as_ref().map_or(0, Keeper::items_done);
+        for (index, item) in plan.items.iter().enumerate() {
+            if index < finished {
+                self.finished_before(item)?;
+                continue;
+            }
+            self.item_once(&plan.moved, index, item)?;
+            if let Some(keeper) = &mut self.keeper {
+                keeper.finished(index + 1);
+            }
+        }
+        Ok(())
+    }
+
+    /// Counts an item an earlier session finished, and knows again what became of it: left out for
+    /// its name, or written, so that another spelling of it does not replace it.
+    fn finished_before(&mut self, item: &Item) -> Result<(), Stop> {
+        if let Err(error) = check_names(item) {
+            self.refused.get_or_insert(error);
+        } else if !item.folder {
+            if let Place::Device { path, .. } = self.place_of(&item.rel, false)? {
+                self.written.add(&path.to_string_lossy());
+            }
+        }
+        self.done.items += u64::from(!item.folder);
+        self.done.bytes += item.size;
+        Ok(())
+    }
+
     /// Transfers `item` unless an earlier try of this transfer moved it; `moved` holds the
     /// positions of those items.
-    pub(super) fn item_once(
+    fn item_once(
         &mut self,
         moved: &Mutex<HashSet<usize>>,
         index: usize,
@@ -45,14 +87,7 @@ impl Run<'_, '_> {
 
     /// Transfers `item`; whether a move took its source away.
     fn item(&mut self, item: &Item) -> Result<bool, Stop> {
-        // Every name the item creates; it comes from a storage or another device, so this also
-        // keeps it below the target.
-        let refused = item
-            .rel
-            .iter()
-            .filter(|part| !part.is_empty())
-            .try_for_each(|part| check_copied_name(part));
-        if let Err(error) = refused {
+        if let Err(error) = check_names(item) {
             self.refused.get_or_insert(error);
             if !item.folder {
                 self.skipped(item);
@@ -65,11 +100,27 @@ impl Run<'_, '_> {
         if item.folder {
             self.make_folder(item)?;
         } else {
+            let before = self.done.bytes;
+            let begun = self.keeper.as_ref().and_then(Keeper::current).cloned();
+            if let Some(begun) = begun {
+                match self.go_on(item, &begun) {
+                    Err(Stop::Skipped) => {
+                        self.done.bytes = before;
+                        self.skipped(item);
+                    }
+                    went_on => {
+                        went_on?;
+                        self.done.items += 1;
+                        self.report();
+                    }
+                }
+                // Only a copy is kept, so no source goes.
+                return Ok(false);
+            }
             let Some(place) = self.resolve(&item.rel)? else {
                 self.skipped(item);
                 return Ok(false);
             };
-            let before = self.done.bytes;
             match self.send(item, &place) {
                 // On this device only the source can have changed, which no choice of a name solves.
                 Err(Stop::Failed(error))
@@ -128,7 +179,10 @@ impl Run<'_, '_> {
                 self.encrypted_folder(&rel)?;
             }
             Place::Device { path, .. } => {
-                std::fs::create_dir_all(&path).map_err(|error| io_error(error, &path))?;
+                self.make_folders(&path)?;
+                if let (true, Some(folder)) = (self.keeper.is_some(), path.parent()) {
+                    sync_folder(folder);
+                }
             }
             Place::Key(key) => {
                 if !self.taken(&Place::Key(key.clone()))? {

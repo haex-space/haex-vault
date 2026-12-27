@@ -11,10 +11,11 @@
 //! - A network error is tried again after 1, 2 and 4 seconds, then the transfer fails and can be
 //!   started again (FR-025).
 //! - A copy from another device into a folder of this one waits for it instead (spec 125 FR-012).
+//! - Such a copy can go on after the vault was closed ([`keep`], spec 125 FR-016).
 //! - A folder onto a folder merges; only files ask about a taken name.
 
 use std::io::Read;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -23,10 +24,10 @@ use tokio::runtime::Handle;
 use tokio::time::Instant;
 
 use super::entries::Written;
-use super::local::{free_name, Hooks, Outcome, Totals};
+use super::local::{Hooks, Outcome, Totals};
 use super::{ConflictChoice, TransferOp, TransferProgress};
 use crate::files::local::ops::io_error;
-use crate::files::storage_source::{folder_prefix, storage_error, StorageFiles};
+use crate::files::storage_source::storage_error;
 use crate::files::{FilesError, FilesErrorCode};
 use crate::remote_storage::StorageError;
 
@@ -43,6 +44,9 @@ pub const RETRIES: [Duration; 3] = [
 /// How long one call may take; a part of 8 MiB on a slow line needs a while.
 pub(super) const CALL: Duration = Duration::from_secs(5 * 60);
 
+pub(super) use keep::Keep;
+use keep::Keeper;
+use place::Place;
 pub use resume::WAITS;
 
 pub use super::remote_plan::{prepare_remote, Plan, RemoteJob, Side};
@@ -82,6 +86,10 @@ struct Run<'h, 'a> {
     /// Folders a move out of encrypted folders leaves, for the end.
     emptied: Vec<EncSource>,
     written: &'h Written,
+    /// Notes how far a copy is, for the time after the vault was closed (spec 125 US4).
+    keeper: Option<Keeper>,
+    /// The target of a copy that can be noted: only folders below it are made.
+    below: Option<&'h Path>,
 }
 
 /// Runs a prepared job to its end; `retries` are the waits before trying a call again.
@@ -90,8 +98,27 @@ pub fn run_remote(
     plan: &Plan,
     handle: &Handle,
     retries: &[Duration],
-    mut hooks: Hooks<'_>,
+    hooks: Hooks<'_>,
 ) -> Outcome {
+    run_kept(job, plan, handle, retries, hooks, None)
+}
+
+/// [`run_remote`]; with `keep` a copy from another device goes on where an earlier session left it,
+/// and can go on once more after the vault was closed.
+pub(super) fn run_kept(
+    job: &RemoteJob,
+    plan: &Plan,
+    handle: &Handle,
+    retries: &[Duration],
+    mut hooks: Hooks<'_>,
+    keep: Option<Keep>,
+) -> Outcome {
+    // Also when it cannot be noted: a target that is gone is not made anew.
+    let below = keep.as_ref().and_then(|_| keep::keepable(job, plan));
+    let keeper = match keep.map(|keep| Keeper::begin(keep, job, plan)).transpose() {
+        Ok(keeper) => keeper.flatten(),
+        Err(error) => return Outcome::Failed(error),
+    };
     let mut run = Run {
         job,
         handle,
@@ -104,12 +131,10 @@ pub fn run_remote(
         refused: None,
         emptied: Vec::new(),
         written: &plan.written,
+        keeper,
+        below: below.map(|_| Path::new(&job.target)),
     };
-    let mut result = plan
-        .items
-        .iter()
-        .enumerate()
-        .try_for_each(|(index, item)| run.item_once(&plan.moved, index, item));
+    let mut result = run.items(plan);
     // A move leaves the device folders it emptied behind; they go too, unless an item stayed: an
     // empty folder left out for its name must not.
     if result.is_ok()
@@ -124,23 +149,14 @@ pub fn run_remote(
     if result.is_ok() && !run.emptied.is_empty() {
         result = run.finish_move();
     }
+    if let Some(keeper) = run.keeper.take() {
+        keeper.end(result.is_ok());
+    }
     match result {
         Ok(()) | Err(Stop::Skipped) => run.refused.map_or(Outcome::Done, Outcome::Failed),
         Err(Stop::Cancelled) => Outcome::Cancelled,
         Err(Stop::Failed(error)) => Outcome::Failed(error),
     }
-}
-
-/// The place of an item at the target.
-enum Place {
-    Device {
-        path: PathBuf,
-        /// Whether an entry of that name goes; otherwise the name was free.
-        replace: bool,
-    },
-    Key(String),
-    /// The names below the target folder in an encrypted folder.
-    Encrypted(Vec<String>),
 }
 
 impl Run<'_, '_> {
@@ -181,147 +197,6 @@ impl Run<'_, '_> {
                 Err(error) => return Err(Stop::Failed(storage_error(error))),
             }
         }
-    }
-
-    fn target_storage(&self) -> Option<&StorageFiles> {
-        match &self.job.to {
-            Side::Storage(files) => Some(files),
-            Side::Device => None,
-        }
-    }
-
-    fn place_of(&self, rel: &[String], folder: bool) -> Result<Place, Stop> {
-        if self.target.is_some() {
-            return Ok(Place::Encrypted(rel.to_vec()));
-        }
-        Ok(match &self.job.to {
-            Side::Device => {
-                let mut path = PathBuf::from(&self.job.target);
-                path.extend(rel);
-                Place::Device {
-                    path,
-                    replace: false,
-                }
-            }
-            Side::Storage(_) => {
-                let mut key = folder_prefix(&self.job.target)?;
-                key.push_str(&rel.join("/"));
-                if folder {
-                    key.push('/');
-                }
-                Place::Key(key)
-            }
-        })
-    }
-
-    fn taken(&self, place: &Place) -> Result<bool, Stop> {
-        match place {
-            Place::Device { path, .. } => Ok(std::fs::symlink_metadata(path).is_ok()),
-            Place::Encrypted(rel) => self.encrypted_taken(rel),
-            Place::Key(key) => {
-                let files = self.target_storage().expect("a key is on a storage");
-                // A name that differs only in case is taken too (spec 050 research R9).
-                if files.access().location.is_tree() {
-                    return self.retried(|| self.handle.block_on(files.key_taken(key, None)));
-                }
-                match self.retried(|| {
-                    self.handle
-                        .block_on(files.store().head(files.access(), key, soon()))
-                }) {
-                    Ok(_) => Ok(true),
-                    Err(Stop::Failed(error)) if error.code == FilesErrorCode::NotFound => Ok(false),
-                    Err(stop) => Err(stop),
-                }
-            }
-        }
-    }
-
-    /// The answer to the question about `name`, or the one given for all.
-    fn choose(&mut self, name: &str) -> Result<ConflictChoice, Stop> {
-        let choice = match self.for_all {
-            Some(choice) => choice,
-            None => {
-                let (choice, for_all) = (self.hooks.ask)(name).ok_or(Stop::Cancelled)?;
-                if for_all {
-                    self.for_all = Some(choice);
-                }
-                choice
-            }
-        };
-        self.check()?;
-        Ok(choice)
-    }
-
-    /// Where a file goes, after asking when its name is taken; `None` to skip it.
-    fn resolve(&mut self, rel: &[String]) -> Result<Option<Place>, Stop> {
-        let place = self.place_of(rel, false)?;
-        // Only an object storage is not asked; a tree may take another case as the name (R9).
-        let objects = self
-            .target_storage()
-            .is_some_and(|f| !f.access().location.is_tree());
-        if self.job.known_free && objects && matches!(place, Place::Key(_)) {
-            return Ok(Some(place));
-        }
-        if !self.taken(&place)? {
-            return Ok(Some(place));
-        }
-        let name = rel.last().cloned().unwrap_or_default();
-        let choice = self.choose_for(&name, &place)?;
-        Ok(match choice {
-            ConflictChoice::Replace => Some(match place {
-                Place::Device { path, .. } => Place::Device {
-                    path,
-                    replace: true,
-                },
-                place => place,
-            }),
-            ConflictChoice::Skip => None,
-            ConflictChoice::KeepBoth => Some(match place {
-                Place::Device { path, .. } => Place::Device {
-                    path: free_name(path.parent().unwrap_or(&path), &name),
-                    replace: false,
-                },
-                Place::Key(key) => Place::Key(self.free_key(&key)?),
-                Place::Encrypted(rel) => Place::Encrypted(self.encrypted_free(rel)?),
-            }),
-        })
-    }
-
-    /// [`Self::choose`], but both stay when `place` is taken by another spelling of what this
-    /// transfer wrote. An object storage and an encrypted folder tell every spelling apart.
-    fn choose_for(&mut self, name: &str, place: &Place) -> Result<ConflictChoice, Stop> {
-        let written = match place {
-            Place::Device { path, .. } => self.written.holds(&path.to_string_lossy()),
-            Place::Key(key) => {
-                let tree = |f: &StorageFiles| f.access().location.is_tree();
-                self.target_storage().is_some_and(tree) && self.written.holds(key)
-            }
-            Place::Encrypted(_) => false,
-        };
-        if written {
-            return Ok(ConflictChoice::KeepBoth);
-        }
-        self.choose(name)
-    }
-
-    /// The first free `<stem> (n)<ext>` beside `key`.
-    fn free_key(&self, key: &str) -> Result<String, Stop> {
-        let (folder, name) = key.rsplit_once('/').map_or(("", key), |(f, n)| (f, n));
-        let (stem, ext) = match name.rfind('.') {
-            Some(dot) if dot > 0 => name.split_at(dot),
-            _ => (name, ""),
-        };
-        for n in 2.. {
-            let candidate = if folder.is_empty() {
-                format!("{stem} ({n}){ext}")
-            } else {
-                format!("{folder}/{stem} ({n}){ext}")
-            };
-            if !self.taken(&Place::Key(candidate.clone()))? {
-                return Ok(candidate);
-            }
-        }
-        unreachable!("some number is free")
     }
 
     /// Sends `item` to `place`; a download notes its own target, which may differ.
@@ -395,6 +270,10 @@ mod encrypted;
 mod encrypted_move;
 #[path = "remote_items.rs"]
 mod items;
+#[path = "remote_keep.rs"]
+mod keep;
+#[path = "remote_place.rs"]
+mod place;
 #[path = "remote_resume.rs"]
 mod resume;
 #[path = "remote_upload.rs"]

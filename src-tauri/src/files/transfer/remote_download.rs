@@ -7,11 +7,12 @@ use std::path::Path;
 
 use tokio::io::{AsyncRead, AsyncReadExt};
 
+use super::keep::{Complete, Progress};
 use super::resume::{self, Got, ResumingRead};
 use super::{soon, Place, Run, Stop};
 use crate::files::local::ops::io_error;
 use crate::files::storage_source::{storage_error, StorageFiles};
-use crate::files::transfer::entries::{entry_name, free_name, place_new};
+use crate::files::transfer::entries::{entry_name, free_name, place_new, sync_folder};
 use crate::files::transfer::local::CHUNK;
 use crate::files::transfer::ConflictChoice;
 use crate::files::FilesError;
@@ -23,41 +24,66 @@ enum Source<'f> {
     Resuming(ResumingRead<'f>),
 }
 
+impl Source<'_> {
+    /// The version of the bytes, once the source named one.
+    fn etag(&self) -> Option<&str> {
+        match self {
+            Self::Plain(_) => None,
+            Self::Resuming(reader) => reader.etag(),
+        }
+    }
+}
+
 impl Run<'_, '_> {
     /// Fills a part file beside `path` with `fetch` and gives it the name at the end; only with
-    /// `replace` over an entry that is there. The file keeps the source's time of change
-    /// `modified_ms` when that is known (spec 061 FR-016).
+    /// `replace` over an entry that is there. What `fetch` tells of the complete file is noted before
+    /// it gets its name. The file keeps the source's time of change `modified_ms` when that is known
+    /// (spec 061 FR-016).
     pub(super) fn download(
         &mut self,
         path: &Path,
         replace: bool,
         modified_ms: Option<i64>,
-        fetch: impl FnOnce(&mut Self, &Path) -> Result<(), Stop>,
+        fetch: impl FnOnce(&mut Self, &Path) -> Result<Option<Complete>, Stop>,
     ) -> Result<(), Stop> {
         let folder = path
             .parent()
             .ok_or_else(|| FilesError::invalid_path("no target folder"))?;
-        std::fs::create_dir_all(folder).map_err(|error| io_error(error, folder))?;
+        self.make_folders(folder)?;
         let name = path
             .file_name()
             .map(|name| name.to_string_lossy().into_owned())
             .unwrap_or_default();
         let part = folder.join(format!(".{name}.haex-part-{}", uuid::Uuid::new_v4()));
-        let result = fetch(self, &part).and_then(|()| {
+        let part = self.part_for(path, part);
+        let result = fetch(self, &part).and_then(|complete| {
             if let Some(ms) = modified_ms.filter(|ms| *ms > 0) {
                 keep_time(&part, ms);
             }
-            self.publish(&part, path, replace)
+            self.publish(&part, path, replace, complete.as_ref())
         });
-        if result.is_err() {
-            let _ = std::fs::remove_file(&part);
+        match &result {
+            Err(Stop::Skipped) => self.drop_part(&part)?,
+            Err(_) if !self.keeps_part() => {
+                let _ = std::fs::remove_file(&part);
+            }
+            _ => {}
         }
         result
     }
 
-    fn publish(&mut self, part: &Path, path: &Path, mut replace: bool) -> Result<(), Stop> {
+    fn publish(
+        &mut self,
+        part: &Path,
+        path: &Path,
+        mut replace: bool,
+        complete: Option<&Complete>,
+    ) -> Result<(), Stop> {
         let mut target = path.to_path_buf();
         loop {
+            if let Some(complete) = complete {
+                complete.before_name(self, &target);
+            }
             let placed = if replace {
                 (self.hooks.rename)(part, &target)
             } else {
@@ -68,6 +94,9 @@ impl Run<'_, '_> {
                 Err(error) => return Err(io_error(error, &target).into()),
                 Ok(()) => {
                     self.written.add(&target.to_string_lossy());
+                    if let (true, Some(folder)) = (self.keeper.is_some(), target.parent()) {
+                        sync_folder(folder);
+                    }
                     return Ok(());
                 }
             }
@@ -86,16 +115,32 @@ impl Run<'_, '_> {
         }
     }
 
-    /// Reads the `size` bytes of `key` into the part file `part`.
+    /// Reads the `size` bytes of `key` into the part file `part`; one an earlier session began goes on
+    /// where it ends.
     pub(super) fn fetch(
         &mut self,
         files: &StorageFiles,
         key: &str,
         size: u64,
         part: &Path,
-    ) -> Result<(), Stop> {
+    ) -> Result<Option<Complete>, Stop> {
+        if let Some(complete) = self.complete_part(part)? {
+            self.done.bytes += size;
+            return Ok(Some(complete));
+        }
+        let kept = self.reopen(part)?;
+        let (mut out, offset, etag, hasher) = match kept {
+            Some(kept) => (kept.file, kept.offset, kept.etag, Some(kept.hasher)),
+            None => {
+                // What an earlier session left goes, and nothing that takes its name is written
+                // through: the folder may be open to others.
+                let _ = std::fs::remove_file(part);
+                let out = std::fs::File::create_new(part).map_err(|error| io_error(error, part))?;
+                (out, 0, None, None)
+            }
+        };
         let mut source = if resume::waits(self.hooks, files) {
-            Source::Resuming(ResumingRead::new(files, key))
+            Source::Resuming(ResumingRead::new(files, key, offset, etag))
         } else {
             Source::Plain(self.retried(|| {
                 self.handle.block_on(
@@ -105,12 +150,37 @@ impl Run<'_, '_> {
                 )
             })?)
         };
+        let mut noted = Progress::new(self, offset, hasher);
         let before = self.done.bytes;
-        let mut out = std::fs::File::create(part).map_err(|error| io_error(error, part))?;
+        self.done.bytes += offset;
+        let read = self.fill(&mut source, &mut out, part, before, &mut noted);
+        if let (Err(_), Some(noted), true) = (&read, &mut noted, self.keeps_part()) {
+            // The vault closes: what is there is made safe, so none of it is read again.
+            if let Err(error) = noted.make_safe(self, &out, source.etag()) {
+                log::warn!(
+                    "files: the last bytes of an interrupted copy may be read again: {error}"
+                );
+            }
+        }
+        read?;
+        out.sync_all().map_err(|error| io_error(error, part))?;
+        Ok(noted.map(Progress::complete))
+    }
+
+    /// Writes the rest of `source` to `out`; `before` are the bytes done before this file.
+    fn fill(
+        &mut self,
+        source: &mut Source<'_>,
+        out: &mut std::fs::File,
+        part: &Path,
+        before: u64,
+        noted: &mut Option<Progress>,
+    ) -> Result<(), Stop> {
+        let failed = |error| Stop::Failed(io_error(error, part));
         let mut buf = vec![0u8; CHUNK];
         loop {
             self.check()?;
-            let read = match &mut source {
+            let read = match source {
                 Source::Plain(reader) => self
                     .handle
                     .block_on(reader.read(&mut buf))
@@ -118,9 +188,10 @@ impl Run<'_, '_> {
                 Source::Resuming(reader) => match reader.read(self, &mut buf)? {
                     Got::Bytes(read) => read,
                     Got::Restart => {
-                        out.set_len(0)
-                            .and_then(|()| out.rewind())
-                            .map_err(|error| io_error(error, part))?;
+                        out.set_len(0).and_then(|()| out.rewind()).map_err(failed)?;
+                        if let Some(noted) = noted {
+                            noted.restart(self);
+                        }
                         self.done.bytes = before;
                         self.report();
                         continue;
@@ -128,14 +199,17 @@ impl Run<'_, '_> {
                 },
             };
             if read == 0 {
-                break;
+                return Ok(());
             }
-            out.write_all(&buf[..read])
-                .map_err(|error| io_error(error, part))?;
+            out.write_all(&buf[..read]).map_err(failed)?;
+            if let Some(noted) = noted {
+                noted
+                    .wrote(self, out, &buf[..read], source.etag())
+                    .map_err(failed)?;
+            }
             self.done.bytes += read as u64;
             self.report();
         }
-        out.sync_all().map_err(|error| io_error(error, part).into())
     }
 }
 
