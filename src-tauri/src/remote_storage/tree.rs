@@ -56,7 +56,12 @@ fn stale(entry: &DirEntry, now_ms: i64) -> bool {
 /// `name` as a system sees it that ignores case and Unicode normalisation: NFC and full case
 /// folding (`Straße` is `STRASSE`). Only for comparing; no name on a disk changes.
 pub fn fold_name(name: &str) -> String {
-    name.nfc().case_fold().nfc().collect()
+    // The folding table is older than some letters (Georgian capitals); lower case knows them.
+    name.nfc()
+        .case_fold()
+        .flat_map(char::to_lowercase)
+        .nfc()
+        .collect()
 }
 
 /// A name among `names` that is another spelling of `name` ([`fold_name`]; research R9). Some

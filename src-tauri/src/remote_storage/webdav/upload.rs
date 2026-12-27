@@ -11,8 +11,8 @@ use std::time::Duration;
 use futures::channel::mpsc;
 use futures::SinkExt;
 use reqwest::{Method, StatusCode};
-use tokio::task::JoinHandle;
 use tokio::time::Instant;
+use tokio_util::task::AbortOnDropHandle;
 use uuid::Uuid;
 
 use crate::locks::lock_or_recover;
@@ -34,8 +34,8 @@ struct Session {
     /// The key of the temporary file.
     part: String,
     sender: Option<mpsc::Sender<Chunk>>,
-    /// Taken once a failed part asked why.
-    put: Option<JoinHandle<Result<StatusCode, StorageError>>>,
+    /// Taken once a failed part asked why. The `PUT` ends with this handle, whoever drops it.
+    put: Option<AbortOnDropHandle<Result<StatusCode, StorageError>>>,
     touched: Instant,
     /// A part failed; the body of the `PUT` is broken.
     broken: bool,
@@ -56,13 +56,7 @@ impl Sessions {
     /// cleans them (research R7).
     fn drop_idle(&self) {
         let now = Instant::now();
-        lock_or_recover(&self.open).retain(|_, session| {
-            let alive = now.duration_since(session.touched) < IDLE;
-            if let Some(put) = session.put.as_ref().filter(|_| !alive) {
-                put.abort();
-            }
-            alive
-        });
+        lock_or_recover(&self.open).retain(|_, session| now.duration_since(session.touched) < IDLE);
     }
 
     /// Starts the `PUT` of the temporary file `part` (in the folder of the target, which exists)
@@ -77,7 +71,7 @@ impl Sessions {
         let url = url_of(&access.location, &part)?;
         let (sender, receiver) = mpsc::channel::<Chunk>(0);
         let access = access.clone();
-        let put = tokio::spawn(async move {
+        let put = AbortOnDropHandle::new(tokio::spawn(async move {
             let response = send_raw(
                 resolver.as_ref(),
                 &access,
@@ -89,7 +83,7 @@ impl Sessions {
             )
             .await?;
             Ok(response.status())
-        });
+        }));
         let id = Uuid::new_v4().to_string();
         lock_or_recover(&self.open).insert(
             id.clone(),
@@ -180,11 +174,7 @@ impl Sessions {
 
     /// Ends session `id` without a file; returns the key of its temporary file to delete.
     pub(super) fn abort(&self, id: &str) -> Option<String> {
-        let session = self.take(id)?;
-        if let Some(put) = session.put {
-            put.abort();
-        }
-        Some(session.part)
+        self.take(id).map(|session| session.part)
     }
 }
 

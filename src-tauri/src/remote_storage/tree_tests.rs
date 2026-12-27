@@ -221,6 +221,11 @@ fn a_name_that_differs_only_in_case_clashes() {
     );
     assert_eq!(case_clash(names, "Bilder"), None);
     assert_eq!(case_clash(["Straße"], "STRASSE"), Some("Straße"));
+    assert_eq!(
+        case_clash(["\u{1c90}.txt"], "\u{10d0}.txt"),
+        Some("\u{1c90}.txt"),
+        "Georgian capitals"
+    );
     // Composed and decomposed: one name for macOS.
     assert_eq!(
         case_clash(["\u{e4}.txt"], "A\u{308}.txt"),

@@ -89,7 +89,9 @@ async fn a_part_whose_body_the_server_closed_says_why() {
     let sessions = Sessions::default();
     let (sender, receiver) = mpsc::channel::<Chunk>(0);
     drop(receiver);
-    let put = tokio::spawn(async { Ok::<_, StorageError>(StatusCode::INSUFFICIENT_STORAGE) });
+    let put = tokio_util::task::AbortOnDropHandle::new(tokio::spawn(async {
+        Ok::<_, StorageError>(StatusCode::INSUFFICIENT_STORAGE)
+    }));
     lock_or_recover(&sessions.open).insert(
         "s".to_owned(),
         Session {

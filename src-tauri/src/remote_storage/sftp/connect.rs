@@ -122,7 +122,12 @@ async fn dial(addrs: &[SocketAddr], deadline: Instant) -> Result<TcpStream, Stor
             Err(_) => log::warn!("remote storage: SFTP connect timed out"),
         }
     }
-    Err(StorageError::Network)
+    // The last attempt can use up the time before the caller's own limit is noticed.
+    Err(if Instant::now() >= deadline {
+        StorageError::TimedOut
+    } else {
+        StorageError::Network
+    })
 }
 
 async fn open(
