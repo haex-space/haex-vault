@@ -25,6 +25,7 @@ use tokio_util::sync::CancellationToken;
 use tokio_util::task::task_tracker::TaskTrackerToken;
 use tokio_util::task::TaskTracker;
 
+use crate::desktop::gate::DesktopGate;
 use crate::error::{HaexError, Result};
 use crate::locks::lock_or_recover;
 
@@ -114,6 +115,8 @@ struct Inner {
     /// Woken after every committed `VaultDb` write, so the sync service (spec 024) can tell
     /// connected devices about the new progress.
     sync_notify: Arc<Notify>,
+    /// Closed while an agent has pointer and keyboard (spec 126).
+    desktop: DesktopGate,
 }
 
 pub(crate) struct Admission<'a> {
@@ -180,6 +183,7 @@ impl VaultGate {
                 forced_end: AtomicBool::new(false),
                 runtime,
                 sync_notify: Arc::new(Notify::new()),
+                desktop: DesktopGate::default(),
             }),
         }
     }
@@ -260,6 +264,11 @@ impl VaultGate {
     /// writes.
     pub fn sync_notify(&self) -> Arc<Notify> {
         Arc::clone(&self.inner.sync_notify)
+    }
+
+    /// The gate for clicks of an agent, which every command of the window passes too.
+    pub fn desktop(&self) -> DesktopGate {
+        self.inner.desktop.clone()
     }
 
     /// Wraps a database handle so the tracker counts it while any clone is alive.

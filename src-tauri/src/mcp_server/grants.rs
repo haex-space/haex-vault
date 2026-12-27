@@ -32,8 +32,8 @@ mod passwords;
 pub use browser::{BrowserRights, RequestRule, SiteGrant, SiteLevel, BROWSER_SCOPE};
 pub use contacts::{AccessLevel, ContactsRights};
 pub use coverage::{
-    check, check_extension_tool, covers_extension_tool, covers_local, extension_offers, offers,
-    Reach,
+    check, check_extension_tool, covers_extension_tool, covers_local, covers_whole_area,
+    extension_offers, offers, Reach,
 };
 pub use desktop::{DesktopLevel, DESKTOP_LOOK_SCOPE, DESKTOP_OPERATE_SCOPE};
 pub use files_rights::{FilesRights, FolderRight};

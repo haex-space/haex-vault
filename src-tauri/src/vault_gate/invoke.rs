@@ -3,6 +3,9 @@
 //! Once a close has started, every command except a short app-scoped allow-list is rejected at
 //! once with `VaultClosed` and its body never runs. The rule is default-deny: a command added
 //! later is gated without anyone remembering to do so.
+//!
+//! While an agent has pointer and keyboard, the desktop gate decides after it, by the same rule (spec
+//! 126, `desktop/gate.rs`).
 
 use tauri::ipc::Invoke;
 use tauri::Runtime;
@@ -29,15 +32,20 @@ pub const APP_SCOPED_COMMANDS: &[&str] = &[
 
 impl VaultGate {
     /// Wraps the generated invoke handler so a closing gate rejects every command that is not on
-    /// the allow-list.
+    /// the allow-list, and a closed desktop gate everything an agent must not decide.
     pub fn wrap<R: Runtime>(
         &self,
         handler: impl Fn(Invoke<R>) -> bool + Send + Sync + 'static,
     ) -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
         let gate = self.clone();
+        let desktop = self.desktop();
         move |invoke: Invoke<R>| {
             if gate.is_closing() && !APP_SCOPED_COMMANDS.contains(&invoke.message.command()) {
                 invoke.resolver.reject(HaexError::VaultClosed);
+                return true;
+            }
+            if !desktop.admits(invoke.message.command()) {
+                invoke.resolver.reject(HaexError::AgentHasInput);
                 return true;
             }
             handler(invoke)

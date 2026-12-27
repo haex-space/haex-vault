@@ -5,9 +5,11 @@ use serde_json::json;
 
 use super::grant_rows::{rights_of, rows_of, GrantRow};
 use super::grants::{
-    covers_local, default_rights, offers, DesktopLevel, OperateLevel, Reach, Rights,
+    covers_local, covers_whole_area, default_rights, offers, AccessLevel, ContactsRights,
+    DesktopLevel, MemoryLevel, OperateLevel, PasswordLevel, PasswordRights, Reach, Rights,
     PROFILE_OPERATE_SCOPES,
 };
+use crate::chat::tools::action_tool::ActionEffect::{Read, Write};
 use crate::chat::tools::action_tool::AgentActionDef;
 
 fn action(scope: &str, effect: &str) -> AgentActionDef {
@@ -132,5 +134,75 @@ fn no_other_right_opens_the_screen() {
     };
     for scope in ["desktop.look", "desktop.operate"] {
         assert!(!covers_local(&rights, &action(scope, "read")), "{scope}");
+    }
+}
+
+/// Clicks in the window run as the user, who has no limits (`contracts/input-gate.md`).
+#[test]
+fn a_right_with_a_limit_opens_no_area_for_clicks() {
+    let passwords = |level, tags: Option<&str>| Rights {
+        passwords: Some(PasswordRights {
+            level,
+            tags: tags.map(|tag| vec![tag.to_owned()]),
+            default_tag: None,
+        }),
+        ..Rights::default()
+    };
+    let read = passwords(PasswordLevel::Read, None);
+    for scope in ["passwords.read", "passwords.secret"] {
+        assert!(covers_whole_area(&read, scope, Read), "{scope}");
+    }
+    assert!(!covers_whole_area(&read, "passwords.read", Write));
+    let all = passwords(PasswordLevel::ReadWrite, None);
+    assert!(covers_whole_area(&all, "passwords.read", Write));
+    for limited in [
+        passwords(PasswordLevel::ReadWrite, Some("dev")),
+        passwords(PasswordLevel::Read, Some("dev")),
+        Rights::default(),
+    ] {
+        for scope in ["passwords.read", "passwords.secret"] {
+            assert!(
+                !covers_whole_area(&limited, scope, Read),
+                "{scope} with {:?}",
+                limited.passwords
+            );
+        }
+    }
+
+    let contacts = |all, group: Option<AccessLevel>| Rights {
+        contacts: ContactsRights {
+            all,
+            groups: group
+                .map(|level| ("family".to_owned(), level))
+                .into_iter()
+                .collect(),
+        },
+        ..Rights::default()
+    };
+    let read = contacts(Some(AccessLevel::Read), None);
+    assert!(covers_whole_area(&read, "contacts.read", Read));
+    assert!(!covers_whole_area(&read, "contacts.write", Write));
+    for limited in [
+        contacts(None, Some(AccessLevel::ReadWrite)),
+        contacts(Some(AccessLevel::ReadWrite), Some(AccessLevel::Denied)),
+        contacts(Some(AccessLevel::Denied), None),
+    ] {
+        assert!(
+            !covers_whole_area(&limited, "contacts.read", Read),
+            "{:?}",
+            limited.contacts
+        );
+    }
+}
+
+#[test]
+fn areas_without_a_right_over_all_of_them_stay_shut() {
+    let rights = Rights {
+        memory: MemoryLevel::ReadWrite,
+        ..default_rights()
+    };
+    assert!(covers_whole_area(&rights, "memory.write", Write));
+    for scope in ["files.read", "browser", "guardrails", "unknown"] {
+        assert!(!covers_whole_area(&rights, scope, Read), "{scope}");
     }
 }
