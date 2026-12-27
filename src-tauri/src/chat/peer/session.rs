@@ -84,6 +84,17 @@ impl PeerRegistry {
         *lock_or_recover(&self.session) = session;
     }
 
+    /// Publishes `session` until the returned guard is dropped, so an aborted delivery takes it
+    /// back too: its files hold a `VaultDb`, and a session left here would keep the gate's drain
+    /// waiting until its limit.
+    pub fn publish(self: &Arc<Self>, session: Arc<Session>) -> Published {
+        self.set(Some(Arc::clone(&session)));
+        Published {
+            registry: Arc::clone(self),
+            session,
+        }
+    }
+
     pub fn get(&self) -> Option<Arc<Session>> {
         lock_or_recover(&self.session).clone()
     }
@@ -123,3 +134,25 @@ impl PeerRegistry {
         }
     }
 }
+
+/// Takes the published session back when dropped, unless another one replaced it.
+pub struct Published {
+    registry: Arc<PeerRegistry>,
+    session: Arc<Session>,
+}
+
+impl Drop for Published {
+    fn drop(&mut self) {
+        let mut current = lock_or_recover(&self.registry.session);
+        if current
+            .as_ref()
+            .is_some_and(|now| Arc::ptr_eq(now, &self.session))
+        {
+            *current = None;
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "session_tests.rs"]
+mod tests;

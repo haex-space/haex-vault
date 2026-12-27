@@ -25,8 +25,8 @@ const WALL_CLOCK_MS = 10_000
 // ends with the question, and the repeat after the answer works; denying ends it with the denial.
 // The extension has no `backend` permission of its own: everything it may do, the page may do.
 //
-// Not here (quickstart §4 steps 6 to 9 and §4a, §4b): changing the extension while a call runs,
-// web fetch, a picker answered late, shell and watch at vault close, the question at the last tab.
+// The other steps of quickstart §4 are in `extension-backend-host`, `-lock`, `-close`, `-change` and
+// `-update`.
 
 const call = (
   page: Parameters<typeof probeRequest>[0],

@@ -13,7 +13,8 @@ import type { Page } from '../lib/storage-files.ts'
 // their conversation; both see the card, Ben opens the file and copies it, Anna ends the access, and
 // Ben learns the difference between "no longer shared" and "not reachable". Carla had access to the
 // same file before and keeps it. The system's file dialog cannot be driven, so the scenario runs the
-// action the dialog of the chat runs; `check-chat-share-large-flow.ts` covers the way there.
+// action the dialog of the chat runs; `check-chat-share-large-flow.ts` covers the way there. In an
+// Android run Ben's phone is the emulator, Anna and Carla run on Linux.
 
 const SIZE = 201 * 1024 * 1024
 const REACHED_MS = 90_000
@@ -55,12 +56,12 @@ const textOf = (page: Page, hook: string) =>
 
 scenario('chat-share-large-file', { timeoutMs: 600_000 }, async (ctx) => {
   const group = await ctx.group({
-    users: { anna: ['laptop'], ben: ['desktop'], carla: ['workstation'] },
+    users: { anna: ['laptop'], ben: ['phone'], carla: ['workstation'] },
     irohRelay: true,
   })
   const annaDevice = group.device('anna/laptop')
   const anna = annaDevice.page
-  const ben = group.device('ben/desktop').page
+  const ben = group.device('ben/phone').page
   const benOnAnna = await acceptCard(anna, await ownCardText(ben, 'Ben'))
   const carlaOnAnna = await acceptCard(
     anna,
@@ -68,11 +69,12 @@ scenario('chat-share-large-file', { timeoutMs: 600_000 }, async (ctx) => {
   )
   await acceptCard(ben, await ownCardText(anna, 'Anna'))
 
-  // Both run on Linux: their files are host files.
-  const linux = { E2E_PLATFORM: 'linux' }
-  const annaFiles = deviceFiles('haex-share-large-anna-', linux)
+  // The laptop always runs on Linux: its files are host files.
+  const annaFiles = deviceFiles('haex-share-large-anna-', {
+    E2E_PLATFORM: 'linux',
+  })
   ctx.onTeardown(() => annaFiles.remove())
-  const benFiles = deviceFiles('haex-share-large-ben-', linux)
+  const benFiles = deviceFiles('haex-share-large-ben-')
   ctx.onTeardown(() => benFiles.remove())
   benFiles.ensureFolder()
   const content = Buffer.alloc(SIZE)

@@ -71,8 +71,12 @@ async fn lines_of_the_backend_and_of_the_interface_read_in_the_order_they_came()
 #[test]
 fn only_the_main_window_can_write_a_ui_message() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    for file in ["default.json", "mobile.json"] {
-        let text = std::fs::read_to_string(root.join("capabilities").join(file)).unwrap();
+    let mut capabilities = Vec::new();
+    sources_below(&root.join("capabilities"), ".json", &mut capabilities);
+    assert!(!capabilities.is_empty(), "the capabilities were found");
+    for path in capabilities {
+        let file = path.display();
+        let text = std::fs::read_to_string(&path).unwrap();
         let capability: serde_json::Value = serde_json::from_str(&text).unwrap();
         assert_eq!(
             capability["windows"],

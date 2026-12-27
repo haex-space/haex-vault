@@ -1,4 +1,4 @@
-// The camera of the link sheet's scanner on a desktop (spec 085, research R4 to R6): one session
+// The camera of the link sheet's scanner (spec 085, research R4 to R6): one session
 // that opens the camera, looks at a frame about every 100 ms, hands what a frame decodes to the
 // caller and gives the camera back on every way out. No Vue and no DOM beyond what the dependencies
 // hand in, so `scripts/check-camera-scan.ts` can drive it with a fake camera and a fake clock.
@@ -140,9 +140,11 @@ export function createCameraScan<T = string>(
   }
 
   async function open(deviceId: string | undefined): Promise<StreamLike> {
+    // Without a wish a webview opens 640x480, too coarse for a long code. A wish never fails.
+    const size = { width: { ideal: 1280 }, height: { ideal: 720 } }
     const preferred = deviceId
-      ? { video: { deviceId: { exact: deviceId } } }
-      : { video: { facingMode: 'environment' } }
+      ? { video: { deviceId: { exact: deviceId }, ...size } }
+      : { video: { facingMode: 'environment', ...size } }
     try {
       return await deps.getUserMedia(preferred)
     } catch (error) {

@@ -88,7 +88,7 @@ pub fn start_for_active_instance<R: Runtime>(app: &AppHandle<R>, state: &AppStat
             }
             Err(error) => log::warn!("chat: no files on this device: {error}"),
         }
-        registry.set(Some(Arc::clone(&session)));
+        let _published = registry.publish(Arc::clone(&session));
         let device_uuid = uuid::Uuid::parse_str(&me.device_uuid).ok();
         match Delivery::connect(db.clone(), me, Arc::new(now_ms), relays, token.clone()).await {
             Ok((delivery, incoming, forward)) => {
@@ -106,12 +106,6 @@ pub fn start_for_active_instance<R: Runtime>(app: &AppHandle<R>, state: &AppStat
                 delivery.run(Arc::clone(&session), incoming, forward).await;
             }
             Err(error) => log::warn!("chat: the delivery did not connect: {error}"),
-        }
-        if registry
-            .get()
-            .is_some_and(|now| Arc::ptr_eq(&now, &session))
-        {
-            registry.set(None);
         }
     });
     if let Err(error) = started {

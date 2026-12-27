@@ -21,6 +21,8 @@ pub mod write_access;
 #[cfg(test)]
 mod approvals_tests;
 #[cfg(test)]
+mod close_tests;
+#[cfg(test)]
 mod declaration_tests;
 #[cfg(test)]
 mod envelope_tests;
@@ -168,6 +170,15 @@ impl BrowserBridge {
         self.notifier()(Notice::Changed);
     }
 
+    /// Stops the bridge when the vault closes. It holds a `VaultDb`, and this state outlives the
+    /// session, so a bridge left here would keep the gate's drain waiting until its limit.
+    async fn release(&self) {
+        let running = self.slot.lock().await.running.take();
+        if let Some(running) = running {
+            running.stop().await;
+        }
+    }
+
     /// The running bridge, for the settings to reach its decisions and connections.
     pub async fn core(&self) -> Option<Arc<BridgeCore>> {
         let slot = self.slot.lock().await;
@@ -195,11 +206,13 @@ impl BrowserBridge {
 }
 
 /// Starts the bridge for the vault that just opened, when this device turned it on (FR-001).
+/// Whenever it was turned on, it stops when the vault closes.
 pub fn start_for_active_instance<R: Runtime>(app: &AppHandle<R>, state: &AppState) {
     if !crate::platform::capabilities().browser_bridge {
         return;
     }
     let app = app.clone();
+    let token = state.gate().token();
     let spawned = state.gate().spawn(async move {
         let state = app.state::<AppState>();
         let bridge = app.state::<BrowserBridge>();
@@ -210,6 +223,8 @@ pub fn start_for_active_instance<R: Runtime>(app: &AppHandle<R>, state: &AppStat
             Ok(_) => {}
             Err(error) => log::warn!("browser bridge: could not read the settings: {error}"),
         }
+        token.cancelled().await;
+        bridge.release().await;
     });
     if let Err(error) = spawned {
         log::warn!("browser bridge: not started: {error}");

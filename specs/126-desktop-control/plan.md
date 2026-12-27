@@ -22,9 +22,9 @@ The first system is Linux with Wayland on COSMIC, where the feasibility test of 
 
 **Language/Version**: Rust (the repository's toolchain); TypeScript and Vue 3 (Nuxt).
 
-**Primary Dependencies**: new in the library: `ashpd` 0.14.3 and `pipewire` 0.10.1 (Wayland), `windows` 0.101 (Windows), later `atspi` 0.30.0, `xcap` 0.11.0,
-`enigo` 0.6.1, `uiautomation` 0.26.0. New in haex-vault: the library, `gtk-layer-shell` 0.8.2 on Linux, later
-`tauri-plugin-global-shortcut`. New system libraries on Linux: `libpipewire`, `libgtk-layer-shell`.
+**Primary Dependencies**: new in the library: `ashpd` 0.14.3 and `pipewire` 0.10.1 (Wayland), `windows` 0.101 (Windows, the
+elements too), later `atspi` 0.30.0, `xcap` 0.11.0, `enigo` 0.6.1. New in haex-vault: the library, `gtk-layer-shell` 0.8.2 on
+Linux, later `tauri-plugin-global-shortcut`. New system libraries on Linux: `libpipewire`, `libgtk-layer-shell`.
 
 **Storage**: rows in the existing table of rights and device preferences; one migration, for the table of the system's
 token. See [data-model.md](data-model.md).

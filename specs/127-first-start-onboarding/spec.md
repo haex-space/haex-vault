@@ -23,6 +23,27 @@ gerne", with the Android app Gadgetbridge as the model.
   permission is missing, the way out after a refusal for good, and hints that do not come back once dismissed. Device
   cards and an overview page with tiles are separate, later specs.
 
+### Session 2026-12-26 (operator)
+
+- Q: What does a person see first when they link this device? → A: Only the button to scan the QR code, and below it a small
+  link to enter the data by hand.
+- Q: What follows the scan? → A: A new drawer in which everything is filled in and only the passphrase is left to enter.
+- Q: What follows the link? → A: As soon as the sync is finished the person is inside the vault, without entering the
+  passphrase again. This amends spec 024 and spec 085, where the new vault was opened from the list.
+
+### Planning 2026-12-25
+
+- FR-012: "not asked again" holds for questions HaexVault raises by itself. Scanning, recording and the contacts sync cannot
+  work without their permission, so a tap there may ask again after a first refusal (research R3).
+- SC-002: the agreed pages take 5 taps on a desktop and 7 on Android, not 6 (research R9).
+
+## Open questions
+
+- **Scope of a dismissed hint** (operator): this spec says "on this device" (Key Entities), but the plan stores it as a
+  device-scoped preference, which lives inside one vault. A hint dismissed in one vault shows again in another vault on
+  the same device. Should a dismissal hold per vault and device (as planned; then this spec's wording changes) or for
+  the whole device (then it needs storage outside the vaults)? To be answered before the hints are built (PR E).
+
 ## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - A new user is led from the first start into their vault (Priority: P1)
@@ -131,7 +152,41 @@ open the setting: the hint shows, and choosing it leads to the row "Contacts".
 3. **Given** the person dismissed the hint, **When** the setting shows again, **Then** the hint stays away until a
    permission is missing that was not missing at the time.
 
+---
+
+### User Story 5 - Linking this device takes a scan and a passphrase (Priority: P1)
+
+On the start page a person chooses to link this device with a vault. They see one button, scan the code of their other
+device, enter a passphrase and are inside their vault when the transfer is finished.
+
+**Why this priority**: it is the way in for everyone who already uses HaexVault, and today it shows all fields before the scan
+and asks for the passphrase a second time after it. It is useful without any of the other stories.
+
+**Independent Test**: show a code on a main device, scan it on a new installation, enter the passphrase, confirm on the main
+device; the workspace of the vault opens by itself with the data of the main device.
+
+**Acceptance Scenarios**:
+
+1. **Given** the start page, **When** the person chooses to link, **Then** the drawer shows the button to scan the QR code and
+   below it a small link to enter the data by hand, and no field.
+2. **Given** that drawer, **When** a valid code is scanned, **Then** the camera closes and a drawer for the new vault shows, with
+   the name of the vault and the name of this device filled in and the focus on the passphrase.
+3. **Given** that drawer, **When** the person has no camera or does not want to use it, **Then** the small link leads to the same
+   fields with the one for the code on top; a pasted link text fills them as a scan does.
+4. **Given** the link was started and confirmed on the main device, **When** the transfer is finished, **Then** the vault opens
+   by itself, without a button and without asking for the passphrase.
+5. **Given** a link that was paused and went on, also after a restart of the app, **When** it is finished, **Then** the vault
+   opens by itself too; after a restart the passphrase is asked once, to go on with the link.
+6. **Given** the vault cannot be opened after the link, **When** that happens, **Then** a toast says why, and the vault is on the
+   start page with its passphrase asked as for any other.
+
 ### Edge Cases
+
+- The camera is refused, busy or missing: a toast says so, and the drawer with the button and the small link stays.
+- The code is one without a vault name (an older or typed code): the field for the name is empty and has the focus.
+- The name of the vault is already taken on this device: the error stands under its field, and nothing else is lost.
+- The code came with servers that could not all be taken over: the drawer opens with the servers visible, as in spec 085.
+- The link fails or is refused: the way back leads to the button to scan, because a code can be used once only.
 
 - The app is closed in the middle: before a vault exists, the onboarding starts again at the welcome page; afterwards
   the vault is on the start page, and opening it asks the remaining names.
@@ -156,7 +211,7 @@ open the setting: the hint shows, and choosing it leads to the row "Contacts".
   show the onboarding instead of the start page. This state belongs to the device and MUST NOT sync.
 - **FR-002**: The pages MUST come in this order: welcome, permissions (only where the system has any to grant), vault, own
   name, device name, finish. Each page has one topic and one main button, and a progress indicator counts only the
-  pages this person gets.
+  pages this person gets. Once a vault is open, that number MUST NOT change.
 - **FR-003**: The welcome page MUST offer language and color scheme, effective at once. A vault created in the onboarding
   MUST store both; an opened vault that has its own keeps them.
 - **FR-004**: The vault page MUST offer creating a vault and opening a vault file, by the same rules as the start page.
@@ -165,7 +220,7 @@ open the setting: the hint shows, and choosing it leads to the row "Contacts".
 - **FR-006**: The own name and the device name MUST be asked on pages of their own, which replace the drawer of spec 104.
   When they are asked, and that only the own name can be skipped, stays as spec 104 says (its FR-001 and FR-002).
 - **FR-007**: No device MUST be linked before its name is known: on the device that shows the code the names come first,
-  and on the new device the link form MUST show the field for the device name openly and require it.
+  and on the new device the link form MUST show the field for the device name openly, filled in, and require it.
 - **FR-008**: The finish page MUST open the vault with its main button and offer the setup of the AI as an option. Nothing
   is downloaded or signed in to without that choice.
 
@@ -176,12 +231,25 @@ open the setting: the hint shows, and choosing it leads to the row "Contacts".
 - **FR-010**: The state of a permission MUST come from the system each time a page shows and when the person returns to the
   app; HaexVault MUST NOT remember an answer in its place.
 - **FR-011**: "Allow recommended" MUST ask only for the missing permissions of the group "Recommended", one after the other.
-- **FR-012**: No page MUST require a permission. Without the answer in the onboarding, features MUST ask when first used, as
-  before (spec 106 FR-021 for the local network); a permission answered there is not asked again.
+- **FR-012**: No page MUST require a permission. Without the answer in the onboarding, features MUST ask when first
+  used, as before (spec 106 FR-021 for the local network, which this requirement amends: not again after a first
+  refusal). HaexVault MUST NOT raise a question by itself for a permission that was answered; only a tap on something
+  that cannot work without the permission, such as scanning or recording, may ask again after a first refusal.
 - **FR-013**: Where the system no longer asks, the button MUST open HaexVault's page of the system settings.
 - **FR-014**: The settings MUST have the permissions page on Android, and not where the system has no such permissions.
 - **FR-015**: A setting or feature that is on and lacks its permission MUST show a hint directly above it that leads to the
   permission. A dismissed hint MUST stay away until another permission is missing.
+
+#### Linking this device
+
+- **FR-017**: Linking from the start page MUST begin with the button to scan the QR code and, below it, a visibly quieter link
+  to enter the data by hand. No field shows before one of the two was chosen, on every platform.
+- **FR-018**: After a scan the person MUST have only the passphrase left to enter: the names of the vault and of this device are
+  filled in and can be changed, and the code and the servers stay out of the way. A scan alone MUST NOT start the link.
+- **FR-019**: When a link is finished, HaexVault MUST open the vault by itself, without asking for the passphrase again and
+  without a further tap. This holds for a link that was paused, too.
+- **FR-020**: The passphrase MUST NOT leave the device. HaexVault MUST keep it in memory only from the start of the link until
+  the vault is open, MUST NOT write it anywhere, and MUST erase it when the link fails, is cancelled or was opened.
 
 #### Feedback
 
@@ -192,7 +260,7 @@ open the setting: the hint shows, and choosing it leads to the row "Contacts".
 
 - **Onboarding state**: whether this device has completed or left the onboarding; device-local.
 - **Permission**: name, reason, group (recommended or optional), the features that need it, and its current state from the
-  system (allowed, not decided, refused for good, not present).
+  system (allowed, not decided, refused once, refused for good, not present).
 - **Dismissed hint**: which missing permissions the person has seen and dismissed on this device.
 
 ## Success Criteria _(mandatory)_
@@ -200,15 +268,22 @@ open the setting: the hint shows, and choosing it leads to the row "Contacts".
 ### Measurable Outcomes
 
 - **SC-001**: A person who has never seen HaexVault is in their own vault within 2 minutes of the first start.
-- **SC-002**: The pages need at most one decision each, and with the suggested values at most 6 taps lead from the first
-  page to the open vault, apart from typing the vault's name and passphrase and answering the system's questions.
+- **SC-002**: The pages need at most one decision each, and with the suggested values at most 5 taps on a desktop and 7 on
+  Android, "Allow recommended" included, lead from the first page to the open vault, apart from typing the vault's name and
+  passphrase and answering the system's questions.
 - **SC-003**: After "Allow recommended" and agreeing to every question, linking, a chat message and scanning a code bring
   up no further system question.
 - **SC-004**: From a refused permission to the place that allows it takes at most 2 taps on the permissions page.
 - **SC-005**: On a device with an existing vault, an update shows no onboarding page.
+- **SC-006**: From the start page to the open vault, linking takes at most 3 taps on the new device (link, scan, start), apart
+  from entering the passphrase and answering the system's questions, and the passphrase is asked for in one place only.
 
 ## Assumptions
 
+- The passphrase of the linked vault is chosen anew on this device and may differ from the one on the other device, as spec 024
+  says. It is entered twice in the same drawer, as when a vault is created: a typing error would otherwise show only at the
+  next start, when the vault no longer opens.
+- The main device still confirms the new device, as spec 024 says; nothing changes there.
 - "Every first start" means once per device, not once per vault.
 - Passwords, the AI and storage are set up in their own places; the onboarding only points to the AI.
 - iOS is deferred until an Apple licence exists; the list of permissions leaves room for it.

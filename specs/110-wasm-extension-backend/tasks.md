@@ -440,7 +440,7 @@ Promise<unknown>` over the bridge method `extension_backend_call` with params `{
       estimate in `research.md` R11 and in the plan's performance line. Done 2026-12-23 on a Pixel 11: the example has no
       shell, file watch or slow variant, so step 4a/4b need the variants of T057. APK size: the spike's 3.95 MB estimate
       remains; it was not remeasured in a release APK.
-- [ ] T057 (parts 1 and 2 done) Rig scene on desktop: find where spec 108's end-to-end scene lives (T018 of `specs/108-extension-host-tokens/tasks.md`)
+- [x] T057 Rig scene on desktop: find where spec 108's end-to-end scene lives (T018 of `specs/108-extension-host-tokens/tasks.md`)
       and add a scene that follows quickstart §4: install the test bundle, call twice, a `forever` variant ends with `timeout`,
       the foreign-table variant opens the dialog and the repeat after the answer works, removal during a call ends with
       `cancelled`.
@@ -455,24 +455,27 @@ Promise<unknown>` over the bridge method `extension_backend_call` with params `{
       to its own end), "end now" (disabled before the call would have ended, the call ends with `cancelled`) and "wait"
       (disabled only after it ended); removing while a call runs, answered with "end now". The frame is gone after a
       disable, so the scene reads how the call ended from the extension's log (a removal deletes that log). The close scene does not run on Android
-      (no folder watching there). Not covered, still open: an **update** while a call runs
-      (needs the marketplace flow of `marketplace-update`, the file picker is native), removal with "wait" and "cancel",
-      and "stay" then reload the tab (no question).
+      (no folder watching there).
       Found while writing them: a backend could not get a shell permission, because the question named the program as the
       extension wrote it and not its canonical path (`BridgeError.asks` is never serialized, so the backend path lost it);
       fixed in `backend/host_call.rs` and `invoke.rs`, tested in `host_call_asks_tests.rs`.
-      Steps added by T080 (quickstart §4 steps 7 to 9; the scene has not landed, so they are listed here): a granted
-      `extension_web_fetch` from a backend, a picker answered after the wall-clock limit, and a shell plus a file watch
-      started by a backend that end when the vault is locked (research R14, `end_all_running`).
+      **Done 2026-12-25, part 3.** `extension-backend-host`: step 7, a granted `extension_web_fetch` from a backend runs and a
+      denied one ends with `permission_denied`; step 8, a question answered after the wall-clock limit still returns its
+      answer. The rig cannot drive a system file picker, so the scene uses `extension_dialog_confirm`, which stops the clock
+      the same way; the picker itself is covered by `user_wait_tests.rs` only. `extension-backend-lock`: step 9, a shell, a
+      folder watch and a running call end when the vault is locked. `extension-backend-update`: §4b step 3, an update from
+      the marketplace while a call runs, answered with "cancel" and "wait" ("end now" is covered for disable and removal).
+      `extension-backend-change` also removes with "cancel" and "wait"; `extension-backend-close` reloads the page after
+      "stay" (no question, nothing ends).
 - [x] T058 [P] Add the terms to `CONTEXT.md` in the form it already uses for extension terms (look at how `haextension`,
       `bridge` and `grant` are written): Backend, Invocation, the world, the device pool is not yet a term.
 - [x] T059 [P] Fill in the checkboxes of `specs/110-wasm-extension-backend/checklists/requirements.md` that the finished work
       settles, and check each FR and SC of `spec.md` against a test or a rig step; list any that has none in the pull request.
-- [ ] T060 Run the gates once from the worktree: `nix develop --command pnpm exec prettier --check` on the touched files, the Rust tests of
+- [x] T060 Run the gates once from the worktree: `nix develop --command pnpm exec prettier --check` on the touched files, the Rust tests of
       `extensions::` in the memory-limited scope, `nix develop --command scripts/with-nix-gl.sh cargo clippy --manifest-path src-tauri/Cargo.toml --lib -j 1` for the new
       module (do not fix unrelated warnings), `nix develop --command pnpm typecheck`, and every `pnpm check:*` (also through `nix develop --command`) that the install-dialog change
       touches. Put the exact commands and results in the pull request description.
-- [ ] T061 Open pull request A (feature branch to `main`, rebase-merge), then, after merge, delete the worktree
+- [x] T061 Open pull request A (feature branch to `main`, rebase-merge), then, after merge, delete the worktree
       (`git worktree remove .worktrees/110-wasm-backend`) and tick this file.
 
 ---

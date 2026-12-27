@@ -180,6 +180,9 @@ Android-Plugin, Geräteliste, Nostr und Erweiterungs-Berechtigungen; danach gezi
 
 ## R13 QR-Code einlesen
 
+> Geändert am 2026-12-25: Das Plugin ist entfernt, weil sein ML Kit Nutzungsdaten an Google sendet. Telefone nutzen den
+> Scanner der Desktops (Spec 085, research R3).
+
 - **Entscheidung**: `tauri-plugin-barcode-scanner` (offizielles Tauri-Plugin, Android und iOS; Version
   2.x, beim Einbau auf die neueste veröffentlichte festgelegt), nur in `cfg(mobile)` registriert. Die
   Kamera-Berechtigung fragt das Plugin selbst. Am Desktop: Link einfügen (Zwischenablage).

@@ -46,6 +46,8 @@ pub enum Permission {
     /// Reaching devices on the local network, from Android 17 on (spec 106 FR-021). Ask
     /// [`HaexAndroid::local_network_required`] first: an older system does not know it.
     LocalNetwork,
+    /// The camera of the code scanner (spec 085).
+    Camera,
 }
 
 impl Permission {
@@ -56,6 +58,7 @@ impl Permission {
             Permission::Storage => "storage",
             Permission::Contacts => "contacts",
             Permission::LocalNetwork => "localNetwork",
+            Permission::Camera => "camera",
         }
     }
 }

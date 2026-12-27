@@ -100,6 +100,7 @@ pub(super) async fn bind(
         .secret_key(SecretKey::from_bytes(&vault.keys.endpoint_secret))
         .alpns(vec![LINK_ALPN.to_vec()])
         .relay_mode(config.relay_mode.clone())
+        .dns_resolver(crate::sync::endpoint::dns_resolver())
         .hooks(connections.hooks());
     if let Some(addr) = config.bind_addr {
         builder = builder

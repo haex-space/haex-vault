@@ -25,19 +25,28 @@ fn too_large() -> HaexError {
     }
 }
 
-/// The codes in an image the window sends as the raw body (a rendered page of a PDF, or a frame).
-/// An image over the limit is refused; one that holds no code gives an empty list.
-#[tauri::command]
-pub async fn passwords_pass_codes_scan(request: Request<'_>) -> Result<Vec<ScannedCode>> {
-    let InvokeBody::Raw(bytes) = request.body() else {
-        return Err(HaexError::InvalidInput {
-            reason: "the image must arrive as raw bytes".to_owned(),
-        });
+/// The image of a request. Android's web view cannot hand a raw body to the app, so Tauri sends it
+/// there as a JSON list of the bytes.
+fn image_bytes(body: &InvokeBody) -> Result<Vec<u8>> {
+    let bytes = match body {
+        InvokeBody::Raw(bytes) => bytes.clone(),
+        InvokeBody::Json(list) => {
+            Vec::<u8>::deserialize(list).map_err(|_| HaexError::InvalidInput {
+                reason: "the image must arrive as bytes".to_owned(),
+            })?
+        }
     };
     if bytes.len() as u64 > MAX_INPUT_BYTES {
         return Err(too_large());
     }
-    let bytes = bytes.clone();
+    Ok(bytes)
+}
+
+/// The codes in an image the window sends as the raw body (a rendered page of a PDF, or a frame).
+/// An image over the limit is refused; one that holds no code gives an empty list.
+#[tauri::command]
+pub async fn passwords_pass_codes_scan(request: Request<'_>) -> Result<Vec<ScannedCode>> {
+    let bytes = image_bytes(request.body())?;
     tauri::async_runtime::spawn_blocking(move || scan_image(&bytes))
         .await
         .map_err(|e| HaexError::InvalidInput {
@@ -80,3 +89,7 @@ pub async fn passwords_pass_capture_pdf(
     }
     Ok(Response::new(bytes))
 }
+
+#[cfg(test)]
+#[path = "pass_scan_tests.rs"]
+mod tests;
