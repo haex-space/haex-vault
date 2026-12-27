@@ -12,10 +12,11 @@ use crate::adapters::{AdapterError, ProviderAdapter, ProviderModel};
 
 type Chunk = Result<StreamChunk, StreamError>;
 
-/// Streams its chunks, then ends, or never ends.
+/// Streams its chunks, then ends, or never ends and stops the turn once it is asked.
 struct Answers {
     chunks: Vec<Chunk>,
     hangs: bool,
+    stop: CancellationToken,
     asked: Mutex<Vec<ChatRequest>>,
 }
 
@@ -32,6 +33,9 @@ impl ProviderAdapter for Answers {
             tx.send(chunk).expect("the stream is open");
         }
         let hangs = self.hangs;
+        if hangs {
+            self.stop.cancel();
+        }
         let task = tokio::spawn(async move {
             if hangs {
                 std::future::pending::<()>().await;
@@ -78,6 +82,7 @@ async fn ask(
     let adapter = Arc::new(Answers {
         chunks,
         hangs,
+        stop: cancel.clone(),
         asked: Mutex::default(),
     });
     let port = TurnModelPort {
@@ -143,13 +148,7 @@ async fn an_answer_that_is_not_whole_is_none() {
 
 #[tokio::test]
 async fn a_stopped_turn_ends_the_wait() {
-    let cancel = CancellationToken::new();
-    let stop = cancel.clone();
-    tokio::spawn(async move {
-        tokio::time::sleep(Duration::from_millis(20)).await;
-        stop.cancel();
-    });
-    let (answer, asked) = ask(Vec::new(), true, cancel).await;
+    let (answer, asked) = ask(Vec::new(), true, CancellationToken::new()).await;
     assert_eq!(asked.len(), 1);
     assert!(answer
         .expect_err("stopped")

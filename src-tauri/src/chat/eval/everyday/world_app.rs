@@ -122,15 +122,19 @@ impl FixtureWorld {
                 Some(expert) => error(format!("expert not found: {expert}")),
                 None => ok(json!({ "claims": [], "gaps": [] })),
             },
-            "brain_disagreements" => match str_arg(input, "expert") {
-                Some(expert) => error(format!("expert not found: {expert}")),
-                None => ok(json!({ "disagreements": [] })),
+            "brain_disagreements" => match input.get("expert") {
+                None | Some(Value::Null) => ok(json!({ "disagreements": [] })),
+                Some(Value::String(expert)) => error(format!("expert not found: {expert}")),
+                Some(_) => error("expert must be a string"),
             },
-            "brain_viewpoints" => ok(json!({
-                "question": str_arg(input, "question").unwrap_or_default().trim(),
-                "ranked": false,
-                "viewpoints": [],
-            })),
+            "brain_viewpoints" => match str_arg(input, "question") {
+                Some(question) => ok(json!({
+                    "question": question.trim(),
+                    "ranked": false,
+                    "viewpoints": [],
+                })),
+                None => error("question must be a string"),
+            },
             "brain_where_from" => error("claim not found"),
             "brain_proposals" => ok(json!({ "proposals": [] })),
             "browser_page_read"
