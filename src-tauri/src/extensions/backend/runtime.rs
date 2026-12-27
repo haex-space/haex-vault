@@ -161,6 +161,23 @@ impl BackendRuntime {
         Ok(prepared)
     }
 
+    /// [`BackendRuntime::prepare_for`] for a development version, which is rebuilt often: the
+    /// components of its earlier builds are dropped.
+    pub fn prepare_latest(
+        &self,
+        extension: Uuid,
+        bytes: &[u8],
+    ) -> Result<Arc<Prepared>, PrepareError> {
+        let prepared = self.prepare(bytes)?;
+        let earlier = lock_or_recover(&self.owners)
+            .insert(extension, HashSet::from([prepared.hash]))
+            .unwrap_or_default();
+        for hash in earlier.iter().filter(|hash| **hash != prepared.hash) {
+            self.forget(hash);
+        }
+        Ok(prepared)
+    }
+
     /// The component compiled before from bytes whose SHA-256 is `hex`, remembered under
     /// `extension` like [`BackendRuntime::prepare_for`]; the stored bytes are not read again. An
     /// entry exists only for bytes that hashed to its key when it was compiled, so stored bytes

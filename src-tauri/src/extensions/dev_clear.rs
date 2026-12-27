@@ -25,7 +25,8 @@ pub fn unload_and_release(
     device: Uuid,
     id: Uuid,
 ) -> Result<()> {
-    dev::unload(db, id)?;
+    // Ends its backend calls first and drops what they compiled.
+    host.backend_change(id, || dev::unload(db, id))?;
     release(db, host, device, id)
 }
 
@@ -77,6 +78,7 @@ impl Owner for DevExtensionsOwner {
         let unloaded = dev::unload_all_if_no_protected_data(&self.db)?;
         lock_or_recover(&self.unloaded).extend(unloaded.iter().map(Uuid::to_string));
         for id in &unloaded {
+            self.host.backend_change(*id, || ());
             self.host.permissions.forget_extension(*id);
             self.host.fs.watches.end_all(*id);
             self.host.notifications.close_all(*id);

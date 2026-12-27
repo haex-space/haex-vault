@@ -1,5 +1,6 @@
 //! Where the component of a backend comes from: the stored, hash-checked file of the bundle the
-//! frame runs (spec 110, FR-004, SC-007).
+//! frame runs (spec 110, FR-004, SC-007). A development frame has no bundle; its component comes
+//! from the project folder (`dev_source`).
 //!
 //! The file is read by its expected hash and hashed when it is compiled, so a stored blob that
 //! was changed after install is not run. The compiled component stays in the runtime's cache
@@ -9,6 +10,7 @@
 
 use std::sync::Arc;
 
+use super::dev_source;
 use super::error::InvocationError;
 use super::install_check::SUPPORTED_WORLDS;
 use super::limits::RunBounds;
@@ -193,11 +195,9 @@ enum Found {
 /// Verify that the frame's current bundle offers a backend without reading its component bytes or
 /// starting Wasmtime. This preserves the no-engine path for extensions without a backend.
 pub fn check(ctx: &CallContext) -> Result<(), InvocationError> {
-    let bundle_id = ctx
-        .session
-        .source
-        .bundle()
-        .ok_or(InvocationError::NoBackend)?;
+    let Some(bundle_id) = ctx.session.source.bundle() else {
+        return dev_source::declared(ctx).map(drop);
+    };
     let extension_id = ctx.session.extension_id;
     let found = ctx
         .db
@@ -235,11 +235,9 @@ pub fn check(ctx: &CallContext) -> Result<(), InvocationError> {
 
 /// The compiled backend of the extension the frame belongs to.
 pub fn load(ctx: &CallContext, bounds: &RunBounds) -> Result<Arc<Prepared>, InvocationError> {
-    let bundle_id = ctx
-        .session
-        .source
-        .bundle()
-        .ok_or(InvocationError::NoBackend)?;
+    let Some(bundle_id) = ctx.session.source.bundle() else {
+        return dev_source::load(ctx, bounds);
+    };
     let frame_extension_id = ctx.session.extension_id;
     let max_component = bounds.max_component;
     let host = ctx.host.clone();

@@ -65,18 +65,6 @@ fn an_extension_without_a_backend_answers_no_backend() {
 }
 
 #[test]
-fn a_development_frame_answers_no_backend() {
-    let s = setup(&fixtures::echo());
-    let mut dev = s.ctx.clone();
-    dev.session = s.ctx.host.frames.open_dev(s.extension, "tab-dev", None);
-    // The handler answers it; the dispatch would first ask whether the development version loads.
-    assert_eq!(
-        code_and_class(backend::call(&dev, &json!({"operation": "x"}))),
-        (8001, Some("no_backend".to_owned()))
-    );
-}
-
-#[test]
 fn a_disabled_extension_answers_disabled_before_any_component_is_read() {
     let s = setup(&fixtures::echo());
     s.db.write(|tx| {
