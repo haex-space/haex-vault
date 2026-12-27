@@ -82,10 +82,11 @@ access and ends are in `portal.rs` and `watch.rs`, pointer and keyboard in `dire
 
 ## Phase 4: Right and gate (PR B)
 
-**Purpose**: no agent gets the pointer before its clicks are kept away from what only the user may decide. Needs phase 3.
+**Purpose**: no agent gets the pointer before its clicks are kept away from what only the user may decide. Needs the register
+(T018) only: the gate refuses every answer that is not on a list, so also those of questions that are not registered yet. The pause
+while a question is open (FR-016a) sees registered ones only, so T020 lands before phase 5 is released.
 
-- [ ] T025 [US1] `DesktopLevel` in a new `rs/mcp_server/grants/desktop.rs` with its rows in `grant_rows.rs`, the scopes `desktop.look` and `desktop.operate` in `src/lib/actions/scopes.ts`, and the decision in `rs/mcp_server/grants/coverage.rs`. Tests: nothing in "Standard" and in an existing profile; look does not cover operate.
-- [ ] T026 [P] [US1] `src/components/agents/DesktopRightsFields.vue` with its line in `DESIGN.md`, used by `RightsFields.vue`. "Bedienen" shows `PermissionWarning` with the text of FR-017b; a second text says that a picture can show whatever is visible (FR-018).
+- [x] T025 [US1] `DesktopLevel` in a new `rs/mcp_server/grants/desktop.rs` with its rows in `grant_rows.rs`, the scopes `desktop.look` and `desktop.operate` in `src/lib/actions/scopes.ts`, and the decision in `rs/mcp_server/grants/coverage.rs`. Tests: nothing in "Standard" and in an existing profile; look does not cover operate.
 - [ ] T027 [US2] `rs/desktop/gate.rs` as in `contracts/input-gate.md` and its use in `rs/vault_gate/invoke.rs`, with `HaexError::AgentHasInput`. Tests in `rs/desktop/gate_tests.rs`: closed while running; after a pause and after a stop closed until 500 ms have passed and the window has answered a round trip; a right limited to one tag opens nothing; another profile's rights; a session of another vault's process (research R13).
 - [ ] T028 [US2] The lists `ALWAYS` and `BY_RIGHT` in `rs/desktop/gate_lists.rs`, and `set_pref` by key. Start HaexVault with the gate forced closed (debug build) and use every area once: whatever the log shows as refused and the window sends by itself goes on the list.
 - [ ] T029 [US2] The four checks of `contracts/input-gate.md` in `rs/desktop/gate_lists_tests.rs` and `scripts/check-desktop-gate.ts`.
@@ -102,6 +103,7 @@ access and ends are in `portal.rs` and `watch.rs`, pointer and keyboard in `dire
 **Independent test**: quickstart, steps 3 to 7. Needs phases 2 and 4.
 
 - [ ] T031 [US1] Pin the library in `src-tauri/Cargo.toml` behind the feature `desktop-control` (default, desktop systems only). `libpipewire` and `gtk-layer-shell` into `flake.nix`, the Linux packages (`src-tauri/tauri.conf.json`, `packaging/`) and `.github/workflows/ci.yml`. `--no-default-features` builds without them.
+- [ ] T026 [P] [US1] `src/components/agents/DesktopRightsFields.vue` with its line in `DESIGN.md`, used by `RightsFields.vue`. "Bedienen" shows `PermissionWarning` with the text of FR-017b; a second text says that a picture can show whatever is visible (FR-018). Moved here from phase 4: a right that nothing uses yet would promise what HaexVault cannot do.
 - [ ] T032 [US2] `rs/desktop/session.rs`: agent, profile, state of `data-model.md`; every open question of the register holds the device with `DeviceHold` (FR-016a), apart from a pause by the user, ends as in FR-015, tells the gate. A token the system gives for the access is kept in `haex_desktop_access_no_sync` (a migration, listed in `rs/local_data/registry.rs`). Tests with the stand-in for every arrow of the diagram, two questions of which one is answered, and a question of a second process. While a session is open every answer needs the proof (FR-016d), and the ways into the password manager beside the gate are closed without the right (FR-017).
 - [ ] T033 [US1] `rs/desktop/prompts.rs` (start, series, final step) on `PromptPark`, and `src/components/agents/DesktopQuestionDialog.vue` with its line in `DESIGN.md`. The start question names model and receiver of the pictures (FR-009). Test the table "Who asks when" of `contracts/desktop-tools.md`.
 - [ ] T034 [P] [US1] `src/lib/actions/desktopActions.ts` with the six tools, their titles in all languages, and the generated names.

@@ -47,6 +47,8 @@ mod command_tool_tests;
 #[cfg(test)]
 mod commands_tests;
 #[cfg(test)]
+mod desktop_rights_tests;
+#[cfg(test)]
 mod dispatch_tests;
 #[cfg(test)]
 mod endpoint_tests;

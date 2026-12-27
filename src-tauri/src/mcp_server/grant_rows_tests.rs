@@ -65,6 +65,7 @@ fn every_group() -> Rights {
         all_extensions: true,
         commands: true,
         memory: crate::mcp_server::grants::MemoryLevel::ReadWrite,
+        desktop: crate::mcp_server::grants::DesktopLevel::Look,
         delegate: Some(DelegateRights {
             autonomy: AutonomyMode::GatedPermissive,
             deny: [DenyCategory::NetworkAccess, DenyCategory::CredentialPaths]

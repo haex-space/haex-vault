@@ -25,6 +25,8 @@ export const ACTION_SCOPE_IDS = [
   'knowledge.propose',
   'knowledge.user',
   'browser',
+  'desktop.look',
+  'desktop.operate',
   'guardrails',
 ] as const
 
@@ -76,6 +78,10 @@ const DESCRIPTIONS: Record<ActionScopeId, string> = {
     'Offer claims with their sources to the knowledge base and list the proposals made.',
   'knowledge.user':
     "The user's decisions in the knowledge base: create a page, rate a source, keep a full copy. Asked for every call; never for agents outside haex-vault.",
+  'desktop.look':
+    'See the screen of this device and the windows on it, in every program (spec 126). Off until the user allows it.',
+  'desktop.operate':
+    'Operate pointer and keyboard of this device in every program (spec 126): everything the user can do there. Off until the user allows it.',
   guardrails:
     'Autonomy mode, delegate deny rules, provider connections, approvals and permission mode. Never callable by agents.',
 }

@@ -25,13 +25,15 @@
 //!   "Dateifreigaben verwalten", "Sync-Regeln verwalten"), a row `storage:<id>` per storage and a
 //!   row `folder:<storage id>/<folder id>` per encrypted folder at `read`, `readWrite` or `denied`
 //!   (unknown reads as `denied`); a folder row for cloud models too carries the tags `["cloud"]`.
+//! - `desktop` (spec 126): one row with an empty key at `look` or `operate`; no row is nothing, and
+//!   so is a level this build does not know.
 
 use uuid::Uuid;
 
 use super::grants::{
-    AccessLevel, BrowserRights, ContactsRights, DelegateRights, FilesRights, FolderRight,
-    MemoryLevel, OperateLevel, PasswordLevel, PasswordRights, RequestRule, Rights, SiteGrant,
-    SiteLevel, PROFILE_OPERATE_SCOPES,
+    AccessLevel, BrowserRights, ContactsRights, DelegateRights, DesktopLevel, FilesRights,
+    FolderRight, MemoryLevel, OperateLevel, PasswordLevel, PasswordRights, RequestRule, Rights,
+    SiteGrant, SiteLevel, PROFILE_OPERATE_SCOPES,
 };
 use crate::adapters::cli_delegate::autonomy::{AutonomyMode, DenyCategory};
 use crate::agent_browser::sites::Site;
@@ -46,6 +48,7 @@ const GROUP_CONTACTS: &str = "contacts";
 const GROUP_FILES: &str = "files";
 /// The group of the shared memory (spec 097); one row with the empty key, written at every level.
 const GROUP_MEMORY: &str = "memory";
+const GROUP_DESKTOP: &str = "desktop";
 const FILES_DEVICE: &str = "device";
 const FILES_SHARES: &str = "shares";
 const FILES_SYNC: &str = "sync";
@@ -127,6 +130,8 @@ pub fn rows_of(rights: &Rights) -> Vec<GrantRow> {
     let contacts = contact_rows(&rights.contacts);
     let files = file_rows(&rights.files);
     let memory = GrantRow::new(GROUP_MEMORY, "", rights.memory.as_str());
+    let desktop = (!rights.desktop.is_off())
+        .then(|| GrantRow::new(GROUP_DESKTOP, "", rights.desktop.as_str()));
     operate
         .chain(browser)
         .chain(extensions)
@@ -136,6 +141,7 @@ pub fn rows_of(rights: &Rights) -> Vec<GrantRow> {
         .chain(contacts)
         .chain(files)
         .chain(std::iter::once(memory))
+        .chain(desktop)
         .collect()
 }
 
@@ -174,6 +180,9 @@ pub fn rights_of(rows: impl IntoIterator<Item = GrantRow>) -> Rights {
             // The commands row has the empty key; any other key is not this right.
             GROUP_COMMANDS if row.key.is_empty() => rights.commands = row.level == ON,
             GROUP_MEMORY if row.key.is_empty() => rights.memory = MemoryLevel::parse(&row.level),
+            GROUP_DESKTOP if row.key.is_empty() => {
+                rights.desktop = DesktopLevel::parse(&row.level);
+            }
             _ => {}
         }
     }

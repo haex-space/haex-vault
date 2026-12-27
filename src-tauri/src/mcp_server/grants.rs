@@ -25,6 +25,7 @@ use crate::files::permissions::AgentFileStatus;
 mod browser;
 mod contacts;
 mod coverage;
+mod desktop;
 mod files_rights;
 mod passwords;
 
@@ -34,6 +35,7 @@ pub use coverage::{
     check, check_extension_tool, covers_extension_tool, covers_local, extension_offers, offers,
     Reach,
 };
+pub use desktop::{DesktopLevel, DESKTOP_LOOK_SCOPE, DESKTOP_OPERATE_SCOPE};
 pub use files_rights::{FilesRights, FolderRight};
 pub use passwords::{PasswordLevel, PasswordRights, PASSWORD_SCOPES};
 
@@ -141,6 +143,10 @@ pub struct Rights {
     #[serde(default, skip_serializing_if = "MemoryLevel::is_off")]
     #[ts(as = "Option<MemoryLevel>", optional)]
     pub memory: MemoryLevel,
+    /// What the agent may do with the screen, the pointer and the keyboard (spec 126).
+    #[serde(default, skip_serializing_if = "DesktopLevel::is_off")]
+    #[ts(as = "Option<DesktopLevel>", optional)]
+    pub desktop: DesktopLevel,
 }
 
 /// How an Abo-Agent's own tools run in the chat, a right of the agent profile of its model (spec 083
@@ -190,6 +196,8 @@ pub fn default_rights() -> Rights {
         files: FilesRights::default(),
         // Spec 097 FR-006: a personal agent is one that remembers.
         memory: MemoryLevel::ReadWrite,
+        // Spec 126 FR-003: nobody reaches the screen until the user says so.
+        desktop: DesktopLevel::Off,
     }
 }
 

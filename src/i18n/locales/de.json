@@ -3315,6 +3315,10 @@
         "read": "Gedächtnis lesen",
         "write": "Gedächtnis schreiben"
       },
+      "desktop": {
+        "look": "Bildschirm sehen",
+        "operate": "Maus und Tastatur bedienen"
+      },
       "browser": "Webseiten im Agenten-Browser lesen und bedienen",
       "knowledge": {
         "read": "Wissensbasis lesen",
