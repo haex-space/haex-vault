@@ -32,7 +32,11 @@ const { t } = useI18n()
 const prefs = useFilesPrefs()
 const { sourcesAsync, releaseTabAsync } = useFiles()
 
-const sources = useAsyncState(() => sourcesAsync(), null)
+// The old sources stay while they load again: without them the sidebar's sections, and a menu open in
+// one, would go for that moment.
+const sources = useAsyncState(() => sourcesAsync(), null, {
+  resetOnExecute: false,
+})
 onVaultTablesChanged(['haex_contacts*'], () => void sources.execute())
 // Spec 064: the drive list stays live while a frame is open; until its first message the sources'
 // drives stand in.

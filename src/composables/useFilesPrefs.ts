@@ -4,7 +4,9 @@
  * added folders and the known places the user removed (spec 071). Stored per device
  * (ADR 0001), never synced.
  */
+import { toast } from 'vue-sonner'
 import type { PrefScope } from '~/composables/usePreferences'
+import { createAfterLoad } from '~/lib/files/afterLoad'
 import {
   addPlaces,
   type FilesPin,
@@ -36,9 +38,11 @@ const sort = ref<Sort>(DEFAULT_SORT)
 const showHidden = ref(false)
 const pins = ref<FilesPin[]>([])
 const hiddenPlaces = ref<string[]>([])
-let loaded: Promise<void> | null = null
+let afterLoad: ReturnType<typeof createAfterLoad> | null = null
 
 export function useFilesPrefs() {
+  const { t } = useI18n()
+  const { errString } = useErrorString()
   const { getPrefAsync, setPrefAsync } = usePreferences()
   const { currentDeviceInfoAsync } = useDevice()
 
@@ -64,31 +68,35 @@ export function useFilesPrefs() {
     hiddenPlaces.value = parseHidden(storedPlaces)
   }
 
-  /** Loads once per app process; later calls share the first load. */
-  function ensureLoaded(): Promise<void> {
-    loaded ??= loadAsync().catch(() => {
-      loaded = null
-    })
-    return loaded
-  }
+  // Loads once per app process; a change made earlier waits for it.
+  afterLoad ??= createAfterLoad(loadAsync, (error) =>
+    toast.error(`${t('errors.prefLoadFailed')}: ${errString(error)}`),
+  )
+  const { ensureLoaded, change } = afterLoad
 
   async function saveAsync(key: string, value: string): Promise<void> {
     await setPrefAsync(await scopeAsync(), key, value)
   }
 
   function setView(next: FilesView) {
-    view.value = next
-    void saveAsync(KEYS.view, next)
+    void change(() => {
+      view.value = next
+      void saveAsync(KEYS.view, next)
+    })
   }
 
   function setSort(next: Sort) {
-    sort.value = next
-    void saveAsync(KEYS.sort, formatSort(next))
+    void change(() => {
+      sort.value = next
+      void saveAsync(KEYS.sort, formatSort(next))
+    })
   }
 
   function setShowHidden(next: boolean) {
-    showHidden.value = next
-    void saveAsync(KEYS.hidden, String(next))
+    void change(() => {
+      showHidden.value = next
+      void saveAsync(KEYS.hidden, String(next))
+    })
   }
 
   const places = computed<FilesPlaces>(() => ({
@@ -109,10 +117,10 @@ export function useFilesPrefs() {
 
   /** Puts `added` into "Favoriten"; `knownPaths` are the device's known places, which come back instead. */
   const pin = (added: FilesPin[], knownPaths: readonly string[]) =>
-    setPlaces(addPlaces(places.value, added, knownPaths))
+    void change(() => setPlaces(addPlaces(places.value, added, knownPaths)))
   /** Takes `removed` out of "Favoriten": a known place is hidden, an added folder unpinned. */
   const unpin = (removed: FilesPin, knownPaths: readonly string[]) =>
-    setPlaces(removePlace(places.value, removed, knownPaths))
+    void change(() => setPlaces(removePlace(places.value, removed, knownPaths)))
 
   return {
     view: readonly(view),
