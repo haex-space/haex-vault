@@ -349,3 +349,52 @@ async fn saving_writes_the_json_and_the_text_and_names_the_json() {
     let text = std::fs::read_to_string(folder.join("r1.txt")).expect("text");
     assert!(text.contains("Environment") && text.contains("Check 1"));
 }
+
+/// The report names the extension that delivered a result (contracts/report-schema.md); a result of
+/// the app and one of an extension that is no longer installed carry no name.
+#[tokio::test]
+async fn a_report_names_the_extension_that_delivered_a_result() {
+    let _turn = turn_async().await;
+    let (dir, vault) = vault();
+    let device = vault
+        .read_blocking(|q| crate::storage::known_devices::list_devices(q))
+        .expect("devices")[0]
+        .vault_device_uuid;
+    let extension = crate::extensions::registry::install::install(
+        &vault,
+        super::bundle::BUNDLE,
+        Vec::new(),
+        false,
+        device,
+        1_000,
+    )
+    .expect("install")
+    .ids
+    .extension_id;
+    let gone = uuid::Uuid::new_v4();
+    put_run(&vault, "r1", 100, 1);
+    vault
+        .write_blocking(move |tx| {
+            for (seq, source) in [(2, extension), (3, gone)] {
+                let delivered = ResultRow {
+                    source: source.to_string(),
+                    ..row(seq)
+                };
+                insert_result(tx, "r1", &delivered)?;
+            }
+            Ok(())
+        })
+        .expect("results");
+    ended(&vault, "r1");
+
+    let report = read_report(&vault, &dir.path().join("logs"), "r1", &environment())
+        .await
+        .expect("report");
+
+    let names: Vec<_> = report
+        .results
+        .iter()
+        .map(|result| result.source_name.as_deref())
+        .collect();
+    assert_eq!(names, [None, Some("Self-test"), None]);
+}

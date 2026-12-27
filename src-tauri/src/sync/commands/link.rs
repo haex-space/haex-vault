@@ -1,8 +1,10 @@
 //! The commands of linking a device: showing and reading codes, joining a vault, and continuing or cancelling paused links.
 
 use super::{host, parse_device, runtime, SyncServers};
+use crate::chat::session::ChatState;
 use crate::error::{HaexError, Result};
 use crate::instances::passphrase::Passphrase;
+use crate::instances::{open_and_start, InstanceInfo};
 use crate::state::AppState;
 use crate::sync::events::{self, LINK_JOIN_STATE_CHANGED};
 use crate::sync::link::join_task::{JoinArgs, JoinConfig, LinkJoin};
@@ -10,6 +12,7 @@ use crate::sync::link::status::{LinkCodeInfo, LinkJoinState};
 use crate::sync::link::text;
 use crate::sync::registry::SyncRegistry;
 use crate::sync::servers;
+use crate::voice::VoiceState;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use tauri::{AppHandle, State};
@@ -267,6 +270,25 @@ pub async fn link_join_status(join: State<'_, LinkJoin>) -> Result<LinkJoinState
     join.status().ok_or_else(|| HaexError::InvalidInput {
         reason: "no link was started".into(),
     })
+}
+
+/// Opens the vault of the link that has just finished, with the passphrase the link was started or
+/// continued with (spec 127, FR-019). It is taken out for this one call: a second one, or one
+/// without a finished link, is `InvalidInput`, and the vault then opens like any other.
+#[tauri::command]
+pub async fn link_join_open(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    chat: State<'_, ChatState>,
+    voice: State<'_, VoiceState>,
+    join: State<'_, LinkJoin>,
+) -> Result<InstanceInfo> {
+    let (name, passphrase) = join
+        .take_finished()
+        .ok_or_else(|| HaexError::InvalidInput {
+            reason: "no finished link waits to be opened".into(),
+        })?;
+    open_and_start(app, &state, &chat, &voice, name, passphrase).await
 }
 
 /// Tries to continue a paused join now, instead of waiting for the next retry; does nothing in any

@@ -43,6 +43,10 @@ async fn a_run_that_changed_what_syncs_fails_with_a_result_of_its_own() {
         ("sync-proof", "sync-proof.nothing-synced", 2)
     );
     assert_eq!(proof.outcome, "failed");
+    assert_eq!(
+        proof.detail.as_deref(),
+        Some("1 cell that syncs was written during the run, in notes")
+    );
     assert_eq!((result.state, result.summary.failed), ("done", 1));
 }
 

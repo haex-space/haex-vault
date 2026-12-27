@@ -24,9 +24,16 @@ export type Row = {
 
 export type SuiteRows = { id: string; rows: Row[] }
 
+/** The suite a result belongs to on the page: an extension's results go under its own suite
+ * (`<extension id>/<suite id>`, as `selftest_suites` lists it), never under the app's of that name. */
+export function suiteOf(result: ReportResult): string {
+  return result.source === 'app'
+    ? result.suite
+    : `${result.source}/${result.suite}`
+}
+
 /** The suites in the order the backend lists them, every listed check a row. A check waits until its
- * result arrives; a result no suite listed (an extension's) gets a row under its own suite, after the
- * known ones. */
+ * result arrives; a result no suite listed gets a row under its own suite, after the known ones. */
 export function rowsOf(
   suites: readonly SuiteInfo[],
   results: readonly ReportResult[],
@@ -56,9 +63,10 @@ export function rowsOf(
   for (const result of results) {
     const key = `${result.suite}/${result.checkId}`
     if (result.source === 'app' && used.has(key)) continue
-    let suite = listed.find((candidate) => candidate.id === result.suite)
+    const id = suiteOf(result)
+    let suite = listed.find((candidate) => candidate.id === id)
     if (!suite) {
-      suite = { id: result.suite, rows: [] }
+      suite = { id, rows: [] }
       listed.push(suite)
     }
     suite.rows.push({

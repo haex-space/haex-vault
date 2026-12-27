@@ -10,7 +10,8 @@ scenario('link-sheet-servers', {}, async (ctx) => {
   const instance = await ctx.startInstance()
 
   await instance.click('landing-link')
-  await instance.click('link-more')
+  await instance.click('link-manual')
+  await instance.click('link-servers')
   await instance.waitForDisplayed('link-servers-nostr-input')
   assert.equal(await serverRows(instance, 'link-servers-nostr', 'default'), 0)
   assert.equal(await serverRows(instance, 'link-servers-nostr', 'added'), 0)

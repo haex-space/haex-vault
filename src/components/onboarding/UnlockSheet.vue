@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { toast } from 'vue-sonner'
+import { openErrorKey } from '~/lib/onboarding/errorKey'
 
 interface Props {
   open: boolean
@@ -65,48 +66,9 @@ async function onSubmit() {
     emit('unlocked', info.name)
     emit('update:open', false)
   } catch (e) {
-    const kind = errorKind(e)
-    let message: string
-    switch (kind) {
-      case 'WrongPassphrase':
-        message = t('errors.wrongPassphrase')
-        break
-      case 'NotFound':
-        message = t('errors.vaultNotFound')
-        break
-      case 'VaultAlreadyOpenElsewhere':
-        message = t('errors.vaultAlreadyOpenElsewhere')
-        break
-      case 'VaultAlreadyActive':
-        message = t('errors.vaultAlreadyActive')
-        break
-      case 'CrdtIo':
-        message = t('errors.vaultIo')
-        break
-      case 'CrdtSqlite':
-      case 'NotAValidInstance':
-        message = t('errors.vaultUnreadable')
-        break
-      case 'PathResolution':
-      case 'Io':
-        message = t('errors.vaultIo')
-        break
-      case 'MigrationMissingFromSource':
-        // The vault holds a migration this build does not know: it was last opened by a newer one.
-        message = t('errors.vaultNewerVersion')
-        break
-      case 'CrdtInit':
-      case 'CrdtHlc':
-      case 'DeviceIdMismatch':
-      case 'MigrationContentDrift':
-      case 'MigrationCompatibility':
-      case 'CrdtAlreadyInstalled':
-        message = t('errors.vaultIncompatible')
-        break
-      default:
-        message = t('errors.openFailed')
-    }
-    toast.error(message)
+    toast.error(
+      t(`errors.${openErrorKey({ kind: errorKind(e) }) ?? 'openFailed'}`),
+    )
   } finally {
     submitting.value = false
   }

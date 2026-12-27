@@ -87,8 +87,8 @@ the design, with the same result._
   `sync/link/path_watch.rs`.
 - `Permission` of the plugin gains `Notifications` and `Camera`: `src-tauri/plugins/haex-android/src/lib.rs`, with their
   aliases in `HaexAndroidPlugin.kt`. `localNetworkRequired` becomes `permissionKnown`, which answers for any permission.
-- `ensureCameraAsync` in `src/composables/useQrScan.ts` asks through `system_permission_request` on Android, so that the
-  scanner waits its turn like every other question (R5). Elsewhere it keeps the scanner plugin's own request.
+- `camera_scan_begin` in `src-tauri/src/camera_gate.rs`, which asks for the camera on Android before the gate opens, asks in
+  turn like `system_permission_request`, so that the scanner waits like every other question (R5).
 - `LinkJoin` keeps the passphrase of the running link (R14): `src-tauri/src/sync/link/join_task.rs`. `LinkVault::create` and
   `reopen` take it shared instead of owned: `src-tauri/src/instances/link_vault.rs`. Callers: `start` and
   `resume_after_restart`, and their tests.
