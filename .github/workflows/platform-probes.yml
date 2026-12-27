@@ -168,6 +168,12 @@ jobs:
       - name: Fetch sherpa-onnx
         run: node scripts/fetch-sherpa-onnx.ts
 
+      # The cache leaves out `target/sherpa-onnx-prebuilt`, where sherpa-onnx-sys' build script unpacks
+      # them, but keeps that script's result. With a cache of another Cargo.lock cargo then compiled
+      # the crate without its libraries ("could not find native static library `sherpa-onnx-c-api`").
+      - name: Have the sherpa-onnx libraries unpacked again
+        run: cargo clean --manifest-path src-tauri/Cargo.toml --release -p sherpa-onnx-sys
+
       # Without local inference, but with voice: spec 066 (T005, T006) checks that sherpa-onnx links
       # and detects speech on Windows and macOS. The runner's default shell on purpose: under Git
       # Bash, `perl` is Git's MSYS Perl, which lacks modules openssl-src (SQLCipher) needs;
