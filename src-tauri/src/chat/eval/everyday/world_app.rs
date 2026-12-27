@@ -122,6 +122,15 @@ impl FixtureWorld {
                 Some(expert) => error(format!("expert not found: {expert}")),
                 None => ok(json!({ "claims": [], "gaps": [] })),
             },
+            "brain_disagreements" => match str_arg(input, "expert") {
+                Some(expert) => error(format!("expert not found: {expert}")),
+                None => ok(json!({ "disagreements": [] })),
+            },
+            "brain_viewpoints" => ok(json!({
+                "question": str_arg(input, "question").unwrap_or_default().trim(),
+                "ranked": false,
+                "viewpoints": [],
+            })),
             "brain_where_from" => error("claim not found"),
             "brain_proposals" => ok(json!({ "proposals": [] })),
             "browser_page_read"

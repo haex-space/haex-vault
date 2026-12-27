@@ -17,6 +17,7 @@ use crate::chat::events::{
 use crate::chat::session::ChatState;
 use crate::chat::tools::agent_task::{within, AgentTask};
 use crate::chat::tools::offer::{found_tools, page_tools_after, widen_offer, with_search};
+use crate::chat::tools::turn_model;
 use crate::chat::tools::{ApprovalDecision, ToolResult as ToolExecResult};
 use crate::locks::lock_or_recover;
 use crate::storage::chat_messages::{ChatMessage, FinishReason, MessageRole};
@@ -82,7 +83,17 @@ impl TurnRunner<'_> {
             self.session.adapter.context_limit(),
             within(
                 task.clone(),
-                Self::execute_plans(self.chat_state, self.db, self.session, &self.cancel, plans),
+                turn_model::within(
+                    self.session,
+                    &self.request.model_id,
+                    Self::execute_plans(
+                        self.chat_state,
+                        self.db,
+                        self.session,
+                        &self.cancel,
+                        plans,
+                    ),
+                ),
             ),
         )
         .await;

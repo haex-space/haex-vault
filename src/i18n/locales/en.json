@@ -3396,9 +3396,12 @@
       "search": "Search the knowledge base",
       "whereFrom": "Where a claim comes from",
       "verify": "Check a quote against its source",
+      "disagreements": "List open disagreements",
+      "viewpoints": "Show viewpoints on a question",
       "propose": "Offer knowledge to the knowledge base",
       "proposals": "List proposals to the knowledge base",
       "addPage": "Create a page in the knowledge base",
+      "decide": "Settle a disagreement",
       "rateSource": "Rate a source",
       "keepFullCopy": "Keep a full copy of a source"
     }
@@ -5631,7 +5634,7 @@
         },
         "knowledgeRead": {
           "title": "Read and check the knowledge base",
-          "description": "Ask and search the knowledge base, show sources and check quotes"
+          "description": "Ask and search the knowledge base, show sources, disagreements and viewpoints, and check quotes"
         },
         "knowledgePropose": {
           "title": "Propose knowledge",
@@ -5639,7 +5642,7 @@
         },
         "knowledgeUser": {
           "title": "Manage the knowledge base",
-          "description": "Create pages, rate sources and keep full copies; each call is confirmed individually"
+          "description": "Create pages, settle disagreements, rate sources and keep full copies; each call is confirmed individually"
         }
       }
     },

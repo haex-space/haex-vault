@@ -71,11 +71,11 @@ const DESCRIPTIONS: Record<ActionScopeId, string> = {
   'memory.write':
     "Add to, rewrite and remove pages of the agents' shared memory; never what a password manager holds.",
   'knowledge.read':
-    'Ask and search the knowledge base of haex-brain, show where a claim comes from and check a quote against its source again.',
+    'Ask and search the knowledge base of haex-brain, show where a claim comes from, check a quote against its source again, and list disagreements and viewpoints.',
   'knowledge.propose':
     'Offer claims with their sources to the knowledge base and list the proposals made.',
   'knowledge.user':
-    "The user's decisions in the knowledge base: create a page, rate a source, keep a full copy. Asked for every call; never for agents outside haex-vault.",
+    "The user's decisions in the knowledge base: create a page, settle a disagreement, rate a source, keep a full copy. Asked for every call; never for agents outside haex-vault.",
   guardrails:
     'Autonomy mode, delegate deny rules, provider connections, approvals and permission mode. Never callable by agents.',
 }

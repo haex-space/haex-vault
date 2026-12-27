@@ -3,13 +3,19 @@
 
 use brain_core::actor::Actor;
 use brain_core::claim::Atom;
+use brain_core::conflict::Decision;
 use brain_core::credibility::Level;
-use brain_core::ids::{ClaimId, QuoteId, SourceId};
-use brain_core::intake::Stage;
+use brain_core::ids::{ClaimId, DisagreementId, QuoteId, SourceId};
+use brain_core::intake::{Check, Stage};
 use brain_kb::json;
+use brain_kb::propose::{self, ProposalOutcome};
 use brain_kb::read::Query;
 use brain_kb::recheck::Revalidation;
 use brain_kb::{Env, KbError, KbResult};
+use brain_run::error::RunError;
+use brain_run::intake_runner::IntakeRunner;
+use brain_run::ports::ModelPort;
+use brain_run::recording::Recording;
 use brain_store::db::Transactions;
 use brain_store::wiki_repo::{PageKind, Recorded};
 use serde::Deserialize;
@@ -17,8 +23,10 @@ use serde_json::{json, Value};
 use uuid::Uuid;
 
 use super::{
-    ADD_PAGE, ASK, KEEP_FULL_COPY, PROPOSALS, PROPOSE, RATE_SOURCE, SEARCH, VERIFY, WHERE_FROM,
+    ADD_PAGE, ASK, DECIDE, DISAGREEMENTS, KEEP_FULL_COPY, PROPOSALS, PROPOSE, RATE_SOURCE, SEARCH,
+    VERIFY, VIEWPOINTS, WHERE_FROM,
 };
+use crate::brain::model_port;
 use crate::chat::tools::native_action::NativeError;
 
 /// One call, its input read.
@@ -34,6 +42,8 @@ pub enum Op {
     },
     WhereFrom(ClaimId),
     Verify(QuoteId),
+    Disagreements(Option<String>),
+    Viewpoints(String),
     /// The proposal as the model wrote it; `brain_kb::json::proposal_input` reads it.
     Propose(Value),
     Proposals(Option<Stage>),
@@ -41,6 +51,10 @@ pub enum Op {
         expert: String,
         title: String,
         kind: PageKind,
+    },
+    Settle {
+        disagreement: DisagreementId,
+        verdict: Verdict,
     },
     RateSource {
         source: SourceId,
@@ -50,20 +64,30 @@ pub enum Op {
     KeepFullCopy(SourceId),
 }
 
+/// What the user says about a disagreement.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Verdict {
+    Decided { decision: Decision, reason: String },
+    FalseAlarm,
+}
+
 impl Op {
     /// The profile scope and access level the executor must verify on the same rights snapshot as
     /// the browser grant. Chat checks this before dispatch too, but a profile may change meanwhile.
     pub fn required_profile_scope(&self) -> (&'static str, bool) {
         match self {
-            Self::Ask { .. } | Self::Search { .. } | Self::WhereFrom(_) => {
-                (super::KNOWLEDGE_READ_SCOPE, false)
-            }
+            Self::Ask { .. }
+            | Self::Search { .. }
+            | Self::WhereFrom(_)
+            | Self::Disagreements(_)
+            | Self::Viewpoints(_) => (super::KNOWLEDGE_READ_SCOPE, false),
             Self::Verify(_) => (super::KNOWLEDGE_READ_SCOPE, true),
             Self::Propose(_) => (super::KNOWLEDGE_PROPOSE_SCOPE, true),
             Self::Proposals(_) => (super::KNOWLEDGE_PROPOSE_SCOPE, false),
-            Self::AddPage { .. } | Self::RateSource { .. } | Self::KeepFullCopy(_) => {
-                (super::KNOWLEDGE_USER_SCOPE, true)
-            }
+            Self::AddPage { .. }
+            | Self::Settle { .. }
+            | Self::RateSource { .. }
+            | Self::KeepFullCopy(_) => (super::KNOWLEDGE_USER_SCOPE, true),
         }
     }
 
@@ -104,6 +128,37 @@ struct ClaimInput {
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct QuoteInput {
     quote_id: Uuid,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DisagreementsInput {
+    expert: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ViewpointsInput {
+    question: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum DecisionInput {
+    Trust,
+    HoldBoth,
+    OwnPosition,
+    FalseAlarm,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct DecideInput {
+    disagreement_id: Uuid,
+    decision: DecisionInput,
+    claim_id: Option<Uuid>,
+    position: Option<String>,
+    reason: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -151,6 +206,8 @@ pub fn parse_op(action_id: &str, input: Value) -> Option<Result<Op, NativeError>
             parse::<ClaimInput>(input).map(|i| Op::WhereFrom(ClaimId::from_uuid(i.claim_id)))
         }
         VERIFY => parse::<QuoteInput>(input).map(|i| Op::Verify(QuoteId::from_uuid(i.quote_id))),
+        DISAGREEMENTS => parse::<DisagreementsInput>(input).map(|i| Op::Disagreements(i.expert)),
+        VIEWPOINTS => parse::<ViewpointsInput>(input).map(|i| Op::Viewpoints(i.question)),
         PROPOSE => Ok(Op::Propose(input)),
         PROPOSALS => parse::<ProposalsInput>(input).and_then(|i| match i.stage {
             None => Ok(Op::Proposals(None)),
@@ -168,6 +225,7 @@ pub fn parse_op(action_id: &str, input: Value) -> Option<Result<Op, NativeError>
             title: i.title,
             kind: i.kind.unwrap_or(PageKind::Concept),
         }),
+        DECIDE => parse::<DecideInput>(input).and_then(settle_op),
         RATE_SOURCE => parse::<RateInput>(input).map(|i| Op::RateSource {
             source: SourceId::from_uuid(i.source_id),
             level: i.level,
@@ -177,6 +235,43 @@ pub fn parse_op(action_id: &str, input: Value) -> Option<Result<Op, NativeError>
             parse::<SourceInput>(input).map(|i| Op::KeepFullCopy(SourceId::from_uuid(i.source_id)))
         }
         _ => return None,
+    })
+}
+
+/// A field that does not belong to the decision is refused: leaving it out would record less than
+/// the user approved.
+fn settle_op(input: DecideInput) -> Result<Op, NativeError> {
+    let decision = match (input.decision, input.claim_id, input.position) {
+        (DecisionInput::Trust, Some(claim), None) => {
+            Some(Decision::Trust(ClaimId::from_uuid(claim)))
+        }
+        (DecisionInput::HoldBoth, None, None) => Some(Decision::HoldBoth),
+        (DecisionInput::OwnPosition, None, Some(text)) => Some(Decision::OwnPosition(text)),
+        (DecisionInput::FalseAlarm, None, None) => None,
+        _ => return Err(NativeError::invalid_input(
+            None,
+            "trust needs claimId, own_position needs position, and no other decision takes them",
+        )),
+    };
+    let verdict = match (decision, input.reason) {
+        (Some(decision), Some(reason)) => Verdict::Decided { decision, reason },
+        (None, None) => Verdict::FalseAlarm,
+        (Some(_), None) => {
+            return Err(NativeError::invalid_input(
+                Some("reason"),
+                "a decision needs the user's reason",
+            ))
+        }
+        (None, Some(_)) => {
+            return Err(NativeError::invalid_input(
+                Some("reason"),
+                "a false alarm is recorded without a reason",
+            ))
+        }
+    };
+    Ok(Op::Settle {
+        disagreement: DisagreementId::from_uuid(input.disagreement_id),
+        verdict,
     })
 }
 
@@ -212,9 +307,68 @@ fn recorded_claim(recorded: &Recorded) -> Option<ClaimId> {
     }
 }
 
-/// Runs `op` as `actor`. Blocks: it reads, fetches and writes through `db`.
-pub fn run(db: &impl Transactions, env: &Env<'_>, actor: &Actor, op: Op) -> KbResult<Value> {
-    use brain_kb::{full_copy, pages, proposals, propose, ratings, read, recheck};
+/// Proposes `input` with the help of `model` and says what the model did. Its help is optional
+/// (FR-088): when it cannot be asked, or the checks refuse the structure it read from the text, the
+/// proposal goes in as the caller wrote it.
+fn propose(
+    db: &impl Transactions,
+    env: &Env<'_>,
+    actor: &Actor,
+    model: Option<&dyn ModelPort>,
+    input: &Value,
+) -> KbResult<(ProposalOutcome, Value)> {
+    let parsed = Transactions::read(db, |r| json::proposal_input(r, actor, input))?;
+    let Some(model) = model else {
+        return Ok((propose::propose(db, env, actor, parsed)?, Value::Null));
+    };
+    let recording = Recording {
+        model,
+        db,
+        clock: env.clock,
+        actor,
+    };
+    let runner = IntakeRunner {
+        db,
+        env,
+        model: &recording,
+        settings: model_port::SETTINGS,
+    };
+    let help = match runner.propose(actor, parsed.clone()) {
+        Ok(outcome)
+            if outcome.structured
+                && outcome.proposal.stage == Stage::Rejected
+                && outcome.proposal.checks.validation == Check::Failed =>
+        {
+            json!({ "structure_refused": outcome.proposal.rejection })
+        }
+        Ok(outcome) => {
+            let help = json!({
+                "structured": outcome.structured,
+                "unusable": outcome.unusable,
+            });
+            return Ok((outcome.proposal, help));
+        }
+        // Only a call of the model fails with a port error of its own.
+        Err(RunError::Port(error)) => {
+            log::warn!("knowledge proposal goes in without the model: {error}");
+            json!({ "failed": error.to_string() })
+        }
+        Err(RunError::Knowledge(error)) => return Err(error),
+        Err(RunError::Store(error)) => return Err(error.into()),
+        Err(other) => return Err(KbError::Invalid(other.to_string())),
+    };
+    Ok((propose::propose(db, env, actor, parsed)?, help))
+}
+
+/// Runs `op` as `actor`. Blocks: it reads, fetches, asks `model` and writes through `db`.
+pub fn run(
+    db: &impl Transactions,
+    env: &Env<'_>,
+    actor: &Actor,
+    model: Option<&dyn ModelPort>,
+    op: Op,
+) -> KbResult<Value> {
+    use brain_kb::{decide, full_copy, pages, proposals, ratings, read, recheck};
     Ok(match op {
         Op::Ask { question, expert } => {
             let answer = read::ask(db, env, actor, &question, expert.as_deref())?;
@@ -252,8 +406,7 @@ pub fn run(db: &impl Transactions, env: &Env<'_>, actor: &Actor, op: Op) -> KbRe
             }
         },
         Op::Propose(input) => {
-            let parsed = Transactions::read(db, |r| json::proposal_input(r, actor, &input))?;
-            let outcome = propose::propose(db, env, actor, parsed)?;
+            let (outcome, help) = propose(db, env, actor, model, &input)?;
             let claim = match recorded_claim(&outcome.recorded) {
                 Some(id) => match Transactions::read(db, |r| read::where_from(r, env, actor, id)) {
                     Ok(claim) => Some(claim),
@@ -266,8 +419,17 @@ pub fn run(db: &impl Transactions, env: &Env<'_>, actor: &Actor, op: Op) -> KbRe
                 },
                 None => None,
             };
-            json::proposal_json(&outcome, claim.as_ref())
+            let mut result = json::proposal_json(&outcome, claim.as_ref());
+            result["model"] = help;
+            result
         }
+        Op::Disagreements(expert) => json::disagreements_json(&Transactions::read(db, |r| {
+            read::disagreements(r, env, actor, expert.as_deref())
+        })?),
+        Op::Viewpoints(question) => json::viewpoints_json(
+            &question,
+            &Transactions::read(db, |r| read::viewpoints(r, env, actor, &question))?,
+        ),
         Op::Proposals(stage) => {
             let found = Transactions::read(db, |r| proposals::proposals(r, actor, stage))?;
             json::proposals_json(&found)
@@ -278,6 +440,15 @@ pub fn run(db: &impl Transactions, env: &Env<'_>, actor: &Actor, op: Op) -> KbRe
             kind,
         } => json::page_json(&Transactions::write(db, |tx| {
             pages::add_page(tx, actor, &expert, &title, kind)
+        })?),
+        Op::Settle {
+            disagreement,
+            verdict,
+        } => json::disagreement_json(&Transactions::write(db, |tx| match verdict {
+            Verdict::Decided { decision, reason } => {
+                decide::decide(tx, env, actor, disagreement, decision, &reason)
+            }
+            Verdict::FalseAlarm => decide::dismiss(tx, env, actor, disagreement),
         })?),
         Op::RateSource {
             source,
@@ -309,3 +480,7 @@ fn recheck_result(origin: Option<Value>, outcomes: &[&str]) -> Value {
 #[cfg(test)]
 #[path = "ops_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "intake_tests.rs"]
+mod intake_tests;

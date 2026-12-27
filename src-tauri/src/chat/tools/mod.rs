@@ -58,6 +58,7 @@ mod route_tests;
 mod routed_offer_tests;
 pub mod selftest;
 pub mod tool_names;
+pub mod turn_model;
 
 use std::sync::Arc;
 
