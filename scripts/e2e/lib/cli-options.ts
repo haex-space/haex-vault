@@ -130,7 +130,7 @@ export function selectShard(
 }
 
 /** The scenarios of `known` the options ask for: by `--grep`, by `--scenario`, then the shard of these. */
-export function selectScenarios(
+function selectScenarios(
   known: string[],
   options: Pick<CliOptions, 'grep' | 'scenarios' | 'shard'>,
 ): string[] {
@@ -143,4 +143,41 @@ export function selectScenarios(
     ),
     shard,
   )
+}
+
+/**
+ * The scenarios this run reports, without those `leftOut` on the platform unless `--scenario` names
+ * them; `nothing` when there are none. A run of nothing would be reported as passed, and
+ * `--grep 'a|b'` looks for exactly that text, so this is an error. Only a shard may be empty, while
+ * the selected scenarios run in the others.
+ */
+export function scenariosToRun(
+  known: string[],
+  options: Pick<CliOptions, 'grep' | 'scenarios' | 'shard' | 'platform'>,
+  leftOut: { has: (name: string) => boolean },
+): { expected: string[]; nothing?: { message: string; status: 0 | 2 } } {
+  const runs = (names: string[]) =>
+    options.scenarios === undefined
+      ? names.filter((name) => !leftOut.has(name))
+      : names
+  const expected = runs(selectScenarios(known, options))
+  if (expected.length > 0) return { expected }
+  const selected = selectScenarios(known, { ...options, shard: undefined })
+  const elsewhere = runs(selected)
+  if (elsewhere.length > 0)
+    return {
+      expected,
+      nothing: {
+        message: `no scenario in this shard; the others run: ${elsewhere.join(', ')}`,
+        status: 0,
+      },
+    }
+  const why =
+    selected.length === 0
+      ? 'the options select none'
+      : `not on ${options.platform}: ${selected.join(', ')}`
+  return {
+    expected,
+    nothing: { message: `no scenario to run: ${why}`, status: 2 },
+  }
 }
