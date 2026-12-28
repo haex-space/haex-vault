@@ -8,7 +8,7 @@
 
 **Input**: User description: "ich möchte gerne in haex-vault sehen, welche version das ist"; later expanded with an About page showing device, hardware and operating-system information based on the provided screenshot.
 
-## User Scenarios & Testing *(mandatory)*
+## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - Geräte- und App-Informationen ansehen (Priority: P1)
 
@@ -31,7 +31,7 @@ Als Nutzer möchte ich auf einer Über-Seite den Namen dieses Geräts, die HaexV
 - Wenn die App-Version nicht geladen werden kann, erscheint dafür ein verständlicher Ersatztext.
 - Desktop-Umgebung und Fenstersystem werden nur angezeigt, wenn die Plattform diese Angaben bereitstellt und sie dort anwendbar sind.
 
-## Requirements *(mandatory)*
+## Requirements _(mandatory)_
 
 ### Functional Requirements
 
@@ -45,7 +45,7 @@ Als Nutzer möchte ich auf einer Über-Seite den Namen dieses Geräts, die HaexV
 - **FR-008**: Wenn die App-Version nicht ermittelt werden kann, MUST die Oberfläche einen verständlichen Ersatztext anzeigen.
 - **FR-009**: Die sichtbaren Texte MUST auf Deutsch und Englisch verfügbar sein.
 
-## Success Criteria *(mandatory)*
+## Success Criteria _(mandatory)_
 
 ### Measurable Outcomes
 
