@@ -14,6 +14,7 @@ use crate::sync::link::join::{self, Join, Stage};
 use crate::sync::link::meeting::{self, LinkMeeting};
 use crate::sync::link::path_log::{LinkTimings, Outcome as PathOutcome};
 use crate::sync::link::path_watch::{relay_mode_name, DirectContext, PathWatch};
+use crate::sync::link::resume_record;
 use crate::sync::link::status::{LinkFailure, LinkJoinState};
 use crate::sync::link::wire::AbortReason;
 use crate::sync::replica::Replica;
@@ -135,6 +136,12 @@ pub(super) async fn exchange(
             &joining,
             on_stage,
             |started_at_ms| {
+                // A continuation after a restart finds the main device through the same servers.
+                if let Some(servers) = &config.servers {
+                    vault
+                        .db
+                        .write(|tx| resume_record::set_servers(tx, servers))?;
+                }
                 // Do not continue transferring unless the vault is durable across an app exit.
                 vault
                     .mark_paused(started_at_ms)

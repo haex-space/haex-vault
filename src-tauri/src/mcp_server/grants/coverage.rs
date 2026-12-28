@@ -61,6 +61,10 @@ pub(super) fn covers_scope(rights: &Rights, data: DataRights, def: &AgentActionD
     if def.scope == MEMORY_WRITE_SCOPE {
         return rights.memory == MemoryLevel::ReadWrite;
     }
+    // The screen: its group decides, and each session asks the user on top (spec 126).
+    if let Some(open) = rights.desktop.covers(&def.scope) {
+        return open;
+    }
     // Files and contacts: their executors check each call against the same rows.
     if let Some(open) = data.covers(&def.scope) {
         return open && def.runner == Some(ActionRunner::Native);

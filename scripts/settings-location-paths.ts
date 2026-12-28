@@ -4,6 +4,8 @@ export const LOCATION_PATHS: Record<string, string> = {
   'general.basic': '/general/basic',
   'general.basic.password': '/general/basic/password',
   'general.messages': '/general/messages',
+  'general.permissions': '/general/permissions',
+  'general.permissions.for': '/general/permissions/for/camera',
   'general.appearance': '/general/appearance',
   'general.dock': '/general/dock',
   'general.licenses': '/general/licenses',

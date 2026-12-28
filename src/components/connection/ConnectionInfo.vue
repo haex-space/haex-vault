@@ -35,8 +35,8 @@ function onOpenChange(open: boolean) {
 }
 
 // The person comes back from the system's settings, where "open settings" led them.
-useEventListener(document, 'visibilitychange', () => {
-  if (shown.value && document.visibilityState === 'visible') void refreshAsync()
+useAppReturn(() => {
+  if (shown.value) void refreshAsync()
 })
 
 /** Read anew every time: the person may have changed the permission in the system's settings. */

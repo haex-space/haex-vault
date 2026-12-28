@@ -129,3 +129,24 @@ fn the_secret_never_shows_in_debug_output() {
     assert!(!text.contains("0606"), "{text}");
     assert!(text.contains("redacted"), "{text}");
 }
+
+#[test]
+fn the_chosen_servers_are_read_back_and_an_older_record_has_none() {
+    let device = Device::new();
+    put(&device, &record());
+    let read = || query::read(device.db(), |r| servers(r)).expect("read the servers");
+    assert_eq!(read(), None, "a record written without them");
+
+    let chosen = ServerConfig::only(vec!["wss://own.example".into()], Vec::new());
+    device
+        .db()
+        .write(|tx| set_servers(tx, &chosen))
+        .expect("store the servers");
+
+    assert_eq!(read(), Some(chosen));
+    assert_eq!(
+        load_now(&device),
+        Some(record()),
+        "the record itself is unchanged"
+    );
+}

@@ -37,12 +37,10 @@ const importFileName = ref('')
 /** Re-syncs so a vault created or closed by another app process appears without a restart (spec
  * 013 US4, FR-021: this process's own `instance-list-changed` listener above only ever hears
  * about its own local changes). */
-function onFocusOrVisible() {
-  if (document.visibilityState === 'visible') {
-    void store.syncAsync()
-    void readPausedAsync()
-  }
-}
+useAppReturn(() => {
+  void store.syncAsync()
+  void readPausedAsync()
+})
 
 /** Reads the paused links again; a failure is a toast and the list stays as it was. */
 async function readPausedAsync() {
@@ -66,8 +64,6 @@ onMounted(async () => {
   // The landing page is outside a vault and must always follow the operating system. This also
   // matters when the user reaches it from a workspace without restarting the webview.
   colorScheme.startSystem()
-  window.addEventListener('focus', onFocusOrVisible)
-  document.addEventListener('visibilitychange', onFocusOrVisible)
   let listenerError: unknown
   try {
     await store.startListening()
@@ -101,8 +97,6 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   store.stopListening()
-  window.removeEventListener('focus', onFocusOrVisible)
-  document.removeEventListener('visibilitychange', onFocusOrVisible)
 })
 
 /** Opens the unlock sheet for the selected instance. */

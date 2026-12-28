@@ -36,6 +36,15 @@ pub(super) fn record_of(db: &haex_crdt::Database) -> haex_crdt::Result<Option<Re
     query::read(db, |r| resume_record::load(r))
 }
 
+/// The servers the link was started with; `None` for a record without them, and when they cannot
+/// be read, so the link is still continued with the built-in ones.
+pub(super) fn servers_of(db: &haex_crdt::Database) -> Option<crate::sync::servers::ServerConfig> {
+    query::read(db, |r| resume_record::servers(r)).unwrap_or_else(|error| {
+        log::warn!("sync: could not read the servers of the paused link: {error}");
+        None
+    })
+}
+
 /// Waits in the paused state and tries to continue until the link is over. `Ok` when it was
 /// continued to its end (the vault is complete, as after an uninterrupted link).
 // The join's own state, the cancel token and what a try needs: each is a separate thing the

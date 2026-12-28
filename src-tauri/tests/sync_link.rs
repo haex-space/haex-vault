@@ -94,6 +94,7 @@ impl NewInstallation {
                     relay_mode: RelayMode::Disabled,
                     bind_addr: Some((Ipv4Addr::LOCALHOST, 0).into()),
                     search_timeout,
+                    servers: None,
                 },
             )
             .await

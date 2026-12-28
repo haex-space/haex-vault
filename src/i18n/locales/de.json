@@ -198,6 +198,44 @@
       "text": "HaexVault möchte deine anderen Geräte im selben Netzwerk finden und direkt mit ihnen sprechen. Ohne diese Erlaubnis funktioniert alles genauso, nur langsamer, weil die Daten über ein iroh-Relay laufen. Android fragt gleich nach „Geräten in der Nähe“ und ihrer Position; deine Position bestimmt HaexVault nicht.",
       "allow": "Erlauben",
       "later": "Später"
+    },
+    "groups": {
+      "needed": "Benötigt für „{setting}“",
+      "recommended": "Empfohlen",
+      "optional": "Optional",
+      "granted": "Erlaubt"
+    },
+    "allow": "Erlauben",
+    "allowInSettings": "In den Einstellungen erlauben",
+    "granted": "Erlaubt",
+    "readFailed": "Nicht jede Berechtigung konnte gelesen werden.",
+    "loading": "Berechtigungen werden geladen …",
+    "retry": "Erneut versuchen",
+    "items": {
+      "localNetwork": {
+        "name": "Lokales Netzwerk",
+        "reason": "Geräte im selben WLAN direkt verknüpfen und synchronisieren"
+      },
+      "notifications": {
+        "name": "Benachrichtigungen",
+        "reason": "Neue Nachrichten"
+      },
+      "camera": {
+        "name": "Kamera",
+        "reason": "QR-Codes und Pässe scannen"
+      },
+      "allFiles": {
+        "name": "Alle Dateien",
+        "reason": "Die Dateien dieses Geräts anzeigen und synchronisieren"
+      },
+      "microphone": {
+        "name": "Mikrofon",
+        "reason": "Spracheingabe und Sprachassistent"
+      },
+      "contacts": {
+        "name": "Kontakte",
+        "reason": "Adressbuch und das des Telefons gleich halten"
+      }
     }
   },
   "wm": {
@@ -1186,6 +1224,14 @@
           "title": "Daten auf diesem Gerät",
           "description": "Was auf diesem Gerät bleibt, wie viel Platz es braucht und was du löschen darfst.",
           "keywords": "Speicher Speicherplatz Größe löschen Protokoll Log Logs Cache Zwischenspeicher Modelle Vorschaubilder temporäre Dateien lokale Daten Gerät freier Platz aufräumen"
+        },
+        "permissions": {
+          "title": "Berechtigungen",
+          "description": "Was das System HaexVault erlaubt",
+          "keywords": "berechtigung erlaubnis freigabe zugriff erlauben android",
+          "for": {
+            "title": "Berechtigungen"
+          }
         }
       },
       "ai": {
@@ -3295,6 +3341,10 @@
       "memory": {
         "read": "Gedächtnis lesen",
         "write": "Gedächtnis schreiben"
+      },
+      "desktop": {
+        "look": "Bildschirm sehen",
+        "operate": "Maus und Tastatur bedienen"
       },
       "browser": "Webseiten im Agenten-Browser lesen und bedienen",
       "knowledge": {

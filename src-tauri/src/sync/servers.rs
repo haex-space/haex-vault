@@ -63,7 +63,7 @@ pub(crate) fn pretty(url: &RelayUrl) -> String {
 }
 
 /// The server preferences as currently stored.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ServerConfig {
     /// The Nostr servers added besides the built-in ones.
     pub nostr_relays: Vec<String>,

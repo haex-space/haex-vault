@@ -192,7 +192,9 @@ connections: page boundaries move); a byte offset (the same).
 
 **Decision**: in the encrypted partly filled vault, a table `link_join_resume_no_sync` holds the host's endpoint
 id, the address to dial, the link id, the **session secret**, the total, cumulative completed bytes and the retention
-start. The secret is key material, so it never leaves the encrypted database. Beside the vault a marker file
+start, and the servers chosen for the join: after a restart the join binds with them again (iroh-Relays switched off stay
+off, own ones are used). A record written by an older version holds no servers and uses the built-in ones. The secret is
+key material, so it never leaves the encrypted database. Beside the vault a marker file
 `<vault>.paused` (empty) replaces
 the `.pending` marker while a link is paused, so the start-up cleanup (which cannot open the database) does not
 remove the vault; the marker's modification time preserves the transfer's start time, so cleanup removes a `.paused`
