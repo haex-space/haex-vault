@@ -47,6 +47,13 @@ export interface PhoneControls extends ContactControls {
   allowNotifications(allowed: boolean): void
   /** Refuses the microphone for good, as the person's second "Don't allow" does (FR-029). */
   refuseMicrophone(): void
+  /**
+   * Grants or takes a runtime permission as the person does in the system's settings. Taking one
+   * ends a running app.
+   */
+  setPermission(permission: string, granted: boolean): void
+  /** The home gesture: the app goes to the background and stays alive. */
+  home(): void
   /** Gives "Zugriff auf alle Dateien" as the person does in the system's settings (spec 044 FR-039). */
   allowAllFiles(): void
   /** The package whose activity is in front, e.g. the system's settings. */
