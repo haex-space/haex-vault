@@ -257,6 +257,8 @@ pub struct ContactShareAddresses {
     pub relays: u32,
     pub new_devices: u32,
     pub new_relays: u32,
+    /// A later card than the stored ones says something else about reaching the known devices.
+    pub updated: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]

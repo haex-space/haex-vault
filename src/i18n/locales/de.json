@@ -5078,6 +5078,9 @@
     }
   },
   "contacts": {
+    "unsaved": {
+      "reason": "Ein Kontakt hat ungespeicherte Änderungen."
+    },
     "title": "Kontakte",
     "loading": "Kontakte werden geladen …",
     "empty": "Noch keine Kontakte.",
@@ -5381,6 +5384,7 @@
       "replacesOne": "Ersetzt: {value}",
       "replaceHint": "Ersetzt die gespeicherten haex-Adressen dieser Vault durch die aus dieser Weitergabe.",
       "addresses": "Vault {npub} · {devices} Geräte, {relays} Relays, davon neu: {newDevices} Geräte, {newRelays} Relays",
+      "addressesUpdated": "Vault {npub} · {devices} Geräte, {relays} Relays. Die Angaben, wie diese Geräte erreichbar sind, sind neuer",
       "summary": "{added} hinzufügen, {updated} aktualisieren, {skipped} nicht übernehmen",
       "accept": "Übernehmen",
       "stale": "Der Kontakt hat sich seit der Vorschau geändert. Die Vorschau ist neu geladen, bitte noch einmal wählen.",
@@ -5741,7 +5745,7 @@
       "hint": "Eine gesperrte Website öffnet der Agent nie. Eine Website in der Liste geht der Einstellung oben vor. Über http ohne Verschlüsselung kann der Agent nur lesen.",
       "hintAsk": "Websites in der Liste öffnen ohne Rückfrage oder nie, alle anderen fragen vor dem Öffnen. Eine neue Website hier ist gesperrt; ihre Stufe ändert sich in der Zeile.",
       "forgetFill": "Anmeldung vergessen",
-      "fillRememberedHint": "Für diese Website trägt HaexVault Anmeldedaten ohne Rückfrage ein. Vergessen fragt beim nächsten Mal wieder.",
+      "fillRememberedHint": "Für diese Website trägt HaexVault denselben Eintrag ohne Rückfrage ein. Bei einem anderen Eintrag fragt HaexVault. Vergessen fragt beim nächsten Mal wieder.",
       "requestRule": "Anfragen an {site}",
       "requestHint": "Anfragen der Seiten an diese Website, ohne Rückfrage.",
       "request": {
@@ -5942,7 +5946,7 @@
       "pathPlaceholder": "Pfad zum Programm, leer = suchen",
       "pathHint": "Wird beim nächsten Start verwendet. Browser aus Flatpak oder Snap lassen sich nicht steuern.",
       "pathReset": "Wieder suchen",
-      "profileProblem": "Das gespeicherte Profil ließ sich nicht lesen; der Browser startete ohne Anmeldungen.",
+      "profileProblem": "Das gespeicherte Profil ließ sich nicht verwenden; der Browser startete ohne Anmeldungen. Diese Sitzung wird nicht gespeichert, das alte Profil bleibt erhalten. Bleibt der Fehler, entferne das Profil.",
       "profile": "Profil",
       "profileHint": "Anmeldungen auf Websites liegen verschlüsselt auf diesem Gerät.",
       "profileOther": "Weitere Daten",

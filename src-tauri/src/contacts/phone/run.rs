@@ -22,6 +22,20 @@ use crate::contacts::store as contacts_store;
 use crate::error::{HaexError, Result};
 use crate::vault_gate::VaultDb;
 
+/// Written next to the [`MassDelete`] numbers of a held run: the decisions of its first run.
+#[derive(serde::Serialize)]
+struct HeldRow<'a> {
+    #[serde(flatten)]
+    held: &'a MassDelete,
+    decisions: Option<&'a [PairDecision]>,
+}
+
+/// The part of [`HeldRow`] a later run takes up.
+#[derive(serde::Deserialize)]
+struct Carried {
+    decisions: Option<Vec<PairDecision>>,
+}
+
 /// How a run was started.
 #[derive(Debug, Clone, Copy)]
 pub enum Mode<'a> {
@@ -133,6 +147,18 @@ pub fn run(
             ..RunSummary::default()
         });
     }
+    // A first run that was held back has not merged yet: the run that goes on does so, with the
+    // decisions the person made (FR-016).
+    let carried = row
+        .counts
+        .as_deref()
+        .filter(|_| row.state == PAUSED)
+        .and_then(|json| serde_json::from_str::<Carried>(json).ok())
+        .and_then(|carried| carried.decisions);
+    let decisions = match mode {
+        Mode::First(decisions) => Some(decisions),
+        _ => carried.as_deref(),
+    };
     let gathered = gather(db, book, device)?;
     let mut found = deletions(&gathered);
     if matches!(mode, Mode::Changes) {
@@ -141,7 +167,9 @@ pub fn run(
     // "Keep" holds however many deletions are still there when the person answers.
     if matches!(mode, Mode::Decided(MassDecision::Keep)) {
         keep(db, device, &found)?;
-        save_state(db, device, ACTIVE, None, &row)?;
+        // With decisions still to apply the row stays paused until the run below wrote them.
+        let next = if decisions.is_some() { PAUSED } else { ACTIVE };
+        save_state(db, device, next, None, &row)?;
         return run(db, book, device, Mode::Normal, now);
     }
     let linked = linked_contacts(&gathered).len();
@@ -158,7 +186,11 @@ pub fn run(
                     state: PAUSED.to_owned(),
                     paused_reason: Some(Paused::MassDelete.as_str().to_owned()),
                     last_run_at: row.last_run_at.clone(),
-                    counts: serde_json::to_string(&held).ok(),
+                    counts: serde_json::to_string(&HeldRow {
+                        held: &held,
+                        decisions,
+                    })
+                    .ok(),
                 };
                 let device = device.to_owned();
                 db.write_blocking(move |tx| {
@@ -172,10 +204,6 @@ pub fn run(
             }
         }
     }
-    let decisions = match mode {
-        Mode::First(decisions) => Some(decisions),
-        _ => None,
-    };
     sync(db, book, device, &gathered, found, decisions, now)
 }
 
@@ -419,6 +447,10 @@ fn kept_raws(gathered: &Gathered, contact_id: &str) -> Vec<RawIndex> {
 #[cfg(test)]
 #[path = "run_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "run_held_tests.rs"]
+mod held_tests;
 
 #[cfg(test)]
 #[path = "run_targets_tests.rs"]
