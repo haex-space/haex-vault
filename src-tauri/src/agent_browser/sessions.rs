@@ -122,6 +122,17 @@ pub struct BrowserSessions {
     shared: Arc<Shared>,
 }
 
+/// The sessions that run now.
+fn live(shared: &Shared) -> Vec<Arc<Session>> {
+    lock_or_recover(&shared.entries)
+        .values()
+        .filter_map(|entry| match entry {
+            Entry::Live(session) => Some(Arc::clone(session)),
+            Entry::Stopped => None,
+        })
+        .collect()
+}
+
 /// The registry key of `caller`'s session.
 fn key(caller: &Caller) -> Option<String> {
     match caller {
@@ -303,15 +314,28 @@ impl BrowserSessions {
             let Some(shared) = shared.upgrade() else {
                 return false;
             };
-            let live: Vec<Arc<Session>> = lock_or_recover(&shared.entries)
-                .values()
-                .filter_map(|entry| match entry {
-                    Entry::Live(session) => Some(Arc::clone(session)),
-                    Entry::Stopped => None,
-                })
-                .collect();
-            live.iter()
+            live(&shared)
+                .iter()
                 .any(|session| super::new_tab::opened(session, connection, attached))
+        })
+    }
+
+    /// The guard of the shared and service workers: a request goes only when every live session
+    /// may send it without a question ([`super::worker_watch`]).
+    pub(super) fn worker_guard(&self) -> super::tab::Guard {
+        let shared = Arc::downgrade(&self.shared);
+        Arc::new(move |paused: super::tab::Paused| {
+            let shared = shared.clone();
+            Box::pin(async move {
+                let sessions = shared.upgrade().map(|shared| live(&shared));
+                for session in sessions.into_iter().flatten() {
+                    let verdict = session.check_worker(&paused).await;
+                    if verdict != super::sites::Verdict::Go {
+                        return verdict;
+                    }
+                }
+                super::sites::Verdict::Go
+            })
         })
     }
 

@@ -324,12 +324,15 @@ mod fill {
     fn a_fill_on_a_website_operated_through_the_level_for_all_is_kept() {
         let mut rights = BrowserRights::switched_on();
         let shop = site("https://shop.example");
-        assert!(remember_fill(&mut rights, &shop));
+        assert!(remember_fill(&mut rights, &shop, "e1"));
         assert_eq!(
             rights.sites.get(&shop),
             Some(&grant(SiteLevel::Operate, true))
         );
-        assert!(!remember_fill(&mut rights, &shop), "already remembered");
+        assert!(
+            !remember_fill(&mut rights, &shop, "e1"),
+            "already remembered"
+        );
     }
 
     #[test]
@@ -339,9 +342,12 @@ mod fill {
         rights
             .sites
             .insert(news.clone(), grant(SiteLevel::Read, false));
-        assert!(!remember_fill(&mut rights, &news), "listed for reading");
         assert!(
-            !remember_fill(&mut rights, &site("http://plain.example")),
+            !remember_fill(&mut rights, &news, "e1"),
+            "listed for reading"
+        );
+        assert!(
+            !remember_fill(&mut rights, &site("http://plain.example"), "e1"),
             "plain http"
         );
         for all in [None, Some(SiteLevel::Read)] {
@@ -349,7 +355,11 @@ mod fill {
                 all,
                 ..BrowserRights::default()
             };
-            assert!(!remember_fill(&mut rights, &site("https://shop.example")));
+            assert!(!remember_fill(
+                &mut rights,
+                &site("https://shop.example"),
+                "e1"
+            ));
             assert!(rights.sites.is_empty(), "{all:?} adds no website");
         }
         assert_eq!(
@@ -366,7 +376,7 @@ mod fill {
         rights
             .sites
             .insert(bank.clone(), grant(SiteLevel::Operate, false));
-        assert!(remember_fill(&mut rights, &bank));
+        assert!(remember_fill(&mut rights, &bank, "e1"));
         assert_eq!(
             rights.sites.get(&bank),
             Some(&grant(SiteLevel::Operate, true))

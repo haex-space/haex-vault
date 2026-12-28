@@ -58,11 +58,13 @@ pub trait BrowserEnv: Send + Sync + 'static {
     async fn password_rights(&self, caller: &Caller) -> Option<PasswordRights>;
     /// The password manager of the open vault.
     fn passwords(&self) -> Option<PasswordsService>;
-    /// "Für diese Website merken" of a fill: `site` fills without asking from now on (FR-021).
+    /// "Für diese Website merken" of a fill: `entry` fills on `site` without asking from now on
+    /// (FR-021).
     async fn remember_fill(
         &self,
         caller: &Caller,
         site: &Site,
+        entry: &str,
         profile_id: Option<&str>,
     ) -> Result<(), String>;
     /// "Für diese Website merken" of a page request: requests the pages send to `site` follow

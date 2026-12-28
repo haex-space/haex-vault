@@ -34,6 +34,8 @@ pub(super) async fn request(
     input_value: Value,
     cancel: &CancellationToken,
 ) -> Result<NativeReply, NativeError> {
+    // The whole call is the user's: asking, and waiting until they give the browser back.
+    let _wait = session.waits.begin();
     let TakeoverRequest { tab, reason } = input(input_value)?;
     let reason = reason.trim().to_owned();
     if reason.is_empty() || reason.chars().count() > MAX_REASON {

@@ -25,6 +25,7 @@ impl Session {
         let (signalled, stop) = (Arc::downgrade(self), Arc::clone(&self.hooks.stop));
         let asked = Arc::downgrade(self);
         let counting = Arc::downgrade(self);
+        let dialogs = Arc::downgrade(self);
         let filter = self.env.filter().await;
         TabHooks {
             texts: MarkerTexts::new(
@@ -95,6 +96,11 @@ impl Session {
                 }
             }),
             on_document_blocked: None,
+            on_dialog: Arc::new(move |params: &serde_json::Value| {
+                if let Some(session) = dialogs.upgrade() {
+                    session.note_dialog(params);
+                }
+            }),
             consent: self.env.reject_cookies().await,
         }
     }

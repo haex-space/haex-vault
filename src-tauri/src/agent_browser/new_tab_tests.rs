@@ -98,7 +98,13 @@ impl BrowserEnv for Env {
         Ok(())
     }
 
-    async fn remember_fill(&self, _: &Caller, _: &Site, _: Option<&str>) -> Result<(), String> {
+    async fn remember_fill(
+        &self,
+        _: &Caller,
+        _: &Site,
+        _: &str,
+        _: Option<&str>,
+    ) -> Result<(), String> {
         Ok(())
     }
 }
@@ -165,6 +171,32 @@ fn kinds(asked: &Mutex<Vec<BrowserQuestion>>) -> Vec<(BrowserPromptKind, Option<
         .iter()
         .map(|question| (question.kind, question.site.clone()))
         .collect()
+}
+
+/// A shared or service worker has no tab to ask about: what a page would be asked about is
+/// refused, and Plan refuses whatever changes something.
+#[tokio::test]
+async fn a_workers_request_never_goes_where_a_page_would_ask() {
+    let request = |method: &str| Paused {
+        url: "https://example.org/account".to_owned(),
+        method: method.to_owned(),
+        document: false,
+        main: false,
+        body: None,
+        has_body: false,
+    };
+    let (session, asked) = session(PermissionMode::Auto, true);
+    assert_eq!(session.check_worker(&request("GET")).await, Verdict::Go);
+    assert_eq!(
+        session.check_worker(&request("DELETE")).await,
+        Verdict::Refuse("user_declined")
+    );
+    session.set_mode(PermissionMode::Plan);
+    assert_eq!(
+        session.check_worker(&request("POST")).await,
+        Verdict::Refuse("plan_mode")
+    );
+    assert!(asked.lock().unwrap().is_empty(), "nobody is asked");
 }
 
 #[tokio::test]

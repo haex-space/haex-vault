@@ -59,6 +59,24 @@ Prüfsumme sichtbar), Ablage im Datenverzeichnis von haex-vault, für alle Vault
    haex-vault `Fetch.enable` für Dokument-Navigationen (Website- und Wirkungsprüfung vor dem Laden, R9)
    sowie für jede ändernde Anfrage (R5). Jede Freigabe ist an ihre CDP-Request-ID gebunden.
 
+## Service-Worker und Dialoge
+
+- Jeder Agenten-Tab und jeder seiner Frames setzt `Network.enable` und
+  `Network.setBypassServiceWorker`: Seine Anfragen beantwortet oder sendet kein Service-Worker, sie
+  laufen durch `Fetch`. Ein wartender neuer Tab läuft erst, wenn beides gesendet ist.
+- Shared- und Service-Worker bekommen beim Anhängen `Fetch.enable`, bevor sie laufen; wo das
+  scheitert, schließt haex-vault den Worker. Rückfragen gibt es dort nicht: Abgelehnt wird, was
+  eine laufende Agentensitzung nicht ohne Rückfrage senden darf (gesperrte Website, Regel `deny`,
+  ändernde Anfrage in Plan, ändernde Anfrage mit persönlichen Daten ohne Regel `allow`).
+- Grenzen: Ohne Agentensitzung, oder während der Nutzer den Browser hat, geht jede Anfrage eines
+  Workers weiter. Die Tracker-Filter wirken in diesen Workern nicht. Bereits offene WebSockets und
+  WebRTC fängt `Fetch` nicht ab, in Seiten wie in Workern. Dass `Fetch` eines Worker-Ziels wirklich
+  alle seine Anfragen hält, ist nicht gegen jeden Chromium-Browser geprüft.
+- `Page.javascriptDialogOpening` eines Agenten-Tabs beantwortet haex-vault sofort mit
+  `Page.handleJavaScriptDialog { accept: false }` und meldet Art und Text (höchstens 5 Dialoge je
+  Ergebnis, je 500 Zeichen) unter `untrusted_page_content.dialogs`; nicht, während der Nutzer den
+  Browser hat.
+
 ## Eingreifen und Zurückgeben
 
 - Der Nutzer greift ein mit „Eingreifen“ (Sitzungsleiste oder Markierung), auf Bitte des Agenten

@@ -9,12 +9,12 @@ use futures::future::BoxFuture;
 use serde_json::Value;
 use tokio::sync::mpsc::UnboundedReceiver;
 
-use super::cdp::{fetch, page, runtime, target, Connection, Event};
+use super::cdp::{fetch, network, page, runtime, target, Connection, Event};
 use super::filters::{self, LiveFilter, TrackerFilter};
 use super::marker::{self, MarkerTexts, Signal};
 use super::sites::Verdict;
 use super::submit;
-use super::tab::{Guard, IsPaused, OnBlocked, OnSignal, OnTarget, Paused};
+use super::tab::{Guard, IsPaused, OnBlocked, OnDialog, OnSignal, OnTarget, Paused};
 use crate::locks::lock_or_recover;
 
 /// What [`watch`] reports.
@@ -33,6 +33,9 @@ pub(super) struct Reports {
     pub on_blocked: OnBlocked,
     /// Called for a page of the tab's own frame the lists block.
     pub on_document_blocked: Option<OnBlocked>,
+    /// Hears of a dialog of the page that was dismissed; `None` for a page that is no agent's,
+    /// whose dialogs stay for the user.
+    pub on_dialog: Option<OnDialog>,
     /// Whether the consent script runs in the frames too.
     pub consent: bool,
     /// The sessions of the frames of an agent tab that run in their own process.
@@ -169,6 +172,9 @@ pub(super) fn watch(
                         // The frame waits for haex-vault; its documents are held before it may go on.
                         let _ = fetch::hold_requests(&connection, &child, all).await;
                         let _ = target::attach_frames(&connection, &child).await;
+                        if agents {
+                            let _ = network::bypass_service_workers(&connection, &child).await;
+                        }
                         let _ = page::enable(&connection, &child).await;
                         if agents {
                             let _ =
@@ -190,6 +196,23 @@ pub(super) fn watch(
                             watch.abort();
                         }
                     }
+                }
+                // An open dialog stops the page's script, and with it every call on the page. While
+                // the user has the browser, the dialog is theirs.
+                "Page.javascriptDialogOpening" => {
+                    let Some(on_dialog) = &reports.on_dialog else {
+                        continue;
+                    };
+                    if (reports.paused)() {
+                        continue;
+                    }
+                    on_dialog(&event.params);
+                    let (connection, session) = (Arc::clone(&connection), session.clone());
+                    tokio::spawn(async move {
+                        if let Err(error) = page::dismiss_dialog(&connection, &session).await {
+                            log::debug!("agent browser: dismissing a dialog: {error}");
+                        }
+                    });
                 }
                 // The browser kept the chooser shut; the tool that opened it says so.
                 "Page.fileChooserOpened" => {

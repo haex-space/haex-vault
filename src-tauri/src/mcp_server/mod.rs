@@ -67,6 +67,8 @@ mod memory_rights_tests;
 #[cfg(test)]
 mod oauth_tests;
 #[cfg(test)]
+mod password_rows_tests;
+#[cfg(test)]
 mod prompts_tests;
 #[cfg(test)]
 mod registry_tests;

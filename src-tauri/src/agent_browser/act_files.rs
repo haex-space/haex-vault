@@ -150,7 +150,11 @@ impl Acting<'_> {
             ))
             .await;
         let followed = match clicked {
-            Ok(()) => self.follow(tab, &frames, events, &target, &claim).await,
+            Ok(()) => {
+                // Following has its own limit per step, so a large download may take longer.
+                let _wait = self.session.waits.begin();
+                self.follow(tab, &frames, events, &target, &claim).await
+            }
             Err(error) => Err(browser_error(error)),
         };
         self.session.disarm();

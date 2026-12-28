@@ -5,9 +5,11 @@
 //! device's data directory.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use crate::files::encrypted::device::DeviceRoot;
+use crate::files::encrypted::format::is_folder_prefix;
 use crate::files::encrypted::ops::{create_encrypted_folder, file_at};
 use crate::files::encrypted::route::{route, Route};
 use crate::files::encrypted::source::EncryptedFile;
@@ -48,6 +50,9 @@ pub struct ProfileStore {
     files: StorageFiles,
     root: DeviceRoot,
     dir: PathBuf,
+    /// Set when this run could not use the stored profile: it must not be replaced by the empty
+    /// one the run started with.
+    keep_stored: AtomicBool,
 }
 
 impl ProfileStore {
@@ -68,6 +73,7 @@ impl ProfileStore {
             files,
             root,
             dir: dir.to_path_buf(),
+            keep_stored: AtomicBool::new(false),
         })
     }
 
@@ -81,16 +87,37 @@ impl ProfileStore {
     /// read (damaged, or the vault lacks its key) is an error, so the caller starts empty and
     /// says why.
     pub async fn load(&self) -> Result<Option<Vec<u8>>> {
-        if !tokio::fs::metadata(&self.dir)
-            .await
-            .is_ok_and(|meta| meta.is_dir())
-        {
-            return Ok(None);
+        let loaded = self.read().await;
+        if loaded.is_err() {
+            self.keep_stored();
+        }
+        loaded
+    }
+
+    /// From now on [`Self::save`] leaves the stored profile as it is.
+    pub fn keep_stored(&self) {
+        self.keep_stored.store(true, Ordering::SeqCst);
+    }
+
+    async fn read(&self) -> Result<Option<Vec<u8>>> {
+        match tokio::fs::metadata(&self.dir).await {
+            Ok(meta) if meta.is_dir() => {}
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+                return Err(BrowserError::Profile(error.to_string()))
+            }
+            _ => return Ok(None),
         }
         let Route::Encrypted(at) = route(&self.files, &self.view(&[FOLDER, FILE]))
             .await
             .map_err(store_error)?
         else {
+            // Nothing stored, or a folder whose head could not be read, which the route does not
+            // name "Profil": only the first one is an empty profile.
+            if self.holds_encrypted_folder().await? {
+                return Err(BrowserError::Profile(
+                    "the stored profile cannot be opened".to_owned(),
+                ));
+            }
             return Ok(None);
         };
         let (folder, version) = match file_at(&self.files, &at).await {
@@ -107,8 +134,24 @@ impl ProfileStore {
             .map_err(store_error)
     }
 
-    /// Writes `zip` as the new version of the profile, making the folders on first use.
+    async fn holds_encrypted_folder(&self) -> Result<bool> {
+        let failed = |e: std::io::Error| BrowserError::Profile(e.to_string());
+        let mut entries = tokio::fs::read_dir(&self.dir).await.map_err(failed)?;
+        while let Some(entry) = entries.next_entry().await.map_err(failed)? {
+            if is_folder_prefix(&entry.file_name().to_string_lossy()) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    /// Writes `zip` as the new version of the profile, making the folders on first use. Writes
+    /// nothing after a failed load or unpack ([`Self::keep_stored`]).
     pub async fn save(&self, zip: &[u8]) -> Result<()> {
+        if self.keep_stored.load(Ordering::SeqCst) {
+            log::warn!("agent browser: the stored profile was not usable; it is left as it is");
+            return Ok(());
+        }
         tokio::fs::create_dir_all(&self.dir)
             .await
             .map_err(|e| BrowserError::Profile(e.to_string()))?;
