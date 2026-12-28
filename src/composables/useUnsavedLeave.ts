@@ -47,7 +47,7 @@ export function useUnsavedLeave(
     return {
       reasonKey,
       choices: [choice('discard'), choice('save')],
-      // Another reason's button answers for neither, so the input stays.
+      // Without an answer the input stays.
       confirmAsync: async () => {
         if (!options.dirty() || answer === 'discard') return true
         return answer === 'save' && (await saveAsync())

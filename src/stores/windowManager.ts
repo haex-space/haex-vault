@@ -120,6 +120,7 @@ export const useWindowManagerStore = defineStore('windowManager', () => {
     clearTitleOverride: (tabId) => setTabTitle(tabId, null),
     openApp: (appId) => openApp(appId),
   })
+  const { histories, navigate: moveTab } = navigation
 
   const session = createSessionSync({
     state,
@@ -272,10 +273,9 @@ export const useWindowManagerStore = defineStore('windowManager', () => {
   ) {
     // The restore replaces the state: open it again there (a launcher click in the first moment).
     if (!background) session.noteOpened(() => openApp(appId, at))
-    const title = (id: string) => runtimeFor(id).titleOverride
     const { tabId } = background
-      ? openAppInBackgroundAt(state, navigation.histories, appId, apps())
-      : openAppAt(state, navigation.histories, appId, at, apps(), title)
+      ? openAppInBackgroundAt(state, histories, appId, apps())
+      : openAppAt(state, histories, appId, at, apps(), moveTab)
     syncTabRuntime()
     session.saveNow()
     return tabId
@@ -289,12 +289,12 @@ export const useWindowManagerStore = defineStore('windowManager', () => {
   ) {
     const { tabId } = addTabAt(
       state,
-      navigation.histories,
+      histories,
       windowId,
       appId,
       at,
       apps(),
-      (id) => runtimeFor(id).titleOverride,
+      moveTab,
     )
     syncTabRuntime()
     session.saveNow()

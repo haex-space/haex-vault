@@ -3,8 +3,9 @@
  * The one real confirmation dialog for FR-014 close guards, replacing the
  * `window.confirm` placeholders in `useWmTab.ts`'s `requestCloseWindow`
  * and `wm/Window.vue`'s tab-close handler. Aggregates every guard result
- * for the close action into one dialog naming each reason (spec
- * 015-workspace-shell, T038, plan research R14: `ShadcnAlertDialog`).
+ * for the close action into one dialog naming each reason, one dialog after the other when the
+ * reasons offer different answers (spec 015-workspace-shell, T038, plan research R14:
+ * `ShadcnAlertDialog`).
  * Mounted once, in `wm/Desktop.vue` — `useWmCloseConfirm.ts` holds the
  * (module-level, single-pending) state any close action feeds into.
  *
