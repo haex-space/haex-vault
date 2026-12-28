@@ -65,8 +65,8 @@ Produced by `speckit.reuse.plan` on 2026-12-28 from the code at `origin/main` (`
   `host_call.rs:40` is the test bridge and keeps `DEFAULT`). The tests that name `DEFAULT.wall_clock` or `.fuel` change with it.
 - `backend/install_check::check` (`install_check.rs`): refuses a request outside 1 s to 1 h with a new
   `BundleRejection::backend_resources_out_of_range` next to the two it has (`bundle/mod.rs:41`). Callers: install,
-  `extension_install` before the drain, `dev` loading (`Manifest::from_dev_file` stays as it is; `dev_source::declared` applies
-  the cap, not the refusal).
+  `extension_install` before the drain. A development version is not refused: `effective.rs` treats an out-of-range
+  request as not set.
 - `InstallPreview` and `ExistingInstall` (`registry/install.rs:61,74`): a `backend` view (request, effective on this device,
   whether it raises the confirmed one). Callers: `preview_of`, `dev::preview`, `InstallPreview::refused`, the generated
   `src/types/bindings/InstallPreview.ts` and `ExistingInstall.ts`.
