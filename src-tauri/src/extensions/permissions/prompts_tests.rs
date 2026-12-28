@@ -72,6 +72,10 @@ fn held_decisions_replace_each_other_and_can_be_forgotten() {
     assert!(state
         .temporary(Uuid::new_v4(), PermissionKind::Database)
         .is_empty());
+    assert_eq!(
+        state.held_extensions(PermissionKind::Database),
+        BTreeSet::from([ext])
+    );
     state.forget(ext, PermissionKind::Database, "read", &target);
     assert!(state.held(ext).is_empty());
 }

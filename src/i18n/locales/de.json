@@ -5946,7 +5946,7 @@
       "pathPlaceholder": "Pfad zum Programm, leer = suchen",
       "pathHint": "Wird beim nächsten Start verwendet. Browser aus Flatpak oder Snap lassen sich nicht steuern.",
       "pathReset": "Wieder suchen",
-      "profileProblem": "Das gespeicherte Profil ließ sich nicht verwenden; der Browser startete ohne Anmeldungen. Diese Sitzung wird nicht gespeichert, das alte Profil bleibt erhalten. Bleibt der Fehler, entferne das Profil.",
+      "profileProblem": "Das gespeicherte Profil ließ sich nicht öffnen; der Browser startete mit einem neuen Profil. Beim sauberen Beenden kann es das gespeicherte Profil samt Anmeldungen ersetzen. Bleibt der Fehler, entferne das Profil.",
       "profile": "Profil",
       "profileHint": "Anmeldungen auf Websites liegen verschlüsselt auf diesem Gerät.",
       "profileOther": "Weitere Daten",

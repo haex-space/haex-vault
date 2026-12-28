@@ -5946,7 +5946,7 @@
       "pathPlaceholder": "Path to the program, empty = search",
       "pathHint": "Used at the next start. Browsers from Flatpak or Snap cannot be steered.",
       "pathReset": "Search again",
-      "profileProblem": "The saved profile could not be used; the browser started without logins. This session is not saved and the old profile is kept. If this keeps happening, remove the profile.",
+      "profileProblem": "The saved profile could not be opened; the browser started with a new profile. A clean browser exit can replace the saved profile and its logins. If this keeps happening, remove the profile.",
       "profile": "Profile",
       "profileHint": "Logins on websites are stored encrypted on this device.",
       "profileOther": "Other data",

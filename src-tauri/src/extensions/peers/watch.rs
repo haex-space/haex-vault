@@ -179,6 +179,7 @@ pub fn end_revoked(db: &VaultDb, host: &ExtensionHost, device: Uuid) {
 fn concerned(host: &ExtensionHost, stored: crate::error::Result<Vec<Uuid>>) -> BTreeSet<Uuid> {
     let mut extensions = host.peers.extensions();
     extensions.extend(host.peers.granted());
+    extensions.extend(host.permissions.held_extensions(PermissionKind::Peers));
     match stored {
         Ok(stored) => extensions.extend(stored),
         Err(error) => log::warn!("peers: the permissions could not be read: {error}"),
