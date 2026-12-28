@@ -106,6 +106,11 @@ it leaves only a request (or nothing, with requests from strangers off).
   files it carries are the message's attachments from index 1; a message file inside a message file, a
   text over 1,000,000 characters or more than 10 attachments make it damaged.
 - Every file carries `blossom` (R7: no other path). The file is uploaded before the message is queued.
+- `fileShares` (spec 125) lists file shares the message points to, for files too large for the chat: at most
+  10, counted together with `attachments`, left out when empty. An entry holds `share`, `device`, `name`,
+  `mime` and `size`; an invalid one is skipped, the rest of the message stays. It grants nothing: the
+  serving device checks every request. The fields and the text for older builds are in
+  `specs/125-large-file-send/contracts/chat-share-card.md`.
 - A contact photo larger than fits the wrap goes as a file attachment with `mime: image/*` and the contact
   entry references it by index (`"photo": {"attachment": 1}`).
 

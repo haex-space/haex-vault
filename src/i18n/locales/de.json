@@ -924,7 +924,7 @@
         },
         "interrupted-copies": {
           "name": "Unterbrochene Kopien",
-          "purpose": "Kopien von anderen Geräten, die beim Schließen des Vaults noch liefen und sich fortsetzen lassen.",
+          "purpose": "Kopien von anderen Geräten, die beim Schließen des Vaults noch liefen und sich in der App Dateien fortsetzen lassen. Nach 30 Tagen löscht HaexVault sie samt den halb kopierten Dateien.",
           "reason": "Ohne diese Einträge blieben halb kopierte Dateien liegen; verwirf eine Kopie stattdessen in der App Dateien."
         },
         "device-settings": {
@@ -1245,8 +1245,18 @@
         },
         "knowledge": {
           "title": "Wissensbasis",
-          "description": "Erlaubte Quellen, Überarbeitungen und wie lange Wissen frisch bleibt",
-          "keywords": "Wissensbasis Wissen Brain Experten Quellen erlaubt freigeben Recherche abrufen Frische Gültigkeit Aussagen Archiv Überarbeitungen"
+          "description": "Grenzen, erlaubte Quellen und wie lange Wissen frisch bleibt",
+          "keywords": "Wissensbasis Wissen Brain Experten Quellen erlaubt freigeben Recherche abrufen Frische Gültigkeit Aussagen Archiv Überarbeitungen",
+          "sources": {
+            "title": "Erlaubte Quellen",
+            "description": "Von welchen Adressen die Wissensbasis abrufen darf",
+            "keywords": "Quellen erlaubt freigeben Adresse Website Recherche abrufen"
+          },
+          "validity": {
+            "title": "Gültigkeit je Aussageart",
+            "description": "Wann eine Aussage erneut geprüft wird",
+            "keywords": "Gültigkeit Frische Aussagen Aussageart Tage abgelaufen"
+          }
         },
         "profiles": {
           "title": "Agentenprofile",
@@ -4716,7 +4726,7 @@
         "filter": "Dateifreigaben filtern",
         "allContacts": "Alle Kontakte",
         "noMatch": "Keine Dateifreigabe passt zum Filter.",
-        "empty": "Noch keine Dateifreigaben. Gib einen Ordner oder eine Datei über „Freigeben …“ im Kontextmenü frei.",
+        "empty": "Noch keine Dateifreigaben. Gib einen Ordner oder eine Datei über „Freigeben …“ im Kontextmenü frei. Ist eine Datei für eine Nachricht zu groß, kannst du sie auch direkt im Chat für den Kontakt freigeben.",
         "thisDevice": "Dieses Gerät",
         "edit": "Bearbeiten",
         "noContacts": "Für noch keinen Kontakt freigegeben",
