@@ -245,6 +245,10 @@ const FROZEN_DIGESTS: &[(&str, &str)] = &[
         "0013_disagreement_model_record.sql",
         "52edfbef702a18394be0ffc8bc03df11d4bf8ef62fd070daf337582455e1e2ec",
     ),
+    (
+        "0014_settlement_history.sql",
+        "f45026a8f4c9ceeb48f9c6805d74c4343cc5e768e5ddda98546bc4046de01987",
+    ),
 ];
 
 #[test]

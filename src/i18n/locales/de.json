@@ -507,6 +507,33 @@
       "allow": "Erlauben",
       "deny": "Ablehnen",
       "stopGenerating": "Generierung abbrechen",
+      "knowledge": {
+        "claim": "Aussage {letter}",
+        "why": "Warum sie sich widersprechen:",
+        "previous": "Bisherige Entscheidung",
+        "next": "Neue Entscheidung",
+        "rating": "Neue Einstufung:",
+        "expert": "Experte:",
+        "unreadable": "Was bestätigt werden soll, lässt sich nicht anzeigen. Lehne ab und lass dir die Widersprüche neu zeigen.",
+        "reason": {
+          "different_values": "Sie nennen verschiedene Werte.",
+          "opposite_statements": "Sie sagen das Gegenteil.",
+          "suggested": "Ein Sprachmodell hat den Widerspruch vermutet.",
+          "unclear": "Unklar."
+        },
+        "decision": {
+          "trust": "Aussage {letter} gilt.",
+          "hold_both": "Beide bleiben offen.",
+          "own_position": "Eigene Position: {position}",
+          "false_alarm": "Kein Widerspruch."
+        },
+        "level": {
+          "low": "niedrig",
+          "medium": "mittel",
+          "high": "hoch",
+          "unrated": "nicht eingestuft"
+        }
+      },
       "target": {
         "tab": "Tab",
         "window": "Fenster",

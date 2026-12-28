@@ -106,6 +106,21 @@ impl World {
         world
     }
 
+    fn env(&self) -> Env<'_> {
+        Env {
+            permit: &self.permit,
+            fetch: &self.fetch,
+            pdf: &self.pdf,
+            blobs: &self.blobs,
+            clock: &self.clock,
+            settings: &self.settings,
+            vocabulary: &self.vocabulary,
+            freshness: &self.freshness,
+            rules: &self.rules,
+            device: &self.device,
+        }
+    }
+
     fn call(
         &self,
         actor: &Actor,
@@ -124,18 +139,7 @@ impl World {
         action: &str,
         input: Value,
     ) -> KbResult<Value> {
-        let env = Env {
-            permit: &self.permit,
-            fetch: &self.fetch,
-            pdf: &self.pdf,
-            blobs: &self.blobs,
-            clock: &self.clock,
-            settings: &self.settings,
-            vocabulary: &self.vocabulary,
-            freshness: &self.freshness,
-            rules: &self.rules,
-            device: &self.device,
-        };
+        let env = self.env();
         let op = parse_op(action, input)
             .expect("an action")
             .expect("valid input");
@@ -239,6 +243,48 @@ fn a_disagreement_is_listed_until_the_user_settles_it() {
     );
     assert_eq!(settled["decision_reason"], "gewogen");
     assert!(world.open().is_empty());
+
+    // Listed again when asked for the settled ones, and corrected.
+    let list = json!({ "expert": "Physik", "settled": true });
+    let all = world
+        .run(&assistant(), DISAGREEMENTS, list.clone())
+        .expect("a list");
+    assert_eq!(
+        all["disagreements"][0]["decision_reason"], "gewogen",
+        "{all}"
+    );
+    let corrected = json!({
+        "disagreementId": found["id"],
+        "decision": "hold_both",
+        "reason": "neu gemessen",
+    });
+    world
+        .run(&Actor::User, DECIDE, corrected)
+        .expect("a correction");
+    let all = world
+        .run(&assistant(), DISAGREEMENTS, list)
+        .expect("a list");
+    assert_eq!(all["disagreements"][0]["decision_reason"], "neu gemessen");
+    assert_eq!(
+        all["disagreements"][0]["replaced"][0]["decision_reason"],
+        "gewogen"
+    );
+
+    // What the question before the next correction shows.
+    let id = found["id"]
+        .as_str()
+        .expect("an id")
+        .parse()
+        .expect("a uuid");
+    let id = brain_core::ids::DisagreementId::from_uuid(id);
+    let shown = crate::brain::preview::disagreement(&world.db, &world.env(), id)
+        .expect("read")
+        .expect("found");
+    assert_eq!(shown["decision_reason"], "neu gemessen");
+    assert!(
+        shown["claims"][0]["quotes"][0]["source"]["locator"].is_string(),
+        "{shown}"
+    );
 }
 
 #[test]

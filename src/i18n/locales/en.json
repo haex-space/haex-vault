@@ -507,6 +507,33 @@
       "allow": "Allow",
       "deny": "Deny",
       "stopGenerating": "Stop generating",
+      "knowledge": {
+        "claim": "Claim {letter}",
+        "why": "Why they disagree:",
+        "previous": "Earlier decision",
+        "next": "New decision",
+        "rating": "New rating:",
+        "expert": "Expert:",
+        "unreadable": "What you are asked to approve cannot be shown. Deny it and have the disagreements listed again.",
+        "reason": {
+          "different_values": "They give different values.",
+          "opposite_statements": "They say the opposite.",
+          "suggested": "A language model suspects a contradiction.",
+          "unclear": "Unclear."
+        },
+        "decision": {
+          "trust": "Claim {letter} holds.",
+          "hold_both": "Both stay open.",
+          "own_position": "Your own position: {position}",
+          "false_alarm": "No contradiction."
+        },
+        "level": {
+          "low": "low",
+          "medium": "medium",
+          "high": "high",
+          "unrated": "unrated"
+        }
+      },
       "target": {
         "tab": "Tab",
         "window": "Window",

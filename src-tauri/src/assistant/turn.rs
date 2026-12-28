@@ -152,7 +152,7 @@ impl Bridge {
                     self.asked.push(request.request_id.to_string());
                     out.push(Output::Event(Event::Question(OpenQuestion {
                         id: request.request_id.to_string(),
-                        kind: if request.needs_window {
+                        kind: if request.wants_window() {
                             QuestionKind::Screen
                         } else {
                             QuestionKind::Approval
