@@ -61,7 +61,8 @@ is what FR-003 forbids.
 ## R5. Confirming an update
 
 **Decision.** `InstallPreview.backend` carries the request, the effective values on this device and `raises`: the request is
-above the confirmed one (or above the default when none was confirmed) in either value. `install` refuses with
+above the confirmed one in either value; each value is compared on its own, with the default only where none was confirmed for
+that value. `install` refuses with
 `backend_resources_not_confirmed` when `raises` and the existing `confirmed` flag is false, and writes the new confirmed request
 in the write that stores the bundle. A first install confirms by installing. A lower request is written without a question.
 

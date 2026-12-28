@@ -62,8 +62,9 @@ No setup: no new dependency, module tree or tool.
 - [x] T012 [US1] Tests in `src-tauri/src/extensions/registry/install_backend_tests.rs`: a first install stores the request as
       confirmed; an update that raises either value is refused with `backend_resources_not_confirmed` without `confirmed` and
       stores the new request with it; an update that asks the same or less passes and stores it; no request stores no row;
-      an update that drops the request deletes the stored row without a question; a request up to the defaults does not count
-      as raising
+      an update that drops the request deletes the stored row without a question; each value is compared with the confirmed
+      value of that field, with the default only where none was confirmed (with 5 s confirmed, an update asking 30 s raises);
+      an equal or lower value does not raise
 - [x] T013 [US1] In `src-tauri/src/extensions/registry/install.rs` and `install_preview.rs`: the `raises` rule of research R5,
       the refusal in `install`, the write or deletion of the confirmed request in the registry write, and `InstallPreview.backend`
       (contracts/install-preview.md) filled by `preview_of`, by `dev::preview` and empty in `InstallPreview::refused`;

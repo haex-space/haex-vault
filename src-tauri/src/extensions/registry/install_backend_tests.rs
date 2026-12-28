@@ -143,6 +143,17 @@ fn an_update_that_raises_a_value_needs_the_confirmation() {
 }
 
 #[test]
+fn a_confirmed_value_below_the_default_is_what_an_update_is_compared_with() {
+    let v = vault();
+    let first = requesting("1.0.0", r#"{"wallClockMs":5000}"#);
+    let id = v.install(&first, vec![], false).unwrap().ids.extension_id;
+    let update = requesting("1.1.0", r#"{"wallClockMs":30000}"#);
+    assert!(v.preview(&update).backend.expect("a request").raises);
+    assert!(v.install(&update, vec![], false).is_err());
+    assert_eq!(confirmed_of(&v, id), (Some(5_000), None));
+}
+
+#[test]
 fn an_update_that_asks_no_more_passes_and_one_without_a_request_drops_it() {
     let v = vault();
     let first = requesting("1.0.0", r#"{"wallClockMs":120000,"memoryMiB":128}"#);
