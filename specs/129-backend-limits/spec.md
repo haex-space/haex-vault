@@ -28,6 +28,13 @@ background triggers (issue #1623).
 - **Ceiling**: the highest value one call may get on a device, whatever was requested or set.
 - **Effective value**: what a call gets in the end.
 
+## Clarifications
+
+### Session 2026-12-28
+
+- Q: Is computation a value of its own that the user sees or sets? → A: No. The computation a call may use grows with its
+  effective run time; a computation value in the manifest has no effect.
+
 ## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - An extension gets what it needs, and the user sees it first (Priority: P1)
@@ -144,7 +151,8 @@ extension's settings and change the memory or the run time for this device.
 **Computation**
 
 - **FR-013**: The computation a call may use MUST grow with its effective run time, so that a longer run time is usable by a
-  backend that computes all the time. The user MUST NOT have to set it.
+  backend that computes all the time. It MUST NOT be shown or settable, and a computation value in the manifest
+  (`backend.resources.fuel`) MUST stay accepted and have no effect.
 
 **Settings**
 
@@ -161,7 +169,7 @@ extension's settings and change the memory or the run time for this device.
 
 ### Key Entities
 
-- **Request**: run time, memory and computation the manifest states, each optional.
+- **Request**: run time and memory the manifest states, each optional.
 - **Confirmed request**: the request the user agreed to at install or update; one per extension in the vault.
 - **Own value**: run time or memory the user set; one per extension and device.
 - **Ceiling**: computed from the device, not stored.
