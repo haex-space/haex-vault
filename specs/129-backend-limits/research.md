@@ -83,6 +83,6 @@ value is a positive integer and the pin of `haex-bundle` is not changed.
 
 ## R8. Tests that need a real limit
 
-Run time and memory: the fixtures `forever` and `grow` against `RunBounds::resolve` with a short run time. The ceiling formula:
+Run time and memory: the fixtures `forever` and `grow` against short bounds. The ceiling formula:
 a pure function over a total, tested with the table above. Resolution order: a vault with each combination of own value,
 confirmed request and none. Sync: two devices of one vault with different own values give different effective values.
