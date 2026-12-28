@@ -67,6 +67,9 @@ export function phoneControls(adb: Adb): PhoneControls {
       }
       return logTail(ask(`--pid=${pid}`), ask('*:W'))
     },
+    setPermission: (permission, granted) =>
+      void adb.shell('pm', granted ? 'grant' : 'revoke', PACKAGE, permission),
+    home: () => void adb.shell('input', 'keyevent', 'KEYCODE_HOME'),
     // Granting does not end the app (taking it would); the person's way back is the back key.
     allowAllFiles: () => {
       adb.shell('appops', 'set', PACKAGE, ALL_FILES, 'allow')

@@ -58,6 +58,7 @@ function toggleSidebar() {
 }
 
 const developerMode = useDeveloperMode()
+const { isAndroid } = useDeviceCapabilities()
 const providerHits = useProviderSearchEntries()
 
 const query = ref('')
@@ -69,6 +70,7 @@ const hits = computed(() =>
         (key) => t(key),
         developerMode.value,
         providerHits.value,
+        { systemPermissions: isAndroid.value },
       )
     : null,
 )

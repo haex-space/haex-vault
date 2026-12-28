@@ -68,12 +68,12 @@ No setup: the feature adds no dependency and no project structure.
 
 **Independent test**: quickstart, phone steps 3 and 4.
 
-- [ ] T013 [P] [US3] `src/lib/permissions/registry.ts`: group, icon and text keys of the six permissions in the order of the spec's table, and the sorting into groups with a feature's permissions on top. Tests in `scripts/check-permissions.ts` with the script `check:permissions`.
-- [ ] T014 [P] [US3] `src/composables/useAppReturn.ts`, drawn out of `useFilesAllAccess`, `useLinkResumeOnReturn`, `src/components/connection/ConnectionInfo.vue` and `src/pages/index.vue`, which use it afterwards.
-- [ ] T015 [US3] `src/composables/usePermissions.ts`: read on opening and on return, ask, open the system's settings, "allow recommended" as a loop over `undecided` and `refused` (needs T013, T014). A state that cannot be read is one toast.
-- [ ] T016 [US3] `src/components/permissions/List.vue` with its line in `DESIGN.md`, as in `contracts/ui.md` (needs T015).
-- [ ] T017 [US3] `requires` in `src/lib/settings/registry.ts` and `search.ts`; `src/components/settings/PermissionsView.vue` at `/general/permissions` and `/general/permissions/for/:feature`; the callers `OverviewView.vue` and `src/components/apps/SettingsApp.vue` (needs T016). Extend `scripts/check-settings.ts`, `check-settings-overview.ts`, `check-provider-search.ts` and `check-local-data-texts.ts`: no row and no hit on a desktop.
-- [ ] T018 [US3] Scenario `scripts/e2e/scenarios/android-permissions.test.ts` on the emulator: the list, a grant and `pm revoke`, which ends the app, so it starts again.
+- [x] T013 [P] [US3] `src/lib/permissions/registry.ts`: group, icon and text keys of the six permissions in the order of the spec's table, and the sorting into groups with a feature's permissions on top. Tests in `scripts/check-permissions.ts` with the script `check:permissions`.
+- [x] T014 [P] [US3] `src/composables/useAppReturn.ts`, drawn out of `useFilesAllAccess`, `useLinkResumeOnReturn`, `src/components/connection/ConnectionInfo.vue` and `src/pages/index.vue`, which use it afterwards.
+- [x] T015 [US3] `src/composables/usePermissions.ts`: read on opening and on return, ask, open the system's settings, "allow recommended" as a loop over `undecided` and `refused` (needs T013, T014). A state that cannot be read is one toast.
+- [x] T016 [US3] `src/components/permissions/List.vue` with its line in `DESIGN.md`, as in `contracts/ui.md` (needs T015).
+- [x] T017 [US3] `requires` in `src/lib/settings/registry.ts` and `search.ts`; `src/components/settings/PermissionsView.vue` at `/general/permissions` and `/general/permissions/for/:feature`; the callers `OverviewView.vue` and `src/components/apps/SettingsApp.vue` (needs T016). Cases in `scripts/check-permissions.ts`: no row and no hit on a desktop.
+- [x] T018 [US3] Scenario `scripts/e2e/scenarios/android-permissions.test.ts` on the emulator: the list, a grant and `pm revoke`, which ends the app, so it starts again.
 
 ---
 

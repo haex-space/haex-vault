@@ -198,6 +198,42 @@
       "text": "HaexVault would like to find your other devices on the same network and talk to them directly. Without this permission everything still works, only slower, because the data goes through an iroh-Relay. Android will ask about “nearby devices” and their position; HaexVault does not determine your position.",
       "allow": "Allow",
       "later": "Not now"
+    },
+    "groups": {
+      "needed": "Needed for “{setting}”",
+      "recommended": "Recommended",
+      "optional": "Optional",
+      "granted": "Allowed"
+    },
+    "allow": "Allow",
+    "allowInSettings": "Allow in the settings",
+    "granted": "Allowed",
+    "readFailed": "Not every permission could be read.",
+    "items": {
+      "localNetwork": {
+        "name": "Local network",
+        "reason": "Link and sync directly with devices on the same Wi-Fi"
+      },
+      "notifications": {
+        "name": "Notifications",
+        "reason": "New messages"
+      },
+      "camera": {
+        "name": "Camera",
+        "reason": "Scan QR codes and passes"
+      },
+      "allFiles": {
+        "name": "All files",
+        "reason": "Show and sync the files of this device"
+      },
+      "microphone": {
+        "name": "Microphone",
+        "reason": "Voice input and the voice assistant"
+      },
+      "contacts": {
+        "name": "Contacts",
+        "reason": "Keep the address book and the phone's in step"
+      }
     }
   },
   "wm": {
@@ -1186,6 +1222,14 @@
           "title": "Data on this device",
           "description": "What stays on this device, how much space it takes, and what you may delete.",
           "keywords": "storage disk space size delete log logs cache caches models thumbnails temporary files local data device free space clean up"
+        },
+        "permissions": {
+          "title": "Permissions",
+          "description": "What the system lets HaexVault do",
+          "keywords": "permission grant access allow android",
+          "for": {
+            "title": "Permissions"
+          }
         }
       },
       "ai": {

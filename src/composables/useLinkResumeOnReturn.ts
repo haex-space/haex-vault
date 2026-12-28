@@ -1,5 +1,3 @@
-import { useEventListener } from '@vueuse/core'
-
 /**
  * A paused link (spec 106, user story 3) tries to go on by itself every few seconds, but a phone
  * that comes back from standby has just got its network back: the first try should not wait out
@@ -16,8 +14,5 @@ export function useLinkResumeOnReturn(active: () => boolean) {
     joinResumeNowAsync().catch(() => {})
   }
 
-  useEventListener(document, 'visibilitychange', () => {
-    if (document.visibilityState === 'visible') onReturn()
-  })
-  useEventListener(window, 'focus', onReturn)
+  useAppReturn(onReturn)
 }
