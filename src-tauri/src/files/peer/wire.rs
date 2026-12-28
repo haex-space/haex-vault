@@ -20,8 +20,10 @@ pub const MAX_LIST: u32 = 100_000;
 /// The bit of [`Op::ReadVersion`] in the features a serving device sends after its [`Welcome`]; an
 /// older one sends none and closes the stream (spec 125 research R6).
 pub const READ_VERSION: u32 = 1;
+/// The bit of [`Op::ListDirParts`] in the same features.
+pub const LIST_PARTS: u32 = 2;
 /// The features of this build.
-pub const FEATURES: u32 = READ_VERSION;
+pub const FEATURES: u32 = READ_VERSION | LIST_PARTS;
 /// The largest part of an upload.
 pub const MAX_PART: u64 = 64 * 1024 * 1024;
 
@@ -121,6 +123,13 @@ pub enum Op {
         len: u64,
         expected: Option<String>,
     },
+    /// As [`Op::ListDir`], answered in as many [`Reply::EntriesPart`] heads as it takes and then
+    /// [`Reply::Done`]. Only for a device with [`LIST_PARTS`].
+    ListDirParts {
+        share: Option<String>,
+        path: String,
+        max: u32,
+    },
 }
 
 /// What a file must still be when an upload finishes (FR-036).
@@ -145,7 +154,8 @@ impl Op {
             | Op::Move { share, .. }
             | Op::Delete { share, .. }
             | Op::Watch { share, .. }
-            | Op::ReadVersion { share, .. } => share.as_deref(),
+            | Op::ReadVersion { share, .. }
+            | Op::ListDirParts { share, .. } => share.as_deref(),
             // A part belongs to an upload, which knows its root.
             Op::UploadPart { .. } | Op::FinishUpload { .. } | Op::AbortUpload { .. } => None,
         }
@@ -159,7 +169,8 @@ impl Op {
             | Op::Stat { .. }
             | Op::Read { .. }
             | Op::Watch { .. }
-            | Op::ReadVersion { .. } => false,
+            | Op::ReadVersion { .. }
+            | Op::ListDirParts { .. } => false,
             Op::BeginUpload { .. }
             | Op::UploadPart { .. }
             | Op::FinishUpload { .. }
@@ -268,6 +279,8 @@ pub enum Reply {
         len: u64,
         etag: Option<String>,
     },
+    /// Some entries of an [`Op::ListDirParts`]; never empty.
+    EntriesPart(Vec<WireEntry>),
 }
 
 /// Writes `value` as one head.

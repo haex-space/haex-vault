@@ -5,8 +5,8 @@ der erste Bi-Stream ist der Handshake, jede weitere Anfrage ein eigener Bi-Strea
 
 ## Rahmen
 
-- Kopf: `u32` BE Länge, dann postcard. Höchstens 64 KiB; größer → Stream schließen mit Code
-  `FRAME_TOO_LARGE`.
+- Kopf: `u32` BE Länge, dann postcard. Höchstens 64 KiB; einen größeren liest keine Seite. Passt eine
+  Antwort nicht hinein, geht nichts davon raus und die Antwort ist `Failed(TooLarge)`.
 - Rohstrom nach dem Kopf nur, wo unten angegeben; Länge steht im Kopf.
 - Jede Nachricht trägt `v: 1`. Eine unbekannte Version → `Reject`.
 
@@ -22,7 +22,7 @@ Bedienender  → Features(u32)
 ```
 
 `Features` ist ein eigener Kopf nach `Welcome` (Spec 125, research R6), ein Bit je Anfrage, die später
-dazukam: Bit 0 `ReadVersion`. Endet der Stream ohne ihn, bedient ein älteres HaexVault, und keine dieser
+dazukam: Bit 0 `ReadVersion`, Bit 1 `ListDirParts`. Endet der Stream ohne ihn, bedient ein älteres HaexVault, und keine dieser
 Anfragen wird gestellt; ein älterer Anfragender liest ihn nicht.
 
 Einordnung beim bedienenden Gerät; jede andere → Verbindung schließen ohne Grund:
@@ -43,6 +43,7 @@ Stufe und Pfad (FR-005, FR-006, FR-007).
 | -------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------- | --------- |
 | `Shares`       | —                                                           | Contact: `Shares(Vec<{ id, name, item_kind, level }>)`; OwnDevice: `Roots { drives, known }` | Lesen     |
 | `ListDir`      | `{ share?, path, max }`                                     | `Entries(Vec<WireEntry>)`                                                                    | Lesen     |
+| `ListDirParts` | `{ share?, path, max }`                                     | je Teil `EntriesPart(Vec<WireEntry>)`, dann `Done`                                           | Lesen     |
 | `Stat`         | `{ share?, path }`                                          | `Entry(WireEntry)`                                                                           | Lesen     |
 | `Read`         | `{ share?, path, start, len }`                              | `Reading { size, len }` + Rohstrom `len` Bytes                                               | Lesen     |
 | `ReadVersion`  | `{ share?, path, start, len, expected? }`                   | `ReadingVersion { size, len, etag? }` + Rohstrom `len` Bytes                                 | Lesen     |
@@ -62,8 +63,15 @@ Ordner.
 Regeln:
 
 - `Move`, `Delete`, `CreateFolder` und `BeginUpload` auf die Wurzel selbst (eine Freigabe, bei
-  `OwnDevice` `/`) → `Refused` (FR-037). Bei einer Freigabe einer Datei sind nur `ListDir`, `Stat`,
+  `OwnDevice` `/`) → `Refused` (FR-037). Bei einer Freigabe einer Datei sind nur `ListDir`, `ListDirParts`, `Stat`,
   `Read`, `ReadVersion` und Hochladen auf `/<name>` mit `expected = Version` erlaubt.
+- Große Ordner: Bietet das bedienende Gerät Bit 1, fragt der Anfragende mit `ListDirParts`. Jeder Teil
+  ist ein eigener, nicht leerer Kopf innerhalb der 64 KiB; `Done` schließt die Liste ab, `max` gilt für
+  alle Teile zusammen. Ältere Gegenstellen bleiben bei `ListDir`; passt dessen Antwort nicht in einen
+  Kopf, ist sie `Failed(TooLarge)`.
+- Rohe Verzeichnisse verschlüsselter Ordner auf dem Gerät (`<fid>.hxef`, in jeder Groß-/Kleinschreibung
+  und auch über einen Link) sind für jede Gegenstelle gesperrt, eigenes Gerät wie Kontakt, `User` wie
+  `Agent` (Spec 048 FR-050): Listen lassen sie aus, jede Anfrage mit einem solchen Pfad ist `Refused`.
 - Verschieben und Löschen treffen einen Link selbst, nie sein Ziel.
 - `Move` nur innerhalb derselben Wurzel; dazwischen kopiert der Anfragende und löscht (Spec Edge
   Cases).
@@ -103,6 +111,6 @@ Verbindungsfehler → `Network`.
 ## Grenzen
 
 - Höchstens 16 gleichzeitige Streams je Verbindung, 64 je bedienendem Gerät; darüber `Busy`.
-- `ListDir.max ≤ 100 000` (`MAX_ENTRIES`).
+- `ListDir.max` und `ListDirParts.max ≤ 100 000` (`MAX_ENTRIES`).
 - Ein Teil eines Uploads höchstens 64 MiB; höchstens 16 laufende Uploads je Verbindung, darüber `Busy`.
 - Dateisystemarbeit läuft auf dem Blocking-Pool der Sitzung, nie auf dem Executor.

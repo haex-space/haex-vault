@@ -414,6 +414,10 @@ Dateifreigabe geben bzw. verweigern; Lesen und Schreiben über Agent-Aktionen pr
   Aktionen ausführen können wie der Dateibrowser auf dem bedienenden Gerät für dessen Gerät-Quelle
   (Spec 044 FR-002, FR-017 bis FR-024), einschließlich verschlüsselter Ordner auf dem Gerät
   (Spec 048), die das bedienende Gerät entschlüsselt anzeigt.
+  Stand 2026-12-25: Die entschlüsselte Ansicht verschlüsselter Ordner **auf dem Gerät** ist noch
+  nicht gebaut und folgt in einem späteren PR (tasks.md T100). Bis dahin DARF keine Gegenstelle deren
+  rohe Verzeichnisse sehen, lesen, schreiben, umbenennen oder löschen. Verschlüsselte Ordner in
+  Speichern sind davon nicht betroffen (FR-043).
 - **FR-013**: Speicher (Specs 038, 050) MUSS ein Gerät direkt erreichen, nicht über ein anderes eigenes
   Gerät.
 - **FR-014**: Jedes Gerät MUSS einen Schalter „Geräte-Dateizugriff“ in seinen Einstellungen haben,
@@ -423,7 +427,8 @@ Dateifreigabe geben bzw. verweigern; Lesen und Schreiben über Agent-Aktionen pr
 **Dateifreigaben (Eigentümer)**
 
 - **FR-015**: Der Nutzer MUSS im Dateibrowser jeden Ordner und jede Datei jeder Quelle des aktuellen
-  Geräts über „Freigeben …“ freigeben können, auch in Speichern und verschlüsselten Ordnern. Quellen
+  Geräts über „Freigeben …“ freigeben können, auch in Speichern und deren verschlüsselten Ordnern.
+  Verschlüsselte Ordner auf dem Gerät selbst werden NICHT weitergegeben. Quellen
   anderer Geräte (über den Geräte-Dateizugriff) DÜRFEN NICHT freigegeben werden; dafür gibt der
   Nutzer auf dem Gerät frei, auf dem die Quelle liegt. Anlegen DARF der Nutzer eine Dateifreigabe nur
   auf dem Gerät, auf dem die Quelle liegt; eine bestehende Dateifreigabe ändern, entziehen und löschen
