@@ -378,6 +378,7 @@ fn a_source_is_permitted_only_with_both_the_brain_permit_and_the_grant() {
     let all = rights(Some(SiteLevel::Read), None);
     let check = |permit: bool, browser: Option<&BrowserRights>| {
         GrantedPermit {
+            may_record: true,
             permit: &Permits(permit),
             browser,
         }

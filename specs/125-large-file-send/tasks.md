@@ -112,7 +112,7 @@ No setup: the feature adds no dependency and no project structure.
 
 ## Phase 7: Polish
 
-- [ ] T033 [P] Describe share cards and continuing copies in the in-app help texts beside those of spec 056, and add the field `fileShares` to `specs/072-unified-chat/contracts/nostr-chat.md`.
+- [x] T033 [P] Describe share cards and continuing copies in the in-app help texts beside those of spec 056, and add the field `fileShares` to `specs/072-unified-chat/contracts/nostr-chat.md`.
 - [ ] T034 Run both end-to-end scenarios through `workflow_dispatch` on desktop and Android before each merge that touches them.
 - [ ] T035 Go through `quickstart.md` by hand with two devices, one of them a phone, including a file of at least 20 GiB with three breaks (SC-003). Then set the spec's status to Done.
 

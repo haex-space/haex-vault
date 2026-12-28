@@ -926,7 +926,7 @@
         },
         "interrupted-copies": {
           "name": "Interrupted copies",
-          "purpose": "Copies from other devices that were running when the vault was closed and can go on.",
+          "purpose": "Copies from other devices that were running when the vault was closed and can go on in the Files app. After 30 days HaexVault deletes them together with the half-copied files.",
           "reason": "Without these entries, half-copied files would be left behind; discard a copy in the Files app instead."
         },
         "device-settings": {
@@ -4718,7 +4718,7 @@
         "filter": "Filter file shares",
         "allContacts": "All contacts",
         "noMatch": "No file share matches the filter.",
-        "empty": "No file shares yet. Share a folder or file with “Share …” in its context menu.",
+        "empty": "No file shares yet. Share a folder or file with “Share …” in its context menu. If a file is too large for a message, you can also share it with the contact right in the chat.",
         "thisDevice": "This device",
         "edit": "Edit",
         "noContacts": "Not shared with any contact yet",
