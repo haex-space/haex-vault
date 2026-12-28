@@ -18,6 +18,7 @@ One row at most: a vault is filled by one link.
 | `done`          | INTEGER | Bytes of pages successfully stored across all attempts; advanced only after a page is applied.              |
 | `started_at`    | INTEGER | Milliseconds since the epoch; the retention time counts from here (research R11).                           |
 | `refusals`      | INTEGER | Consecutive refused dials; reset by a connection that gets as far as the proof (research R8).               |
+| `servers`       | TEXT    | The servers chosen for the join (`ServerConfig` as JSON); `NULL` in a record of an older version.           |
 
 Written when the first `Plan` arrives, with `done = 0`. Updated after each page is applied. When the
 link finishes, delete the resume row and keep the vault. When the link is cancelled, delete the vault and the row with

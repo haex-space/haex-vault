@@ -9,6 +9,7 @@ use haex_crdt::CrdtTransaction;
 use zeroize::Zeroizing;
 
 use crate::storage::query::Query;
+use crate::sync::servers::ServerConfig;
 
 /// The resume record of the link that fills this vault.
 #[derive(Clone, PartialEq, Eq)]
@@ -101,6 +102,32 @@ pub fn load(q: &mut impl Query) -> haex_crdt::Result<Option<ResumeRecord>> {
         started_at,
         refusals: u32::try_from(refusals).map_err(|_| bad("refusals"))?,
     }))
+}
+
+/// Keeps the servers chosen for this join beside the record: a continuation after a restart binds
+/// with them again.
+pub fn set_servers(tx: &mut CrdtTransaction<'_>, servers: &ServerConfig) -> haex_crdt::Result<()> {
+    let text = serde_json::to_string(servers)
+        .map_err(|e| haex_crdt::Error::consumer(format!("resume record: servers: {e}")))?;
+    tx.execute(
+        "UPDATE link_join_resume_no_sync SET servers = ?1",
+        params![text],
+    )?;
+    Ok(())
+}
+
+/// The servers chosen for the join, `None` when the record holds none (an older version wrote it).
+pub fn servers(q: &mut impl Query) -> haex_crdt::Result<Option<ServerConfig>> {
+    let rows: Vec<Option<String>> =
+        q.query_map("SELECT servers FROM link_join_resume_no_sync", &[], |r| {
+            r.get(0)
+        })?;
+    let Some(text) = rows.into_iter().next().flatten() else {
+        return Ok(None);
+    };
+    serde_json::from_str(&text)
+        .map(Some)
+        .map_err(|e| haex_crdt::Error::consumer(format!("resume record: servers: {e}")))
 }
 
 /// Raises the stored bytes to `done`; a smaller value changes nothing. Called after a page is

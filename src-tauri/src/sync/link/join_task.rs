@@ -62,6 +62,8 @@ pub struct JoinConfig {
     pub bind_addr: Option<SocketAddr>,
     /// How long to wait for a main device to answer.
     pub search_timeout: Duration,
+    /// The choice `nostr_relays` and `relay_mode` come from, kept with the resume record.
+    pub servers: Option<crate::sync::servers::ServerConfig>,
 }
 
 impl JoinConfig {
@@ -79,6 +81,20 @@ impl JoinConfig {
             relay_mode: servers.relay_mode(),
             bind_addr: crate::sync::endpoint::app_bind_addr(),
             search_timeout: SEARCH_TIMEOUT,
+            servers: Some(servers),
+        }
+    }
+
+    /// This config with the servers a paused link was started with; unchanged when its record
+    /// holds none.
+    fn with_stored(self, stored: Option<crate::sync::servers::ServerConfig>) -> Self {
+        match stored {
+            Some(servers) => Self {
+                bind_addr: self.bind_addr,
+                search_timeout: self.search_timeout,
+                ..Self::with_servers(servers)
+            },
+            None => self,
         }
     }
 }
@@ -310,6 +326,7 @@ impl LinkJoin {
             self.set(&emit, cancel, done, state.clone());
             return Ok(state);
         }
+        let config = config.with_stored(resume::servers_of(&vault.db));
         let state = resume::paused_state(&record, false);
         self.set(&emit, cancel.clone(), done.clone(), state.clone());
         let this = self.clone();
