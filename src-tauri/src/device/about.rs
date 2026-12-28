@@ -1,7 +1,9 @@
 //! Read-only platform and hardware details for the Settings → About view.
 
 use serde::Serialize;
-use sysinfo::{Disks, Product, System};
+#[cfg(not(target_os = "android"))]
+use sysinfo::Product;
+use sysinfo::{Disks, System};
 use tauri::AppHandle;
 use ts_rs::TS;
 
