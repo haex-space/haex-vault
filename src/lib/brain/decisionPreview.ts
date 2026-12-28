@@ -18,11 +18,6 @@ export function isBrainDecision(
   return (BRAIN_DECISION_TOOLS as readonly string[]).includes(toolName)
 }
 
-interface Atom {
-  kind: string
-  value: unknown
-}
-
 interface StoredDecision {
   kind: 'trust' | 'hold_both' | 'own_position'
   claim?: string
@@ -34,14 +29,37 @@ interface ClaimJson {
   page: { title: string }
   content: {
     free_text?: string
-    structured?: {
-      subject?: Atom
-      property?: Atom | null
-      value?: Atom
-      scope?: Atom[]
-    }
+    position?: Holder | null
+    structured?: Record<string, unknown>
   } | null
+  /** A removed quote comes as `{ removed }`, without text and source. */
   quotes: { text?: string | null; source?: { locator: string } }[]
+}
+
+interface Holder {
+  holder: string
+  given_on?: PartialDate | null
+}
+
+interface PartialDate {
+  year: number
+  month?: number | null
+  day?: number | null
+}
+
+export type Hedge =
+  'epistemic' | 'reported' | 'approximation' | 'generality' | 'bound'
+
+/** Everything a claim says: nothing that changes its meaning may be left out. */
+export interface ShownStatement {
+  text: string
+  negated: boolean
+  /** For an order: `text` happened before or after `other`. */
+  order?: { relation: 'before' | 'after'; other: string }
+  hedges: Hedge[]
+  scope: string
+  qualifiers: string
+  holder?: { name: string; on?: string }
 }
 
 interface Settlement {
@@ -61,8 +79,10 @@ export interface DisagreementJson extends Settlement {
 export interface ShownClaim {
   letter: 'A' | 'B'
   page: string
-  text: string | null
-  quotes: { text: string | null; source: string }[]
+  /** `null` when the content was removed. */
+  statement: ShownStatement | null
+  /** `null` for a quote that was removed or is withheld. */
+  quotes: ({ text: string; source: string } | null)[]
   /** The one the new decision trusts. */
   trusted: boolean
 }
@@ -86,37 +106,165 @@ export interface ShownDisagreement {
   previous: ShownDecision | null
 }
 
-function atomText(atom: Atom | null | undefined): string {
-  if (!atom) return ''
-  if (atom.value && typeof atom.value === 'object') {
-    return Object.values(atom.value).join(' ')
-  }
-  return String(atom.value)
+// Below, `undefined` means: this renderer cannot say all of it, so nothing is approved.
+
+type Tagged = { kind?: unknown; value?: unknown }
+
+function measureText(measure: unknown): string | undefined {
+  const { value, unit, uncertainty, ...rest } = (measure ?? {}) as Record<
+    string,
+    unknown
+  >
+  if (typeof value !== 'number' || Object.keys(rest).length) return undefined
+  const error = typeof uncertainty === 'number' ? ` ± ${uncertainty}` : ''
+  return `${value}${error}${unit ? ` ${String(unit)}` : ''}`
 }
 
-function claimText(content: ClaimJson['content']): string | null {
-  if (content?.free_text) return content.free_text
-  const claim = content?.structured
-  if (!claim) return null
-  const about = [atomText(claim.subject), atomText(claim.property)]
-    .filter(Boolean)
-    .join(', ')
-  const scope = (claim.scope ?? []).map(atomText).join(', ')
-  return `${about}: ${atomText(claim.value)}${scope ? ` (${scope})` : ''}`
+function atomText(atom: unknown): string | undefined {
+  const { kind, value } = (atom ?? {}) as Tagged
+  if (kind === 'measure') return measureText(value)
+  const worded = kind === 'term' || kind === 'surface' || kind === 'version'
+  return worded && typeof value === 'string' ? value : undefined
+}
+
+function atomList(atoms: unknown): string | undefined {
+  const texts = ((atoms ?? []) as unknown[]).map(atomText)
+  return texts.includes(undefined) ? undefined : texts.join(', ')
+}
+
+function dateText({ year, month, day }: PartialDate): string {
+  return [year, month, day]
+    .filter((part) => part != null)
+    .map((part) => String(part).padStart(2, '0'))
+    .join('-')
+}
+
+function valueText(
+  value: unknown,
+): { text: string; order?: 'before' | 'after' } | undefined {
+  const { kind, value: held } = (value ?? {}) as Tagged
+  if (kind === 'order') {
+    const { relation, other } = held as { relation: string; other: unknown }
+    const text = atomText(other)
+    if (relation !== 'before' && relation !== 'after') return undefined
+    return text === undefined ? undefined : { text, order: relation }
+  }
+  let text: string | undefined
+  if (kind === 'measure') text = measureText(held)
+  else if (kind === 'date') text = dateText(held as PartialDate)
+  else if (kind === 'steps' && Array.isArray(held)) {
+    text = held.map((step, index) => `${index + 1}. ${step}`).join(' ')
+  } else if (kind === 'term' || kind === 'text' || kind === 'expression') {
+    text = typeof held === 'string' ? held : undefined
+  }
+  return text === undefined ? undefined : { text }
+}
+
+const BOUNDS: Record<string, string | undefined> = {
+  less_than: '<',
+  at_most: '≤',
+  greater_than: '>',
+  at_least: '≥',
+}
+
+const HEDGES: readonly string[] = [
+  'epistemic',
+  'reported',
+  'approximation',
+  'generality',
+  'bound',
+] satisfies Hedge[]
+
+function shownHolder(
+  position: Holder | null | undefined,
+): ShownStatement['holder'] {
+  if (!position) return undefined
+  const on = position.given_on ? dateText(position.given_on) : undefined
+  return { name: position.holder, on }
+}
+
+function structuredStatement(
+  claim: Record<string, unknown>,
+): ShownStatement | undefined {
+  const {
+    subject,
+    property,
+    value,
+    scope,
+    qualifiers,
+    polarity,
+    qualification,
+    bound_qualifiers,
+    position,
+    ...unknown
+  } = claim
+  if (Object.keys(unknown).length) return undefined
+  if (polarity && polarity !== 'affirmed' && polarity !== 'negated') {
+    return undefined
+  }
+  const about = atomList(property ? [subject, property] : [subject])
+  const said = valueText(value)
+  const limits = atomList(scope)
+  const more = atomList(qualifiers)
+  const bounds = ((bound_qualifiers ?? []) as string[]).map((b) => BOUNDS[b])
+  const hedges = (qualification ?? []) as string[]
+  if (
+    about === undefined ||
+    !said ||
+    limits === undefined ||
+    more === undefined ||
+    bounds.includes(undefined) ||
+    hedges.some((hedge) => !HEDGES.includes(hedge))
+  ) {
+    return undefined
+  }
+  const bounded = [...bounds, said.text].join(' ')
+  return {
+    text: said.order ? about : `${about}: ${bounded}`,
+    order: said.order && { relation: said.order, other: said.text },
+    negated: polarity === 'negated',
+    hedges: hedges as Hedge[],
+    scope: limits,
+    qualifiers: more,
+    holder: shownHolder(position as Holder | null | undefined),
+  }
+}
+
+function statement(
+  content: ClaimJson['content'],
+): ShownStatement | null | undefined {
+  if (!content) return null
+  if (content.structured) return structuredStatement(content.structured)
+  if (typeof content.free_text !== 'string') return undefined
+  return {
+    text: content.free_text,
+    negated: false,
+    hedges: [],
+    scope: '',
+    qualifiers: '',
+    holder: shownHolder(content.position),
+  }
 }
 
 const LETTERS = ['A', 'B'] as const
 
-/** `undefined` when the call names a claim that is none of the two: nothing to approve. */
+/**
+ * `undefined` when there is nothing that can be approved: the call names a claim that is none of
+ * the two or one whose content is gone, or a claim says more than can be shown here.
+ */
 export function shownDisagreement(
   input: Record<string, unknown>,
   stored: DisagreementJson,
 ): ShownDisagreement | undefined {
-  const letterOf = (claim: string | undefined) =>
-    LETTERS[stored.claims.findIndex((c) => c.id === claim)]
+  // The call may spell an id in any way the vault reads it: capitals, no hyphens, a URN.
+  const plain = (id: unknown) =>
+    String(id)
+      .toLowerCase()
+      .replace(/^urn:uuid:|[{}-]/g, '')
+  const letterOf = (claim: unknown) =>
+    LETTERS[stored.claims.findIndex((c) => plain(c.id) === plain(claim))]
   const kind = input.decision as ShownDecision['kind']
-  const letter =
-    kind === 'trust' ? letterOf(input.claimId as string) : undefined
+  const letter = kind === 'trust' ? letterOf(input.claimId) : undefined
   if (kind === 'trust' && !letter) return undefined
 
   let previous: ShownDecision | null = null
@@ -129,15 +277,16 @@ export function shownDisagreement(
       at: stored.settled_at ?? undefined,
     }
   }
+  const statements = stored.claims.map((claim) => statement(claim.content))
+  if (statements.includes(undefined)) return undefined
+  if (letter && !statements[LETTERS.indexOf(letter)]) return undefined
   return {
     claims: stored.claims.map((claim, index) => ({
       letter: LETTERS[index] ?? 'B',
       page: claim.page.title,
-      text: claimText(claim.content),
-      quotes: claim.quotes.flatMap((quote) =>
-        quote.source
-          ? [{ text: quote.text ?? null, source: quote.source.locator }]
-          : [],
+      statement: statements[index] ?? null,
+      quotes: claim.quotes.map(({ text, source }) =>
+        text && source ? { text, source: source.locator } : null,
       ),
       trusted: letter === LETTERS[index],
     })),

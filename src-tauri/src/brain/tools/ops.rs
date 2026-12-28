@@ -229,6 +229,10 @@ pub fn run(
                 None => None,
             };
             let mut result = json::proposal_json(&outcome, claim.as_ref());
+            if !reads {
+                // A finding names others' claims and says how they differ.
+                result["findings"] = json!([]);
+            }
             result["model"] = help;
             result
         }

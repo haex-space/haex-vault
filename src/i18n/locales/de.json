@@ -514,7 +514,7 @@
         "next": "Neue Entscheidung",
         "rating": "Neue Einstufung:",
         "expert": "Experte:",
-        "unreadable": "Was bestätigt werden soll, lässt sich nicht anzeigen. Lehne ab und lass dir die Widersprüche neu zeigen.",
+        "unreadable": "Was bestätigt werden soll, lässt sich nicht vollständig anzeigen. Lehne ab.",
         "reason": {
           "different_values": "Sie nennen verschiedene Werte.",
           "opposite_statements": "Sie sagen das Gegenteil.",
@@ -532,6 +532,31 @@
           "medium": "mittel",
           "high": "hoch",
           "unrated": "nicht eingestuft"
+        },
+        "negated": "Nicht:",
+        "order": {
+          "before": "war vor",
+          "after": "war nach"
+        },
+        "hedged": "Einschränkung:",
+        "hedge": {
+          "epistemic": "nicht sicher",
+          "reported": "nur berichtet",
+          "approximation": "ungefähr",
+          "generality": "nicht immer",
+          "bound": "Grenzwert"
+        },
+        "scope": "Gilt für:",
+        "qualifiers": "Zusätze:",
+        "holder": "Vertreten von:",
+        "contentRemoved": "Inhalt entfernt",
+        "quoteRemoved": "Zitat entfernt",
+        "pageKind": "Art der Seite:",
+        "kind": {
+          "concept": "Begriff",
+          "frame": "Rahmen",
+          "definition": "Definition",
+          "overview": "Übersicht"
         }
       },
       "target": {

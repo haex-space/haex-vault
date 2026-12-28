@@ -144,4 +144,20 @@ fn a_caller_that_may_not_read_is_not_shown_the_claim_it_supports() {
         "{withheld}"
     );
     assert_eq!(withheld["claim"], Value::Null);
+
+    let third = world.quoted("c.txt", "Das Pendel hat die Masse m = 0,70 kg.", {
+        let mut other: Value = serde_json::from_str(MASS).expect("json");
+        other["value"]["value"]["value"] = json!(0.7);
+        json!({ "structured": other })
+    });
+    let contradicting = world
+        .call_as(&assistant(), None, false, PROPOSE, third)
+        .expect("a proposal");
+    assert_eq!(contradicting["stage"], "integrated", "{contradicting}");
+    assert_eq!(contradicting["findings"], json!([]));
+    assert_eq!(
+        world.open().len(),
+        1,
+        "the disagreement is recorded all the same"
+    );
 }
