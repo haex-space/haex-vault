@@ -24,8 +24,8 @@ scenario('settings-save-on-selection', {}, async (ctx) => {
   const instance = await ctx.startInstance()
   await createAndUnlock(instance, { name: 'e2e-settings-save' })
   await openSettings(instance)
-  await instance.click('settings-row-general.basic')
-  await waitForLocation(instance, 'general.basic')
+  await instance.click('settings-row-general.about')
+  await waitForLocation(instance, 'general.about')
   const vaultPref = async (key: string) =>
     data<string | null>(
       await instance.invoke('get_pref', {
@@ -64,6 +64,9 @@ scenario('settings-save-on-selection', {}, async (ctx) => {
   assert.equal(await alias(), renamed, 'an empty name was saved')
   ctx.step('S17 name on Enter, empty name refused')
 
+  await instance.click('settings-category-general')
+  await instance.click('settings-row-general.basic')
+  await waitForLocation(instance, 'general.basic')
   await instance.click('session-restore-switch')
   await ctx.waitFor(
     'session restore on for the vault',

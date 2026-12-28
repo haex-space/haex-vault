@@ -2,6 +2,7 @@
 export const LOCATION_PATHS: Record<string, string> = {
   general: '/',
   'general.basic': '/general/basic',
+  'general.about': '/general/about',
   'general.basic.password': '/general/basic/password',
   'general.messages': '/general/messages',
   'general.appearance': '/general/appearance',

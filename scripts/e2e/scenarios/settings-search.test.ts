@@ -27,7 +27,7 @@ scenario('settings-search', {}, async (ctx) => {
 
   const cases: Array<[string, string]> = [
     ['parakeet', 'ai.speech'],
-    ['gerätename', 'general.basic'],
+    ['gerätename', 'general.about'],
     ['huggingface suchen', 'ai.local.search'],
   ]
   for (const [query, location] of cases) {

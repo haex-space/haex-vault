@@ -23,7 +23,8 @@
 
 **Purpose**: Confirm the completed page matches the approved spec and project conventions.
 
-- [x] T007 [US1] Review the completed About view against `specs/129-app-version/quickstart.md` and the responsive settings conventions in `DESIGN.md`.
+- [x] T007 [US1] Update existing settings route expectations and alias flows in `scripts/check-settings.ts`, `scripts/check-settings-overview.ts`, `scripts/settings-location-paths.ts` and `scripts/e2e/scenarios/settings-search.test.ts`, `scripts/e2e/scenarios/settings-categories.test.ts`, `scripts/e2e/scenarios/settings-save-on-selection.test.ts`, `scripts/e2e/scenarios/settings-federation.test.ts` and `scripts/e2e/scenarios/settings-color-scheme.test.ts`.
+- [x] T008 [US1] Review the completed About view against `specs/129-app-version/quickstart.md` and the responsive settings conventions in `DESIGN.md`.
 
 ## Dependencies & Execution Order
 
@@ -31,7 +32,8 @@
 - T003 and T004 can run alongside T001 because they touch separate files.
 - T005 depends on the command binding and route registration; it can use the locale keys established by T004.
 - T006 depends on T005 so the alias editor and version display have a destination before removal.
-- T007 follows all implementation tasks.
+- T007 updates existing settings route and alias expectations after the move.
+- T008 follows all implementation tasks.
 
 ## Parallel Opportunities
 
