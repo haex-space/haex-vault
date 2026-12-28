@@ -125,6 +125,8 @@ macro_rules! command_list_with {
         agent_browser::commands::agent_browser_consent_set,
         brain::commands::brain_settings,
         brain::commands::brain_settings_set,
+        brain::preview::brain_disagreement_preview,
+        brain::preview::brain_source_preview,
         mcp_server::commands::mcp_agent_log,
         mcp_server::manage_commands::mcp_agents_list,
         mcp_server::manage_commands::mcp_agent_get,

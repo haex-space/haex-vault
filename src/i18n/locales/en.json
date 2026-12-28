@@ -545,6 +545,58 @@
       "allow": "Allow",
       "deny": "Deny",
       "stopGenerating": "Stop generating",
+      "knowledge": {
+        "claim": "Claim {letter}",
+        "why": "Why they disagree:",
+        "previous": "Earlier decision",
+        "next": "New decision",
+        "rating": "New rating:",
+        "expert": "Expert:",
+        "unreadable": "What you are asked to approve cannot be shown in full. Deny it.",
+        "reason": {
+          "different_values": "They give different values.",
+          "opposite_statements": "They say the opposite.",
+          "suggested": "A language model suspects a contradiction.",
+          "unclear": "Unclear."
+        },
+        "decision": {
+          "trust": "Claim {letter} holds.",
+          "hold_both": "Both stay open.",
+          "own_position": "Your own position: {position}",
+          "false_alarm": "No contradiction."
+        },
+        "level": {
+          "low": "low",
+          "medium": "medium",
+          "high": "high",
+          "unrated": "unrated"
+        },
+        "negated": "Not:",
+        "order": {
+          "before": "was before",
+          "after": "was after"
+        },
+        "hedged": "Reservation:",
+        "hedge": {
+          "epistemic": "not certain",
+          "reported": "only reported",
+          "approximation": "approximately",
+          "generality": "not always",
+          "bound": "a limit"
+        },
+        "scope": "Holds for:",
+        "qualifiers": "Qualifiers:",
+        "holder": "Held by:",
+        "contentRemoved": "Content removed",
+        "quoteRemoved": "Quote removed",
+        "pageKind": "Kind of page:",
+        "kind": {
+          "concept": "Concept",
+          "frame": "Frame",
+          "definition": "Definition",
+          "overview": "Overview"
+        }
+      },
       "target": {
         "tab": "Tab",
         "window": "Window",
