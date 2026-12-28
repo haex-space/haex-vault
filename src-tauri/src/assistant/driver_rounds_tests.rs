@@ -137,3 +137,19 @@ fn utterances_of_a_stopped_listener_and_outputs_of_an_aborted_round_are_dropped(
     assert!(rig.turn(1, say("An Jonas.")).is_empty());
     assert!(rig.turn(1, ENDED).is_empty());
 }
+
+#[test]
+fn speech_that_outlasts_a_tone_does_not_wake_the_driver_in_the_past() {
+    let mut rig = Rig::new();
+    rig.talk();
+    rig.heard(1, "Erzähl mir was");
+    rig.turn(1, FIRST);
+    rig.turn(1, say("Es war einmal."));
+    rig.on(Input::SwitchOff);
+    rig.now += TONE * 2;
+    rig.on(Input::Tick);
+    assert!(
+        rig.core.next_wakeup().is_none_or(|at| at > rig.now),
+        "only the end of the speech is waited for"
+    );
+}

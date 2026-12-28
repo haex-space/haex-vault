@@ -80,6 +80,7 @@ fn the_last_run_fills_errors_and_counters() {
         ignored: 7,
         trashed: Vec::new(),
         conflict_copies: vec!["x (Konflikt Laptop 2026-10-29).txt".to_owned()],
+        present: None,
         items: Vec::new(),
         timings: crate::file_sync::run::RunTimings::default(),
     };
@@ -120,4 +121,25 @@ fn a_file_rule_with_an_invalid_source_shows_it_with_its_reason() {
         status_of(&invalid, true, None, 0).state,
         SyncRuleState::Running
     );
+}
+
+fn found(copies: &[&str], present: Option<&[&str]>) -> RunReport {
+    let mut report = RunReport::stopped(SyncRuleOutcome::Done, "");
+    report.counts.conflicts = copies.len() as u64;
+    report.conflict_copies = copies.iter().map(|path| (*path).to_owned()).collect();
+    report.present = present.map(|paths| paths.iter().map(|path| (*path).to_owned()).collect());
+    report
+}
+
+#[test]
+fn a_later_run_keeps_the_conflict_copies_that_are_still_there() {
+    let first = found(&["kept", "gone"], Some(&[]));
+    let mut second = found(&[], Some(&["kept"]));
+    carry_conflicts(Some(&first), &mut second);
+    let status = status_of(&rule(true, None), false, Some(&second), 0);
+    assert_eq!(status.conflict_copies, ["kept"]);
+    assert_eq!(status.conflicts, 1);
+    let mut unlisted = found(&[], None);
+    carry_conflicts(Some(&second), &mut unlisted);
+    assert_eq!(unlisted.conflict_copies, ["kept"]);
 }

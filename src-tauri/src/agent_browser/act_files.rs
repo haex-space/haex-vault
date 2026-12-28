@@ -12,8 +12,9 @@ use std::sync::Arc;
 
 use serde_json::json;
 use tokio::sync::{mpsc, oneshot};
+use tokio::time::Instant;
 
-use super::{element_gone, Acting, Target};
+use super::{Acting, Target};
 use crate::agent_browser::calls::{browser_error, site_of, tab_error};
 use crate::agent_browser::cdp::{browser as cdp_browser, input, Connection, Event};
 use crate::agent_browser::downloads::{
@@ -22,7 +23,6 @@ use crate::agent_browser::downloads::{
 };
 use crate::agent_browser::error::BrowserError;
 use crate::agent_browser::prompts::{BrowserPromptKind, BrowserQuestion, Effect};
-use crate::agent_browser::read;
 use crate::agent_browser::submit::{element_asks, shown};
 use crate::agent_browser::tab::{Tab, TabError, LOAD_TIMEOUT};
 use crate::chat::tools::native_action::{NativeError, NativeReply};
@@ -95,7 +95,16 @@ impl Acting<'_> {
         } else {
             (Effect::Change, Vec::new())
         };
-        self.approve(tab, "browser.download", effect, &target, fields)
+        let asked = Instant::now();
+        let submits = self
+            .approve("browser.download", effect, &target, fields)
+            .await?;
+        let target = self
+            .still(
+                asked,
+                target,
+                self.target(tab, json!({ "target": element })),
+            )
             .await?;
         let frames = self
             .connection
@@ -103,6 +112,7 @@ impl Acting<'_> {
             .await
             .map(|tree| frames_of(&tree))
             .unwrap_or_else(|_| vec![tab.target.clone()]);
+        self.arm(tab, submits);
         tab.take_refusal();
         let events = self.connection.subscribe(None);
         let moved = self
@@ -341,34 +351,25 @@ impl Acting<'_> {
         } else {
             target.field.clone()
         };
-        self.approve_as(
-            tab,
+        let asked = Instant::now();
+        // An upload sends nothing by itself, so what the user allows arms nothing.
+        self.approve(
             "browser.upload",
             Effect::Submit,
             &target,
             vec![shown(&field, &file_name, false)],
-            false,
         )
         .await?;
-        let object = read::element(
-            self.connection,
-            &tab.session,
-            &json!({ "fileElement": element }),
+        self.still(
+            asked,
+            target,
+            self.target(tab, json!({ "fileOf": element })),
         )
-        .await
-        .map_err(browser_error)?
-        .ok_or_else(element_gone)?;
+        .await?;
         tab.take_refusal();
         let events = tab.events();
-        self.session
-            .own(input::set_files(
-                self.connection,
-                &tab.session,
-                &object,
-                &[file.to_string_lossy().into_owned()],
-            ))
-            .await
-            .map_err(browser_error)?;
+        self.choose_files(tab, element, &[file.to_string_lossy().into_owned()])
+            .await?;
         self.finish(tab, events).await
     }
 

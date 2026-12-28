@@ -4,10 +4,15 @@ use crate::adapters::types::{ChatMessage as LlmMessage, ChatRole, ToolSpec};
 use crate::model_capabilities::ModelCapabilities;
 use crate::storage::chat_messages::{ChatMessage, MessageRole};
 use serde_json::Value;
+use std::collections::{HashMap, HashSet};
 /// Converts persisted history rows into the adapter-neutral message shape
 /// an adapter groups into its own wire format (data-model.md). `System`
 /// rows are dropped — `system_prompt` carries system content out of band.
 pub(crate) fn history_to_messages(history: &[ChatMessage]) -> Vec<LlmMessage> {
+    // Stored rows of a local model can repeat a call id, which a provider refuses: a repeat gets
+    // its row id as a suffix, and so does the result that follows it.
+    let mut used = HashSet::new();
+    let mut latest: HashMap<String, String> = HashMap::new();
     history
         .iter()
         .filter_map(|m| match m.role {
@@ -29,9 +34,16 @@ pub(crate) fn history_to_messages(history: &[ChatMessage]) -> Vec<LlmMessage> {
                     .as_deref()
                     .and_then(|s| serde_json::from_str(s).ok())
                     .unwrap_or(Value::Object(Default::default()));
+                let stored = m.tool_call_id.clone().unwrap_or_default();
+                let id = if used.insert(stored.clone()) {
+                    stored.clone()
+                } else {
+                    format!("{stored}_{}", m.id.simple())
+                };
+                latest.insert(stored, id.clone());
                 Some(LlmMessage {
                     role: ChatRole::ToolCall {
-                        id: m.tool_call_id.clone().unwrap_or_default(),
+                        id,
                         name: m.tool_name.clone().unwrap_or_default(),
                         input,
                     },
@@ -41,7 +53,10 @@ pub(crate) fn history_to_messages(history: &[ChatMessage]) -> Vec<LlmMessage> {
             }
             MessageRole::ToolResult => Some(LlmMessage {
                 role: ChatRole::ToolResult {
-                    call_id: m.tool_call_id.clone().unwrap_or_default(),
+                    call_id: {
+                        let stored = m.tool_call_id.clone().unwrap_or_default();
+                        latest.get(&stored).cloned().unwrap_or(stored)
+                    },
                     content: m.content.clone(),
                     is_error: m.tool_is_error.unwrap_or(false),
                 },
@@ -88,3 +103,7 @@ pub(crate) fn validated_reasoning_option(
         .filter(|control| control.offers(&requested))
         .map(|_| requested)
 }
+
+#[cfg(test)]
+#[path = "history_tests.rs"]
+mod tests;

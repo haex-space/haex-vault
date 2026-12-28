@@ -12,7 +12,7 @@ use sha2::{Digest, Sha256};
 use tokio_util::sync::CancellationToken;
 
 use super::place::{split, trash_path, unreachable, Facts, Listing, Place, SkipReason, Trashed};
-use crate::files::local::edit::same_entry;
+use crate::files::local::edit::{check_new_path, is_path_part, same_entry};
 use crate::files::local::ops::io_error;
 use crate::files::transfer::local::CHUNK;
 use crate::files::transfer::remote::Side;
@@ -47,11 +47,7 @@ impl DevicePlace {
     }
 
     fn at(&self, path: &str) -> Result<PathBuf, FilesError> {
-        if !path.is_empty()
-            && path
-                .split(['/', '\\'])
-                .any(|part| part.is_empty() || part == "." || part == "..")
-        {
+        if !path.is_empty() && path.split(['/', '\\']).any(|part| !is_path_part(part)) {
             return Err(FilesError::invalid_path(
                 "a device path has a non-normal component",
             ));
@@ -260,6 +256,9 @@ impl Place for DevicePlace {
         let (place, path) = (self.clone(), path.to_owned());
         blocking(move || {
             let at = place.at(&path)?;
+            if !at.is_dir() {
+                check_new_path(&path, |folder| place.root.join(folder).is_dir())?;
+            }
             std::fs::create_dir_all(&at).map_err(|error| io_error(error, &at))
         })
         .await
@@ -268,6 +267,7 @@ impl Place for DevicePlace {
     async fn rename(&self, from: &str, to: &str) -> Result<(), FilesError> {
         let (place, from, to) = (self.clone(), from.to_owned(), to.to_owned());
         blocking(move || {
+            check_new_path(&to, |folder| place.root.join(folder).is_dir())?;
             let (from, to) = (place.at(&from)?, place.at(&to)?);
             move_file(&from, &to)
         })

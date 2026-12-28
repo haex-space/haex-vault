@@ -22,6 +22,8 @@ world is checked by haex-vault at install.
 - The component file is an ordinary entry of the bundle: its size and SHA-256 are in `signature.json`, it counts toward
   the bundle limits (`ENTRY_BYTES` 25 MiB, `TOTAL_BYTES` 64 MiB), and the signature covers it. A changed component is a
   `file_mismatch` at install and at every start (FR-004, SC-007).
+- In developer mode the component is the file `public/<component>` of the project folder, read again on every call
+  (research R6, issue #1621).
 
 ## Refusals
 

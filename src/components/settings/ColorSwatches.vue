@@ -16,7 +16,6 @@ import { isBrandControl } from '~/lib/appearance/tokens'
 const props = defineProps<{
   control: Control
   modelValue: ColorChoice
-  disabled?: boolean
   /** Id of the row title that names the group. */
   labelledby?: string
 }>()
@@ -82,7 +81,6 @@ function pick(value: string) {
   <ShadcnRadioGroup
     class="flex flex-wrap items-center gap-2"
     :model-value="checkedKey"
-    :disabled="disabled"
     :aria-labelledby="labelledby"
     :aria-label="labelledby ? undefined : t('settings.appearance.swatches')"
     @update:model-value="choose"
@@ -110,7 +108,6 @@ function pick(value: string) {
         <UiButtonAdd
           :label="t('settings.appearance.addCustom')"
           size="icon-sm"
-          :disabled="disabled"
           :data-testid="`appearance-add-${control}`"
         />
       </ShadcnPopoverTrigger>

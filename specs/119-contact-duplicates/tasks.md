@@ -31,7 +31,7 @@ description: 'Task list for merging duplicate contacts (spec 119)'
       excluded.
 - [x] T004 [US1] Tests for the merge: union of values without a repeat, scalar fill, both occupied conflicting
       scalars preserved in the note exactly once across repeated passes, group members, links re-pointed, targets
-      created, loser deleted, nothing lost (FR-013).
+      created, loser retired as a hidden redirect to the winner, nothing lost (FR-013).
 - [x] T005 [US1] Implement `groups.rs` and `merge.rs`.
 - [x] T006 Test that fails when a table with a contact reference is not handled by the merge (guard on T001).
 - [x] T007 Dropped: moved rows keep their ids, so no new derived id is needed (plan, "Merge of one group").
@@ -49,7 +49,8 @@ description: 'Task list for merging duplicate contacts (spec 119)'
 
 ## Phase 4: Pass, commands, UI (US3, US4)
 
-- [x] T013 Dropped: no redirect (spec FR-009, research R1).
+- [x] T013 The loser stays as a hidden redirect to the winner, which only the phone sync follows (spec FR-004(g), FR-009,
+      research R1).
 - [x] T014 Tests and code for the pass: skip while a phone run is active, log line (FR-010, FR-012). The debounce is the 5 s settle of `duplicates/trigger.rs`.
 - [x] T015 [US4] Commands `contacts_duplicates_list`, `_merge`, `_keep_apart` with tests.
 - [x] T016 [US4] Overview dialog and banner in the address book; i18n; component test.

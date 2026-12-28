@@ -26,7 +26,7 @@ use crate::sync::link::wire::FRAME_TIMEOUT;
 
 /// The close code of a refused or failed continuation.
 const REFUSED: u32 = 1;
-/// A temporary throttle rejection does not count as a refusal of the paused link.
+/// A temporary throttle or busy rejection does not count as a refusal of the paused link.
 const THROTTLED: u32 = 2;
 /// How long the new device gets to read the last message before this side closes.
 const CLOSE_GRACE: Duration = Duration::from_secs(3);
@@ -148,6 +148,7 @@ impl ResumeProtocol {
                 connection.close(0u32.into(), b"done");
                 self.events.emit(ResumeEvent::Linked(resumed));
             }
+            Err(LinkError::Busy) => connection.close(THROTTLED.into(), b""),
             Err(LinkError::Refused) => {
                 refuse(&connection);
                 if let Some(link_id) = reported_link_id {

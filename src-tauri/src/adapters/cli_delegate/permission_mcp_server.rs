@@ -6,7 +6,7 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
 /// Minimal stdio MCP server used by Claude Code's permission-prompt-tool.
 /// It deliberately keeps the child process independent of Tauri and relays
-/// only the approval payload over the invocation's local Unix socket.
+/// only the approval payload over the invocation's local Unix socket, or named pipe on Windows.
 pub(crate) async fn run_bridge_process(socket_path: &Path) -> io::Result<()> {
     let stdin = tokio::io::stdin();
     let mut lines = BufReader::new(stdin).lines();
@@ -54,6 +54,16 @@ pub(crate) async fn run_bridge_process(socket_path: &Path) -> io::Result<()> {
 }
 
 #[cfg(unix)]
+async fn connect(socket_path: &Path) -> io::Result<tokio::net::UnixStream> {
+    tokio::net::UnixStream::connect(socket_path).await
+}
+
+#[cfg(windows)]
+async fn connect(socket_path: &Path) -> io::Result<crate::mcp_server::endpoint::BoxStream> {
+    let label = super::approval_bridge::pipe_label(socket_path);
+    crate::mcp_server::endpoint::connect(socket_path, &label).await
+}
+
 async fn call_approval(socket_path: &Path, params: Option<&Value>) -> io::Result<Value> {
     let arguments = params
         .and_then(|params| params.get("arguments"))
@@ -65,8 +75,8 @@ async fn call_approval(socket_path: &Path, params: Option<&Value>) -> io::Result
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "missing tool_name"))?;
     let input = arguments.get("input").cloned().unwrap_or(Value::Null);
 
-    let stream = tokio::net::UnixStream::connect(socket_path).await?;
-    let (read_half, mut write_half) = stream.into_split();
+    let stream = connect(socket_path).await?;
+    let (read_half, mut write_half) = tokio::io::split(stream);
     let request = json!({"tool_name": tool_name, "input": input.clone()});
     let mut bytes = serde_json::to_vec(&request)
         .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
@@ -95,10 +105,6 @@ async fn call_approval(socket_path: &Path, params: Option<&Value>) -> io::Result
     }
 }
 
-#[cfg(not(unix))]
-async fn call_approval(_socket_path: &Path, _params: Option<&Value>) -> io::Result<Value> {
-    Err(io::Error::new(
-        io::ErrorKind::Unsupported,
-        "CLI delegate approval sockets are not implemented on this target",
-    ))
-}
+#[cfg(test)]
+#[path = "permission_mcp_server_tests.rs"]
+mod tests;

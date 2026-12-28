@@ -68,6 +68,9 @@ fn brain_tools_reject_an_expert_absent_from_the_fixture() {
             "brain_search",
             json!({ "terms": "weather", "expert": "missing" }),
         ),
+        ("brain_disagreements", json!({ "expert": "missing" })),
+        ("brain_disagreements", json!({ "expert": 42 })),
+        ("brain_viewpoints", json!({ "question": 42 })),
     ] {
         assert!(world.answer(tool, &input).is_error, "{tool}");
     }

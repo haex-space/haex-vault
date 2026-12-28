@@ -9,12 +9,13 @@ use serde::Serialize;
 use ts_rs::TS;
 
 use super::groups::{find_groups, Candidate, Found, Group, Pair};
+use super::kept_apart;
 use super::keys::{keys, Keys};
-use super::{kept_apart, merge::merge_group};
+use super::merge::{check_group, merge_group};
 use crate::contacts::model::OriginKind;
 use crate::contacts::redirects::{self, MERGED_INTO_KIND};
 use crate::contacts::store;
-use crate::error::Result;
+use crate::error::{HaexError, Result};
 use crate::storage::query::Query;
 use crate::vault_gate::VaultDb;
 
@@ -161,7 +162,17 @@ fn scan(q: &mut impl Query) -> Result<Scan> {
         }
         if !safe_losers.is_empty() {
             group.losers = safe_losers;
-            auto_clear.push(group);
+            // A group that cannot merge would abort the pass for all others: ask about it instead.
+            match check_group(q, &group) {
+                Ok(()) => auto_clear.push(group),
+                Err(HaexError::ContactsInvalid { .. }) => found.uncertain.extend(
+                    group
+                        .losers
+                        .iter()
+                        .map(|loser| Pair::of(&group.winner, loser)),
+                ),
+                Err(error) => return Err(error),
+            }
         }
     }
     found.clear = auto_clear;
@@ -387,7 +398,22 @@ pub async fn merge_selected(
                 losers: component.into_iter().filter(|id| id != &winner).collect(),
             });
         }
-        merge_all(tx, &groups, &now).map_err(Into::into)
+        // One group that cannot merge is left out; it is an error only when nothing else is left.
+        let mut mergeable = Vec::new();
+        let mut refused = None;
+        for group in groups {
+            match check_group(tx, &group) {
+                Ok(()) => mergeable.push(group),
+                Err(error @ HaexError::ContactsInvalid { .. }) => refused = Some(error),
+                Err(error) => return Err(error.into()),
+            }
+        }
+        if let Some(error) = refused {
+            if mergeable.is_empty() && keep_apart_pairs.is_empty() {
+                return Err(error.into());
+            }
+        }
+        merge_all(tx, &mergeable, &now).map_err(Into::into)
     })
     .await
 }

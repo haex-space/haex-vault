@@ -56,6 +56,7 @@ Abhängigkeit nur für Windows (steht schon im Lockfile über Tauri), Funktion `
 **Storage**: `haex_mcp_agent_grants` (021, neue Gruppe `browser`), Geräteeinstellung
 `agent_browser.builtin`, neue Tabelle `haex_agent_browser_no_sync`, Profil als `profile.zip` im
 verschlüsselten Ordner unter `<AppLocalData>/agent-browser/<Instanz>/` (data-model.md).
+_Geändert durch Spec 083 (FR-021): Die Rechte kommen aus den Agentenprofilen; die Geräteeinstellung entfällt._
 
 **Revision 2026-11-03** (FR-042 to FR-046): one new crate, Brave's `adblock` (MPL-2.0, network
 filters only, R16), since the filter lists' syntax with exceptions and `$third-party` rules cannot be

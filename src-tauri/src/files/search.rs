@@ -17,7 +17,7 @@ use crate::files::encrypted::format::is_folder_prefix;
 use crate::files::kind::{category, FileCategory};
 use crate::files::local::ops::{is_hidden, stat};
 use crate::files::local::OwnPlaces;
-use crate::files::{Entry, EntryKind};
+use crate::files::{Entry, EntryKind, FilesError, FilesErrorCode};
 
 /// What a search keeps to (FR-029). Size and type only let files through.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, TS)]
@@ -121,7 +121,22 @@ pub enum SearchEnd {
     Done {
         truncated: bool,
     },
+    /// Some folders could not be listed; `truncated` as for [`Self::Done`].
+    Incomplete {
+        truncated: bool,
+    },
     Cancelled,
+}
+
+impl SearchEnd {
+    /// The end of a search that was not cancelled.
+    pub(super) fn of(truncated: bool, incomplete: bool) -> Self {
+        if incomplete {
+            Self::Incomplete { truncated }
+        } else {
+            Self::Done { truncated }
+        }
+    }
 }
 
 /// The typos a needle may hold: one up to five characters, else two (research R6).
@@ -260,9 +275,18 @@ pub fn search_passing(
     end
 }
 
+/// Whether a folder that failed with `error` leaves a search incomplete: one without access or
+/// gone meanwhile is skipped, as on the device.
+pub(super) fn leaves_incomplete(error: &FilesError) -> bool {
+    !matches!(
+        error.code,
+        FilesErrorCode::NoAccess | FilesErrorCode::NotFound
+    )
+}
+
 /// Searches a storage from the folder `root` down (spec 044 US5, FR-030): folder by folder through
 /// its listings, with the same matching, filters and limits as on the device. `progress` hears how
-/// many folders are searched.
+/// many folders are searched. It fails when `root` itself cannot be listed.
 pub async fn search_storage(
     files: &crate::files::storage_source::StorageFiles,
     root: &str,
@@ -271,32 +295,37 @@ pub async fn search_storage(
     cancel: &CancellationToken,
     emit: &mut (dyn FnMut(Vec<SearchHit>) + Send),
     progress: &mut (dyn FnMut(u64) + Send),
-) -> SearchEnd {
+) -> Result<SearchEnd, FilesError> {
     let query = query.trim();
     if query.is_empty() {
-        return SearchEnd::Done { truncated: false };
+        return Ok(SearchEnd::Done { truncated: false });
     }
     let started = Instant::now();
+    let mut incomplete = false;
     let mut folders = std::collections::VecDeque::from([root.to_owned()]);
     let mut searched = 0;
     let mut found = 0;
     while let Some(folder) = folders.pop_front() {
         if cancel.is_cancelled() {
-            return SearchEnd::Cancelled;
+            return Ok(SearchEnd::Cancelled);
         }
         if options
             .limits
             .max_time
             .is_some_and(|limit| started.elapsed() >= limit)
         {
-            return SearchEnd::Done { truncated: true };
+            return Ok(SearchEnd::of(true, incomplete));
         }
-        // A folder that cannot be listed is skipped, as one without access on the device.
-        let Ok(entries) = files.list(&folder).await else {
-            continue;
+        let entries = match files.list(&folder).await {
+            Ok(entries) => entries,
+            Err(error) if searched == 0 => return Err(error),
+            Err(error) => {
+                incomplete |= leaves_incomplete(&error);
+                continue;
+            }
         };
         if cancel.is_cancelled() {
-            return SearchEnd::Cancelled;
+            return Ok(SearchEnd::Cancelled);
         }
         searched += 1;
         progress(searched);
@@ -327,7 +356,7 @@ pub async fn search_storage(
             found += 1;
             if found >= options.limits.max_hits {
                 emit(batch);
-                return SearchEnd::Done { truncated: true };
+                return Ok(SearchEnd::of(true, incomplete));
             }
         }
         drop(matcher);
@@ -335,7 +364,7 @@ pub async fn search_storage(
             emit(batch);
         }
     }
-    SearchEnd::Done { truncated: false }
+    Ok(SearchEnd::of(false, incomplete))
 }
 
 /// What the window hears of a search.
@@ -351,9 +380,15 @@ pub enum FilesSearchEvent {
         #[ts(type = "number")]
         dirs: u64,
     },
-    /// The walk is through, or a limit stopped it (`truncated`).
+    /// The walk is through, or a limit stopped it (`truncated`); `incomplete`: some folders could
+    /// not be listed, or the search was cancelled.
     Done {
         truncated: bool,
+        incomplete: bool,
+    },
+    /// The folder the search started in could not be listed.
+    Failed {
+        code: FilesErrorCode,
     },
 }
 

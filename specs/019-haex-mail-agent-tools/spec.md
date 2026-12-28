@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-20
 
-**Status**: Draft
+**Status**: Implemented (open: the operator walkthroughs, the model evaluation and the release, pull request and documentation chores still unticked in `tasks.md`)
 
 **Input**: User description: "Spec 019: haex-mail Werkzeuge für den Agenten, Regeln und Regel-Oberfläche. haex-mail erklärt Werkzeuge im Manifest und stellt sie über den MCP-Baustein des vault-sdk bereit: Mailkonten anlegen (ohne Passwort durchs Modell), Mails lesen, filtern, suchen, sortieren, in Ordner einsortieren, Entwürfe erstellen und senden (Senden als zerstörend). Dazu dauerhafte Regeln, die auch der Nutzer in haex-mail von Hand anlegen, ändern und löschen kann. Der HaexVault-Host bekommt dafür drei neue Mail-Befehle (Suche, Ordner anlegen, endgültig löschen). Beispiel: „Wie viele ungelesene Mails habe ich?“ beantwortet der Agent über ein Werkzeug von haex-mail statt run_command zu raten."
 

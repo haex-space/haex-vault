@@ -8,6 +8,7 @@ pub mod connect;
 pub mod contacts;
 pub mod exact;
 pub mod handshake;
+pub mod listing;
 pub mod serve;
 pub mod store;
 pub mod wire;

@@ -2,7 +2,7 @@
 
 **Feature Branch**: `001-frontend-onboarding`
 **Created**: 2026-09-04
-**Status**: Draft
+**Status**: Implemented (partly superseded, see the notes below and the later specs 024, 042, 043 and 085; `tasks.md` was not kept up to date)
 **Input**: Brainstorming session captured in this repository's conversation on 2026-09-04. Design orientation follows `haex-vault 2.x (Legacy)`'s landing/onboarding pattern, adapted to HaexVault's identity, storage, and pairing model.
 
 **Relationship to prior docs**:
@@ -149,6 +149,8 @@ The operator no longer wants a vault on this device: a test vault, a leftover fr
 **Landing page (all first-launch and subsequent launch)**
 
 - **FR-001**: The landing page MUST display three primary call-to-action buttons in fixed order: **Anlegen**, **Öffnen**, **Verbinden**.
+  - **Superseded by spec 043 (FR-002, FR-002a)**: the start page leads with creating a vault and
+    offers linking (specs 024, 085) and opening a vault file, not this fixed order of three buttons.
 - **FR-002**: The landing page MUST display a "Zuletzt verwendet" list of all instances in `<AppLocalData>/instances/`, sorted by last-access descending.
 - **FR-003**: The landing page MUST render a version string sourced from `@tauri-apps/api/app::getVersion()`.
 - **FR-004**: The landing page MUST work with an empty `instances/` directory (the list section MUST hide, not render an empty state that competes with the CTAs).
@@ -162,6 +164,10 @@ The operator no longer wants a vault on this device: a test vault, a leftover fr
 
 **Öffnen (Import external `.db` file)**
 
+> **Superseded in part by spec 043 (FR-002a)**: a chosen vault file is copied into the app and
+> appears as an ordinary vault; FR-010 to FR-014, in particular the overwrite / rename / cancel
+> prompt, are replaced by it.
+
 - **FR-010**: The Öffnen action MUST open a Sheet that invokes the OS file picker via `@tauri-apps/plugin-dialog`, restricted to `.db` extension.
 - **FR-011**: Upon selection, the backend MUST validate the source as a regular `.db` file before copying. SQLCipher credential validation MUST occur in `open_instance`, using the passphrase entered in the Unlock sheet; a failed unlock attempt MUST return an explicit error without deleting the imported copy. On successful unlock, the `DatabaseBootstrap` hook looks up the local installation UUID in the `known_devices.installation_uuid` primary-key column; it reuses a matching row or inserts a fresh row and returns its vault-device UUID to the database opener. The primary-key value is carried as row identity in CRDT payloads (`row_pks`), while it cannot be changed through a separate CRDT column update. No rekey, no attestation, no restore-pairing handshake. The vault identity keypair in the copy is authoritative for authenticating to other replicas via proof-of-possession; rotation of that key rejects stale copies. Deletion of the imported file requires an explicit discard action or conclusive validation that the file is not a HaexVault instance.
 - **FR-012**: The backend MUST copy (not move) the file into `<AppLocalData>/instances/` preserving its filename basename. Any `<AppLocalData>/installation-id` sidecar is installation-scoped and MUST NOT be created or modified per-vault; if it does not yet exist for this install, it is minted during the next `open_instance` (see FR-011). The source file is never modified or moved.
@@ -169,6 +175,9 @@ The operator no longer wants a vault on this device: a test vault, a leftover fr
 - **FR-014**: After successful copy, the `instances/` list MUST refresh (via `instance-list-changed` event) so the imported file appears immediately.
 
 **Verbinden (Join federation via pairing)**
+
+> **Superseded by specs 024 and 085**: FR-015 to FR-017 and the pairing token are replaced by
+> linking a device with a code or a QR scan.
 
 - **FR-015**: The Verbinden action MUST open a Sheet whose primary control is a QR scanner reading the pairing token from the joiner's camera via the standard `navigator.mediaDevices.getUserMedia()` Web API on every platform (desktop webcam or mobile camera, whichever the Tauri WebView exposes). The Sheet MUST also offer a text-input fallback for the same token so hosts without a usable camera can complete pairing. The parent device MUST expose a matching "Pairing anbieten" surface that renders the token as a QR code (and, for symmetry, as copyable text) for the joiner to scan; that parent-side surface lives outside this spec's landing scope and is covered by the federation-view spec.
 - **FR-016**: The Verbinden sheet MUST require: instance name (as FR-006), passphrase (as FR-006), and a non-empty pairing token supplied either by successful QR decoding or by the text-input fallback. Both acquisition paths MUST pass the same token string to `CreateMode::Join`.
@@ -179,7 +188,11 @@ The operator no longer wants a vault on this device: a test vault, a leftover fr
 
 - **FR-019**: Clicking an instance in the list MUST open the Unlock sheet with only a passphrase field.
 - **FR-020**: On correct passphrase, the backend MUST unlock SQLCipher, start the Nostr relay endpoint, start the iroh peer, and mark the instance as active in `AppState`. The frontend MUST navigate to `/federation/<instance-id>`.
+  - **Superseded**: unlocking navigates to the vault's workspace (`/workspace/<name>`, spec 015),
+    not to `/federation/<instance-id>`; sync runs as described in spec 024.
 - **FR-021**: On an incorrect passphrase, the sheet MUST show the localized wrong-passphrase error. If the selected vault file is missing, it MUST show a distinct missing-file error; storage, corruption, and compatibility failures MUST likewise retain their typed, localized errors. This intentionally exposes whether the selected vault exists so the operator can diagnose synchronization and file problems.
+  - **Amended** (constitution rule `haex-vault-ui-feedback`): errors are shown as toasts, not inside
+    the sheet.
 - **FR-022**: _(superseded by spec 013 FR-010 and [ADR 0003](../../docs/adr/0003-one-vault-session-per-app-process.md): if an instance is already active, `open_instance` now refuses with `VaultAlreadyActive` instead of switching to the requested one — the atomic switch described here is removed. The frontend still MUST NOT orchestrate a separate close/open sequence, but there is no in-process sequence to orchestrate any more: a different vault is only reachable after the active one is fully closed, in a new process.)_
 - **FR-023**: _(Revised 2026-12-06, replacing the per-item "In Papierkorb verschieben" context menu, which no longer fits the start page's single-choice dropdown.)_ The vault choice MUST offer a delete button at the start of the vault field, opposite "Öffnen", that acts on the selected vault (User Story 6). _(Placement revised 2026-12-08: it was a separate button beside the field until haex-ui 0.4.0 let `UiSelectAction` carry a second button at its start.)_
   - **FR-023a**: Pressing it MUST open a confirmation dialog that names the vault, states that its data on this device is deleted permanently and that other devices holding the vault keep their copy, warns that the data is lost for good if this is the only device holding the vault and that the remaining devices can no longer add or remove devices if this is the vault's only main device, asks for the vault's name only (no passphrase), and enables its delete button only once the typed text equals the vault's name exactly.
@@ -194,6 +207,8 @@ The operator no longer wants a vault on this device: a test vault, a leftover fr
 - **FR-024**: All backend mutations to `instances/` (create, open, close, import, delete) MUST emit `instance-list-changed` events; the Pinia store MUST subscribe and re-sync. These producers cover all in-scope mutations, so no filesystem watcher is required.
 - **FR-025**: The frontend MUST NEVER pass managed-instance paths to backend commands; all instance-management commands MUST use instance names (basename without `.db`). `import_instance_file` MAY receive the external `source_path` returned by the OS file picker, while destination resolution and source-file validation remain backend authority.
 - **FR-026**: All UI copy MUST be locale-driven via `@nuxtjs/i18n` with `de` and `en` locales at minimum; `de` is the default.
+  - **Superseded by spec 042 (FR-006 to FR-009)**: the default follows the system language (German
+    when it is German, English otherwise).
 - **FR-027**: All icons MUST be delivered from the local bundle (`@iconify-json/lucide` package installed offline); no runtime request to any external icon API is permitted.
 
 ### Key Entities

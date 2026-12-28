@@ -120,6 +120,43 @@ fn a_stopped_watch_reports_nothing_and_a_second_stop_finds_none() {
 }
 
 #[test]
+fn the_pause_before_reconnecting_starts_over_after_a_connection_that_watched() {
+    let s = polling();
+    s.watch("INBOX").unwrap();
+    let idling = || {
+        let state = s.server.lock().unwrap();
+        state.arrived.as_ref().unwrap().receiver_count() > 0
+    };
+    let started = Instant::now();
+    for _ in 0..5 {
+        wait_until("IDLE", idling);
+        s.server.lock().unwrap().arrived = Some(tokio::sync::broadcast::channel(16).0);
+    }
+    wait_until("IDLE after the last drop", idling);
+    // Five first pauses of 200 ms; pauses that kept doubling would add up to 6 s.
+    assert!(
+        started.elapsed() < Duration::from_secs(4),
+        "{:?}",
+        started.elapsed()
+    );
+}
+
+#[test]
+fn a_server_that_refuses_idle_is_asked_less_and_less_often() {
+    let s = polling();
+    s.server.lock().unwrap().refuses_idle = true;
+    let started = Instant::now();
+    s.watch("INBOX").unwrap();
+    wait_until("the fourth login", || s.commands_with("LOGIN") >= 4);
+    // Pauses of 200, 400 and 800 ms; without the growth it would be 600 ms.
+    assert!(
+        started.elapsed() >= Duration::from_millis(1400),
+        "{:?}",
+        started.elapsed()
+    );
+}
+
+#[test]
 fn a_refused_login_ends_the_watch_instead_of_trying_again() {
     let s = polling();
     let mut imap = s.imap();

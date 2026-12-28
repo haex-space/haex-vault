@@ -54,6 +54,7 @@ fn report() -> RunReport {
         ignored: 0,
         trashed: Vec::new(),
         conflict_copies: Vec::new(),
+        present: None,
         items: Vec::new(),
         timings: crate::file_sync::run::RunTimings::default(),
     }
@@ -69,6 +70,10 @@ struct Fake {
     /// Runs wait here when set, until notified.
     gate: Mutex<Option<Arc<Notify>>>,
     notify: Mutex<Option<Arc<dyn Fn() + Send + Sync>>>,
+    /// The watched folder is not there.
+    missing: std::sync::atomic::AtomicBool,
+    /// Held once by every watch that lives.
+    alive: Arc<()>,
 }
 
 #[async_trait]
@@ -98,9 +103,9 @@ impl Runner for Fake {
     }
     fn changed(&self, _rule_id: Option<String>) {}
     fn watch(&self, rule: &SyncRule, notify: Arc<dyn Fn() + Send + Sync>) -> Option<Box<dyn Send>> {
-        if rule.id == "watched" {
+        if rule.id == "watched" && !self.missing.load(Ordering::SeqCst) {
             *self.notify.lock().unwrap() = Some(notify);
-            return Some(Box::new(()));
+            return Some(Box::new(Arc::clone(&self.alive)));
         }
         None
     }
@@ -314,4 +319,51 @@ async fn a_change_of_the_devices_wakes_only_waiting_rules() {
     assert_eq!((count("waiting"), count("done")), (2, 1));
     l.token.cancel();
     l.task.await.unwrap();
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_folder_that_was_missing_is_watched_once_it_is_there() {
+    let l = start(vec![rule("watched", true, false)]);
+    l.fake.missing.store(true, Ordering::SeqCst);
+    settle(TICK).await;
+    assert!(l.fake.notify.lock().unwrap().is_none());
+    l.fake.missing.store(false, Ordering::SeqCst);
+    settle(WATCH_RETRY).await;
+    settle(QUIET + TICK).await;
+    assert!(l.fake.notify.lock().unwrap().is_some());
+    assert_eq!(
+        *l.fake.causes.lock().unwrap(),
+        [SyncRuleRunCause::Startup, SyncRuleRunCause::Watch]
+    );
+    l.token.cancel();
+    l.task.await.unwrap();
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_watch_replaced_after_a_run_lives_until_its_changes_are_handed_over() {
+    let l = start(vec![rule("watched", true, false)]);
+    settle(TICK).await;
+    assert_eq!(
+        Arc::strong_count(&l.fake.alive),
+        3,
+        "the old and the new one"
+    );
+    settle(QUIET + TICK).await;
+    assert_eq!(Arc::strong_count(&l.fake.alive), 2);
+    l.token.cancel();
+    l.task.await.unwrap();
+}
+
+#[test]
+fn a_cancellation_stays_until_its_last_holder_releases_it() {
+    let mut shared = Shared::default();
+    shared.hold_cancel("a");
+    shared.cancel_processed.insert("a".to_owned());
+    shared.hold_cancel("a");
+    assert!(
+        shared.cancel_processed.contains("a"),
+        "the loop's answer counts for the second caller too"
+    );
+    assert!(!shared.release_cancel("a"));
+    assert!(shared.release_cancel("a"));
 }

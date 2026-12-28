@@ -17,6 +17,8 @@ use super::{
     Access, Addressing, Credentials, EndpointScope, Location, PasswordCredentials, Protocol,
     ProviderKind, StorageError,
 };
+use crate::files::local::edit::is_path_part;
+use crate::files::transfer::entries::place_new;
 use crate::passwords::clock;
 
 /// What a call needs to reach the folder `root` (absolute) on this device; it needs no
@@ -54,11 +56,7 @@ pub(crate) fn resolve(root: &Path, key: &str) -> Result<PathBuf, StorageError> {
         trimmed.split('/').collect()
     };
     let bad = |part: &&str| {
-        part.is_empty()
-            || *part == "."
-            || *part == ".."
-            || part.contains(['\\', '\0'])
-            || (cfg!(windows) && part.contains(':'))
+        !is_path_part(part) || part.contains('\\') || (cfg!(windows) && part.contains(':'))
     };
     if key.starts_with('/') || parts.iter().any(bad) {
         return Err(StorageError::AccessDenied);
@@ -273,10 +271,10 @@ pub(super) fn settle(part: &Path, path: &Path) -> Result<(), StorageError> {
     Ok(())
 }
 
-/// Links a finished upload into a new name without replacing an entry that appeared meanwhile.
+/// Moves a finished upload onto a new name without replacing an entry that appeared meanwhile.
 pub(super) fn settle_if_absent(part: &Path, path: &Path) -> Result<(), StorageError> {
-    let linked = sync(part).and_then(|()| fs::hard_link(part, path));
-    if let Err(error) = linked {
+    let placed = sync(part).and_then(|()| place_new(part, path, &|from, to| fs::rename(from, to)));
+    if let Err(error) = placed {
         let _ = fs::remove_file(part);
         return if error.kind() == io::ErrorKind::AlreadyExists {
             Err(StorageError::Conflict)
@@ -284,7 +282,7 @@ pub(super) fn settle_if_absent(part: &Path, path: &Path) -> Result<(), StorageEr
             Err(error_of(error))
         };
     }
-    fs::remove_file(part).map_err(error_of)
+    Ok(())
 }
 
 /// Writes `body` to `path` through a temporary file (FR-047).
@@ -298,11 +296,23 @@ pub(super) fn write_whole(path: &Path, body: &[u8]) -> Result<(), StorageError> 
     settle(&part, path)
 }
 
-/// Appends `body` to the temporary file of an upload.
+/// Appends `body` to the temporary file of an upload, all of it or nothing, so the part can be
+/// sent again.
 pub(super) fn append(part: &Path, body: &[u8]) -> Result<(), StorageError> {
-    fs::OpenOptions::new()
+    let mut file = fs::OpenOptions::new()
         .append(true)
         .open(part)
-        .and_then(|mut file| file.write_all(body))
-        .map_err(error_of)
+        .map_err(error_of)?;
+    let before = file.metadata().map_err(error_of)?.len();
+    file.write_all(body).map_err(|error| {
+        // Windows truncates only through a handle that may write anywhere.
+        let cut = fs::OpenOptions::new()
+            .write(true)
+            .open(part)
+            .and_then(|file| file.set_len(before));
+        if cut.is_err() {
+            let _ = fs::remove_file(part);
+        }
+        error_of(error)
+    })
 }

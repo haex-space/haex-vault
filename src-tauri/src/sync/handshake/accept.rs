@@ -1,8 +1,8 @@
 //! The accepting side of the handshake.
 
 use super::{
-    admit, effective_ref, load_lists, notify_applied, push_if_better, read_pushes_until, refuse,
-    sign, store_pushed, transcript, HandshakeError, Local, Peer,
+    admit, effective_ref, load_lists, push_if_better, read_pushes_until, refuse, sign,
+    store_pushed, transcript, HandshakeError, Local, OnApplied, Peer,
 };
 use crate::sync::keys::{self};
 use crate::sync::replica::Replica;
@@ -11,7 +11,6 @@ use crate::sync::wire::{
     write_frame, Message, RejectCode, SchemaVersion, Signature, HANDSHAKE_FRAME_LIMIT,
     PROTOCOL_VERSION,
 };
-use std::collections::BTreeSet;
 use std::sync::Arc;
 use tokio::io::{AsyncRead, AsyncWrite};
 
@@ -27,7 +26,7 @@ where
     W: AsyncWrite + Unpin + Send,
     R: AsyncRead + Unpin + Send,
 {
-    let noop = |_tables: BTreeSet<String>| {};
+    let noop: OnApplied = Arc::new(|_| {});
     let no_schema = |_schema: SchemaVersion| {};
     accept_with(
         send,
@@ -50,7 +49,7 @@ pub(crate) async fn accept_with<W, R>(
     replica: &Arc<Replica>,
     local: &Local<'_>,
     remote_endpoint: [u8; 32],
-    on_applied: &(dyn Fn(BTreeSet<String>) + Send + Sync),
+    on_applied: &OnApplied,
     on_schema: &(dyn Fn(SchemaVersion) + Send + Sync),
 ) -> Result<Peer, HandshakeError>
 where
@@ -105,8 +104,7 @@ where
         return refuse(send, code, &device_d, &lists).await;
     }
 
-    let (lists, changed) = store_pushed(replica, local.vault, pushed, lists).await?;
-    notify_applied(on_applied, changed);
+    let lists = store_pushed(replica, local.vault, pushed, lists, on_applied).await?;
     let own = effective_ref(&lists)?;
     push_if_better(send, &lists, &own, &their_list).await?;
     let peer = match admit(&lists, &device_d, &remote_endpoint, local) {

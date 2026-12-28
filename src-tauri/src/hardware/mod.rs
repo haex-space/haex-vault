@@ -29,13 +29,6 @@ mod tiers_tests;
 
 pub use fit::{classify, Fit, ModelFitInputs};
 
-/// Tauri command: current hardware snapshot. Called once at onboarding
-/// to size the model suggestions, and on demand from Settings.
-#[tauri::command]
-pub async fn get_hardware_info() -> HardwareInfo {
-    probe_async().await
-}
-
 /// [`probe`] off the async executor. Every caller inside an `async fn`
 /// must use this: `probe` reads `/proc` and, on CUDA builds, spawns
 /// `nvidia-smi` and polls it with a blocking sleep for up to

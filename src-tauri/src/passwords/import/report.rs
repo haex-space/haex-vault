@@ -47,6 +47,9 @@ pub fn folder_path(model: &ImportModel, group_ref: Option<&str>) -> String {
 #[derive(Debug, Default)]
 pub struct ReportBuilder {
     pub imported: u32,
+    pub folders: u32,
+    pub attachments: u32,
+    pub passkeys: u32,
     pub trashed: u32,
     pub history_states: u32,
     pub skipped_duplicates: u32,
@@ -78,6 +81,9 @@ impl ReportBuilder {
     pub fn finish(self) -> ImportReport {
         ImportReport {
             imported: self.imported,
+            folders: self.folders,
+            attachments: self.attachments,
+            passkeys: self.passkeys,
             trashed: self.trashed,
             history_states: self.history_states,
             skipped_duplicates: self.skipped_duplicates,
@@ -92,8 +98,14 @@ impl ReportBuilder {
 /// rework. Titles, folder paths, kinds, field and file names and sizes; no value of a secret.
 pub fn render_text(report: &ImportReport) -> String {
     let mut text = format!(
-        "Import report\n\nImported entries: {}\nIn the trash: {}\nHistory states: {}\nSkipped duplicates: {}\n",
-        report.imported, report.trashed, report.history_states, report.skipped_duplicates
+        "Import report\n\nImported entries: {}\nFolders: {}\nAttachments: {}\nPasskeys: {}\nIn the trash: {}\nHistory states: {}\nSkipped duplicates: {}\n",
+        report.imported,
+        report.folders,
+        report.attachments,
+        report.passkeys,
+        report.trashed,
+        report.history_states,
+        report.skipped_duplicates
     );
     if report.references_converted + report.references_left_as_text > 0 {
         text.push_str(&format!(

@@ -148,6 +148,8 @@ impl HttpSession {
             &self.link,
             Some(agent),
             None,
+            // Turning the access off stops the whole HTTP way, which ends its sessions.
+            false,
         )
         .await;
         let watcher = tokio::spawn(attach::tell_catalog_changes(

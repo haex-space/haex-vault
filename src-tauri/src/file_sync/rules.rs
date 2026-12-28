@@ -2,7 +2,7 @@
 //! share or one of haex-vault's own places, no overlap with another rule of this device, a name and an
 //! interval in range.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -12,7 +12,7 @@ use super::model::{
     SyncRuleSourceKind, MAX_INTERVAL_SECS, MAX_NAME_CHARS, MIN_INTERVAL_SECS,
 };
 use super::place_file::split_file_path;
-use crate::files::local::OwnPlaces;
+use crate::files::local::{resolve, OwnPlaces};
 use crate::files::SourceRef;
 
 /// Why a rule was refused.
@@ -204,7 +204,7 @@ fn checked_place(place: SyncRulePlace, own: &OwnPlaces) -> Result<SyncRulePlace,
                 ));
             }
             path.components()
-                .collect::<std::path::PathBuf>()
+                .collect::<PathBuf>()
                 .to_string_lossy()
                 .into_owned()
         }
@@ -225,8 +225,12 @@ fn overlap(a: &SyncRulePlace, b: &SyncRulePlace) -> bool {
     }
     match a.location {
         SourceRef::Device => {
-            let (a, b) = (Path::new(&a.path), Path::new(&b.path));
-            a.starts_with(b) || b.starts_with(a)
+            let nests = |a: &Path, b: &Path| a.starts_with(b) || b.starts_with(a);
+            // As typed, and as the file system resolves it: through a link, or in another case
+            // where names ignore it, the same folder is reached by another path.
+            let real =
+                |path: &str| resolve(Path::new(path)).unwrap_or_else(|_| PathBuf::from(path));
+            nests(Path::new(&a.path), Path::new(&b.path)) || nests(&real(&a.path), &real(&b.path))
         }
         SourceRef::Storage { .. } => {
             let folder = |path: &str| format!("{}/", path.trim_end_matches('/'));

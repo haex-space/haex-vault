@@ -27,7 +27,7 @@ use tokio::io::AsyncReadExt;
 use tokio::sync::Semaphore;
 use tokio_util::sync::CancellationToken;
 
-use self::permit::{again, grant_of, locate, permit};
+use self::permit::{again, grant_of, locate, permit, still_listed};
 use self::storage::StorageOpener;
 use self::streams::{StreamKey, Streams};
 use self::target::Target;
@@ -173,6 +173,9 @@ impl ProtocolHandler for FilesProtocol {
 struct Peer {
     mode: Mode,
     vault: [u8; 32],
+    device_pubkey: [u8; 32],
+    endpoint_id: [u8; 32],
+    list_generation: u64,
     uploads: Uploads,
 }
 
@@ -192,9 +195,13 @@ async fn serve(ctx: Arc<ServeContext>, connection: Connection, tasks: NodeTasks)
     let peer = Arc::new(Peer {
         mode,
         vault: verified.vault,
+        device_pubkey: verified.device_pubkey,
+        endpoint_id: verified.endpoint_id,
+        list_generation: verified.list_generation,
         uploads: Uploads::default(),
     });
     let streams = Arc::new(Semaphore::new(STREAMS_PER_CONNECTION));
+    let mut changes = ctx.changes.subscribe();
     loop {
         let (send, recv) = tokio::select! {
             () = tasks.cancel.cancelled() => break,
@@ -202,6 +209,13 @@ async fn serve(ctx: Arc<ServeContext>, connection: Connection, tasks: NodeTasks)
                 Ok(stream) => stream,
                 Err(_) => break,
             },
+            // A removal ends what is running too, not only refuses the next request.
+            _ = changes.recv() => {
+                if still_listed(&ctx, &peer).await {
+                    continue;
+                }
+                break;
+            }
         };
         let permits = (
             Arc::clone(&streams).try_acquire_owned(),

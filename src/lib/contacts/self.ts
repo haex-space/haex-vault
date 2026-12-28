@@ -30,11 +30,3 @@ export function splitSelf<T extends { isSelf: boolean }>(
     others: contacts.filter((contact) => !contact.isSelf),
   }
 }
-
-/** The own contact first, whatever its name; the others keep their order. */
-export function selfFirst<T extends { isSelf: boolean }>(
-  contacts: readonly T[],
-): T[] {
-  const { own, others } = splitSelf(contacts)
-  return own ? [own, ...others] : others
-}

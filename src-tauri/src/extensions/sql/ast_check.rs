@@ -183,8 +183,8 @@ pub fn cte_names(statement: &Statement) -> HashSet<String> {
 
 /// Checks the identifiers of the SQL text: ASCII only (SQLite folds only ASCII case, so anything
 /// else could name a table differently than this check sees it), and no sync column (`haex_*`).
-pub(crate) fn check_words(sql: &str) -> Result<(), BridgeError> {
-    for word in words(sql)? {
+pub(crate) fn check_words(sql: &str, statement: &Statement) -> Result<(), BridgeError> {
+    for word in words(sql, statement)? {
         if !word.is_ascii() {
             return Err(violation("identifiers must be ASCII"));
         }
@@ -210,7 +210,7 @@ pub fn check(
     ) {
         return Err(violation("statement kind not allowed"));
     }
-    check_words(sql)?;
+    check_words(sql, statement)?;
 
     let mut collector = Collector::default();
     if let ControlFlow::Break(e) = statement.visit(&mut collector) {

@@ -21,7 +21,7 @@ interface SpeechModelOption {
   ratio: number | null // seconds of computing per second of speech, null when unknown
   acceleration: 'gpu' | 'cpu' // where it would run now (ledger answer for Qwen3-TTS, always cpu for Pocket)
   chosen: boolean // named by assistant.speechModel.<language>
-  isDefault: boolean // what speaks without a choice: Qwen3-TTS where the build runs it (FR-012)
+  isDefault: boolean // what speaks without a choice: the language's Pocket TTS, on every platform (FR-012, changed 2026-11-06)
 }
 ```
 

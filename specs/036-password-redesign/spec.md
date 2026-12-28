@@ -2,7 +2,7 @@
 
 **Feature Branch**: `036-password-redesign`
 **Created**: 2026-10-03
-**Status**: Draft
+**Status**: Implemented (open: the phone check T081)
 **Input**: Der Passwortmanager aus Spec 034 bekommt die Bedienung des Passwortmanagers von
 haex-vault 2.x (Legacy): einen Eintrag in drei Tabs (Details, Extra, Verlauf) mit Wischgeste zwischen
 den Tabs, Brotkrumen, Auswahlleiste, Kontextmenüs, Ausschneiden, Kopieren und Einfügen und
@@ -542,6 +542,9 @@ Passwort in der Kopie überschreiben, die Quelle löschen.
   Titel des Eintrags mit seinem Icon. Ein Eintrag im Papierkorb zeigt dort den Papierkorb. Der
   Editor behält seinen Kopf mit Abbrechen und Speichern, damit kein Link an der Nachfrage zu
   ungespeicherten Änderungen vorbeiführt.
+  - **Geändert (Commit 22195d285)**: Die Ansicht eines Eintrags zeigt statt der Brotkrumen nur einen
+    Zurück-Knopf (der Pfad passt nicht in ein schmales Fenster), und die obere Leiste behält die
+    Suche.
 - **FR-011**: Mehrfachauswahl MUSS wie in 034 per Umschalt-Klick (Bereich), Strg/Cmd-Klick
   (einzeln) und, sobald eine Auswahl besteht, per einfachem Klick möglich sein, auf dem
   Telefon per Langdruck auf eine Zeile (mit einer kurzen Rückmeldung am Gerät, wo es die

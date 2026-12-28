@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-28
 
-**Status**: Draft
+**Status**: Implemented (open: the Android checks T065 and the manual wrap-up T067)
 
 **Input**: "I would like to add the marketplace to haex-vault, the way we did it in haex-vault-legacy"
 (operator, 2026-10-28, translated from German). HaexVault is to let users browse and install

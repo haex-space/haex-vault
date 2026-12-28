@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-10
 
-**Status**: Planned (2026-10-21)
+**Status**: Implemented (open: the recognition of extensions FR-045/FR-046, T081–T088, and the manual quickstart T077)
 
 **Input**: User description: "Eine External Bridge, damit die bestehende Browser-Erweiterung
 `haex-pass-browser` (haextension, `apps/haex-pass-browser`) mit HaexVault statt mit haex-vault 2.x (Legacy)

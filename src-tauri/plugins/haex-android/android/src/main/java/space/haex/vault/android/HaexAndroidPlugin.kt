@@ -2,15 +2,12 @@ package space.haex.vault.android
 
 import android.Manifest
 import android.app.Activity
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.Uri
 import android.os.Build
-import android.os.Environment
 import android.provider.OpenableColumns
 import android.provider.Settings
 import android.view.WindowManager
@@ -63,6 +60,11 @@ class SharedFilesArgs {
 private const val ACCESS_LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
 
 @InvokeArg
+class PermissionKnownArgs {
+    lateinit var permission: String
+}
+
+@InvokeArg
 class ShareFileArgs {
     lateinit var path: String
     lateinit var mime: String
@@ -77,8 +79,8 @@ class ShortcutArgs {
 /**
  * haex-vault's Android platform code (spec 043, ADR-0010); the core calls it directly. The core asks for
  * the microphone (FR-029), before API 30 the storage (spec 044 FR-039), the address book (spec
- * 051 FR-017), the local network (spec 106 FR-021) and the camera (spec 085) through the plugin's own
- * `checkPermissions`/`requestPermissions`.
+ * 051 FR-017), the local network (spec 106 FR-021), the camera (spec 085) and the notifications (spec 127)
+ * through the plugin's own `checkPermissions`/`requestPermissions`.
  */
 @TauriPlugin(
     permissions = [
@@ -96,6 +98,7 @@ class ShortcutArgs {
         ),
         Permission(strings = [ACCESS_LOCAL_NETWORK], alias = "localNetwork"),
         Permission(strings = [Manifest.permission.CAMERA], alias = "camera"),
+        Permission(strings = [Manifest.permission.POST_NOTIFICATIONS], alias = "notifications"),
     ]
 )
 class HaexAndroidPlugin(private val activity: Activity) : Plugin(activity) {
@@ -104,6 +107,7 @@ class HaexAndroidPlugin(private val activity: Activity) : Plugin(activity) {
     private val contacts by lazy { ContactsProvider(activity) }
     private val sharedFiles = SharedFilesIntake(activity)
     private val passShortcut = PassShortcut(activity)
+    private val systemPermissions = SystemPermissions(activity)
 
     /** The address book's queries leave the calling thread (spec 051, contracts/android-plugin.md). */
     private val contactsThread = Executors.newSingleThreadExecutor()
@@ -256,6 +260,14 @@ class HaexAndroidPlugin(private val activity: Activity) : Plugin(activity) {
         invoke.resolve(result)
     }
 
+    /** The model of the phone, for reports that must not hold the person's name for it. */
+    @Command
+    fun deviceModel(invoke: Invoke) {
+        val result = JSObject()
+        result.put("name", Build.MODEL)
+        invoke.resolve(result)
+    }
+
     /** The name a document provider shows for a chosen file (contract picked-file.md). */
     @Command
     fun displayName(invoke: Invoke) {
@@ -328,90 +340,36 @@ class HaexAndroidPlugin(private val activity: Activity) : Plugin(activity) {
         }
     }
 
-    /**
-     * Whether haex-vault may read and write the shared storage (spec 044 FR-039): "Zugriff auf alle
-     * Dateien" from API 30 on, the storage permissions before.
-     */
+    /** See [SystemPermissions.allFilesAccess]. */
     @Command
-    fun allFilesAccess(invoke: Invoke) {
-        val granted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            Environment.isExternalStorageManager()
-        } else {
-            listOf(
-                Manifest.permission.READ_EXTERNAL_STORAGE,
-                Manifest.permission.WRITE_EXTERNAL_STORAGE,
-            ).all { activity.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
-        }
-        val result = JSObject()
-        result.put("granted", granted)
-        invoke.resolve(result)
-    }
+    fun allFilesAccess(invoke: Invoke) = invoke.resolve(systemPermissions.allFilesAccess())
+
+    /** See [SystemPermissions.openAllFilesPage]. */
+    @Command
+    fun requestAllFilesAccess(invoke: Invoke) = systemPermissions.openAllFilesPage(invoke)
 
     /**
-     * Opens the system's page for "Zugriff auf alle Dateien" (API 30 on): haex-vault's own page, else
-     * the list of all apps where a system has no page per app. The person comes back by themselves;
-     * the window checks again then (research R11). Before API 30 nothing opens (`opened` false) and
-     * the core asks for the storage permission instead.
+     * Whether this system has the permission with this alias at all (spec 106 FR-024, spec 127
+     * FR-010).
      */
     @Command
-    fun requestAllFilesAccess(invoke: Invoke) {
-        val result = JSObject()
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-            result.put("opened", false)
-            invoke.resolve(result)
+    fun permissionKnown(invoke: Invoke) {
+        val alias = invoke.parseArgs(PermissionKnownArgs::class.java).permission
+        val declared = javaClass.getAnnotation(TauriPlugin::class.java)
+            ?.permissions
+            ?.firstOrNull { it.alias == alias }
+        if (declared == null) {
+            invoke.reject("no permission with the alias $alias")
             return
         }
-        activity.runOnUiThread {
-            try {
-                activity.startActivity(
-                    Intent(
-                        Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                        Uri.parse("package:${activity.packageName}"),
-                    )
-                )
-            } catch (e: ActivityNotFoundException) {
-                activity.startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
-            }
-            result.put("opened", true)
-            invoke.resolve(result)
-        }
-    }
-
-    /**
-     * Whether this system has a permission for the local network at all (spec 106 FR-024). The
-     * system answers, not a version number: one that does not know the permission does not ask
-     * for it either.
-     */
-    @Command
-    fun localNetworkRequired(invoke: Invoke) {
-        val required = try {
-            activity.packageManager.getPermissionInfo(ACCESS_LOCAL_NETWORK, 0)
-            true
-        } catch (e: PackageManager.NameNotFoundException) {
-            false
-        }
         val result = JSObject()
-        result.put("required", required)
+        result.put("known", declared.strings.all { systemPermissions.known(it) })
         invoke.resolve(result)
     }
 
-    /** Opens haex-vault's page in the system's settings, where a refused permission can be allowed. */
+    /** See [SystemPermissions.openAppPage]. */
     @Command
-    fun openAppSettings(invoke: Invoke) {
-        activity.runOnUiThread {
-            try {
-                activity.startActivity(
-                    Intent(
-                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                        Uri.parse("package:${activity.packageName}"),
-                    )
-                )
-                invoke.resolve()
-            } catch (e: ActivityNotFoundException) {
-                invoke.reject("the system has no settings page for apps")
-            }
-        }
-    }
+    fun openAppSettings(invoke: Invoke) = systemPermissions.openAppPage(invoke)
 
     /**
      * Runs a query of the address book on its own thread and answers with what it returns; an

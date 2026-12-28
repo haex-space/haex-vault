@@ -1,7 +1,6 @@
-//! A small IMAP and SMTP server on this device for the mail tests (no TLS, which haex-vault allows only
-//! towards this device). It knows what the tests need: LOGIN, LIST, STATUS, SELECT, CREATE,
-//! DELETE, RENAME, UID SEARCH (also with criteria), UID FETCH, UID STORE, UID MOVE, UID EXPUNGE,
-//! APPEND, LOGOUT; EHLO, AUTH PLAIN, MAIL, RCPT, DATA, QUIT.
+//! A small IMAP and SMTP server on this device for the mail tests (no TLS, which haex-vault allows
+//! only towards this device). It knows the commands the tests need; [`State`] switches some of them
+//! off or makes the server refuse them.
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
@@ -29,6 +28,10 @@ pub struct State {
     pub commands: Vec<String>,
     /// Whether the server offers IDLE.
     pub no_idle: bool,
+    /// Whether the server offers IDLE but refuses it.
+    pub refuses_idle: bool,
+    /// Whether the SMTP server takes no message before STARTTLS.
+    pub needs_starttls: bool,
     /// Whether the server lacks UIDPLUS (and with it UID EXPUNGE).
     pub no_uidplus: bool,
     /// Wakes the sessions in IDLE when a message arrives.
@@ -231,7 +234,7 @@ async fn imap_session(stream: TcpStream, state: Shared) {
                     .map_or(0, Vec::len);
                 out.extend(format!("* {n} EXISTS\r\n").into_bytes());
             }
-            "IDLE" => {
+            "IDLE" if !state.lock().unwrap().refuses_idle => {
                 let mut arrived = state.lock().unwrap().arrived.as_ref().unwrap().subscribe();
                 let _ = write.write_all(b"+ idling\r\n").await;
                 loop {
@@ -243,7 +246,11 @@ async fn imap_session(stream: TcpStream, state: Shared) {
                             }
                             break;
                         }
-                        _ = arrived.recv() => {
+                        event = arrived.recv() => {
+                            // A test that replaced the channel drops the connection.
+                            if matches!(event, Err(tokio::sync::broadcast::error::RecvError::Closed)) {
+                                return;
+                            }
                             let n = state.lock().unwrap().boxes.get(&selected).map_or(0, Vec::len);
                             let _ = write.write_all(format!("* {n} EXISTS\r\n").as_bytes()).await;
                         }
@@ -458,9 +465,8 @@ async fn imap_session(stream: TcpStream, state: Shared) {
                 return;
             }
             _ => {
-                let _ = write
-                    .write_all(format!("{tag} BAD unknown\r\n").as_bytes())
-                    .await;
+                let refusal = format!("{tag} BAD unknown\r\n");
+                let _ = write.write_all(refusal.as_bytes()).await;
                 continue;
             }
         }

@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-21
 
-**Status**: Draft
+**Status**: Implemented (open: log review T037, size measurement T038, final checks T039 and manual quickstart T040)
 
 **Input**: User description: "ich hätte eh gerne die möglichkeit, mehr logging zeitweise zu aktivieren. als nutzer mit einem
 problem würde ich gerne ein flag oder log level hochsetzen wollen, damit infos geloggt werden, mit denen dann weitere

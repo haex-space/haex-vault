@@ -2,7 +2,7 @@
 
 **Feature Branch**: `034-password-manager`
 **Created**: 2026-10-02
-**Status**: Draft
+**Status**: Implemented (open: the manual quickstart T100)
 **Input**: HaexVault bekommt einen festen Passwortmanager, der Zugangsdaten und andere
 Geheimnisse in der Vault verwahrt. Vorlage ist der Passwortmanager von haex-vault 2.x (Legacy)
 (Einträge, Ordner, Tags, eigene Felder, TOTP, Passkeys als Daten, Passwortgenerator,
@@ -280,6 +280,8 @@ Binärdaten gespeichert ist; Datei herunterladen und byteweise mit dem Original 
    **Then** lehnt HaexVault sie mit einer verständlichen Meldung ab und ändert den Eintrag nicht.
 4. **Given** ein Bild, **When** der Nutzer den Anhang öffnet, **Then** sieht er eine Vorschau in
    HaexVault; andere Dateien, auch PDFs, lädt er herunter.
+   - **Geändert (Spec 058)**: Text- und PDF-Anhänge lassen sich ansehen und in der System-App
+     öffnen.
 5. **Given** ein Anhang, **When** der Nutzer ihn umbenennt, **Then** ändert sich nur der Name
    an diesem Eintrag.
 6. **Given** nicht mehr referenzierte Binärdaten, deren `orphaned_at` mindestens sieben Tage

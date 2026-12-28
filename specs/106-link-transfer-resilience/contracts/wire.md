@@ -65,8 +65,9 @@ ALPN so an older implementation cannot accept a continuation without this check.
 **Refusal**: the main device closes the connection **without any message** when: the link id is unknown, the record is
 not `transferring`, it is older than the retention time, the MAC does not check, the endpoint does not match, or the
 vector is malformed. All of these are one outcome; the new device counts it as a refusal (research R8). The handler
-spends no more than the MAC check on a request that fails it, and handles at most one resume per link at a time (a
-second one while the first runs is refused).
+spends no more than the MAC check on a request that fails it, and handles at most one resume per link at a time. A
+second one that proves itself while the first runs is not a refusal: it is closed with the throttle's close code 2,
+which the new device retries without counting. Resumes of different links run side by side.
 
 **Frames**: `ResumeHello` is read with the 64 KiB handshake limit; `vector` is bounded by the number of origins and the
 limit rejects an oversized one.

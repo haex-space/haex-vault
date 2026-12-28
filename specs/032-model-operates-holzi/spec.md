@@ -426,6 +426,10 @@ hintereinander zeigt nur geringe Abweichung.
   höchstens 5 zuvor gefundene. Das Kernangebot ist für alle Modelle gleich
   (lokal wie Cloud), hängt nicht vom Text der Nutzernachricht ab, und die
   Obergrenze gilt einheitlich ohne Ausnahme je Modell.
+  - **Geändert (Specs 018 und 082, spätere Messungen)**: Das Angebot hängt inzwischen auch von der
+    Unterhaltung ab (passende Erweiterungswerkzeuge nach 018 FR-006/FR-007a und das Routing auf
+    Domänen). Die Grenzen stehen in `src-tauri/src/chat/tools/offer.rs`: höchstens 30 Werkzeuge im
+    Angebot, höchstens 8 Suchtreffer, höchstens 12 je Domäne.
 - **FR-012**: Das System MUSS ein Suchwerkzeug anbieten, mit dem das Modell
   unter allen für Agenten aufrufbaren Aktionen nach einem Suchbegriff suchen
   kann (höchstens 5 Treffer mit Name, Beschreibung und Eingabeschema). Gefundene
@@ -433,6 +437,8 @@ hintereinander zeigt nur geringe Abweichung.
   Werkzeuge zur Verfügung stehen, bei lokalen und Cloud-Modellen auf demselben
   Weg; eine spätere Suche ersetzt die früheren Treffer, damit die Obergrenze
   eingehalten bleibt.
+  - **Geändert**: Das Suchwerkzeug liefert bis zu 8 Treffer (`MAX_SEARCH_RESULTS`), soweit das
+    Angebot von 30 Werkzeugen dafür Platz hat.
 - **FR-013**: Das Angebot MUSS ohne Zutun des Nutzers entstehen und darf die
   Erreichbarkeit einer Aktion nicht einschränken: jede für Agenten aufrufbare
   Aktion ist über die Suche erreichbar.

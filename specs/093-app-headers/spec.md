@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-13
 
-**Status**: Draft
+**Status**: Implemented (open: T007 and T008, the hand checks T017, T027 and T028, the polish T034–T036)
 
 **Input**: User description: "The header of the Contacts, Passwords, Wallet and Marketplace apps: the first row of each
 app (sidebar button, search, filter, new menu, menus) moves into the app's own window header from spec 090. One PR per
@@ -183,8 +183,10 @@ filters of a list but views of the catalogue.
   a first row of its own under it.
 - **FR-002**: Passwords, Contacts and Wallet MUST show the sidebar button as the first control of the header, and it
   MUST NOT collapse while any other control can; the Marketplace has no sidebar button.
-- **FR-003**: The search of each app MUST sit in the middle of the header, behave as the field of the old row did (the
-  text kept in the place's address, cleared by Escape, restored by the history) and be the first control to collapse.
+- **FR-003**: The search of each app MUST be a button at the end of the header's start area whose field opens in a
+  popover in the middle; the field MUST behave as the field of the old row did (the text kept in the place's address,
+  cleared by Escape, restored by the history), and the button MUST be the first control to leave the row. _(Amended with
+  spec 090's search popover, #1028 and #1031: it was a field in the middle of the header.)_
 - **FR-004**: Every control, filter and menu entry of the old rows (spec 034 FR-007, spec 051 FR-002, spec 092 FR-010,
   spec 069 FR-012) MUST be reachable in the header or, when the window is narrow, in the overflow panel, with the same
   effect. A control keeps its test id; the entries of a menu get `<test id of the menu>-<entry id>` (the header's rule),

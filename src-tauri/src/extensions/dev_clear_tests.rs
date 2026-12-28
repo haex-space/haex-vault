@@ -1,6 +1,8 @@
 #![allow(clippy::disallowed_methods)]
 
+use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use haex_crdt::rusqlite::params;
 use uuid::Uuid;
@@ -158,5 +160,36 @@ fn a_development_version_without_protected_data_is_unloaded() {
         setup.count("SELECT COUNT(*) FROM dev_extensions_no_sync"),
         0,
         "the registration is gone"
+    );
+}
+
+#[test]
+fn a_backend_call_has_ended_before_anything_is_deleted() {
+    let setup = setup();
+    let id = Uuid::new_v4();
+    setup.register(id);
+    let owner = setup.owner();
+    let bound = Duration::from_secs(20);
+    // Stands for a running call: inside the gate until dropped.
+    let running = owner
+        .host
+        .backend_gate
+        .enter(id, Instant::now() + bound, 1, 1)
+        .expect("enter");
+    std::thread::scope(|scope| {
+        let cleared = scope.spawn(|| owner.before());
+        let start = Instant::now();
+        while !running.cancel().load(Ordering::Acquire) {
+            assert!(start.elapsed() < bound, "the call was not cancelled");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let kept = setup.count("SELECT COUNT(*) FROM dev_extensions_no_sync");
+        drop(running);
+        cleared.join().expect("thread").expect("unload");
+        assert_eq!(kept, 1, "nothing is deleted while the call runs");
+    });
+    assert_eq!(
+        setup.count("SELECT COUNT(*) FROM dev_extensions_no_sync"),
+        0
     );
 }

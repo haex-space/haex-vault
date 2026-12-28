@@ -26,6 +26,10 @@ not implement `PaperSeedDisplay`, `paper_seed`, `root_fingerprint`, or
 
 **Organization**: Tasks are grouped by user story (US1..US5 from `spec.md`). Setup + Foundational phases are shared; user stories are as independent as they can practically be, given they share the Landing page.
 
+> **State on 2026-12-24**: The feature is built (see `spec.md`); this list was not kept up to
+> date and later specs (013, 024, 042, 043, 085) replaced parts of it. An unticked box does not
+> mean the work is missing; do not run this list as open work.
+
 ## Format: `[ID] [P?] [Story] Description`
 
 - **[P]**: Can run in parallel (different files, no dependencies).
@@ -39,7 +43,7 @@ Paths follow [`plan.md → Project Structure`](./plan.md).
 
 ## Phase 1: Setup (Shared Infrastructure)
 
-- [ ] **T001** [-] Initialize Nuxt 4 project in repo root: `pnpm create nuxt@latest . --package-manager pnpm --git-init false`; set `ssr: false` in `nuxt.config.ts`.
+- [x] **T001** [-] Initialize Nuxt 4 project in repo root: `pnpm create nuxt@latest . --package-manager pnpm --git-init false`; set `ssr: false` in `nuxt.config.ts`.
 - [ ] **T002** [-] Add Tauri to the project: `cargo tauri init` under `src-tauri/`; wire up `pnpm tauri` script in `package.json`.
 - [ ] **T003** [P] [-] Install Tailwind v4 via `@tailwindcss/vite` (NOT `@nuxtjs/tailwindcss` — that module tracks v3). Create `src/assets/css/tailwind.css` with `@import 'tailwindcss'` and shadcn-vue CSS variables. Register the Vite plugin in `nuxt.config.ts` and add `css: ['~/assets/css/tailwind.css']`.
 - [ ] **T004** [P] [-] Install shadcn-vue: `pnpm dlx shadcn-vue@latest init` — writes `components.json`, creates `src/lib/utils.ts` with `cn()` helper. Verify `components.json` points aliases at `~/components`, `~/lib/utils`.
@@ -58,7 +62,7 @@ Paths follow [`plan.md → Project Structure`](./plan.md).
 
 **⚠️ CRITICAL**: No user story work can begin until this phase is complete. All tasks in this phase depend on `haex-crdt` being importable.
 
-- [ ] **T011** [-] Add `haex-crdt` as a git dependency in `src-tauri/Cargo.toml`, pinned to `1c069ef0ea19143af2748f40fc41cba05c94dbe1`, and commit the resolved lockfile. Verify a minimal `Database::open(DatabaseConfig)` compiles with `DatabaseConfig::bootstrap`.
+- [x] **T011** [-] Add `haex-crdt` as a git dependency in `src-tauri/Cargo.toml`, pinned to `1c069ef0ea19143af2748f40fc41cba05c94dbe1`, and commit the resolved lockfile. Verify a minimal `Database::open(DatabaseConfig)` compiles with `DatabaseConfig::bootstrap`.
 - [ ] **T012** [-] Implement `src-tauri/src/instances/paths.rs` mirroring [`haex-vault 2.x paths.rs`](../../../../haex-vault-legacy/src-tauri/src/database/paths.rs): `get_instance_path(name)`, `get_instances_directory()` — resolves against `BaseDirectory::AppLocalData`, creates directory if missing.
 - [ ] **T013** [-] Implement `src-tauri/src/error.rs` with the `HaexError` enum per [`contracts/tauri-commands.md`](./contracts/tauri-commands.md). Add `#[derive(TS)]` and export.
 - [ ] **T014** [-] Implement `src-tauri/src/state.rs`: `AppState { active_instance: Mutex<Option<ActiveInstanceHandle>> }`. `ActiveInstanceHandle` holds the `haex-crdt` handle and shutdown senders for the Nostr relay + iroh peer. Register in `main.rs::manage`.

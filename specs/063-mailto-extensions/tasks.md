@@ -75,12 +75,12 @@ gibt; Geschichte 2 baut auf dem Deep-Link-Weg aus Spec 060 auf (gemergt).
 **Unabhängiger Test**: Testbündel mit `openers` installieren: es steht in `ExtensionSummary.openers`; ohne Block nicht;
 deaktiviert nicht mehr.
 
-- [ ] T007 [P] [US3] [vault-sdk] `crates/haex-bundle/src/openers.rs` (neu): `check_openers(&JsonValue)` nach
+- [x] T007 [P] [US3] [vault-sdk] `crates/haex-bundle/src/openers.rs` (neu): `check_openers(&JsonValue)` nach
       `contracts/manifest-openers.md` (Array von Zeichenketten, höchstens 8, Form und Länge, keine Doppelten, unbekannte
       Art mit richtiger Form gültig); in `format.rs` an derselben Stelle wie `check_tools` aufrufen, im WebAssembly-Bau
       einschließen; Tests und Testvektoren in `test-vectors/` (gültig, zu viele, falsche Form, zu lang, doppelt,
       unbekannte Art).
-- [ ] T008 [P] [US3] [vault-sdk] `src/types.ts`: `ExtensionManifest.openers?: string[]`; `src/client.ts` und `src/api/`:
+- [x] T008 [P] [US3] [vault-sdk] `src/types.ts`: `ExtensionManifest.openers?: string[]`; `src/client.ts` und `src/api/`:
       `client.openers.take()` und `client.openers.onRequest(handler)` (ruft `extension_opener_take` und hört auf
       `opener-request`, `contracts/bridge.md`), Typ `OpenRequest`; Test mit einer Aufzeichnung wie
       `src/api/__tests__/transcripts/`; `manifest.ts` lässt den Block durch (`...parsed`).

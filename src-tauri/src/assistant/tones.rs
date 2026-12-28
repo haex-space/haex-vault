@@ -266,7 +266,9 @@ pub fn play(app: &AppHandle, mixer: &MixerInput, tone: ToneId, tones_enabled: bo
     }
     let rate = mixer.sample_rate();
     let samples = samples_of(app, tone, rate);
-    mixer.play_tone(&samples);
+    if !mixer.play_tone(&samples) {
+        return Duration::ZERO;
+    }
     Duration::from_secs_f64(samples.len() as f64 / f64::from(rate.max(1)))
 }
 

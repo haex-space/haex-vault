@@ -89,7 +89,7 @@ impl PathWatch {
                                 &context.own,
                                 context.bound_to_one_address,
                                 &context.relays,
-                                crate::local_network::word_for_log().await,
+                                crate::system_permissions::local_network_word().await,
                             )
                         );
                     }

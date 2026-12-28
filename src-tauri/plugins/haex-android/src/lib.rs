@@ -44,10 +44,13 @@ pub enum Permission {
     /// Reading and writing the phone's address book (spec 051 FR-017).
     Contacts,
     /// Reaching devices on the local network, from Android 17 on (spec 106 FR-021). Ask
-    /// [`HaexAndroid::local_network_required`] first: an older system does not know it.
+    /// [`HaexAndroid::permission_known`] first: an older system does not know it.
     LocalNetwork,
     /// The camera of the code scanner (spec 085).
     Camera,
+    /// Showing notifications, from Android 13 on (spec 127). Ask [`HaexAndroid::permission_known`]
+    /// first: an older system does not know it.
+    Notifications,
 }
 
 impl Permission {
@@ -59,6 +62,7 @@ impl Permission {
             Permission::Contacts => "contacts",
             Permission::LocalNetwork => "localNetwork",
             Permission::Camera => "camera",
+            Permission::Notifications => "notifications",
         }
     }
 }

@@ -73,7 +73,7 @@ use ts_rs::TS;
 use zeroize::Zeroizing;
 
 pub use object_store::{LinkRoute, ObjectStore, VersionedRead};
-pub use tree::{case_clash, PART_PREFIX};
+pub use tree::{case_clash, fold_name, PART_PREFIX};
 
 /// The protocol of a connection (spec 050 FR-001); it never changes once the connection is saved.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]

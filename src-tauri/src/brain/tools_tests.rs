@@ -57,7 +57,12 @@ fn scope_of(id: &str) -> &'static str {
 
 fn effect_of(id: &str) -> &'static str {
     match id {
-        "brain.ask" | "brain.search" | "brain.where.from" | "brain.proposals" => "read",
+        "brain.ask"
+        | "brain.search"
+        | "brain.where.from"
+        | "brain.disagreements"
+        | "brain.viewpoints"
+        | "brain.proposals" => "read",
         _ => "write",
     }
 }
@@ -168,9 +173,12 @@ fn knowledge_actions_require_explicit_profile_rights_for_the_built_in_agent() {
         "brain_search",
         "brain_where_from",
         "brain_verify",
+        "brain_disagreements",
+        "brain_viewpoints",
         "brain_propose",
         "brain_proposals",
         "brain_add_page",
+        "brain_decide",
         "brain_rate_source",
         "brain_keep_full_copy",
     ] {

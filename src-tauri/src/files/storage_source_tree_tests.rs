@@ -192,3 +192,12 @@ async fn an_sftp_storage_takes_the_same_ways_in_the_file_browser() {
         ["NEU"]
     );
 }
+
+#[tokio::test]
+async fn a_rename_to_another_normalisation_goes_through_a_passing_name() {
+    let (fake, files) = scene(&["\u{e4}.txt"]);
+    files.rename("/\u{e4}.txt", "a\u{308}.txt").await.unwrap();
+    assert_eq!(fake.keys(FOLDER), ["a\u{308}.txt"]);
+    let moves = ops(&fake).into_iter().filter(|op| *op == Op::RenameTree);
+    assert_eq!(moves.count(), 2);
+}

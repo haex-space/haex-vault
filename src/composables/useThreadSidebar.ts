@@ -1,4 +1,5 @@
 import { ref, watch, type Ref } from 'vue'
+import { toast } from 'vue-sonner'
 import type { Message, Thread, useChat } from '~/composables/useChat'
 import type { PendingPrompt } from '~/lib/chat/prompts'
 import type { useChatTranscript } from '~/composables/useChatTranscript'
@@ -59,6 +60,7 @@ export function useThreadSidebar(
     ReturnType<typeof useMessageQueue>,
     'suspend' | 'resume' | 'discard'
   > = { suspend() {}, resume() {}, discard() {} },
+  errString: (e: unknown) => string = String,
 ) {
   const {
     pendingStreamEvents,
@@ -274,8 +276,14 @@ export function useThreadSidebar(
     if (!candidate || deletingThread.value) return
     deletingThread.value = true
     deleteError.value = null
-    const needsAbort = hasPendingTurn(candidate.id)
     queue.suspend(candidate.id)
+    // A send the host was not asked for yet has no turn to stop: it is cancelled here.
+    const setup = streams.setupOf(candidate.id)
+    if (setup && !setup.invoked) {
+      streams.cancelSetup(setup, activeThreadId.value)
+      setup.restore()
+    }
+    const needsAbort = hasPendingTurn(candidate.id)
     try {
       if (needsAbort) {
         const terminal = waitForTurnTerminal(candidate.id)
@@ -326,9 +334,14 @@ export function useThreadSidebar(
     // A continued session answers with the model it used before (spec 006). Fails quietly while
     // another turn holds the chat; the session then sends with the loaded model.
     void chat.useSessionModelAsync(id).catch(() => {})
-    const existing = messagesByThread.value[id]
-    if (!existing) {
-      messagesByThread.value[id] = await chat.listMessagesAsync(id)
+    let loaded = true
+    if (!messagesByThread.value[id]) {
+      try {
+        messagesByThread.value[id] = await chat.listMessagesAsync(id)
+      } catch (e: unknown) {
+        loaded = false
+        toast.error(errString(e))
+      }
     }
     // A slower request from an earlier click must not restore approvals or queued tool events
     // after the user has already switched to another thread.
@@ -346,7 +359,9 @@ export function useThreadSidebar(
       pendingPrompts.value = [...queuedApprovals, ...pendingPrompts.value]
       pendingPromptsByThread.delete(id)
     }
-    const queuedToolEvents = pendingToolEvents.get(id)
+    // Without the messages the tool events stay queued: rows for them would pass as the loaded
+    // conversation and it would not be read again.
+    const queuedToolEvents = loaded ? pendingToolEvents.get(id) : undefined
     if (queuedToolEvents) {
       pendingToolEvents.delete(id)
       for (const event of queuedToolEvents) {

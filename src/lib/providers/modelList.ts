@@ -1,19 +1,12 @@
-// The list of a provider's models in its view (spec 121 FR-020), as pure functions: the filter, the
-// counts and the order. Favorites first, then the other shown models by kind, then the hidden ones in
-// a group of their own. `scripts/check-provider-models.ts` proves them. Relative `.ts` imports only.
-import {
-  groupByKind,
-  type DescribedCapabilities,
-  type ModelKind,
-} from '../models/servers.ts'
-
+// The list of a provider's models in its view (spec 121 FR-020), as pure functions: the filter and
+// the counts. The order is the stored one (by name): neither a star nor the switch moves a model.
+// `scripts/check-provider-models.ts` proves them. Relative `.ts` imports only.
 /** What the list needs of a model. */
 export interface ListedModel {
   id: string
   name: string
   hidden: boolean
   userAdded: boolean
-  capabilities?: DescribedCapabilities | null
 }
 
 /** The models whose name or identifier holds every word of `query`, case ignored; an empty query
@@ -52,40 +45,6 @@ export function modelCounts(
     favorites: models.filter((m) => favorites.has(m.id)).length,
     hidden: models.filter((m) => m.hidden).length,
   }
-}
-
-export type ModelSectionKey =
-  | { section: 'favorites' }
-  | { section: 'kind'; kind: ModelKind }
-  | { section: 'hidden' }
-
-export interface ModelSection<T extends ListedModel = ListedModel> {
-  key: ModelSectionKey
-  models: T[]
-}
-
-/** The sections of the list, without empty ones: the starred shown models, the other shown models
- * by kind, the hidden ones last. A hidden favorite stays starred but is listed with the hidden. */
-export function modelSections<T extends ListedModel>(
-  models: readonly T[],
-  favorites: ReadonlySet<string>,
-): ModelSection<T>[] {
-  const shown = models.filter((m) => !m.hidden)
-  const starred = shown.filter((m) => favorites.has(m.id))
-  const rest = shown.filter((m) => !favorites.has(m.id))
-  const sections: ModelSection<T>[] = []
-  if (starred.length > 0)
-    sections.push({ key: { section: 'favorites' }, models: starred })
-  for (const group of groupByKind(rest)) {
-    sections.push({
-      key: { section: 'kind', kind: group.kind },
-      models: group.models,
-    })
-  }
-  const hidden = models.filter((m) => m.hidden)
-  if (hidden.length > 0)
-    sections.push({ key: { section: 'hidden' }, models: hidden })
-  return sections
 }
 
 /** The ids "Enable all" and "Disable all" act on: what the filter shows, which still is hidden or

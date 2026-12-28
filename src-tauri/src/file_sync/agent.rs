@@ -21,7 +21,7 @@ use super::commands::{self, here, others, rule_of, view};
 use super::model::{SyncRule, SyncRuleDraft};
 use super::rules::{validate, SyncRuleError};
 use super::schedule::{Command, Shared};
-use super::service::FileSyncState;
+use super::service::{CancelHold, FileSyncState};
 use crate::agent_profiles::identity::Identity;
 use crate::caller::Caller;
 use crate::chat::tools::native_action::{NativeCall, NativeError, NativeExecutor, NativeReply};
@@ -59,11 +59,17 @@ pub trait SyncRulesEnv: Send + Sync {
         None
     }
 
-    /// Stops a run of the rule `id` before it changes or goes.
-    async fn stop(&self, _id: &str) {}
+    /// Stops a run of the rule `id` before it changes or goes; it stays stopped while the answer
+    /// lives, also when the call is dropped meanwhile.
+    async fn stop(&self, id: &str) -> CancelHold {
+        CancelHold {
+            id: id.to_owned(),
+            session: None,
+        }
+    }
 
-    /// Lets the session take up a change and frees the rule [`Self::stop`] held.
-    fn reload(&self, _stopped: Option<String>) {}
+    /// Lets the session take up a change and then frees the rule [`Self::stop`] held.
+    fn reload(&self, _stopped: Option<CancelHold>) {}
 }
 
 /// The sync rule actions of one agent.
@@ -249,9 +255,9 @@ impl<E: SyncRulesEnv + 'static> NativeExecutor for SyncRulesAgent<E> {
                     cancel,
                 )
                 .await?;
-                self.env.stop(&input.id).await;
+                let hold = self.env.stop(&input.id).await;
                 let result = commands::update(&db, &device, &own, &input.id, draft).await;
-                self.env.reload(Some(input.id));
+                self.env.reload(Some(hold));
                 let rule = result.map_err(rule_error)?;
                 value_of(&view(rule, 0, shared.as_deref()))
             }
@@ -266,9 +272,9 @@ impl<E: SyncRulesEnv + 'static> NativeExecutor for SyncRulesAgent<E> {
                     cancel,
                 )
                 .await?;
-                self.env.stop(&input.id).await;
+                let hold = self.env.stop(&input.id).await;
                 let result = commands::delete(&db, &device, &input.id).await;
-                self.env.reload(Some(input.id));
+                self.env.reload(Some(hold));
                 result.map_err(rule_error)?;
                 Ok(json!({}))
             }
@@ -348,19 +354,16 @@ impl SyncRulesEnv for TauriSyncRulesEnv {
             .map(|session| Arc::clone(&session.shared))
     }
 
-    async fn stop(&self, id: &str) {
+    async fn stop(&self, id: &str) -> CancelHold {
         self.app
             .state::<FileSyncState>()
             .cancel_and_wait(id.to_owned())
-            .await;
+            .await
     }
 
-    fn reload(&self, stopped: Option<String>) {
-        let sync = self.app.state::<FileSyncState>();
-        sync.send(Command::Reload);
-        if let Some(id) = stopped {
-            sync.release_cancel(id);
-        }
+    fn reload(&self, stopped: Option<CancelHold>) {
+        self.app.state::<FileSyncState>().send(Command::Reload);
+        drop(stopped);
     }
 }
 

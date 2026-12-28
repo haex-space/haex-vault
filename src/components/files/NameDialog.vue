@@ -66,8 +66,9 @@ async function saveAsync() {
     emit('done', entry)
   } catch (cause) {
     const code = asFilesError(cause)?.code
-    if (code === 'exists' || code === 'invalidName')
-      error.value = t(`files.error.${code}`)
+    // A typed name has no file to rename first, unlike one a transfer refused.
+    if (code === 'invalidName') error.value = t('files.name.invalid')
+    else if (code === 'exists') error.value = t('files.error.exists')
     else toast.error(code ? t(`files.error.${code}`) : String(cause))
   } finally {
     saving.value = false

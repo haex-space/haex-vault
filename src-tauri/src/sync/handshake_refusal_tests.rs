@@ -105,7 +105,7 @@ async fn an_unlisted_acceptor_of_another_schema_version_is_refused_without_a_hal
     main.add(&linked);
     linked.device.pull_from(&main.device);
     let stranger = Member::join(&main);
-    let noop = |_tables: std::collections::BTreeSet<String>| {};
+    let noop: OnApplied = Arc::new(|_| {});
     let no_schema = |_schema: SchemaVersion| {};
     let (a_side, d_side) = duplex(1 << 20);
     let (mut a_recv, mut a_send) = split(a_side);

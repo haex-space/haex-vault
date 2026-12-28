@@ -2,6 +2,9 @@
 
 ## Commands
 
+> **Superseded by spec 012**: `get_effort_levels` and `effortLevel` do not exist. The levels come
+> with the cached model capabilities, and `send_message` takes `reasoningOption`.
+
 ### `get_effort_levels` (new)
 
 ```ts

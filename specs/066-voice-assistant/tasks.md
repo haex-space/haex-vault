@@ -242,7 +242,7 @@ conversation marked as voice.
   - Done 2026-11-01 (PR C part 1): `phrases::{is_end, is_empty, stop, repeat, busy, busy_gave_up, goodbye}`. An end phrase ends only with nothing around it but the small additions of `hear.endExtra` ("danke", "erstmal"); "danke" alone does not end.
 - [x] T043 [US2] Use the shared warm Parakeet adapter of `VoiceState` (T134) for utterances in src-tauri/src/assistant/listen.rs (no second model in memory)
   - 2026-11-02 (PR C part 5): `listen::transcribe(app, utterance)` goes through `VoiceState::stt_adapter`, the warm adapter push-to-talk uses.
-- [x] T044 [US2] Commands `assistant_get_state`, `assistant_talk`, `assistant_end_conversation`, `assistant_set_muted` and events `assistant-state`, `assistant-transcript` in src-tauri/src/assistant/commands.rs per contracts/tauri-commands.md
+- [x] T044 [US2] Commands `assistant_get_state`, `assistant_talk`, `assistant_set_muted` and events `assistant-state`, `assistant-transcript` in src-tauri/src/assistant/commands.rs per contracts/tauri-commands.md
   - 2026-11-02 (PR C part 5):
     - Pure core `assistant::driver::Core` behind a `Ports` trait, tests in driver_tests.rs:
       - classifies utterances (`phrases`) and speaks the answer only while the conversation speaks it;
@@ -383,7 +383,7 @@ cancels.
   - Status 2026-11-08: `working` tone after 4 s built; the progress line is never spoken (driver maps `Line::Progress` to nothing)
 - [ ] T084 [US3] Background reporting (FR-040) in src-tauri/src/assistant/conversation.rs: turn completion or a new question while no turn is being spoken → `attention` tone and speech (only visible when muted); summary of done/not done (US3 scenario 8)
   - Status 2026-11-08: `attention` tone on an answer while waiting; completion/new question and summary not spoken
-- [ ] T085 [US3] Active end (FR-039): `assistant_end_conversation`, end phrase, mode off → `abort_turn` and a short spoken status in src-tauri/src/assistant/conversation.rs
+- [ ] T085 [US3] Active end (FR-039): end phrase, mode off → `abort_turn` and a short spoken status in src-tauri/src/assistant/conversation.rs
   - Status 2026-11-08: abort paths built; `Line::DoneSoFar` is emitted but not spoken
 - [ ] T086 [US3] Screen-needed steps (spec Edge Cases): when a tool needs the window, raise it (`raiseWindowAsync` pattern), say so and keep the step as open question kind `"screen"`
 - [ ] T128 [US3] Transcript entries for approvals and questions (FR-047): `approvalQuestion`/`approvalAnswer` with `outcome` updated from `open` when answered, `choiceQuestion`/`choiceAnswer`, `progress`, `report`, in src-tauri/src/assistant/approval.rs, choice.rs and conversation.rs; cover in T078

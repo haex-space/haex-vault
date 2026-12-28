@@ -83,11 +83,17 @@ struct DeviceName {
 #[derive(Deserialize)]
 struct AllFilesAccess {
     granted: bool,
+    page: bool,
+}
+
+#[derive(Serialize)]
+struct PermissionKnownArgs {
+    permission: &'static str,
 }
 
 #[derive(Deserialize)]
-struct LocalNetworkRequired {
-    required: bool,
+struct PermissionKnown {
+    known: bool,
 }
 
 #[derive(Deserialize)]
@@ -245,6 +251,14 @@ impl<R: Runtime> HaexAndroid<R> {
             .name
     }
 
+    /// The model of the phone, never the name the person gave it.
+    pub fn device_model(&self) -> Option<String> {
+        self.0
+            .run_mobile_plugin::<DeviceName>("deviceModel", ())
+            .ok()?
+            .name
+    }
+
     /// The state of `permission` without asking.
     pub fn check_permission(&self, permission: Permission) -> Result<PermissionState, String> {
         let states = self
@@ -275,12 +289,16 @@ impl<R: Runtime> HaexAndroid<R> {
         )
     }
 
-    /// Whether this system asks for a permission before an app reaches the local network (spec 106
-    /// FR-024).
-    pub fn local_network_required(&self) -> Result<bool, String> {
+    /// Whether this system has `permission` at all (spec 106 FR-024, spec 127 FR-010).
+    pub fn permission_known(&self, permission: Permission) -> Result<bool, String> {
         self.0
-            .run_mobile_plugin::<LocalNetworkRequired>("localNetworkRequired", ())
-            .map(|answer| answer.required)
+            .run_mobile_plugin::<PermissionKnown>(
+                "permissionKnown",
+                PermissionKnownArgs {
+                    permission: permission.alias(),
+                },
+            )
+            .map(|answer| answer.known)
             .map_err(|error| error.to_string())
     }
 
@@ -297,6 +315,22 @@ impl<R: Runtime> HaexAndroid<R> {
             .run_mobile_plugin::<AllFilesAccess>("allFilesAccess", ())
             .map(|access| access.granted)
             .map_err(|error| error.to_string())
+    }
+
+    /// The same as a permission's state (spec 127). From API 30 on a page of the system decides, not
+    /// a question, and the way to it is always open: not granted reads as `Prompt`.
+    pub fn all_files_state(&self) -> Result<PermissionState, String> {
+        let access = self
+            .0
+            .run_mobile_plugin::<AllFilesAccess>("allFilesAccess", ())
+            .map_err(|error| error.to_string())?;
+        if access.granted {
+            Ok(PermissionState::Granted)
+        } else if access.page {
+            Ok(PermissionState::Prompt)
+        } else {
+            self.check_permission(Permission::Storage)
+        }
     }
 
     /// Leads the person to "Zugriff auf alle Dateien" in the system's settings (API 30 on), or asks

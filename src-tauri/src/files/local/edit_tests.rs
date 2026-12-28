@@ -109,3 +109,58 @@ fn renaming_a_folder_that_holds_haexs_data_is_refused() {
     assert_eq!(error.code, FilesErrorCode::HaexOwned);
     assert!(real.join("share/haex-vault").is_dir());
 }
+
+#[test]
+fn device_names_of_windows_are_refused_everywhere_but_stored_ones_stay_valid() {
+    for name in ["CON", "prn", "Aux.log", "NUL.txt", "com1", "LPT9.tar.gz"] {
+        assert!(check_name(name).is_err(), "{name}");
+        assert!(check_stored_name(name).is_ok(), "{name}");
+    }
+    for name in ["CONSOLE.txt", "com0", "COM10.txt", "_nul", "NUL (2).txt"] {
+        assert!(check_name(name).is_ok(), "{name}");
+    }
+}
+
+#[test]
+fn a_cleaned_name_passes_the_check() {
+    let long = "ä".repeat(300);
+    let names = [
+        "a<b>:c\"d|e?f*g/h\\i.txt",
+        "line\nbreak\t.",
+        "  . ",
+        "..",
+        "NUL..txt",
+        "con",
+        "x.\u{a0}",
+        long.as_str(),
+    ];
+    for name in names {
+        for with in ["_", "-", ""] {
+            let cleaned = portable_name(name, with, usize::MAX, usize::MAX);
+            assert!(
+                cleaned.is_empty() || check_name(&cleaned).is_ok(),
+                "{name:?} -> {cleaned:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_cut_name_stays_in_its_limits_and_is_no_device_name() {
+    for name in ["a.txt", "CONa.txt", "ä.txt", "a.b", "NUL", "ää"] {
+        for limit in 0..9 {
+            for (bytes, chars) in [(limit, usize::MAX), (usize::MAX, limit)] {
+                let cut = portable_name(name, "_", bytes, chars);
+                assert!(
+                    cut.len() <= bytes && cut.chars().count() <= chars,
+                    "{name:?} to {limit} -> {cut:?}"
+                );
+                assert!(
+                    cut.is_empty() || check_name(&cut).is_ok(),
+                    "{name:?} to {limit} -> {cut:?}"
+                );
+            }
+        }
+    }
+    assert_eq!(portable_name("CONa.txt", "_", 7, usize::MAX), "_CO.txt");
+}

@@ -2,15 +2,17 @@
 //! source, with their place below the target, and the refusals before the start (a folder into
 //! itself within one bucket, too little space for a download; FR-022).
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use serde::{Deserialize, Serialize};
 use tokio::runtime::Handle;
 use tokio::time::Instant;
 use walkdir::WalkDir;
 
+use super::entries::Written;
 use super::local::Totals;
 use super::remote::CALL;
 use super::remote_plan_encrypted::{
@@ -21,9 +23,10 @@ use crate::files::encrypted::format::is_folder_prefix;
 use crate::files::encrypted::route::{open, route, view, Located, Route};
 use crate::files::encrypted::tree::Version;
 use crate::files::encrypted::OpenFolder;
-use crate::files::local::edit::check_name;
 use crate::files::local::ops::io_error;
-use crate::files::storage_source::{folder_prefix, object_key, storage_error, StorageFiles};
+use crate::files::storage_source::{
+    folder_prefix, object_key, parse_iso_ms, storage_error, StorageFiles,
+};
 use crate::files::{FilesError, FilesErrorCode};
 
 /// The most objects under a folder of a storage that one transfer takes.
@@ -62,6 +65,8 @@ pub(super) struct Item {
     /// The parts of its place below the target folder.
     pub(super) rel: Vec<String>,
     pub(super) size: u64,
+    /// When the source says a file was last changed, ms since 1970; a download keeps it.
+    pub(super) modified_ms: Option<i64>,
     /// An empty folder (device), a folder marker (storage) or a folder entry (encrypted folder):
     /// made at the target, never asked.
     pub(super) folder: bool,
@@ -134,6 +139,10 @@ pub struct Plan {
     /// The files that leave an encrypted folder for an ordinary folder of a storage; the window
     /// is asked once before the start (FR-019), then this is 0.
     pub(super) leaving: AtomicU64,
+    /// The positions of the items a move took already, which a retry passes over.
+    pub(super) moved: Mutex<HashSet<usize>>,
+    /// What the tries wrote at the target.
+    pub(super) written: Written,
 }
 
 impl Plan {
@@ -148,6 +157,8 @@ impl Plan {
             folders: Vec::new(),
             target: None,
             leaving: AtomicU64::new(0),
+            moved: Mutex::default(),
+            written: Written::default(),
         }
     }
 
@@ -233,11 +244,6 @@ pub fn prepare_remote(
             "this name is kept for encrypted folders",
         ));
     }
-    if target.is_some() {
-        for part in items.iter().flat_map(|item| &item.rel) {
-            check_name(part)?;
-        }
-    }
     // Out of an encrypted folder into an ordinary one of a storage asks first (FR-019).
     let leaving = match to {
         To::Plain(_) => items
@@ -266,6 +272,8 @@ pub fn prepare_remote(
         totals,
         target,
         leaving: AtomicU64::new(leaving),
+        moved: Mutex::default(),
+        written: Written::default(),
     })
 }
 
@@ -322,6 +330,7 @@ fn device_items(
                     from: entry.path().to_string_lossy().into_owned(),
                     rel,
                     size: 0,
+                    modified_ms: None,
                     folder: true,
                     encrypted: None,
                 });
@@ -332,6 +341,7 @@ fn device_items(
                 from: entry.path().to_string_lossy().into_owned(),
                 rel,
                 size,
+                modified_ms: None,
                 folder: false,
                 encrypted: None,
             });
@@ -349,13 +359,14 @@ async fn storage_items(
     decrypts: bool,
     items: &mut Vec<Item>,
 ) -> Result<(), FilesError> {
-    let entry = files.stat(source).await?;
+    let entry = files.stat_one(source).await?;
     let name = entry.name.clone();
     if entry.kind == crate::files::EntryKind::File {
         items.push(Item {
             from: object_key(source)?,
             rel: vec![name],
             size: entry.size.unwrap_or(0),
+            modified_ms: entry.modified_ms,
             folder: false,
             encrypted: None,
         });
@@ -389,6 +400,7 @@ async fn storage_items(
             from: object.key,
             rel,
             size: object.size,
+            modified_ms: parse_iso_ms(&object.last_modified),
             encrypted: None,
         });
     }

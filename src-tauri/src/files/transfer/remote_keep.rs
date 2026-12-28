@@ -361,7 +361,11 @@ impl Run<'_, '_> {
         let (mut path, mut replace) = (named.unwrap_or(&current.place).clone(), false);
         if std::fs::symlink_metadata(&path).is_ok() {
             let name = entry_name(&path)?.to_string_lossy().into_owned();
-            match self.choose(&name)? {
+            let place = Place::Device {
+                path: path.clone(),
+                replace,
+            };
+            match self.choose_for(&name, &place)? {
                 ConflictChoice::Skip => {
                     self.drop_part(&current.part)?;
                     return Err(Stop::Skipped);
@@ -385,6 +389,7 @@ impl Run<'_, '_> {
             return Ok(false);
         }
         self.drop_part(&current.part)?;
+        self.written.add(&step.path.to_string_lossy());
         // The app may have ended before it did this, and the row counts the file as done next.
         if let Some(folder) = step.path.parent() {
             sync_folder(folder);

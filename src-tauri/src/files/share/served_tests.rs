@@ -166,3 +166,24 @@ async fn a_vault_without_a_card_loses_its_grants_and_its_shares() {
         .expect("received");
     assert!(kept.is_empty());
 }
+
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_link_left_where_the_shared_folder_was_counts_as_missing() {
+    let anna = Device::of(Member::genesis()).await;
+    anna.write("Fotos/a.jpg", b"a");
+    let share = anna.share(
+        &anna.root().join("Fotos"),
+        FileShareItemKind::Folder,
+        "Fotos",
+    );
+    std::fs::rename(anna.root().join("Fotos"), anna.root().join("Bilder")).expect("move away");
+    std::os::unix::fs::symlink(anna.root().join("Bilder"), anna.root().join("Fotos"))
+        .expect("link");
+    apply(&anna.ctx, &mut HashSet::new()).await;
+    assert_eq!(
+        row(&anna, &share).source_state,
+        FileShareSourceState::Missing,
+        "FR-022"
+    );
+}

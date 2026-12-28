@@ -122,6 +122,8 @@ export function loadScriptSetup<T>(
     useI18n: () => ({ t: (key: string) => key }),
     // The choices of an agent's right are plain texts; no case looks at them.
     useRightLevelOptions: () => vue.computed(() => []),
+    // The pause after a prompt changes is timing only; no case here waits for it.
+    useSwapDelay: () => ({ value: false }),
     useRoute: () => ({ params: globals.params ?? { instance: 'vault' } }),
     useInstance: globals.useInstance ?? notProvided('useInstance'),
     useColorScheme: globals.useColorScheme ?? notProvided('useColorScheme'),

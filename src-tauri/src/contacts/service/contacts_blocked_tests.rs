@@ -63,6 +63,20 @@ async fn a_blocked_contact_is_hidden_everywhere_but_on_the_phone() {
         mara.service.photo(&Caller::User, &[], &hash).await,
         Err(HaexError::ContactsNotFound)
     ));
+    let agent = Caller::BuiltinAgent;
+    let all = [Grant::new(GrantAction::ReadWrite, Scope::All)];
+    assert!(matches!(
+        mara.service
+            .update(&agent, &all, &anna.id, ContactPatch::default())
+            .await,
+        Err(HaexError::ContactsNotFound)
+    ));
+    assert!(matches!(
+        mara.service
+            .delete(&agent, &all, vec![anna.id.clone()])
+            .await,
+        Err(HaexError::ContactsNotFound)
+    ));
     let on_phone = mara
         .db
         .read_blocking(|q| crate::contacts::store::headers(q).map_err(haex_crdt::Error::from))

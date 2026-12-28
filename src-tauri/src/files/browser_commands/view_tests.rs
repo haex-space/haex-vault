@@ -6,6 +6,7 @@ use crate::files::encrypted::test_support::{transfer, Scene};
 use crate::files::local::OwnPlaces;
 use crate::files::transfer::remote::Side;
 use crate::files::transfer::TransferOp;
+use crate::remote_storage::test_support::{access, FakeStore};
 
 fn png() -> Vec<u8> {
     let mut bytes = Vec::new();
@@ -55,4 +56,18 @@ async fn an_encrypted_image_gets_its_thumbnail_in_memory_only() {
     assert_eq!(again, made);
     let written: Vec<_> = std::fs::read_dir(cache.path()).unwrap().collect();
     assert!(written.is_empty(), "nothing under the cache: {written:?}");
+}
+
+#[tokio::test]
+async fn a_listed_name_that_is_a_windows_path_is_opened_under_a_cleaned_name() {
+    let fake = Arc::new(FakeStore::new());
+    fake.insert("b", r"..\..\x.bat", b"echo");
+    let storage = StorageFiles::new(fake, access("b"));
+    let cache = tempfile::tempdir().unwrap();
+    let files = FilesState::new(OwnPlaces::default(), Vec::new(), cache.path().join("t"));
+    let target = download_to_open(&storage, &files, r"/..\..\x.bat")
+        .await
+        .unwrap();
+    assert_eq!(target.file_name().unwrap(), ".._.._x.bat");
+    assert!(target.starts_with(cache.path().join("files-opened")));
 }

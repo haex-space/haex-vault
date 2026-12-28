@@ -61,6 +61,10 @@ impl PhoneBook for FakePhoneBook {
 
     fn apply(&self, ops: &[Op]) -> Result<ApplyResult> {
         assert!(ops.len() <= MAX_OPS, "at most {MAX_OPS} ops per call");
+        let on_apply = self.book().on_apply.take();
+        if let Some(work) = on_apply {
+            work();
+        }
         let mut book = self.book();
         book.ops.extend(ops.iter().cloned());
         if std::mem::take(&mut book.fail_next) {

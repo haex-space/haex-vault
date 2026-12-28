@@ -15,7 +15,7 @@ use crate::error::{HaexError, Result};
 use crate::hardware;
 use crate::state::AppState;
 
-use super::catalog::{self, TtsCatalogEntry, TtsCatalogEntryWithFit, TtsEngine};
+use super::catalog::{self, TtsCatalogEntry, TtsEngine};
 use super::files;
 use super::voices::{self, BuiltinVoice, VoiceRef};
 use super::TtsError;
@@ -44,12 +44,6 @@ pub use model_options::{
     tts_speech_models, SpeechModelOption,
 };
 
-#[tauri::command]
-pub async fn list_tts_catalog() -> Result<Vec<TtsCatalogEntryWithFit>> {
-    let hw = hardware::probe_async().await;
-    Ok(catalog::entries_with_fit(&hw)?)
-}
-
 /// The ids of `entries` whose files are complete; `resolve_dir` returning `None` counts as not
 /// installed. Without a Tauri `AppHandle` so the tests can pass plain directories.
 pub fn scan_installed(
@@ -64,7 +58,6 @@ pub fn scan_installed(
         .collect()
 }
 
-#[tauri::command]
 pub async fn list_installed_tts_voices(app: AppHandle) -> Result<Vec<String>> {
     let entries = catalog::entries()?;
     tauri::async_runtime::spawn_blocking(move || {
@@ -366,8 +359,7 @@ async fn remove_model(
     }
 }
 
-/// Makes sure `entry` is installed, downloading what is missing. Shared with
-/// `download_assistant_assets`.
+/// Makes sure `entry` is installed, downloading what is missing.
 pub(crate) async fn ensure_installed(
     app: &AppHandle,
     state: &AppState,

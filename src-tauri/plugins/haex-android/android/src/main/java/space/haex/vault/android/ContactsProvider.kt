@@ -34,9 +34,12 @@ class ContactsProvider(private val context: Context) {
     private val shortNames = kinds.entries.associate { (short, kind) -> kind.mime to short }
 
     /**
-     * The accounts that hold contacts, and the local account. Writable are the local account and
+     * The accounts of the address book, and the local account. Writable are the local account and
      * accounts whose sync adapter uploads changes. Only `READ_CONTACTS` is needed: the accounts come
-     * from the raw contacts, not from the account manager.
+     * from the provider's rows, not from the account manager. Groups, settings and raw contacts
+     * marked deleted keep an account listed after its last contact was deleted, which otherwise
+     * reads as the account having left the phone. Accounts that hold contacts come first: the
+     * first writable one is suggested as the target.
      */
     fun accounts(): JSONArray {
         val uploading = ContentResolver.getSyncAdapterTypes()
@@ -44,15 +47,23 @@ class ContactsProvider(private val context: Context) {
             .map { it.accountType }
             .toSet()
         val seen = linkedSetOf(Pair("", ""))
-        resolver.query(
-            RawContacts.CONTENT_URI,
-            arrayOf(RawContacts.ACCOUNT_TYPE, RawContacts.ACCOUNT_NAME),
-            "${RawContacts.DELETED} = 0",
-            null,
-            null,
-        )?.use { cursor ->
-            while (cursor.moveToNext()) {
-                seen.add(Pair(cursor.getString(0) ?: "", cursor.getString(1) ?: ""))
+        val sources = listOf(
+            Pair(RawContacts.CONTENT_URI, "${RawContacts.DELETED} = 0"),
+            Pair(RawContacts.CONTENT_URI, null),
+            Pair(Groups.CONTENT_URI, null),
+            Pair(ContactsContract.Settings.CONTENT_URI, null),
+        )
+        for ((source, selection) in sources) {
+            resolver.query(
+                source,
+                arrayOf(RawContacts.ACCOUNT_TYPE, RawContacts.ACCOUNT_NAME),
+                selection,
+                null,
+                null,
+            )?.use { cursor ->
+                while (cursor.moveToNext()) {
+                    seen.add(Pair(cursor.getString(0) ?: "", cursor.getString(1) ?: ""))
+                }
             }
         }
         val rows = JSONArray()

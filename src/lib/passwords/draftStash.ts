@@ -8,6 +8,8 @@ export type DraftStash<T> = {
   keep(tabId: string, editKey: string, value: T): void
   /** The remembered value, which is forgotten with it; `null` if there is none. */
   take(tabId: string, editKey: string): T | null
+  /** Whether any draft of a tab is remembered. */
+  holds(tabId: string): boolean
   /** Forgets every draft of a tab (it closed). */
   dropTab(tabId: string): void
 }
@@ -26,6 +28,9 @@ export function createDraftStash<T>(): DraftStash<T> {
       if (value === undefined) return null
       drafts?.delete(editKey)
       return value
+    },
+    holds(tabId) {
+      return (byTab.get(tabId)?.size ?? 0) > 0
     },
     dropTab(tabId) {
       byTab.delete(tabId)

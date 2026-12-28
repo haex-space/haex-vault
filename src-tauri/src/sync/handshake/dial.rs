@@ -1,8 +1,8 @@
 //! The dialing side of the handshake.
 
 use super::{
-    admit, effective_ref, halted, load_lists, notify_applied, push_if_better, read_pushes_until,
-    sign, store_pushed, transcript, HandshakeError, Local, Peer,
+    admit, effective_ref, halted, load_lists, push_if_better, read_pushes_until, sign,
+    store_pushed, transcript, HandshakeError, Local, OnApplied, Peer,
 };
 use crate::sync::keys::{self};
 use crate::sync::replica::Replica;
@@ -11,7 +11,6 @@ use crate::sync::wire::{
     expect_challenge, write_frame, ChallengeError, Message, RejectCode, SchemaVersion, Signature,
     HANDSHAKE_FRAME_LIMIT, PROTOCOL_VERSION,
 };
-use std::collections::BTreeSet;
 use std::sync::Arc;
 use tokio::io::{AsyncRead, AsyncWrite};
 
@@ -27,7 +26,7 @@ where
     W: AsyncWrite + Unpin + Send,
     R: AsyncRead + Unpin + Send,
 {
-    let noop = |_tables: BTreeSet<String>| {};
+    let noop: OnApplied = Arc::new(|_| {});
     let no_schema = |_schema: SchemaVersion| {};
     dial_with(
         send,
@@ -50,7 +49,7 @@ pub(crate) async fn dial_with<W, R>(
     replica: &Arc<Replica>,
     local: &Local<'_>,
     remote_endpoint: [u8; 32],
-    on_applied: &(dyn Fn(BTreeSet<String>) + Send + Sync),
+    on_applied: &OnApplied,
     on_schema: &(dyn Fn(SchemaVersion) + Send + Sync),
 ) -> Result<Peer, HandshakeError>
 where
@@ -121,11 +120,10 @@ where
             // identity and checked on its own. It is how a removed device hears that it was
             // removed (FR-034), so it is kept although the peer refuses this device.
             if !pushed.is_empty() {
-                match store_pushed(replica, local.vault, pushed, lists).await {
-                    Ok((_, changed)) => notify_applied(on_applied, changed),
-                    Err(error) => {
-                        log::debug!("sync: a list pushed before a refusal was not stored: {error}")
-                    }
+                if let Err(error) =
+                    store_pushed(replica, local.vault, pushed, lists, on_applied).await
+                {
+                    log::debug!("sync: a list pushed before a refusal was not stored: {error}")
                 }
             }
             return Err(HandshakeError::RefusedByPeer(code));
@@ -145,7 +143,6 @@ where
     if schema != local.schema {
         return Err(halted(RejectCode::Incompatible, device_a, &lists));
     }
-    let (lists, changed) = store_pushed(replica, local.vault, pushed, lists).await?;
-    notify_applied(on_applied, changed);
+    let lists = store_pushed(replica, local.vault, pushed, lists, on_applied).await?;
     admit(&lists, &device_a, &remote_endpoint, local).map_err(|code| halted(code, device_a, &lists))
 }

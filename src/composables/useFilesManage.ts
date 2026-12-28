@@ -17,10 +17,11 @@ import {
 } from '~/lib/files/clipboard'
 import { asksBeforeDelete, canCreateEncrypted } from '~/lib/files/encrypted'
 import {
-  isRemoteStorage,
+  remoteTrashOf,
   shareableSource,
   syncRuleOffer,
 } from '~/lib/files/registry'
+import { stayingAsync } from '~/lib/files/staying'
 import type { FilesManageOptions } from '~/lib/files/manageOptions'
 import { pickedFromEntry } from '~/lib/files/syncRules'
 import { walletOffer } from '~/lib/files/walletOffer'
@@ -210,6 +211,8 @@ export function useFilesManage(options: FilesManageOptions) {
   }
   const deleting = ref(false)
   const pendingDelete = ref<string[]>([])
+  /** Where the paths of `pendingDelete` were selected. */
+  let pendingSource = source.value
   /** Foreign files that go with the encrypted folders of `pendingDelete` (spec 048 FR-048). */
   const pendingForeign = ref(0)
 
@@ -220,7 +223,7 @@ export function useFilesManage(options: FilesManageOptions) {
     )
     const stats = await Promise.all(
       folders.map((entry) =>
-        statAsync(source.value, entry.path).catch(() => null),
+        statAsync(pendingSource, entry.path).catch(() => null),
       ),
     )
     pendingForeign.value = stats.reduce(
@@ -242,9 +245,12 @@ export function useFilesManage(options: FilesManageOptions) {
 
   /** Offers the apps of this device for a file ("Öffnen mit"). */
   async function offerAppsAsync(filePath: string) {
-    const apps = await invoke<OpenApp[]>('files_open_apps', {
-      path: filePath,
-    }).catch(() => [])
+    const { value: apps, moved } = await stayingAsync(
+      source,
+      path,
+      invoke<OpenApp[]>('files_open_apps', { path: filePath }).catch(() => []),
+    )
+    if (moved) return
     if (!apps.length) {
       toast.error(t('files.openWith.none'))
       return
@@ -279,16 +285,7 @@ export function useFilesManage(options: FilesManageOptions) {
     const done = toRemoteTrash
       ? () => toast.success(t('files.delete.remoteTrash'))
       : undefined
-    void startAsync('delete', source.value, paths, null, done)
-  }
-
-  /** Whether the other device open here deletes into its trash; `undefined` on this device. */
-  async function remoteTrashAsync(): Promise<boolean | undefined> {
-    const open = source.value
-    if (open.kind !== 'storage' || !isRemoteStorage(open.storageId))
-      return undefined
-    // Not known: ask before deleting.
-    return await peerTrashAsync(open.storageId).catch(() => false)
+    void startAsync('delete', pendingSource, paths, null, done)
   }
 
   /** Runs a command on `targets` (the context menu's, or the selection for the action bar). */
@@ -349,13 +346,19 @@ export function useFilesManage(options: FilesManageOptions) {
         namingFile.value = true
         naming.value = true
         break
-      case 'newEncryptedFolder':
+      case 'newEncryptedFolder': {
         renaming.value = null
         // Before the first encrypted folder on this device, the notice of FR-002.
-        if (await encryptedNoticeShownAsync().catch(() => false))
-          startEncrypted()
+        const notice = await stayingAsync(
+          source,
+          path,
+          encryptedNoticeShownAsync().catch(() => false),
+        )
+        if (notice.moved) break
+        if (notice.value) startEncrypted()
         else noticing.value = true
         break
+      }
       case 'share':
         if (first) options.share?.(first)
         break
@@ -391,11 +394,18 @@ export function useFilesManage(options: FilesManageOptions) {
         break
       }
       case 'delete': {
-        pendingDelete.value = entries.map((entry) => entry.path)
         // Desktops move ordinary files to the trash; Android, storages and encrypted folders
         // delete for good and ask first (FR-023, spec 048 FR-046); another device by its trash
         // (spec 056 FR-038).
-        const remoteTrash = await remoteTrashAsync()
+        const { value: remoteTrash, moved } = await stayingAsync(
+          source,
+          path,
+          remoteTrashOf(source.value, peerTrashAsync),
+        )
+        // The selection belongs to the place left meanwhile: delete nothing.
+        if (moved) break
+        pendingSource = source.value
+        pendingDelete.value = entries.map((entry) => entry.path)
         if (
           asksBeforeDelete({
             source: source.value,

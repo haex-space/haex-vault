@@ -15,6 +15,7 @@ use super::storage::version;
 use super::storage_upload::StorageUpload;
 use super::target::Target;
 use super::ServeContext;
+use crate::files::local::edit::check_new_path;
 use crate::files::peer::wire::{Expected, FailCode};
 use crate::locks::lock_or_recover;
 use crate::remote_storage::local::access_of;
@@ -80,13 +81,16 @@ impl Uploads {
         let _target_guard = target_lock.lock().await;
         check(ctx, &target, &expected).await?;
         let (id, sink) = match &target {
-            Target::Device(at) => (
-                ctx.store
+            Target::Device(at) => {
+                check_new_path(&at.key, |folder| at.root.join(folder).is_dir())
+                    .map_err(super::storage::fail_of)?;
+                let id = ctx
+                    .store
                     .begin_upload(&access_of(&at.root), &at.key, deadline())
                     .await
-                    .map_err(fail_of)?,
-                None,
-            ),
+                    .map_err(fail_of)?;
+                (id, None)
+            }
             Target::Storage(at) => (
                 uuid::Uuid::new_v4().to_string(),
                 Some(Arc::new(tokio::sync::Mutex::new(Some(
@@ -137,7 +141,15 @@ impl Uploads {
             (Target::Storage(_), Some(sink)) => {
                 let mut sink = sink.lock().await;
                 let running = sink.as_mut().ok_or(FailCode::NotFound)?;
-                running.part(number, body).await
+                let taken = running.part(number, body).await;
+                // A part that failed on the way cannot be taken again: the one waiting before it
+                // is gone and the sealer has its bytes, so the whole upload ends here.
+                if taken.is_err() {
+                    if let Some(broken) = sink.take() {
+                        broken.abort().await;
+                    }
+                }
+                taken
             }
             (Target::Storage(_), None) => Err(FailCode::Internal),
         }

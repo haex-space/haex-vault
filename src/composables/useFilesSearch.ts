@@ -20,6 +20,8 @@ export function useFilesSearch(
   const hits = shallowRef<SearchHit[]>([])
   const running = ref(false)
   const truncated = ref(false)
+  /** Some folders of a storage could not be listed. */
+  const incomplete = ref(false)
   /** Folders of a storage searched so far (a storage shows its progress, FR-030). */
   const dirs = ref(0)
   const error = ref<string | null>(null)
@@ -41,6 +43,7 @@ export function useFilesSearch(
     stop()
     hits.value = []
     truncated.value = false
+    incomplete.value = false
     dirs.value = 0
     error.value = null
     const text = query.value.trim()
@@ -63,7 +66,12 @@ export function useFilesSearch(
         } else if (event.kind === 'progress') {
           dirs.value = event.dirs
         } else {
-          truncated.value = event.truncated
+          if (event.kind === 'failed') {
+            error.value = event.code
+          } else {
+            truncated.value = event.truncated
+            incomplete.value = event.incomplete
+          }
           running.value = false
           current = null
         }
@@ -94,5 +102,5 @@ export function useFilesSearch(
   )
   onBeforeUnmount(stop)
 
-  return { hits, running, truncated, dirs, error }
+  return { hits, running, truncated, incomplete, dirs, error }
 }

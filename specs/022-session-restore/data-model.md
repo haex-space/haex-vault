@@ -1,5 +1,9 @@
 # Data Model: Sitzung wiederherstellen (wählbar)
 
+> **Geändert (Spec 023 FR-024)**: `SessionRestoreState` ist `{ enabled: boolean }`, gelesen aus dem
+> einen Vault-Wert von `wm.session_restore`; der Geräte-Scope unten ist überholt. Die gespeicherte
+> Sitzung bleibt pro Gerät.
+
 ## Einstellung „Sitzung wiederherstellen“
 
 Gespeichert in der bestehenden, synchronisierten Tabelle `preferences`

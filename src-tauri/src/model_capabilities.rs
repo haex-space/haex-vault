@@ -59,8 +59,9 @@ pub struct ModelCapabilities {
 pub enum ModelKind {
     Text,
     Image,
+    Video,
     Audio,
-    /// Anything else the provider lists (embeddings, classifiers, video).
+    /// Anything else the provider lists (embeddings, classifiers).
     Other,
 }
 

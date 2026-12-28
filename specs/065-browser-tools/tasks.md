@@ -133,7 +133,7 @@ link and takes a screenshot; the log shows the calls (spec US1).
 ### Implementation
 
 - [x] T028 [US1] Find and check the browser in src-tauri/src/agent_browser/locate.rs per contracts/agent-browser.md
-- [x] T029 [US1] Start over the pipe on Linux and macOS in src-tauri/src/agent_browser/process.rs (descriptors 3 and 4 set before `exec`, start flags of contracts/agent-browser.md, 15 s for `Browser.getVersion`)
+- [x] T029 [US1] Start over the pipe on Linux and macOS in src-tauri/src/agent_browser/process.rs (descriptors 3 and 4 set before `exec`, start flags of contracts/agent-browser.md, 30 s (raised from 15 s in `34e6a61ca`) for `Browser.getVersion`)
 - [x] T030 [US1] Start over the pipe on Windows in src-tauri/src/agent_browser/process_windows.rs (`CreateProcessW` with `STARTUPINFOW.lpReserved2`), with a test in src-tauri/src/agent_browser/process_windows_tests.rs that runs in the Windows CI job (done; the command line and the `lpReserved2` block are tested on every system, the start itself in the new steps of the `platform-probe` job, which runs on pushes to `main` on Windows and macOS)
 - [x] T031 [US1] CDP connection in src-tauri/src/agent_browser/cdp/mod.rs and the domains `target.rs`, `page.rs`, `runtime.rs`, `browser.rs`, `fetch.rs`, `dom.rs` (only the methods named in research R1–R11) (done: `page.rs`, `runtime.rs`, `fetch.rs` added; `dom.rs` and `input.rs` come with clicking in PR D)
 - [x] T032 [US1] Working directory, packing and unpacking in src-tauri/src/agent_browser/profile.rs and `profile.zip` in the encrypted folder through `files::encrypted::transfer::put_file` and `EncryptedFile` in src-tauri/src/agent_browser/profile_store.rs (R3), packing in `spawn_blocking`

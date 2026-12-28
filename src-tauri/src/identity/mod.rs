@@ -160,6 +160,7 @@ mod migrations_tts_voices_tests;
 mod migrations_voice;
 #[cfg(test)]
 mod migrations_voice_tests;
+mod trigger_version;
 
 pub use bootstrap::HaexBootstrap;
 pub use installation::{installation_id_path, read_or_mint_installation_uuid};

@@ -1,12 +1,11 @@
 //! Text of office documents (research R8): `word/document.xml` of a docx and `content.xml` of an
-//! odt read with `zip` and `quick-xml`, one line per paragraph; spreadsheets with `calamine`, one
-//! block per sheet under its name, cells separated by tabs.
+//! odt read with `zip` and `quick-xml`, one line per paragraph; spreadsheets (`office_sheets.rs`)
+//! one block per sheet under its name, cells separated by tabs.
 
 use std::io::{Cursor, Read};
 
-use calamine::Reader;
 use quick_xml::escape::resolve_xml_entity;
-use quick_xml::events::Event;
+use quick_xml::events::{BytesRef, Event};
 
 use super::{limited, Extracted, INPUT_LIMIT, NOTE_UNREADABLE};
 
@@ -98,23 +97,12 @@ fn paragraphs(xml: &[u8], markup: &Markup) -> Option<String> {
                 } else if markup.breaks.contains(&name) || markup.paragraphs.contains(&name) {
                     out.push('\n');
                 } else if Some(name) == markup.space {
-                    let count = element
-                        .try_get_attribute("text:c")
-                        .ok()
-                        .flatten()
-                        .and_then(|c| std::str::from_utf8(&c.value).ok()?.parse().ok())
-                        .unwrap_or(1usize);
+                    let count = spreadsheets::repeats(&element, "text:c");
                     out.extend(std::iter::repeat_n(' ', count.min(1_000)));
                 }
             }
             Event::Text(text) if depth > 0 => out.push_str(&text.decode().ok()?),
-            Event::GeneralRef(reference) if depth > 0 => {
-                if let Some(c) = reference.resolve_char_ref().ok()? {
-                    out.push(c);
-                } else if let Some(entity) = resolve_xml_entity(&reference.decode().ok()?) {
-                    out.push_str(entity);
-                }
-            }
+            Event::GeneralRef(reference) if depth > 0 => push_reference(&mut out, &reference)?,
             Event::Eof => return Some(out),
             _ => {}
         }
@@ -122,23 +110,16 @@ fn paragraphs(xml: &[u8], markup: &Markup) -> Option<String> {
     }
 }
 
-/// Every sheet under `## <name>`, its rows one per line, cells separated by tabs.
-pub(super) fn sheets(bytes: &[u8]) -> Extracted {
-    let Ok(mut workbook) = calamine::open_workbook_auto_from_rs(Cursor::new(bytes)) else {
-        return Extracted::NoText(NOTE_UNREADABLE);
-    };
-    let mut out = String::new();
-    for name in workbook.sheet_names() {
-        let Ok(range) = workbook.worksheet_range(&name) else {
-            continue;
-        };
-        out.push_str(&format!("## {name}\n"));
-        for row in range.rows() {
-            let cells: Vec<String> = row.iter().map(ToString::to_string).collect();
-            out.push_str(cells.join("\t").trim_end());
-            out.push('\n');
-        }
-        out.push('\n');
+/// Appends the character a reference such as `&amp;` or `&#228;` stands for.
+fn push_reference(out: &mut String, reference: &BytesRef<'_>) -> Option<()> {
+    if let Some(c) = reference.resolve_char_ref().ok()? {
+        out.push(c);
+    } else if let Some(entity) = resolve_xml_entity(&reference.decode().ok()?) {
+        out.push_str(entity);
     }
-    limited(out)
+    Some(())
 }
+
+#[path = "office_sheets.rs"]
+mod spreadsheets;
+pub(super) use spreadsheets::sheets;

@@ -9,6 +9,7 @@ pub mod env;
 pub mod exec;
 mod exec_write;
 mod folders;
+mod nested;
 pub mod prompt;
 mod reach;
 mod read;

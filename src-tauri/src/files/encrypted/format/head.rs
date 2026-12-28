@@ -12,7 +12,7 @@ use zeroize::Zeroizing;
 
 use super::keys::{kek, FolderKeys};
 use super::{array, check_prefix, open, prefix, seal, FormatError, Id, NONCE_LEN, TYPE_HEAD};
-use crate::files::local::edit::check_name;
+use crate::files::local::edit::check_stored_name;
 use crate::sync::keys::random_bytes;
 
 /// The recipient art of the own vault.
@@ -79,7 +79,7 @@ pub(super) fn seal_head_with(
     wrap_nonce: &[u8; NONCE_LEN],
     name_nonce: &[u8; NONCE_LEN],
 ) -> Result<Vec<u8>, FormatError> {
-    check_name(name)?;
+    check_stored_name(name)?;
     let mut head = Vec::with_capacity(FIXED_LEN + 3 + OWN_LEN + NONCE_LEN + name.len() + 16);
     head.extend_from_slice(&prefix(TYPE_HEAD));
     head.extend_from_slice(fid);
@@ -109,7 +109,7 @@ pub(super) fn rename_head_with(
     name: &str,
     name_nonce: &[u8; NONCE_LEN],
 ) -> Result<Vec<u8>, FormatError> {
-    check_name(name)?;
+    check_stored_name(name)?;
     let parsed = parse(head)?;
     let mut renamed = head[..parsed.recipients_end].to_vec();
     push_name(&mut renamed, &parsed.fid, fk, name, name_nonce);
@@ -167,7 +167,7 @@ pub fn open_head(
     )
     .ok()
     .and_then(|bytes| String::from_utf8(bytes).ok())
-    .filter(|name| check_name(name).is_ok());
+    .filter(|name| check_stored_name(name).is_ok());
     match name {
         Some(name) => HeadOutcome::Readable(OpenedHead { fk, name, key_id }),
         None => HeadOutcome::Damaged,

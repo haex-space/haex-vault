@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-03
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description (operator, 2026-12-03): design system step 2, host and SDK. The host sends the colour
 tokens to extensions in the context, next to theme and locale. haex-vault derives the finished token map for the colour

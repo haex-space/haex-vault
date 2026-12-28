@@ -141,10 +141,10 @@ sidebarVisible, collapse keep]`, `center: [search "q" value = query, collapse sh
 - [x] T014 [US1] Delete `src/components/settings/Toolbar.vue`; remove its i18n keys that nothing uses any more in
       `de.json` and `en.json` (`settings.sidebar.*` stay if the toggle's label still uses them); keep the test ids
       `settings-sidebar-toggle` on the header toggle (set the control's `testId`)
-- [ ] T015 [P] [US1] Update `scripts/e2e/scenarios/settings-categories.test.ts`, `settings-search.test.ts` and
+- [x] T015 [P] [US1] Update `scripts/e2e/scenarios/settings-categories.test.ts`, `settings-search.test.ts` and
       `settings-header-back.test.ts` to the header controls (`wm-header-q` for the search, `settings-sidebar-toggle`
       for the toggle); no use of `settings-search-open` (updated; E2E runs only in CI)
-- [ ] T016 [US1] Create `scripts/e2e/scenarios/window-header.test.ts`: Settings window has one bar and no row under it
+- [x] T016 [US1] Create `scripts/e2e/scenarios/window-header.test.ts`: Settings window has one bar and no row under it
       (the content's top edge is at the header's bottom edge) and the header is not higher than the old title row (2.3125 rem of the actual root size, 37 px at
       16 px; FR-005, SC-001); dragging an empty part moves the window and a double
       click maximizes; the search works as in spec 023 FR-023 (hits, Enter, Escape, clear button) (written; E2E runs only in CI; dragging is a hand check, the rig has no pointer actions)
@@ -163,13 +163,13 @@ the window buttons stay, every control is reachable in the row or the menu.
 - [ ] T017 [US2] Rewrite `scripts/e2e/scenarios/settings-narrow-window.test.ts` for the header: below 672 px the sidebar
       is gone and the toggle opens it over the content (spec 023 SC-004 unchanged); the always-open search shrinks and
       then moves into `wm-header-overflow` (the wait on the search button is replaced; the shrink and overflow assertions are still to write)
-- [ ] T018 [US2] In `scripts/e2e/scenarios/window-header.test.ts` add the width sweep of SC-002: at no fewer than ten
+- [x] T018 [US2] In `scripts/e2e/scenarios/window-header.test.ts` add the width sweep of SC-002: at no fewer than ten
       widths from the minimum to full screen, assert no control's box leaves the header, no two overlap, the window
       buttons are visible, and every control id is either in the row or listed in the overflow popover; widening
       returns the controls in reverse; a control that stays in the row keeps its focus while others collapse
       (FR-016); repeat three of the widths with `dir="rtl"` on the document and check the areas mirror (spec Edge
       Cases, layout direction) (written with T016; E2E runs only in CI)
-- [ ] T019 [US2] Keyboard and assistive checks in the same scenario: Tab walks start → middle → end → window buttons;
+- [x] T019 [US2] Keyboard and assistive checks in the same scenario: Tab walks start → middle → end → window buttons;
       the overflow popover opens and closes by keyboard and returns focus; `role="toolbar"` and the labels exist
       (FR-006, SC-005) (written with T016; E2E runs only in CI)
 - [ ] T020 [P] [US2] Check the compact window: in `scripts/e2e/scenarios/android-phone-layout.test.ts` the header
@@ -257,7 +257,7 @@ duplicated and cross-tab input changes nothing.
       script and an external reference is drawn and nothing runs or loads (US6 scenario 7), and the installed probe's
       inline `data:` icon is refused with `3001` (a bundle icon file is covered by the Rust tests); a label with markup shows as text (US6 scenario 1); a click on a control that a new description removed sends
       no event; two windows of the same extension each keep their own header (the `probe` fixture has `icons/plus.svg` and the scenario `extension-header` is written; E2E runs only in CI; the development-version SVG case and two windows of one extension are not covered there, see the Rust tests and a hand check)
-- [ ] T032 [P] [US3] In the `haex-space/vault-sdk` repository (a separate pull request, as for `tab.ts`): add
+- [x] T032 [P] [US3] In the `haex-space/vault-sdk` repository (a separate pull request, as for `tab.ts`): add
       `src/api/header.ts` (`HeaderAPI` with `set` and `onEvent`), `EXTENSION_COMMANDS.headerSet =
 "extension_header_set"` in `src/commands/extension.ts`, `HAEXTENSION_EVENTS.HEADER_EVENT =
 'haextension:header:event'` in `src/events.ts`, the types, `client.header` in `src/client.ts`, and a test as in
@@ -320,7 +320,7 @@ window until the path collapses.
       the operator), the effect time of a control (SC-006, about 100 ms), and a 400 px wide window (a phone)
 - [ ] T044 `gh workflow run ci.yml --ref <branch>` for the whole E2E set after the last step (locally: `pnpm test:e2e --grep <text>`); fix or report each failure;
       note in the PR which scenarios were moved
-- [ ] T045 Set the spec's status to `Implemented` and list the merged PRs (spec, header, extension channel, SDK,
+- [x] T045 Set the spec's status to `Implemented` and list the merged PRs (spec, header, extension channel, SDK,
       files) in a short note at the end of `spec.md`
 
 ---
