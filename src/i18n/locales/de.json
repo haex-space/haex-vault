@@ -775,14 +775,14 @@
       "unavailable": "Nicht verfügbar"
     },
     "about": {
-      "deviceNameDescription": "Dieser Name erscheint bei anderen Netzwerk- oder Bluetooth-Geräten.",
+      "deviceNameDescription": "Unter diesem Namen erscheint dieses Gerät auf deinen anderen Geräten.",
       "groups": {
         "application": "Anwendung",
         "hardware": "Hardware",
         "operatingSystem": "Betriebssystem"
       },
       "hardwareModel": "Hardwaremodell",
-      "memory": "Speicher",
+      "memory": "Arbeitsspeicher",
       "processor": "Prozessor",
       "graphics": "Grafik",
       "diskCapacity": "Festplattenkapazität",

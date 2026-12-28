@@ -23,5 +23,6 @@ The device alias comes from the existing settings device context, and the app ve
 
 - Omit optional scalar fields that are missing or blank.
 - Omit empty graphics adapter and disk entries; do not render empty rows.
+- List each disk once, not each mount: on Linux only block devices and the root, one entry per device; on Android only the data partition, without a name; on macOS one entry per volume name.
 - Convert byte values to human-readable binary units in the UI using the app's existing formatting conventions.
 - Keep this snapshot in memory only; do not persist it or include vault data.

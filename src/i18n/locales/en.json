@@ -775,7 +775,7 @@
       "unavailable": "Unavailable"
     },
     "about": {
-      "deviceNameDescription": "This name appears to other network or Bluetooth devices.",
+      "deviceNameDescription": "Your other devices show this device under this name.",
       "groups": {
         "application": "Application",
         "hardware": "Hardware",

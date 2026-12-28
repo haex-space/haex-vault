@@ -93,6 +93,9 @@ scenario('settings-color-scheme', {}, async (ctx) => {
   await instance.waitForDisplayed('settings-alias')
   const alias = await textContrast(instance, '[data-testid="settings-alias"]')
   assert.ok(alias >= 4.5, `name field: contrast ${alias.toFixed(2)} < 4.5`)
+  await instance.click('settings-category-general')
+  await instance.click('settings-row-general.basic')
+  await waitForLocation(instance, 'general.basic')
   const track = await trackContrast()
   ctx.step(`S20 readable in dark mode (switch track ${track.toFixed(2)})`)
 
