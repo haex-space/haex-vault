@@ -35,15 +35,17 @@ A new user sees what a permitted source is and adds suggestions by topic.
 **Acceptance Scenarios**:
 
 1. **Given** a new vault, **When** the user opens "Erlaubte Quellen", **Then** nothing is permitted, a short explanation says what the agent may do with a permitted source, and suggestions are listed by topic.
-2. **Given** a suggestion, **When** the user looks at it, **Then** name, address, reach, language, kind of publisher and a verified license (or "unbekannt") are visible.
+2. **Given** a suggestion, **When** the user looks at it, **Then** name, address pattern, language, kind of publisher and a verified license (or "unbekannt") are visible.
 3. **Given** a suggestion or a topic, **When** the user adds it, **Then** the sources appear as permitted and nothing is fetched.
 4. **Given** an added suggestion, **When** the user removes it, **Then** it is no longer permitted and is offered again.
-5. **Given** an own address, **When** the user adds it, **Then** they choose its reach: this page, everything below this path, or the whole website; "this page" is preselected.
+5. **Given** an own address, **When** the user enters it, **Then** they choose "this page" (preselected), "this path" or "whole website", optionally "with subdomains", and see the resulting pattern before adding it.
+6. **Given** a typed pattern with `*.` at the start of the host or `/*` at the end of the path, **When** the user adds it, **Then** it is taken as typed; a wildcard anywhere else or on a public suffix is refused with the reason.
 
 ### Edge Cases
 
 - An address added by hand equals a suggestion: the suggestion shows as added.
-- A source permitted before this change keeps the reach "this page".
+- A source permitted before this change keeps permitting exactly that address.
+- `*.example.org` does not include `example.org`; the view says so when "with subdomains" is chosen.
 - The agent may also need the browser right of its profile; the view says so where it applies.
 - Sources are permitted for the whole vault and synchronised; the view says so.
 
@@ -54,10 +56,10 @@ A new user sees what a permitted source is and adds suggestions by topic.
 - **FR-001**: "KI → Wissensbasis" MUST link to a view for the permitted sources and a view for the validity per claim type, and MUST NOT repeat their content.
 - **FR-002**: Both views MUST be found by the settings search and reachable by the same navigation as other settings views.
 - **FR-003**: Changes MUST keep today's behaviour: applied on entry, checked in Rust, not callable by an agent.
-- **FR-004**: The sources view MUST explain in plain words what permitting a source does and what the three reaches mean.
+- **FR-004**: The sources view MUST explain in plain words what permitting a source does and what the choices and the two wildcards mean.
 - **FR-005**: The sources view MUST offer the catalog of haex-brain (its FR-114) by topic. The vault MUST NOT keep a list of its own.
 - **FR-006**: No source MUST be permitted without an action of the user.
-- **FR-007**: The reach of each permitted source (haex-brain FR-113) MUST be shown.
+- **FR-007**: The address pattern of each permitted source (haex-brain FR-113) MUST be shown. The vault MUST NOT match or refuse patterns by rules of its own.
 
 ## Success Criteria *(mandatory)*
 
