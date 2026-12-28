@@ -16,7 +16,7 @@ the install dialog and confirmed there. An update that raises it asks again. The
 
 **Language/Version**: Rust (Tauri backend, `src-tauri/`), TypeScript and Vue 3 (Nuxt) for the dialog and settings
 
-**Primary Dependencies**: existing only: `wasmtime` (spec 110), `sysinfo` through `hardware::probe`, `haex-crdt`, `ts-rs`
+**Primary Dependencies**: existing only: `wasmtime` (spec 110), `sysinfo` through `hardware::total_ram_bytes`, `haex-crdt`, `ts-rs`
 
 **Storage**: one new CRDT-synced table `extension_backend_limits` (migration 0082), keyed by extension and device (ADR-0001)
 
