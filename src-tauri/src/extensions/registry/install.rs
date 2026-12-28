@@ -55,6 +55,21 @@ pub(crate) fn reject_unconfirmed_downgrade(
     Ok(())
 }
 
+/// Refuses, before a running backend is cancelled for the update, a request above the confirmed
+/// one; [`install`] checks again.
+pub(crate) fn reject_unconfirmed_resources(
+    db: &VaultDb,
+    extension_id: Uuid,
+    manifest: &Manifest,
+    confirmed: bool,
+) -> Result<()> {
+    let request = requested(manifest);
+    if !confirmed && db.read_blocking(move |q| Ok(raises_installed(q, extension_id, request)?))? {
+        return Err(not_confirmed_resources());
+    }
+    Ok(())
+}
+
 /// The installed extension a bundle would update.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]

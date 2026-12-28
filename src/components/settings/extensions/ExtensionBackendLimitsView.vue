@@ -44,24 +44,45 @@ async function changeAsync(command: string, args: Record<string, unknown>) {
     await invoke(command, { extensionId: props.extensionId, ...args })
   } catch (error) {
     toast.error(errString(error))
-  } finally {
-    busy.value = false
   }
   await loadAsync()
+  busy.value = false
+}
+
+/** What is typed, in the stored unit; `NaN` for what is no whole number of it. */
+function typed(key: BackendLimitField, unit: number) {
+  const exact = Number(String(draft[key] ?? '').trim()) * unit
+  // 1.001 * 1000 is 1000.9999999999999.
+  const whole = Math.round(exact)
+  return Math.abs(exact - whole) < 1e-6 ? whole : NaN
+}
+
+const rangeText = (key: BackendLimitField, unit: number) =>
+  t('settings.extensions.limits.range', {
+    min: ((view.value?.range[key][0] ?? 0) / unit).toLocaleString(),
+    max: ((view.value?.range[key][1] ?? 0) / unit).toLocaleString(),
+  })
+
+/** The range, under a field whose typed value is outside it. */
+function inputError(key: BackendLimitField, unit: number) {
+  const text = String(draft[key] ?? '').trim()
+  // A value of another device above this one's ceiling is shown capped, so it is not typed here.
+  if (!view.value || text === '' || text === shown(key, unit)) return undefined
+  const [min, max] = view.value.range[key]
+  const value = typed(key, unit)
+  return value >= min && value <= max ? undefined : rangeText(key, unit)
 }
 
 async function commitAsync(key: BackendLimitField, unit: number) {
   if (!view.value || busy.value) return
   const text = String(draft[key] ?? '').trim()
-  const value = Number(text) * unit
-  if (
-    text === '' ||
-    !Number.isSafeInteger(value) ||
-    text === shown(key, unit)
-  ) {
+  if (text === '' || text === shown(key, unit)) {
     draft[key] = shown(key, unit)
     return
   }
+  // A wrong input stays in its field, with the range under it; nothing is saved.
+  if (inputError(key, unit)) return
+  const value = typed(key, unit)
   await changeAsync('extension_backend_limits_set', {
     values: { [key]: value },
   })
@@ -81,12 +102,8 @@ onMounted(loadAsync)
       v-model="draft[key]"
       :name="key"
       :title="t(`settings.extensions.backendLimits.${key}`)"
-      :description="
-        t('settings.extensions.limits.range', {
-          min: (view.range[key][0] / unit).toLocaleString(),
-          max: (view.range[key][1] / unit).toLocaleString(),
-        })
-      "
+      :description="rangeText(key, unit)"
+      :error="inputError(key, unit)"
       :disabled="busy"
       :resettable="view.own[key] !== undefined"
       @commit="commitAsync(key, unit)"

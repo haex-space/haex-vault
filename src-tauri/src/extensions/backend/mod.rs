@@ -48,7 +48,7 @@ mod user_wait_tests;
 mod world_tests;
 
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 
@@ -103,10 +103,11 @@ pub(crate) fn call_with(
     params: &Value,
     bounds: &RunBounds,
 ) -> Result<Value, BridgeError> {
+    let started = Instant::now();
     run_call(ctx, params, bounds).map_err(|error| {
         if loggable(&error) {
             let bridge = error.clone().into_bridge();
-            let reached = reached(&error, bounds);
+            let reached = reached(&error, bounds, started.elapsed());
             log_failure(ctx, error.class(), &bridge.message, reached);
         }
         error.into_bridge()
@@ -150,11 +151,19 @@ pub(crate) fn log_failure(
 }
 
 /// The bound a failed call ran into, by the name the settings use, and its value (spec 129,
-/// FR-018).
-fn reached(error: &InvocationError, bounds: &RunBounds) -> Option<(&'static str, u64)> {
+/// FR-018). A call that was busy for its whole run time waited out that bound in the queue; one
+/// refused at once did not.
+fn reached(
+    error: &InvocationError,
+    bounds: &RunBounds,
+    elapsed: Duration,
+) -> Option<(&'static str, u64)> {
     let wall_clock_ms = u64::try_from(bounds.wall_clock.as_millis()).unwrap_or(u64::MAX);
     match error {
         InvocationError::Timeout => Some(("wallClockMs", wall_clock_ms)),
+        InvocationError::Busy if elapsed >= bounds.wall_clock => {
+            Some(("wallClockMs", wall_clock_ms))
+        }
         InvocationError::OutOfCpu => Some(("fuel", bounds.fuel)),
         InvocationError::OutOfMemory => {
             Some(("memoryMib", bounds.memory_bytes as u64 / effective::MIB))

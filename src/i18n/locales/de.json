@@ -4143,6 +4143,7 @@
         "memory": "Arbeitsspeicher bis zu {mib} MiB",
         "aboveDefault": "Mehr als der Standard (60 s, 64 MiB).",
         "throttled": "Dieses Gerät gibt höchstens {mib} MiB.",
+        "raises": "Dieses Update verlangt mehr, als bisher bestätigt ist.",
         "confirmRaise": "Ich erlaube dem Update, mehr zu verbrauchen als bisher bestätigt."
       },
       "title": "Erweiterung installieren",

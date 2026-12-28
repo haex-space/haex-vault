@@ -72,6 +72,13 @@ fn a_value_out_of_range_counts_as_not_set() {
 }
 
 #[test]
+fn an_own_value_out_of_range_gives_the_default_and_not_the_request() {
+    let confirmed = res(Some(3_600_000), Some(128));
+    let bounds = resolve_bounds(res(Some(999), Some(15)), confirmed, 8 * GIB);
+    assert_eq!(bounds, RunBounds::DEFAULT);
+}
+
+#[test]
 fn the_fuel_follows_the_run_time() {
     for (ms, fuel) in [
         (1_000, FUEL_PER_SECOND),

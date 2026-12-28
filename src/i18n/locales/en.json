@@ -4143,6 +4143,7 @@
         "memory": "Memory up to {mib} MiB",
         "aboveDefault": "More than the default (60 s, 64 MiB).",
         "throttled": "This device gives at most {mib} MiB.",
+        "raises": "This update asks for more than you confirmed before.",
         "confirmRaise": "I allow the update to use more than I confirmed before."
       },
       "title": "Install extension",

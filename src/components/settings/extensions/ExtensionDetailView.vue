@@ -111,7 +111,12 @@ function deviceTitle(device: DeviceState): string {
           data-testid="extension-device-state"
         />
       </SettingsGroup>
-      <template v-if="extension.state === 'installed'">
+      <!-- Keyed: each part reads its extension when it is mounted. -->
+      <div
+        v-if="extension.state === 'installed'"
+        :key="extension.id"
+        class="flex flex-col gap-3"
+      >
         <SettingsExtensionsExtensionManageView :extension="extension" />
         <SettingsExtensionsExtensionLimitsView :extension-id="extension.id" />
         <SettingsExtensionsExtensionBackendLimitsView
@@ -124,7 +129,7 @@ function deviceTitle(device: DeviceState): string {
           <SettingsExtensionsExtensionModelsView :extension-id="extension.id" />
         </div>
         <SettingsExtensionsExtensionLogsView :extension-id="extension.id" />
-      </template>
+      </div>
       <SettingsExtensionsExtensionKeptDataView v-else :extension="extension" />
     </template>
   </section>

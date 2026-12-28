@@ -40,13 +40,12 @@ pub fn own(q: &mut impl Query, extension_id: Uuid, device: Uuid) -> Result<Backe
     row(q, extension_id, device)
 }
 
-/// The values of one row; a value that cannot be read counts as not set.
+/// The values of one row; a value that cannot be read is 0, which is out of every range and so
+/// gives the default.
 fn row(q: &mut impl Query, extension_id: Uuid, device: Uuid) -> Result<BackendResources> {
-    let value = |r: &Row<'_>, index| {
-        r.get::<_, Option<i64>>(index)
-            .ok()
-            .flatten()
-            .and_then(|v| u64::try_from(v).ok())
+    let value = |r: &Row<'_>, index| match r.get::<_, Option<i64>>(index) {
+        Ok(stored) => stored.map(|v| u64::try_from(v).unwrap_or(0)),
+        Err(_) => Some(0),
     };
     let found = q.query_row(
         "SELECT wall_clock_ms, memory_mib FROM extension_backend_limits WHERE id = ?1",

@@ -36,14 +36,17 @@ pub fn resolve_bounds(
     confirmed: BackendResources,
     total_ram_bytes: u64,
 ) -> RunBounds {
-    let run_time = |value: Option<u64>| value.filter(|ms| WALL_CLOCK_MS.contains(ms));
-    let wall_clock = run_time(own.wall_clock_ms)
-        .or_else(|| run_time(confirmed.wall_clock_ms))
+    // An own value out of range hides the request: the default applies (FR-009).
+    let wall_clock = own
+        .wall_clock_ms
+        .or(confirmed.wall_clock_ms)
+        .filter(|ms| WALL_CLOCK_MS.contains(ms))
         .map_or(RunBounds::DEFAULT.wall_clock, Duration::from_millis);
-    let memory = own
-        .memory_mib
-        .filter(|mib| *mib >= MIN_MEMORY_MIB)
-        .or_else(|| confirmed.memory_mib.filter(|mib| *mib > 0))
+    let memory = match own.memory_mib {
+        Some(mib) => Some(mib).filter(|mib| *mib >= MIN_MEMORY_MIB),
+        None => confirmed.memory_mib.filter(|mib| *mib > 0),
+    };
+    let memory = memory
         .map_or(RunBounds::DEFAULT.memory_bytes as u64, |mib| {
             mib.saturating_mul(MIB)
         })

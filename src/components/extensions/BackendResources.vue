@@ -46,6 +46,10 @@ const rows = computed(() => {
           })
         }}
       </p>
+      <!-- The checkbox of a downgrade or replacement confirms this too; say what else. -->
+      <p v-if="request.raises && !ask" class="text-xs text-destructive">
+        {{ t('extensions.install.backend.raises') }}
+      </p>
       <label v-if="ask" class="mt-2 flex items-center gap-2 text-destructive">
         <ShadcnCheckbox v-model="confirmed" />
         {{ t('extensions.install.backend.confirmRaise') }}

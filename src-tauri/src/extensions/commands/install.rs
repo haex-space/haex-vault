@@ -73,6 +73,12 @@ pub async fn extension_install(
             manifest.version.clone(),
             args.confirmed,
         )?;
+        crate::extensions::registry::install::reject_unconfirmed_resources(
+            &db,
+            extension_id,
+            &manifest,
+            args.confirmed,
+        )?;
         // Hold calls across the registry write so no backend observes the old bundle mid-update.
         let change_id = args
             .change_id
