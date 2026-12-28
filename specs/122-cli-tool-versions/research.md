@@ -1,4 +1,4 @@
-# Research: 122 stage 1
+# Research: 122
 
 ## R1: Claude Code's release data (measured 2026-12-23)
 
@@ -57,3 +57,43 @@ FR-004 and FR-016 ask for a selection and "Go back" would be lost.
 
 The web block stays in force: `--tools` is an allow-list, so a new built-in tool is off, and `confirm_claude_init` refuses
 a start that lists a web tool. Sign-in and a model turn with an untested version cannot be checked without an account.
+
+## R9: Codex's release data (measured 2026-12-28)
+
+- `https://api.github.com/repos/openai/codex/releases/latest` answers without a sign-in (60 requests an hour per address),
+  about 345 KB: `tag_name` (`rust-v0.180.0`), and per asset `name`, `size` and `digest` (`sha256:…`).
+- Each release holds `codex-package_SHA256SUMS`. Sigstore bundles exist for the Linux assets only.
+- A download from `github.com` redirects to `release-assets.githubusercontent.com`.
+- The package of 0.180.0 still says `"layoutVersion": 1` in `codex-package.json`.
+- **Decision**: check = the latest-release request. Install = the release by tag and the checksum file; the asset's digest
+  and the listed sum must agree, and size comes from the release. **Alternative**: the Sigstore bundle, rejected: not
+  published for every platform.
+
+## R10: Abacus AI's release data (measured 2026-12-28)
+
+- `https://apps.abacus.ai/api/v0/_getCodellmCliVersion?channel=latest` answers `{"result":{"version":"2.10.29"}}`; the
+  vendor's install script asks the same address. `static.abacus.ai` publishes no listing, checksum file or manifest.
+- Each archive holds the program and a Sigstore bundle (v0.3, message signature, Fulcio certificate, Rekor entry).
+- **Decision**: the archive is downloaded over TLS from the listed host, unpacked into staging, and the program is checked
+  against its bundle and the release identity (096) before anything of it runs. Size and hash of the archive are not
+  known in advance.
+
+## R11: Verifying a Sigstore bundle in the app (measured 2026-12-28)
+
+- `sigstore-verify` 0.18 with a trusted root read from a file verified the real 2.10.29 program (certificate chain, SCT,
+  transparency log), refused it for the identity of 2.10.28 and refused a copy with one changed byte. It makes no request.
+  About 14 new crates.
+- **Decision**: use it; Sigstore's `trusted_root.json` ships with the app beside the catalog and is renewed with a release.
+  A root that no longer fits makes the install fail, never pass.
+- **Alternatives**: `sigstore` (sigstore-rs, much larger, fetches the root at run time); leave Abacus AI without newer
+  versions.
+
+## R12: What an unlisted package does not say
+
+A listed archive carries its unpacked size; an unlisted one does not. **Decision**: the unpack limit and the free-space
+check use twice the unpacked size of the newest listed version of that platform.
+
+## R13: Codex's layout (FR-017)
+
+No check of `codex-package.json` exists. **Decision**: the catalog names the file, field and value a package must have;
+an install whose package says otherwise is refused before the start check.

@@ -3,8 +3,8 @@
 **Input**: [plan.md](plan.md), [spec.md](spec.md), [research.md](research.md), [data-model.md](data-model.md),
 [contracts/commands.md](contracts/commands.md), [quickstart.md](quickstart.md)
 
-Stage 1 is Claude Code only. Paths below `src-tauri/src/` are written from there. Tests belong to the task that adds the
-behaviour. Stage 2 gets tasks after its plan update.
+Stage 1 is Claude Code, stage 2 Codex and Abacus AI. Paths below `src-tauri/src/` are written from there. Tests belong to the task that adds the
+behaviour.
 
 ## Phase 1: Setup
 
@@ -83,9 +83,22 @@ offers them.
   Open. Not run locally: the `cargo test` and `clippy` runs without default features; the full library tests were not
   repeated after the last merge of `main`. Manual steps 1–6 of quickstart.md (real vendor account) are not yet done.
 
-## Later stages (no tasks yet)
+## Stage 2: Codex and Abacus AI
 
-- Stage 2: Codex and Abacus AI
+- [ ] T019 `cli_tools/update_source.rs`: `verifier` with the kinds `openpgp_manifest`, `github_release`, `sigstore_bundle`
+      and their validation; `catalog.json`, `scripts/cli-tools/lib/entry.ts`, `add-version.ts` and
+      `check-cli-tools-catalog.ts` follow; tests
+- [ ] T020 `vendor_release.rs`: split by kind into files under 500 lines; read `latest_url` per kind; tests
+- [ ] T021 [US1] Codex: artifact from the release by tag and the checksum file, refused when they disagree; hosts and
+      `updates` in `catalog.json`; unpack limit of R12; tests (good, sum differs, digest differs, asset missing)
+- [ ] T022 [US1] Codex layout (FR-017): catalog field and check in `install.rs`; tests
+- [ ] T023 [US1] Abacus AI: add `sigstore-verify`, `cli_tools/sigstore_root.json`; an artifact proven by its bundle, checked
+      after unpacking and before the start check; tests with a real bundle fixture (good, changed program, other version)
+- [ ] T024 [US2] Check the three approval gates and `providers/unverified.rs` against unlisted Codex and Abacus AI versions;
+      tests
+- [ ] T025 [US1] Views and both locale files: nothing names Claude where the vendor varies; `scripts/check-provider-rows.ts`
+- [ ] T026 E2E: an untested Codex version from the stand-in host
+- [ ] T027 Local CI; manual steps of quickstart.md for Codex and Abacus AI recorded as open
 
 ## Dependencies
 
