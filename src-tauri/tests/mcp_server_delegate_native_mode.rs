@@ -13,7 +13,7 @@ use serde_json::{json, Value};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
-use haex_lib::adapters::cli_delegate::haex_mcp::HaexAccess;
+use haex_lib::adapters::cli_delegate::haex_mcp::{HaexAccess, HaexServer};
 use haex_lib::adapters::cli_delegate::DelegateVendor;
 use haex_lib::agent_profiles::{store, Subject};
 use haex_lib::chat::tools::action_tool::AgentActionDef;
@@ -87,7 +87,7 @@ async fn set_chat_mode(fx: &Fixture, mode: &'static str) {
 }
 
 /// The start of a delegate whose model may write in `scope`.
-async fn access(fx: &Fixture, scope: &str) -> HaexAccess {
+async fn access(fx: &Fixture, scope: &str) -> HaexServer {
     let profile = fx
         .profile(Rights {
             operate: [(scope.to_owned(), OperateLevel::Write)]
