@@ -732,6 +732,10 @@
     }
   },
   "settings": {
+    "appVersion": {
+      "title": "Version",
+      "unavailable": "Unavailable"
+    },
     "background": {
       "label": "Workspace background",
       "description": "An image behind every workspace, on all devices of the vault.",
