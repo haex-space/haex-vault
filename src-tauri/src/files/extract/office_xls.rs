@@ -148,19 +148,57 @@ fn workbook(bytes: &[u8]) -> Option<Vec<u8>> {
     }
 }
 
-/// The type and data of each record up to the end of the substream; `None` for a record cut off.
-fn records(mut stream: &[u8]) -> Option<Vec<(u16, &[u8])>> {
-    let mut out = Vec::new();
-    while !stream.is_empty() {
-        let kind = u16_at(stream, 0)?;
-        let len = usize::from(u16_at(stream, 2)?);
-        out.push((kind, stream.get(4..4 + len)?));
-        stream = &stream[4 + len..];
-        if kind == 0x000A {
-            break;
+/// Walks records without retaining their descriptors. Malformed or truncated records mark the
+/// iterator invalid, so callers can reject the workbook after consuming the stream.
+struct Records<'a> {
+    stream: &'a [u8],
+    valid: bool,
+    ended: bool,
+}
+
+impl<'a> Records<'a> {
+    fn new(stream: &'a [u8]) -> Self {
+        Self {
+            stream,
+            valid: true,
+            ended: false,
         }
     }
-    Some(out)
+}
+
+impl<'a> Iterator for Records<'a> {
+    type Item = (u16, &'a [u8]);
+
+    fn next(&mut self) -> Option<Self::Item> {
+        if self.ended || self.stream.is_empty() {
+            return None;
+        }
+        let Some(kind) = u16_at(self.stream, 0) else {
+            self.valid = false;
+            self.ended = true;
+            return None;
+        };
+        let Some(len) = u16_at(self.stream, 2).map(usize::from) else {
+            self.valid = false;
+            self.ended = true;
+            return None;
+        };
+        let Some(end) = 4usize.checked_add(len) else {
+            self.valid = false;
+            self.ended = true;
+            return None;
+        };
+        let Some(data) = self.stream.get(4..end) else {
+            self.valid = false;
+            self.ended = true;
+            return None;
+        };
+        self.stream = &self.stream[end..];
+        if kind == 0x000A {
+            self.ended = true;
+        }
+        Some((kind, data))
+    }
 }
 
 /// The rows and columns cells lie between.
@@ -187,16 +225,16 @@ impl Extent {
 
 /// Whether the grids of all sheets of the workbook stream have at most [`MAX_CELLS`] cells.
 fn grids_fit(stream: &[u8]) -> bool {
-    let Some(globals) = records(stream) else {
-        return false;
-    };
+    let mut globals = Records::new(stream);
     let mut total = 0u64;
     // One BoundSheet8 record per sheet, with the place of its substream.
-    for (_, sheet) in globals.iter().filter(|(kind, _)| *kind == 0x0085) {
+    while let Some((kind, sheet)) = globals.next() {
+        if kind != 0x0085 {
+            continue;
+        }
         let Some(cells) = u32_at(sheet, 0)
             .and_then(|at| stream.get(at as usize..))
-            .and_then(records)
-            .and_then(|records| sheet_cells(&records))
+            .and_then(sheet_cells)
         else {
             return false;
         };
@@ -205,15 +243,16 @@ fn grids_fit(stream: &[u8]) -> bool {
             return false;
         }
     }
-    true
+    globals.valid
 }
 
 /// The cells of the grids of one sheet: values and formulas each have their own.
-fn sheet_cells(records: &[(u16, &[u8])]) -> Option<u64> {
+fn sheet_cells(stream: &[u8]) -> Option<u64> {
     let (mut values, mut formulas) = (Extent::default(), Extent::default());
     // Where the text result of a formula goes.
     let mut formula = (0, 0);
-    for &(kind, data) in records {
+    let mut records = Records::new(stream);
+    for (kind, data) in records.by_ref() {
         let at = || -> Option<(u16, u16)> { Some((u16_at(data, 0)?, u16_at(data, 2)?)) };
         match kind {
             // Dimensions: calamine reserves room for the rows and columns it names.
@@ -230,8 +269,12 @@ fn sheet_cells(records: &[(u16, &[u8])]) -> Option<u64> {
             // MulRk: one row, from the first column to the one named at its end.
             0x00BD => {
                 let (row, column) = at()?;
+                let last = u16_at(data, data.len().checked_sub(2)?)?;
+                if last < column {
+                    return None;
+                }
                 values.add(row, column);
-                values.add(row, u16_at(data, data.len().checked_sub(2)?)?);
+                values.add(row, last);
             }
             0x0006 => {
                 formula = at()?;
@@ -241,7 +284,9 @@ fn sheet_cells(records: &[(u16, &[u8])]) -> Option<u64> {
             _ => {}
         }
     }
-    Some(values.cells().saturating_add(formulas.cells()))
+    records
+        .valid
+        .then_some(values.cells().saturating_add(formulas.cells()))
 }
 
 /// The cells calamine reserves for a Dimensions record; `None` for one it computes wrong.

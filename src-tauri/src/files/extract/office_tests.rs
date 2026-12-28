@@ -229,6 +229,17 @@ fn an_old_spreadsheet_whose_grid_would_not_fit_gets_a_note() {
 }
 
 #[test]
+fn a_reversed_mulrk_range_is_refused_before_calamine_reads_it() {
+    let mut reversed = vec![0u8; 12];
+    reversed[2..4].copy_from_slice(&u16::MAX.to_le_bytes());
+    reversed[10..12].copy_from_slice(&37u16.to_le_bytes());
+    assert_eq!(
+        from_bytes("x.xls", &xls(&[(0x00BD, reversed)])),
+        Extracted::NoText(NOTE_UNREADABLE)
+    );
+}
+
+#[test]
 fn an_ods_cell_is_read_from_its_attributes_and_keeps_its_spaces() {
     let bytes = zipped(&[(
         "content.xml",
