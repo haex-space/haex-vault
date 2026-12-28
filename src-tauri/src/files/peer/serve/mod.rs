@@ -6,6 +6,7 @@
 
 pub mod change;
 pub mod check;
+mod listing;
 pub mod ops;
 mod permit;
 pub mod roots;
@@ -35,8 +36,7 @@ use self::upload::Uploads;
 use crate::files::local::{OwnPlaces, Place};
 use crate::files::peer::handshake;
 use crate::files::peer::wire::{
-    read_head, write_head, FailCode, Mode, Op, Reply, Request, MAX_LIST, MAX_PART,
-    STREAM_CANCELLED, VERSION,
+    read_head, write_head, FailCode, Mode, Op, Reply, Request, MAX_PART, STREAM_CANCELLED, VERSION,
 };
 use crate::files::share::FEATURE;
 use crate::files::transfer::local::Removal;
@@ -46,6 +46,7 @@ use crate::remote_storage::VersionedRead;
 use crate::sync::endpoint::NodeTasks;
 use crate::sync::foreign_auth::{Local, SeenGenerations};
 use crate::sync::keys::DeviceKeys;
+use crate::sync::wire::WireError;
 use crate::vault_events::{changes_channel, VaultChanges};
 use crate::vault_gate::VaultDb;
 
@@ -300,6 +301,13 @@ async fn handle(ctx: &ServeContext, peer: &Peer, mut send: SendStream, mut recv:
                 Err(code) => answer(send, Reply::Failed(code)).await,
             }
         }
+        Op::ListDirParts { share, path, max } => {
+            let (share, max) = (share.as_deref(), *max);
+            match listing::entries(ctx, peer, &request, share, path, max).await {
+                Ok(entries) => listing::send_parts(send, entries, &cancel).await,
+                Err(code) => answer(send, Reply::Failed(code)).await,
+            }
+        }
         Op::Watch { share, path } => {
             let at = match locate(ctx, peer, &request, share.as_deref(), path).await {
                 Ok(Target::Device(at)) => at,
@@ -349,14 +357,8 @@ async fn reply_to(ctx: &ServeContext, peer: &Peer, request: &Request) -> Result<
             }
         }
         Op::ListDir { share, path, max } => {
-            if peer.mode == Mode::OwnDevice && cfg!(windows) && roots::parts(path)?.is_empty() {
-                permit(ctx, peer, request, None).await?;
-                return Ok(Reply::Entries(ops::drive_entries().await?));
-            }
-            let at = locate(ctx, peer, request, share.as_deref(), path).await?;
-            let max = (*max).min(MAX_LIST) as usize;
-            let hide_own = check::hides_own(peer.mode, request.caller);
-            Ok(Reply::Entries(target::list(ctx, &at, max, hide_own).await?))
+            let entries = listing::entries(ctx, peer, request, share.as_deref(), path, *max);
+            Ok(Reply::Entries(entries.await?))
         }
         Op::Stat { share, path } => {
             let at = locate(ctx, peer, request, share.as_deref(), path).await?;
@@ -399,9 +401,11 @@ async fn reply_to(ctx: &ServeContext, peer: &Peer, request: &Request) -> Result<
             let trashed = target::delete(ctx, &at).await?;
             Ok(Reply::Deleted { trashed })
         }
-        Op::Read { .. } | Op::ReadVersion { .. } | Op::Watch { .. } | Op::UploadPart { .. } => {
-            Err(FailCode::Internal)
-        }
+        Op::Read { .. }
+        | Op::ReadVersion { .. }
+        | Op::ListDirParts { .. }
+        | Op::Watch { .. }
+        | Op::UploadPart { .. } => Err(FailCode::Internal),
     }
 }
 
@@ -465,7 +469,15 @@ async fn stream_token(ctx: &ServeContext, peer: &Peer, op: &Op) -> CancellationT
 }
 
 pub(crate) async fn answer(mut send: SendStream, reply: Reply) {
-    if write_head(&mut send, &reply).await.is_ok() {
+    let written = match write_head(&mut send, &reply).await {
+        // Say so: the other side would take silence for a lost connection. Nothing of the reply
+        // that did not fit was written.
+        Err(WireError::FrameTooLarge { .. }) => {
+            write_head(&mut send, &Reply::Failed(FailCode::TooLarge)).await
+        }
+        written => written,
+    };
+    if written.is_ok() {
         let _ = send.finish();
     }
 }

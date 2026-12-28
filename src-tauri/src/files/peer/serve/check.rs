@@ -35,6 +35,7 @@ pub fn allowed(
 fn on_file(op: &Op) -> Result<(), FailCode> {
     match op {
         Op::ListDir { .. }
+        | Op::ListDirParts { .. }
         | Op::Stat { .. }
         | Op::Read { .. }
         | Op::ReadVersion { .. }

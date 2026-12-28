@@ -148,7 +148,9 @@ Kompilieren, nicht Verhalten zur Laufzeit.
   können. „Keine Textschicht“: Seite fast ohne Text, keine Fonts, aber Bilder (Heuristik). xlsx/ods mit
   `calamine` 0.36 (`open_workbook_auto`, Blattnamen). docx/odt selbst aus ZIP und XML (`zip` 8,
   `quick-xml` 0.41, beide kommen mit calamine ohne Zusatzkosten): `w:t`/`w:p` bzw. `text:p`/`text:h`.
-  Grenzen: Eingabe bis 50 MB, Ausgabe bis 200 000 Zeichen mit Kennzeichen „abgeschnitten“.
+  Grenzen: Eingabe bis 50 MB, Ausgabe bis 200 000 Zeichen mit Kennzeichen „abgeschnitten“. Der Leser für
+  `xls` baut beim Öffnen je Blatt ein dichtes Gitter; deshalb wird die Datei vorher durchgegangen und
+  mit einem Hinweis statt Text abgelehnt, wenn die Gitter zusammen mehr als 4 Millionen Zellen hätten.
 - **Probe**: `pdf-extract`, `calamine`, `zip` 8, `quick-xml` 0.41 kompilieren für Android und Windows,
   kein ring/aws-lc-rs im Baum.
 - **Befund bei der Umsetzung**: pdf-extract 0.12 kennt die Textoperatoren `'` und `"` nicht (nur `Tj`,

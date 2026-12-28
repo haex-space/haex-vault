@@ -7,6 +7,7 @@ use super::roots;
 use super::storage::{self, InStorage};
 use super::target::Target;
 use super::{check, ops, Peer, ServeContext};
+use crate::files::encrypted::device::has_raw_part;
 use crate::files::local;
 use crate::files::peer::handshake;
 use crate::files::peer::wire::{FailCode, Mode, Request};
@@ -112,8 +113,9 @@ pub(super) async fn grant_of(
         .map_err(|_| FailCode::Internal)
 }
 
-/// The target of `path` after every check: the request may run, the path stays in its root, and
-/// haex-vault's own places are kept as FR-007 says. A share of a storage leads into it (T081).
+/// The target of `path` after every check: the request may run, the path stays in its root,
+/// haex-vault's own places are kept as FR-007 says, and on the device no path reaches the raw
+/// directory of an encrypted folder. A share of a storage leads into it (T081).
 pub(super) async fn locate(
     ctx: &ServeContext,
     peer: &Peer,
@@ -158,7 +160,9 @@ pub(super) async fn locate(
         // Long names, so another spelling (a Windows short name) reaches no own place (FR-006).
         let real =
             local::resolve(&resolve(&root, &key)?).map_err(|_| StorageError::AccessDenied)?;
-        Ok::<_, StorageError>(places.touches(&real, writes) || places.contains_resolved(&path))
+        let raw = has_raw_part(&path) || has_raw_part(&real);
+        let own = places.touches(&real, writes) || places.contains_resolved(&path);
+        Ok::<_, StorageError>((raw, own))
     })
     .await
     .map_err(|_| FailCode::Internal)?
@@ -166,7 +170,15 @@ pub(super) async fn locate(
     if let Some((row, _)) = &grant {
         served::note_source(&ctx.db, row, resolved.is_ok()).await;
     }
-    let own = resolved?;
+    let (raw, own) = resolved?;
+    if raw {
+        // Nobody else reads or changes an encrypted folder's objects (spec 048 FR-050).
+        return Err(FailCode::Refused);
+    }
     check::own_data(peer.mode, request.caller, writes, own)?;
     Ok(Target::Device(at))
 }
+
+#[cfg(test)]
+#[path = "raw_tests.rs"]
+mod tests;
