@@ -3289,6 +3289,10 @@
         "read": "Read memory",
         "write": "Write memory"
       },
+      "desktop": {
+        "look": "See the screen",
+        "operate": "Operate pointer and keyboard"
+      },
       "browser": "Read and operate web pages in the agent browser",
       "knowledge": {
         "read": "Read the knowledge base",
