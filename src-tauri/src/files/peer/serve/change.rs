@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use super::ops::fail_of;
 use super::roots::Located;
 use super::ServeContext;
+use crate::files::encrypted::device::holds_raw;
 use crate::files::local::edit::check_name;
 use crate::files::peer::wire::FailCode;
 use crate::files::transfer::entries;
@@ -101,7 +102,11 @@ pub async fn delete(ctx: &ServeContext, at: &Located) -> Result<bool, FailCode> 
     let how = ctx.removal;
     blocking(move || {
         let path = entry_of(&at)?;
-        std::fs::symlink_metadata(&path).map_err(|error| fail_of(error_of(error)))?;
+        let meta = std::fs::symlink_metadata(&path).map_err(|error| fail_of(error_of(error)))?;
+        // The listing hides the raw objects, so the folder above may look empty to the other side.
+        if meta.is_dir() && holds_raw(&path) {
+            return Err(FailCode::Refused);
+        }
         remove(&path, how)
     })
     .await?;
