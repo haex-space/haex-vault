@@ -40,6 +40,7 @@ function load(
   ) as {
     usePermissions: () => {
       entries: { value: Entry[] | null }
+      failed: { value: boolean }
       busy: { value: string | null }
       readAsync: () => Promise<void>
       allowRecommendedAsync: () => Promise<void>
@@ -91,4 +92,18 @@ test('"allow recommended" goes on after a failed question and reads after each',
   ])
   assert.deepEqual(toasts, ['Error: no activity'])
   assert.equal(view.busy.value, null)
+})
+
+test('a list that cannot be read is marked until a read succeeds', async () => {
+  let works = false
+  const { view } = load(() => {
+    if (!works) throw new Error('no plugin')
+    return []
+  })
+  await view.readAsync()
+  assert.equal(view.failed.value, true)
+  assert.equal(view.entries.value, null)
+  works = true
+  await view.readAsync()
+  assert.equal(view.failed.value, false)
 })

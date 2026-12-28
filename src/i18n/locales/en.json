@@ -209,6 +209,8 @@
     "allowInSettings": "Allow in the settings",
     "granted": "Allowed",
     "readFailed": "Not every permission could be read.",
+    "loading": "Loading permissions …",
+    "retry": "Try again",
     "items": {
       "localNetwork": {
         "name": "Local network",

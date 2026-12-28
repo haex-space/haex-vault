@@ -209,6 +209,8 @@
     "allowInSettings": "In den Einstellungen erlauben",
     "granted": "Erlaubt",
     "readFailed": "Nicht jede Berechtigung konnte gelesen werden.",
+    "loading": "Berechtigungen werden geladen …",
+    "retry": "Erneut versuchen",
     "items": {
       "localNetwork": {
         "name": "Lokales Netzwerk",

@@ -3,13 +3,19 @@ import { createAndUnlock, unwrap } from '../lib/flows.ts'
 import { returnFromSystemPage } from '../lib/return-to-app.ts'
 import type { Instance } from '../lib/instance-types.ts'
 import { scenario } from '../lib/scenario.ts'
-import { openSettings, waitForLocation } from '../lib/settings.ts'
+import {
+  openSettings,
+  runAction,
+  waitForLocation,
+  wmSnapshot,
+} from '../lib/settings.ts'
 
 // Spec 127 US3 (quickstart, phone steps 3 and 4): the permissions page of the settings. A permission
 // the system no longer asks for leads to the system's settings, and what changed there shows when
 // the person comes back. The system's own question cannot be driven, so the refusal is given
 // beforehand through the phone's controls, as after a second "Don't allow".
 
+const CAMERA = 'android.permission.CAMERA'
 const MICROPHONE = 'android.permission.RECORD_AUDIO'
 const ROW = '[data-testid="permission-microphone"]'
 const ACTION = '[data-testid="permission-microphone-action"]'
@@ -56,6 +62,24 @@ scenario('android-permissions', { needs: { phone: true } }, async (ctx) => {
     assert.ok(rows.includes(listed), `the list holds ${rows.join(', ')}`)
   ctx.step('the page lists the permissions', rows.join(', '))
 
+  // Hidden and shown again the page stays mounted and nothing else says it came back.
+  const windowId = (await wmSnapshot(first)).windows.find((window) =>
+    window.tabs.some((tab) => tab.appId === 'system.settings'),
+  )?.id
+  assert.ok(windowId, 'the settings have a window')
+  await runAction(first, 'wm.window.minimize', { windowId })
+  phone.setPermission(CAMERA, true)
+  await runAction(first, 'wm.window.focus', { windowId })
+  await ctx.waitFor(
+    "the camera's row to be granted",
+    async () =>
+      (await first.exec<string | null>(
+        `return document.querySelector('[data-testid="permission-camera"]')?.getAttribute('data-state') ?? null`,
+      )) === 'granted',
+    { timeoutMs: 15_000 },
+  )
+  ctx.step('shown again, the page reads the states anew')
+
   await first.click(ACTION)
   await rowIs('denied')
   ctx.step('a permission the system no longer asks for is marked so')
@@ -89,9 +113,8 @@ scenario('android-permissions', { needs: { phone: true } }, async (ctx) => {
     answer,
   )
   const microphone = listed.find((entry) => entry.permission === 'microphone')
-  assert.notEqual(
-    microphone?.state,
-    'granted',
+  assert.ok(
+    ['undecided', 'refused', 'denied'].includes(microphone?.state ?? ''),
     `the list says ${JSON.stringify(listed)}`,
   )
   ctx.step('a permission taken away shows after the restart', microphone?.state)

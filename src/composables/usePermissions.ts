@@ -15,6 +15,8 @@ export function usePermissions() {
 
   /** `null` until the first answer. */
   const entries = ref<SystemPermissionEntry[] | null>(null)
+  /** Whether the last read failed. */
+  const failed = ref(false)
   /** The permission a question or a page of the system is open for. */
   const busy = ref<SystemPermission | null>(null)
   let request = 0
@@ -28,10 +30,12 @@ export function usePermissions() {
       // An answer a newer read has overtaken says what was, not what is.
       if (mine !== request) return
       entries.value = read
+      failed.value = false
       if (read.some((entry) => entry.state === 'unknown'))
         toast.error(t('permissions.readFailed'), { id: 'permissions-read' })
     } catch (error) {
       if (mine !== request) return
+      failed.value = true
       toast.error(errString(error), { id: 'permissions-read' })
     }
   }
@@ -70,6 +74,7 @@ export function usePermissions() {
 
   return {
     entries: shallowReadonly(entries),
+    failed: readonly(failed),
     busy: readonly(busy),
     readAsync,
     requestAsync,
