@@ -6,54 +6,54 @@ import type { Rating } from "./Rating";
 /**
  * One vendor's tool in the open vault.
  */
-export type CliToolStatus = { vendor: string, displayName: string, state: CliToolState, 
+export type CliToolStatus = { vendor: string, displayName: string, state: CliToolState,
 /**
  * The version in use, when there is one.
  */
-installedVersion: string | null, 
+installedVersion: string | null,
 /**
  * The newest listed version that has a program for this device.
  */
-latestListedVersion: string | null, 
+latestListedVersion: string | null,
 /**
  * Whether a run with the version in use has ended normally (spec FR-022).
  */
-confirmed: boolean, 
+confirmed: boolean,
 /**
  * While the version in use is unconfirmed and an older complete one is still on disk: that
  * older version, which "go back" returns to.
  */
-previousVersion: string | null, 
+previousVersion: string | null,
 /**
  * The rating of the version in use (spec 122 FR-018): only a tested one has verified
  * approvals and a measured containment, and a blocked or too old one is not started.
  */
-rating: Rating | null, 
+rating: Rating | null,
 /**
  * The newest version known of: listed for this device, or named by the vendor at the last
  * check.
  */
-newestKnownVersion: string | null, newestKnownRating: Rating | null, 
+newestKnownVersion: string | null, newestKnownRating: Rating | null,
 /**
  * Why the version in use, or the newest known one, is blocked.
  */
-blockedReason: string | null, newestBlockedReason: string | null, 
+blockedReason: string | null, newestBlockedReason: string | null,
 /**
  * The vendor can be asked for newer versions (spec 122).
  */
-checksUpdates: boolean, 
+checksUpdates: boolean,
 /**
  * When the vendor was last asked, in seconds since 1970.
  */
-checkedAt: number | null, 
+checkedAt: number | null,
 /**
  * The size of the download an install would fetch.
  */
-downloadBytes: number | null, 
+downloadBytes: number | null,
 /**
  * The space an install takes in the vault.
  */
-unpackedBytes: number | null, isolation: CliToolIsolation, 
+unpackedBytes: number | null, isolation: CliToolIsolation,
 /**
  * For `needs_reinstall`: `platform` or `incomplete`.
  */
