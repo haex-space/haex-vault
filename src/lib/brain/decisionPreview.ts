@@ -153,7 +153,7 @@ function valueText(
   if (kind === 'measure') text = measureText(held)
   else if (kind === 'date') text = dateText(held as PartialDate)
   else if (kind === 'steps' && Array.isArray(held)) {
-    text = held.map((step, index) => `${index + 1}. ${step}`).join(' ')
+    text = held.map((step, index) => `${index + 1}. ${step}`).join('\n')
   } else if (kind === 'term' || kind === 'text' || kind === 'expression') {
     text = typeof held === 'string' ? held : undefined
   }

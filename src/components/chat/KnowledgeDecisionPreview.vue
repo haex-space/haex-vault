@@ -93,7 +93,7 @@ function decisionText(decision: ShownDecision): string {
             <span v-if="claim.statement.negated" class="text-destructive">
               {{ t('chat.permission.knowledge.negated') }}
             </span>
-            {{ claim.statement.text }}
+            <span class="whitespace-pre-wrap">{{ claim.statement.text }}</span>
             <template v-if="claim.statement.order">
               {{
                 t(
@@ -130,7 +130,7 @@ function decisionText(decision: ShownDecision): string {
         </p>
         <div v-for="(quote, index) in claim.quotes" :key="index">
           <template v-if="quote">
-            <blockquote class="italic break-words">
+            <blockquote class="italic break-words whitespace-pre-wrap">
               „{{ quote.text }}“
             </blockquote>
             <p class="text-xs text-muted-foreground break-all">
