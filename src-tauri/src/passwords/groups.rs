@@ -51,7 +51,7 @@ pub fn is_in_trash(q: &mut impl Query, group_id: &str) -> Result<bool> {
 }
 
 /// Whether the folder `ancestor` is `group_id` itself or one of the folders above it.
-fn path_contains(q: &mut impl Query, group_id: &str, ancestor: &str) -> Result<bool> {
+pub(super) fn path_contains(q: &mut impl Query, group_id: &str, ancestor: &str) -> Result<bool> {
     // `UNION` (not `UNION ALL`) drops repeated rows, so even a corrupt loop in the data ends.
     Ok(q.query_row(
         "WITH RECURSIVE up(id, parent_id) AS ( \
@@ -314,7 +314,7 @@ pub fn move_targets(
             return Err(invalid("target_in_trash"));
         }
     }
-    for target in targets {
+    for target in &super::trash::outermost(tx, targets)? {
         if target_in_trash(tx, target)? {
             return Err(invalid("target_in_trash"));
         }

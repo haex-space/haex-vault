@@ -73,6 +73,7 @@ fn finished(started_ms: i64, items: Vec<RunItem>) -> Finished {
         ignored: 0,
         trashed: Vec::new(),
         conflict_copies: Vec::new(),
+        present: None,
         timings: crate::file_sync::run::RunTimings::default(),
         items,
     };

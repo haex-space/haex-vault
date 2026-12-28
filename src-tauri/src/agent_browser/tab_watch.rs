@@ -2,7 +2,7 @@
 //! its guard, sets up the frames that attach to it with the same checks, and reports what the
 //! marker reports and each frame's target to the tab's session.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, Mutex};
 
 use futures::future::BoxFuture;
@@ -35,9 +35,14 @@ pub(super) struct Reports {
     pub on_document_blocked: Option<OnBlocked>,
     /// Whether the consent script runs in the frames too.
     pub consent: bool,
+    /// The sessions of the frames of an agent tab that run in their own process.
+    pub frame_sessions: FrameSessions,
     /// When it says so, a paused request goes on untouched: another session of the page decides.
     pub skip: Option<Skip>,
 }
+
+/// The frame sessions of one tab.
+pub(super) type FrameSessions = Arc<Mutex<BTreeSet<String>>>;
 
 /// Whether another session of the page answers its requests.
 pub(super) type Skip = Arc<dyn Fn() -> bool + Send + Sync>;
@@ -150,6 +155,12 @@ pub(super) fn watch(
                         reports.clone(),
                     ));
                     child_watches.0.insert(child.clone(), child_watch);
+                    // A frame of an agent tab opens no file chooser while the agent steers.
+                    let agents = reports.texts.is_some();
+                    if agents {
+                        lock_or_recover(&reports.frame_sessions).insert(child.clone());
+                    }
+                    let paused = Arc::clone(&reports.paused);
                     let connection = Arc::clone(&connection);
                     let texts = reports.texts.clone();
                     let all = reports.filter.is_some();
@@ -159,6 +170,10 @@ pub(super) fn watch(
                         let _ = fetch::hold_requests(&connection, &child, all).await;
                         let _ = target::attach_frames(&connection, &child).await;
                         let _ = page::enable(&connection, &child).await;
+                        if agents {
+                            let _ =
+                                page::intercept_file_chooser(&connection, &child, !paused()).await;
+                        }
                         if let Some(texts) = &texts {
                             let _ = marker::install(&connection, &child, texts).await;
                         }
@@ -170,10 +185,15 @@ pub(super) fn watch(
                 }
                 "Target.detachedFromTarget" => {
                     if let Some(child) = event.params["sessionId"].as_str() {
+                        lock_or_recover(&reports.frame_sessions).remove(child);
                         if let Some(watch) = child_watches.0.remove(child) {
                             watch.abort();
                         }
                     }
+                }
+                // The browser kept the chooser shut; the tool that opened it says so.
+                "Page.fileChooserOpened" => {
+                    *lock_or_recover(&refused) = Some("file_chooser");
                 }
                 "Runtime.bindingCalled" => match Signal::of(&event.params) {
                     // A new document's marker shows the agent steering; the user may have it.

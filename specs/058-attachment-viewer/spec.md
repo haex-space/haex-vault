@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-23
 
-**Status**: Draft
+**Status**: Implemented (T048, manual quickstart, open)
 
 **Input**: User description: "ich möchte im passwordmanager dateianhänge wie textdateien gerne inline
 lesen oder wenigstens über HaexVault öffnen können" (Betreiber, 2026-10-23). Entscheidungen des Betreibers:

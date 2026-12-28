@@ -37,7 +37,6 @@ import {
 } from '../src/lib/assistant/settings.ts'
 import {
   PHASE_ICONS,
-  restoreWanted,
   setupPath,
   SPINNING_PHASES,
 } from '../src/lib/assistant/indicator.ts'
@@ -379,13 +378,6 @@ test('a toggle that is not set up leads to the page of what is missing', () => {
       assert.ok(typeof text === 'string' && text !== '', `${locale}: ${item}`)
     }
   }
-})
-
-test('after unlock the assistant comes back on only when it was on', () => {
-  assert.equal(restoreWanted('true', false), true)
-  assert.equal(restoreWanted('true', true), false, 'already on')
-  assert.equal(restoreWanted('false', false), false)
-  assert.equal(restoreWanted(null, false), false, 'off by default')
 })
 
 test('the first switching on asks to confirm the notice', () => {

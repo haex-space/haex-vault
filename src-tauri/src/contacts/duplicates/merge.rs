@@ -18,9 +18,12 @@ use crate::contacts::ids::NS_CONTACTS;
 use crate::contacts::kinds::{EMAIL, PHONE};
 use crate::contacts::model::{Contact, Head, Value};
 use crate::contacts::redirects::MERGED_INTO_KIND;
+use crate::contacts::service::MAX_NOTE_BYTES;
+use crate::contacts::share::merge::set_in;
 use crate::contacts::store::{self, HEAD_COLUMNS};
 use crate::contacts::targets;
 use crate::error::{HaexError, Result};
+use crate::storage::query::Query;
 
 /// Merges every loser of `group` into its winner.
 pub fn merge_group(tx: &mut CrdtTransaction<'_>, group: &Group, now: &str) -> Result<()> {
@@ -39,8 +42,9 @@ fn merge_one(tx: &mut CrdtTransaction<'_>, winner: &str, loser: &str, now: &str)
     };
     let into = store::load_stored(tx, winner)?;
 
-    validate_card_vaults(tx, winner, loser)?;
-    validate_head(&into.head, &from.head, loser)?;
+    validate_card_vaults(tx, &[winner, loser])?;
+    // Fails before anything is written.
+    absorb(&mut into.head.clone(), &from.head, loser)?;
 
     let dropped = move_values(tx, winner, &into.values, &from.values)?;
     follow_dropped_values(tx, loser, &dropped)?;
@@ -124,19 +128,38 @@ fn same_value(kind: &str, a: &str, b: &str) -> bool {
 }
 
 /// A merge must not combine cards that identify different vaults on one contact.
-fn validate_card_vaults(tx: &mut CrdtTransaction<'_>, winner: &str, loser: &str) -> Result<()> {
-    let vaults: BTreeSet<String> = tx
-        .query_map(
-            "SELECT DISTINCT vault_pubkey FROM haex_contacts_cards WHERE contact_id IN (?1, ?2)",
-            params![winner, loser],
-            |row| row.get(0),
-        )?
-        .into_iter()
-        .collect();
+fn validate_card_vaults(q: &mut impl Query, contacts: &[&str]) -> Result<()> {
+    let mut vaults = BTreeSet::new();
+    for &contact in contacts {
+        vaults.extend(q.query_map(
+            "SELECT DISTINCT vault_pubkey FROM haex_contacts_cards WHERE contact_id = ?1",
+            params![contact],
+            |row| row.get::<_, String>(0),
+        )?);
+    }
     if vaults.len() > 1 {
         return Err(HaexError::ContactsInvalid {
             reason: "contacts from different vaults cannot be merged".into(),
         });
+    }
+    Ok(())
+}
+
+/// Whether [`merge_group`] takes this group: its contacts name one vault at most, and what differs
+/// fits into the winner's note. Writes nothing.
+pub fn check_group(q: &mut impl Query, group: &Group) -> Result<()> {
+    let members: Vec<&str> = std::iter::once(&group.winner)
+        .chain(&group.losers)
+        .map(String::as_str)
+        .collect();
+    validate_card_vaults(q, &members)?;
+    let mut head = store::load_stored(q, &group.winner)?.head;
+    for loser in &group.losers {
+        match store::load_stored(q, loser) {
+            Ok(from) => absorb(&mut head, &from.head, loser)?,
+            Err(HaexError::ContactsNotFound) => {}
+            Err(error) => return Err(error),
+        }
     }
     Ok(())
 }
@@ -241,28 +264,18 @@ fn fields(head: &Head) -> [Option<&str>; 10] {
     .map(|field| field.as_deref().filter(|text| !text.trim().is_empty()))
 }
 
-/// The most a note holds (spec 051 FR-005 limit of the field).
-const NOTE_LIMIT: usize = 64 * 1024;
-
 /// An empty field of the winner takes the loser's. A different value stays with the winner and is
 /// appended to its note as a line with the field name and the loser's id, so no text is lost and a
 /// second pass over the same loser finds its line and adds nothing (spec 119 FR-004).
-fn fill_head(
-    tx: &mut CrdtTransaction<'_>,
-    winner: &str,
-    loser: &str,
-    into: &Head,
-    from: &Head,
-) -> Result<()> {
-    validate_head(into, from, loser)?;
-    let (mine, theirs) = (fields(into), fields(from));
+fn absorb(into: &mut Head, from: &Head, loser: &str) -> Result<()> {
+    let mine = fields(into).map(|field| field.map(str::to_owned));
+    let theirs = fields(from);
     let note_at = HEAD_COLUMNS.len() - 1;
+    let mut next = mine.clone();
     let mut extra: Vec<String> = Vec::new();
     for (index, column) in HEAD_COLUMNS.iter().enumerate() {
-        match (mine[index], theirs[index]) {
-            (None, Some(text)) if index < note_at => {
-                store::set_head(tx, winner, column, Some(text))?
-            }
+        match (mine[index].as_deref(), theirs[index]) {
+            (None, Some(text)) => next[index] = Some(text.to_owned()),
             (Some(own), Some(text)) if index < note_at && name_key(own) != name_key(text) => {
                 extra.push(format!("{column}: {text} (contact {loser})"));
             }
@@ -272,9 +285,7 @@ fn fill_head(
             _ => {}
         }
     }
-    let mut note = mine[note_at]
-        .map(str::to_owned)
-        .or_else(|| theirs[note_at].map(str::to_owned));
+    let mut note = next[note_at].take();
     let own = note.clone().unwrap_or_default();
     extra.retain(|line| !own.contains(line.as_str()));
     if !extra.is_empty() {
@@ -284,42 +295,36 @@ fn fill_head(
         };
         note = Some(joined);
     }
-    if note.as_deref() != mine[note_at] {
-        store::set_head(tx, winner, "note", note.as_deref())?;
+    if note.as_deref().map_or(0, str::len) > MAX_NOTE_BYTES {
+        return Err(HaexError::ContactsInvalid {
+            reason: "merged contact details exceed the note limit; no contact was changed".into(),
+        });
+    }
+    next[note_at] = note;
+    // A field only ever gains text, so there is none to empty.
+    for (column, (new, old)) in HEAD_COLUMNS.iter().zip(next.into_iter().zip(mine)) {
+        match new {
+            Some(text) if old.as_ref() != Some(&text) => set_in(into, column, text),
+            _ => {}
+        }
     }
     Ok(())
 }
 
-fn validate_head(into: &Head, from: &Head, loser: &str) -> Result<()> {
-    let (mine, theirs) = (fields(into), fields(from));
-    let note_at = HEAD_COLUMNS.len() - 1;
-    let own = mine[note_at].unwrap_or_default();
-    let mut extra = Vec::new();
-    for (index, column) in HEAD_COLUMNS.iter().enumerate() {
-        match (mine[index], theirs[index]) {
-            (Some(current), Some(text))
-                if index < note_at && name_key(current) != name_key(text) =>
-            {
-                extra.push(format!("{column}: {text} (contact {loser})"));
-            }
-            (Some(current), Some(text)) if index == note_at && !current.contains(text) => {
-                extra.push(format!("{column}: {text} (contact {loser})"));
-            }
-            _ => {}
+/// Writes to the winner what [`absorb`] takes from the loser.
+fn fill_head(
+    tx: &mut CrdtTransaction<'_>,
+    winner: &str,
+    loser: &str,
+    into: &Head,
+    from: &Head,
+) -> Result<()> {
+    let mut next = into.clone();
+    absorb(&mut next, from, loser)?;
+    for ((column, old), new) in HEAD_COLUMNS.iter().zip(fields(into)).zip(fields(&next)) {
+        if old != new {
+            store::set_head(tx, winner, column, new)?;
         }
-    }
-    extra.retain(|line| !own.contains(line.as_str()));
-    let joined_len = if extra.is_empty() {
-        own.len()
-    } else if own.is_empty() {
-        extra.join("\n").len()
-    } else {
-        own.len() + 2 + extra.join("\n").len()
-    };
-    if joined_len > NOTE_LIMIT {
-        return Err(HaexError::ContactsInvalid {
-            reason: "merged contact details exceed the note limit; no contact was changed".into(),
-        });
     }
     Ok(())
 }

@@ -109,7 +109,7 @@ impl<'a> Attached<'a> {
     }
 
     /// The session of `host`, attaching to it the first time; the tab's own session for `None`.
-    async fn session(&mut self, tab: &Tab, host: Option<&str>) -> Result<String> {
+    pub(super) async fn session(&mut self, tab: &Tab, host: Option<&str>) -> Result<String> {
         let Some(host) = host else {
             return Ok(tab.session.clone());
         };
@@ -441,12 +441,13 @@ fn shift_box(element: &mut Value, place: Option<&Place>) {
 }
 
 /// The arguments of the page script that name an element by its number.
-const KEYS: [&str; 7] = [
+const KEYS: [&str; 8] = [
     "target",
     "focusElement",
     "focus",
-    "formOf",
     "fileOf",
+    "fileElement",
+    "hrefOf",
     "choose",
     "scrollTo",
 ];

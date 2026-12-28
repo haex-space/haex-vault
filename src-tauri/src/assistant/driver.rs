@@ -342,11 +342,13 @@ impl Core {
     }
 
     /// When the runtime has to send [`Input::Tick`]: a timer of the conversation, or the end of a
-    /// tone that listening or closing waits for.
+    /// tone that listening or closing waits for. While haex still speaks, [`Input::Played`] wakes
+    /// instead: a tone that already ended would be due again at once, over and over.
     pub fn next_wakeup(&self) -> Option<Instant> {
-        let waits_for_tone = self.listen_wanted
-            || self.close_when_quiet
-            || (self.wake_watcher == 0 && self.waits_for_wake_word());
+        let waits_for_tone = self.played >= self.said
+            && (self.listen_wanted
+                || self.close_when_quiet
+                || (self.wake_watcher == 0 && self.waits_for_wake_word()));
         let tone = waits_for_tone.then_some(self.tones_until);
         match (self.state.next_deadline(), tone) {
             (Some(a), Some(b)) => Some(a.min(b)),

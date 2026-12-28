@@ -93,7 +93,7 @@ const options = computed<SettingsSelectOption[]>(() =>
   })),
 )
 const checkingUpdates = ref(false)
-const installingUpdateId = ref<string | null>(null)
+const installingUpdateIds = ref(new Set<string>())
 
 // The model of a running activation, unload or delete, and which of them it is: only the button
 // that was pressed spins. The others wait disabled, for every model: the chat holds one load at a
@@ -162,7 +162,7 @@ function updateConfirmed() {
 }
 
 async function installUpdateForAsync(modelId: string) {
-  installingUpdateId.value = modelId
+  installingUpdateIds.value.add(modelId)
   try {
     await installUpdate({ modelId })
     await reloadAsync()
@@ -171,7 +171,7 @@ async function installUpdateForAsync(modelId: string) {
     // A cancelled update is what the person asked for, not an error.
     if (!isDownloadCancelled(e)) toastHfError(e)
   } finally {
-    installingUpdateId.value = null
+    installingUpdateIds.value.delete(modelId)
     downloads.clearDownload(modelId)
   }
 }
@@ -184,8 +184,16 @@ async function cancelUpdateAsync(modelId: string) {
   }
 }
 
+/** The model whose removal waits for the confirmation. */
+const confirmingDelete = ref<(typeof installed.value)[number] | null>(null)
+
+function deleteConfirmed() {
+  const model = confirmingDelete.value
+  confirmingDelete.value = null
+  if (model) void deleteModelAsync(model.id)
+}
+
 async function deleteModelAsync(id: string) {
-  if (!confirm(t('models.installed.deleteConfirm'))) return
   busyModelId.value = id
   busyAction.value = 'delete'
   try {
@@ -311,7 +319,7 @@ onMounted(async () => {
           {{ t('models.installed.activate') }}
         </UiButton>
         <UiButton
-          v-if="installingUpdateId === selected.id"
+          v-if="installingUpdateIds.has(selected.id)"
           type="button"
           size="sm"
           variant="outline"
@@ -334,7 +342,7 @@ onMounted(async () => {
           :label="`${t('models.installed.delete')}: ${selected.name}`"
           :disabled="busyModelId !== null"
           :loading="busyModelId === selected.id && busyAction === 'delete'"
-          @click="deleteModelAsync(selected.id)"
+          @click="confirmingDelete = selected"
         />
       </SettingsRow>
       <SettingsRow>
@@ -390,6 +398,36 @@ onMounted(async () => {
       :busy="busyModelId !== null"
       @changed="contextReloadIds.add($event)"
     />
+
+    <ShadcnAlertDialog
+      :open="confirmingDelete !== null"
+      @update:open="(open) => !open && (confirmingDelete = null)"
+    >
+      <ShadcnAlertDialogContent>
+        <ShadcnAlertDialogHeader>
+          <ShadcnAlertDialogTitle
+            >{{ t('models.installed.delete') }}:
+            {{ confirmingDelete?.name }}</ShadcnAlertDialogTitle
+          >
+          <ShadcnAlertDialogDescription>{{
+            t('models.installed.deleteConfirm')
+          }}</ShadcnAlertDialogDescription>
+        </ShadcnAlertDialogHeader>
+        <ShadcnAlertDialogFooter>
+          <ShadcnAlertDialogCancel>{{
+            t('models.filePicker.cancel')
+          }}</ShadcnAlertDialogCancel>
+          <UiButton
+            type="button"
+            variant="destructive"
+            data-testid="models-delete-confirm"
+            @click="deleteConfirmed"
+          >
+            {{ t('models.installed.delete') }}
+          </UiButton>
+        </ShadcnAlertDialogFooter>
+      </ShadcnAlertDialogContent>
+    </ShadcnAlertDialog>
 
     <ModelsDownloadConfirmStep
       v-model:open="confirmUpdateOpen"

@@ -15,6 +15,7 @@ fn item(name: &str, size: u64) -> Item {
         from: format!("ordner/{name}"),
         rel: vec!["ordner".to_owned(), name.to_owned()],
         size,
+        modified_ms: None,
         folder: false,
         encrypted: None,
     }

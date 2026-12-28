@@ -2,7 +2,7 @@
 
 **Feature Branch**: `119-contact-duplicates`
 **Created**: 2026-12-15
-**Status**: Draft
+**Status**: Implemented (manual T018 open)
 **Builds on**: [051 phone contacts](../051-phone-contacts/spec.md) (FR-019, research R8, R9)
 
 ## Why
@@ -82,9 +82,8 @@ The address book has "Merge duplicates". It shows the overview of FR-006 and mer
 - A contact received as a card from another vault (`origin_kind = card`) is never merged on its own;
   it can appear in a pair the person confirms.
 - A contact that gains a link, a target or a value on another device while this device merges: the later write
-  refers to the loser's id, which no longer exists. The row goes with the loser (cascade); the next pass finds the
-  re-created raw contact as a new duplicate and merges it again. The result converges; nothing is lost on the phone
-  because a raw contact without a link is taken over as new (051 R8, later run).
+  refers to the loser's id, which stays as a hidden redirect to the winner (FR-004(g), research R1); values that
+  arrive on it are moved to the winner. The result converges; nothing is lost on the phone.
 - Both contacts carry a different value in the same single-valued field (note, organization, job title): the
   winner's value stays and the loser's value is appended to the winner's note with its field name and source
   contact id. Repeated passes MUST NOT append it again.
@@ -101,7 +100,9 @@ The address book has "Merge duplicates". It shows the overview of FR-006 and mer
   in both orders, normalised numbers with the end rule and the 7-digit minimum, lower-cased addresses).
 - **FR-002**: A group is _clear_ when every pair in it is clear (same name and a same number or address) and every
   member has exactly one clear candidate in the full address book. More than one candidate makes the group
-  _uncertain_, as in 051 R8. All other matches are _uncertain_.
+  _uncertain_, as in 051 R8. All other matches are _uncertain_. A clear match between contacts with different contact
+  group memberships is not merged automatically but offered as a pair, so a background merge cannot widen the group
+  scope of an extension or agent (amended during implementation, commit `4b29b419a`).
 - **FR-003**: The winner of a group MUST be chosen by `created_at` ascending, then `id` ascending, so that every
   device chooses the same one.
 - **FR-004**: Merging MUST, in one transaction: (a) copy every value of the losers that the winner lacks (same kind

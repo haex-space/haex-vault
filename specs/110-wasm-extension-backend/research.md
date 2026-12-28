@@ -263,10 +263,14 @@ say how it behaves when called twice in a row from a clean state (R7's repeat).
 **Alternatives.** A `backend: bool` on every `Method`: a 500-line mechanical diff, and it brings back a second list.
 Keeping the opt-in list and growing it by request: the operator's rule "not less" fails for every method not yet added.
 
-**Development frames.** A frame that shows a development server (`FrameSource::DevServer`) has no stored bundle, so
-there is no component to read; a backend call from it answers `no_backend`. Developing a backend therefore needs an
-installed bundle in this phase. A dev-mode path (component from a local file, in `dev.rs`) is a later improvement and
-is noted in the spec's follow-ups, not built here.
+**Development frames (amended 2026-12-27, issue #1621).** A frame that shows a development server
+(`FrameSource::DevServer`) has no stored bundle. Its component is the file `public/<backend.component>` of the project
+folder (`backend/dev_source.rs`): `public/` is the folder that Vite and Nuxt serve at the root and copy to the root of the
+bundle. The file and the manifest are read on every call, so a rebuilt component runs without an install; it is compiled
+again only when its bytes changed. The file is unsigned, so there is nothing to verify, but only a registered development
+version reaches it, and only while developer mode is on. Limits, permission checks and host calls are those of an installed
+backend. In the first version a call from such a frame answered `no_backend`. Still different from an installed extension:
+closing the last development frame ends its background activity without the question of R15.
 
 ## R7. Permission prompts without waiting (reading of FR-012 and FR-023)
 
@@ -728,7 +732,7 @@ class), as it does during an `End` change.
 
 - Exact fuel default (T055), compile-time numbers (R4, T055), and the Android numbers (R11, T003).
 - The lines in the registry where update and disable call the gate (R8).
-- The dev-mode path for a backend from a local file (R6): out of this phase.
+- The dev-mode path for a backend from a local file (R6): built with issue #1621.
 - The list of inline methods (R12) and the exact bound of every method that can block, found by the inventory task
   (grep of `block_on`, `recv_timeout`, `blocking_` in `extensions/`).
 - The rig scene location and shape, found when its task opens the rig folder (spec 108's T018 is the closest example).

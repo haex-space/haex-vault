@@ -103,6 +103,27 @@ export function keptApart(
     .map((pair) => ({ first: pair.first.id, second: pair.second.id }))
 }
 
+/**
+ * How many contacts merge away when everything in `args` merges. Overlapping choices form one
+ * group with one winner, so a contact counts once.
+ */
+export function expectedMerges(args: DuplicatesMergeArgs): number {
+  const parent = new Map<string, string>()
+  const root = (id: string): string => {
+    const up = parent.get(id)
+    return up === undefined ? id : root(up)
+  }
+  const join = (a: string, b: string) => {
+    const [from, to] = [root(a), root(b)]
+    if (from !== to) parent.set(from, to)
+  }
+  for (const group of args.groups) {
+    for (const loser of group.losers) join(loser, group.winner)
+  }
+  for (const pair of args.pairs) join(pair.second, pair.first)
+  return parent.size
+}
+
 /** Whether a click on "Merge" would do anything. */
 export function hasWork(
   overview: DuplicatesOverview,

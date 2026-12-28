@@ -371,3 +371,33 @@ test('hydrate without a compact flag derives it from the area width, as at first
   assert.equal(hydrate(EMPTY, APPS, { width: 700, height: 600 }).compact, true)
   assert.equal(hydrate(EMPTY, APPS, AREA).compact, false)
 })
+
+test('compact mode keeps the remembered geometry, resizing and restoring alike (FR-028)', () => {
+  const rect = { x: 500, y: 200, width: 960, height: 700 }
+  const layout: PersistedLayout = {
+    workspaces: [{ id: 'ws-1', position: 0 }],
+    windows: [
+      {
+        ...rect,
+        id: 'w1',
+        workspaceId: 'ws-1',
+        minimized: false,
+        maximized: false,
+        stack: 0,
+        tabs: [{ id: 't1', appId: ALPHA.id }],
+        activeTabId: 't1',
+      },
+    ],
+    activeWorkspaceId: 'ws-1',
+  }
+  const narrow = { width: 500, height: 400 }
+  const geometryOf = (state: ReturnType<typeof hydrate>) => {
+    const { x, y, width, height } = state.windows[0]!
+    return { x, y, width, height }
+  }
+
+  const resized = hydrate(layout, APPS, AREA)
+  assert.deepEqual(updateArea(resized, narrow, APPS, 500), [])
+  assert.deepEqual(geometryOf(resized), rect)
+  assert.deepEqual(geometryOf(hydrate(layout, APPS, narrow)), rect)
+})

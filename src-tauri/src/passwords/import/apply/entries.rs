@@ -103,6 +103,7 @@ pub(super) fn write_item(
         )?;
     }
     link_group(tx, item, &id, group_ids)?;
+    let mut written_passkeys = 0;
     for passkey in &item.passkeys {
         let mut input = passkey.clone();
         input.item_id = Some(id.clone());
@@ -111,6 +112,8 @@ pub(super) fn write_item(
                 AttentionKind::PasskeyDuplicate,
                 &format!("passkey {}", passkey.relying_party_id),
             ));
+        } else {
+            written_passkeys += 1;
         }
     }
     let mut state_ids = Vec::new();
@@ -123,6 +126,7 @@ pub(super) fn write_item(
     }
     Ok(ItemOutcome {
         id,
+        passkeys: written_passkeys,
         state_ids,
         new_binaries,
         problems,

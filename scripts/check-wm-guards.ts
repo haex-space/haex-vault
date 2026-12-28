@@ -4,6 +4,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
+import {
+  requestConfirmation,
+  resolvePending,
+  usePendingCloseConfirmation,
+} from '../src/composables/useWmCloseConfirm.ts'
 import { createWmGuards } from '../src/stores/wmGuards.ts'
 import type { CloseContext, WmState } from '../src/lib/wm/types.ts'
 
@@ -66,4 +71,15 @@ test('the results of the guards are collected as before', () => {
     ['a'],
   )
   assert.equal(guards.guardResultForTab('t3'), null)
+})
+
+test('a second close request is declined and leaves the open confirmation alone', async () => {
+  const first = requestConfirmation([{ reasonKey: 'first' }])
+  assert.equal(await requestConfirmation([{ reasonKey: 'second' }]), false)
+  assert.equal(
+    usePendingCloseConfirmation().value?.reasons[0]?.reasonKey,
+    'first',
+  )
+  resolvePending(true)
+  assert.equal(await first, true)
 })

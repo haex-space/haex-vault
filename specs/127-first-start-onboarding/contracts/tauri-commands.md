@@ -34,7 +34,8 @@ system does not have.
 
 Asks for `undecided` and `refused` and answers once the person did; for `granted` and `denied` it answers without asking.
 `null` where the system has no such permission. For `allFiles` from Android 11 on it opens the system's page and answers with
-the state at that moment. A second call waits for the first.
+the state at that moment. A second call waits for an open question of the system; a page of the settings is only opened
+and not waited for, so a second call for it opens it again.
 
 ### `system_permissions_open_settings`
 

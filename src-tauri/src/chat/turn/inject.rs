@@ -90,11 +90,13 @@ impl TurnRunner<'_> {
             return Err(());
         }
         self.parent_id = message_id;
-        self.request.messages.push(LlmMessage {
+        let message = LlmMessage {
             role: ChatRole::User,
             attachments: read.read,
             content: entry.text,
-        });
+        };
+        self.seen.extend(std::slice::from_ref(&message));
+        self.request.messages.push(message);
         self.emit_event(
             EVENT_CHAT_MESSAGE_INJECTED,
             MessageInjectedEvent {

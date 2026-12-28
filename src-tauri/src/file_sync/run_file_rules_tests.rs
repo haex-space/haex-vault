@@ -68,6 +68,9 @@ async fn a_different_file_at_the_target_on_the_first_run_is_kept_as_a_conflict_c
         "fremde Version",
         "nothing is lost"
     );
+    let mut later = w.run_file().await;
+    crate::file_sync::status::carry_conflicts(Some(&report), &mut later);
+    assert_eq!(later.conflict_copies, report.conflict_copies);
 }
 
 #[tokio::test(flavor = "multi_thread")]

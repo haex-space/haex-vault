@@ -2,10 +2,10 @@
 /**
  * The models of one provider (spec 121 FR-020 to FR-024), the same list in a subscription
  * provider's view and in an endpoint's: a summary with the counts, "Enable all" and "Disable all"
- * (for what the filter shows), a filter field, the models (favorites first, then the other shown
- * models by kind, the hidden ones in a group of their own) and "Add model". The star is the
- * favorite of the model picker (120), the switch shows or hides the model in every offer; a hidden
- * model stays in the list. The parent owns the list and reloads on `changed`.
+ * (for what the filter shows), a filter field, the models in one list and "Add model". The star is
+ * the favorite of the model picker (120), the switch shows or hides the model in every offer;
+ * neither moves the model: the order is always the stored one (by name). The parent owns the list and
+ * reloads on `changed`.
  */
 import { toast } from 'vue-sonner'
 import type { ProviderModel } from '~/composables/useProviders'
@@ -13,8 +13,6 @@ import {
   filterModels,
   idsToSwitch,
   modelCounts,
-  modelSections,
-  type ModelSectionKey,
 } from '~/lib/providers/modelList'
 
 const props = defineProps<{
@@ -38,30 +36,15 @@ const setHidden = useActionOrThrow('settings.provider.setModelsHidden')
 
 const query = ref('')
 const busy = ref(false)
-/** The unsaved effort-levels text per model: it outlives a row moving to another section. */
+/** The unsaved effort-levels text per model: it outlives a row the filter takes away. */
 const levelDrafts = reactive<Record<string, string | undefined>>({})
 
 const favoriteSet = computed(() => new Set(favorites.value))
 const counts = computed(() => modelCounts(props.models, favoriteSet.value))
 const filtered = computed(() => filterModels(props.models, query.value))
-const sections = computed(() =>
-  modelSections(filtered.value, favoriteSet.value),
-)
 const allHidden = computed(
   () => counts.value.total > 0 && counts.value.hidden === counts.value.total,
 )
-
-function labelOf(key: ModelSectionKey): string {
-  if (key.section === 'favorites')
-    return t('settings.providers.models.favorites')
-  if (key.section === 'hidden')
-    return t('settings.providers.models.hiddenGroup')
-  return t(`settings.modelServers.kind.${key.kind}`)
-}
-
-function hookOf(key: ModelSectionKey): string {
-  return key.section === 'kind' ? `kind-${key.kind}` : key.section
-}
 
 async function hideAsync(ids: string[], hidden: boolean) {
   if (ids.length === 0 || busy.value) return
@@ -172,13 +155,11 @@ async function hideAsync(ids: string[], hidden: boolean) {
       </p>
     </template>
     <SettingsGroup
-      v-for="section in sections"
-      :key="hookOf(section.key)"
-      :label="labelOf(section.key)"
-      :data-testid="`provider-models-${hookOf(section.key)}`"
+      v-if="filtered.length > 0"
+      data-testid="provider-models-list"
     >
       <SettingsProviderModelListRow
-        v-for="model in section.models"
+        v-for="model in filtered"
         :key="model.id"
         :model="model"
         :favorite="favoriteSet.has(model.id)"

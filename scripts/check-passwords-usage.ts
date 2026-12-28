@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { usageWarning } from '../src/lib/passwords/usage.ts'
+import { deletedItemIds, usageWarning } from '../src/lib/passwords/usage.ts'
 
 test('with no function using an entry there is no warning', () => {
   assert.equal(usageWarning([]), null)
@@ -26,4 +26,27 @@ test('the warning names every function once, sorted, and the entries it uses', (
     features: ['backup', 's3-storage'],
     itemIds: ['a', 'c'],
   })
+})
+
+test('deleting a folder takes the entries of it and of its subfolders', () => {
+  const group = (id: string, parentId: string | null) => ({
+    id,
+    name: id,
+    parentId,
+    sortOrder: null,
+  })
+  const ids = deletedItemIds(
+    [
+      { kind: 'group', id: 'f' },
+      { kind: 'item', id: 'loose' },
+    ],
+    [group('f', null), group('sub', 'f'), group('other', null)],
+    [
+      { id: 'direct', groupId: 'f' },
+      { id: 'nested', groupId: 'sub' },
+      { id: 'elsewhere', groupId: 'other' },
+      { id: 'loose', groupId: null },
+    ],
+  )
+  assert.deepEqual(ids.sort(), ['direct', 'loose', 'nested'])
 })

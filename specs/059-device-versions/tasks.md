@@ -93,7 +93,7 @@ named message are gone without reopening the view.
 
 **Independent Test**: A fresh vault with one device: the row shows three numbers and nothing is marked.
 
-- [ ] T014 [US2] Make the own row work without a second device in `src/components/settings/DeviceRow.vue`: the `isCurrent` row shows the values from its own `schema` and never a mark (it is the reference); add a `device_view_tests.rs` case „vault with only this device“ (list = one device) and extend the scene `scripts/e2e/scenarios/settings-federation.test.ts`: after `createAndUnlock`, the row `[data-testid="settings-device"][data-current]` contains `[data-testid="settings-device-schema"]` with three numbers and no element marked lower/higher (the `rows` helper there reads `title`/`mark`; add a `schema` text read). Run it as described in `scripts/e2e/README.md` (`--grep federation`).
+- [x] T014 [US2] Make the own row work without a second device in `src/components/settings/DeviceRow.vue`: the `isCurrent` row shows the values from its own `schema` and never a mark (it is the reference); add a `device_view_tests.rs` case „vault with only this device“ (list = one device) and extend the scene `scripts/e2e/scenarios/settings-federation.test.ts`: after `createAndUnlock`, the row `[data-testid="settings-device"][data-current]` contains `[data-testid="settings-device-schema"]` with three numbers and no element marked lower/higher (the `rows` helper there reads `title`/`mark`; add a `schema` text read). Run it as described in `scripts/e2e/README.md` (`--grep federation`).
 
 ---
 

@@ -80,8 +80,8 @@ impl<R: Runtime> HaexAndroid<R> {
         Ok(crate::PermissionState::Granted)
     }
 
-    /// No permission stands between the app and the local network here.
-    pub fn local_network_required(&self) -> Result<bool, String> {
+    /// No system here has one of these permissions.
+    pub fn permission_known(&self, _permission: crate::Permission) -> Result<bool, String> {
         Ok(false)
     }
 
@@ -93,6 +93,11 @@ impl<R: Runtime> HaexAndroid<R> {
     /// Every file the system lets the user reach is reachable here.
     pub fn all_files_access(&self) -> Result<bool, String> {
         Ok(true)
+    }
+
+    /// As [`HaexAndroid::all_files_access`].
+    pub fn all_files_state(&self) -> Result<crate::PermissionState, String> {
+        Ok(crate::PermissionState::Granted)
     }
 
     /// As [`HaexAndroid::all_files_access`]: nothing to ask here.

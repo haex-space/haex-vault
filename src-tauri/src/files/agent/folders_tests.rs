@@ -10,6 +10,7 @@ use super::test_env::{names, Scene};
 use crate::chat::tools::agent_task::{within, AgentTask};
 use crate::chat::tools::native_action::NativeError;
 use crate::files::access::{Locality, StorageGrant};
+use crate::files::encrypted::ops::create_encrypted_folder;
 use crate::files::encrypted::test_support::{filled, tree, BUCKET};
 use crate::files::permissions::{AgentFileReach, AgentFileStatus};
 
@@ -312,4 +313,41 @@ async fn a_folder_grant_stays_within_the_storage_grant_and_nothing_leaves_the_en
     })
     .await;
     assert!(!encrypted.keys().contains(&"brief.txt".to_owned()));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_folder_holding_an_encrypted_folder_needs_that_folders_grant() {
+    let encrypted = crate::files::encrypted::test_support::Scene::new();
+    encrypted.fake.insert(BUCKET, "Privat/", b"");
+    create_encrypted_folder(&encrypted.files(), "/Privat", "Unterlagen")
+        .await
+        .expect("an encrypted folder");
+    let before = encrypted.keys();
+    // The agent may not give such a folder to a contact either.
+    let files = encrypted.files();
+    assert!(super::nested::holds_encrypted(&files, "/Privat")
+        .await
+        .expect("a listing"));
+    let scene = Scene::over_encrypted(&encrypted, StorageGrant::ReadWrite, None);
+
+    for (action, input) in [
+        (
+            "files.delete",
+            json!({ "source": "storage:s1", "paths": ["/Privat"] }),
+        ),
+        (
+            "files.rename",
+            json!({ "source": "storage:s1", "path": "/Privat", "newName": "Offen" }),
+        ),
+        (
+            "files.copy",
+            json!({ "source": "storage:s1", "paths": ["/Privat"], "to": scene.at("x"), "toSource": "device" }),
+        ),
+    ] {
+        let refused = within(task("turn-1", Locality::Local), run(&scene, action, input))
+            .await
+            .expect_err(action);
+        assert_eq!(refused.code, "files_not_granted", "{action}");
+    }
+    assert_eq!(encrypted.keys(), before);
 }

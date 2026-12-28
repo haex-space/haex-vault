@@ -165,7 +165,7 @@ table.
       rig scenarios `appearance-basic`, `appearance-sync-two-devices`, `extension-context-tokens`,
       `neutral-tokens-equal`. Start the full CI on the branch (`gh workflow run ci.yml --ref feat/neutral-rename`),
       because the rig does not run on pull requests.
-- [ ] T032 Open the pull request; rebase-merge it (the constitution forbids squash); commits are Conventional Commits.
+- [x] T032 Open the pull request; rebase-merge it (the constitution forbids squash); commits are Conventional Commits.
       Tick the tasks, note the `migration` decision (FR-007) and the T028 results in the description.
 
 ## Dependencies

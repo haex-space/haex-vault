@@ -107,9 +107,11 @@ fn parse_model(item: &Value) -> Option<ProviderModel> {
 }
 
 /// Asks the installed program for the models of the account in `credentials` (an `auth.json`).
+/// The process is registered in `children`, so closing the vault ends it.
 pub(super) async fn list_models(
     runtime: DelegateRuntime,
     credentials: Vec<u8>,
+    children: ChildRegistry,
 ) -> Result<Vec<ProviderModel>, AdapterError> {
     if credentials.is_empty() {
         return Err(AdapterError::InvalidCredentials);
@@ -125,9 +127,7 @@ pub(super) async fn list_models(
 
     let mut command = build_command(&runtime, &run);
     configure_process_group(&mut command);
-    // The program lives for this question only (`kill_on_drop` and the group kill below end it),
-    // so it needs no place in the registry of the vault's children.
-    let mut child = ChildLifecycle::spawn(&mut command, &ChildRegistry::default())
+    let mut child = ChildLifecycle::spawn(&mut command, &children)
         .map_err(|error| map_spawn_error(DelegateVendor::Codex, error))?;
     // Keep draining stderr while the protocol runs. The app-server's stderr is piped by
     // `build_command`; leaving it unread can fill the pipe and block model/list before its timeout.

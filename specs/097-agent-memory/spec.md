@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-19
 
-**Status**: Draft (amended 2026-11-22, 2026-11-23)
+**Status**: Implemented (amended 2026-11-22, 2026-11-23; open: manual T023, T043, T049, T060, T063, T077, T084, the evaluation run T081 and the recorded end-to-end run of T082)
 
 **Input**: User description: "wie kriegen wir den [Harness] noch verbessert? außerdem hätte ich gerne die fähigkeit wie bei
 hermes, dass wir self improving werden und uns auch erkenntnisse agent übergreifend merken und nutzen können" (operator,

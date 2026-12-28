@@ -17,15 +17,18 @@ const next = ref('')
 const repeat = ref('')
 const busy = ref(false)
 
-/** Why the change cannot be submitted yet, `null` when it can. */
-const problem = computed(() => {
-  if (!current.value || !next.value) return null
+/** What is wrong with the new password, shown under its field. */
+const nextError = computed(() => {
+  if (!current.value || !next.value) return undefined
   if (next.value.length < 8) return t('settings.password.tooShort')
   if (next.value === current.value) return t('settings.password.same')
-  if (repeat.value && repeat.value !== next.value)
-    return t('settings.password.mismatch')
-  return null
+  return undefined
 })
+const repeatError = computed(() =>
+  repeat.value && repeat.value !== next.value
+    ? t('settings.password.mismatch')
+    : undefined,
+)
 const canSubmit = computed(
   () =>
     !busy.value &&
@@ -82,6 +85,7 @@ async function submitAsync() {
           id="password-change-new"
           v-model="next"
           :label="t('settings.password.new')"
+          :error="nextError"
           :labels="fieldLabels.password.value"
           autocomplete="new-password"
           data-testid="password-change-new"
@@ -90,6 +94,7 @@ async function submitAsync() {
           id="password-change-repeat"
           v-model="repeat"
           :label="t('settings.password.repeat')"
+          :error="repeatError"
           :labels="fieldLabels.password.value"
           autocomplete="new-password"
           data-testid="password-change-repeat"
@@ -97,9 +102,6 @@ async function submitAsync() {
       </div>
     </SettingsGroup>
 
-    <p v-if="problem" class="px-1 text-xs text-muted-foreground">
-      {{ problem }}
-    </p>
     <div class="flex justify-end">
       <UiButton
         type="submit"

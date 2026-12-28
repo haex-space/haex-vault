@@ -12,6 +12,7 @@ use super::model::{SyncRule, SyncRuleDirection, SyncRuleSide};
 use super::place::{Facts, Listing};
 use super::store::{Seen, StateRow};
 
+mod clash;
 mod moves;
 mod per_file;
 mod two_way;
@@ -128,11 +129,14 @@ pub fn build(inputs: &Inputs<'_>) -> Plan {
         ..Plan::default()
     };
     let mut planner = Planner::new(inputs, &mut plan);
+    planner.forget_excluded();
+    let first = planner.clashes();
     match inputs.rule.direction {
         SyncRuleDirection::Both => planner.two_way(),
         SyncRuleDirection::SourceToTarget => planner.one_way(),
     }
     plan.steps.sort_by_key(Step::rank);
+    plan.steps.splice(0..0, first);
     plan.hash_reads.sort();
     plan.hash_reads.dedup();
     plan
@@ -177,6 +181,14 @@ pub fn excluded_count(exclusions: &Exclusions, source: &Listing, target: &Listin
         })
         .filter(|(path, is_dir)| exclusions.excludes(path, *is_dir))
         .count()
+}
+
+/// Whether `listing` left out `path` or a folder above it: what lies there is unknown, not gone.
+fn skipped_in(listing: &Listing, path: &str) -> bool {
+    listing.skipped.iter().any(|(skipped, _)| {
+        path.strip_prefix(skipped.as_str())
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+    })
 }
 
 fn same(facts: &Facts, seen: Seen) -> bool {
@@ -266,18 +278,13 @@ impl<'i, 'p> Planner<'i, 'p> {
             .chain(self.state.keys().copied())
             .filter(|path| {
                 !self.excluded(path)
-                    && !inputs
-                        .source
-                        .skipped
-                        .iter()
-                        .chain(&inputs.target.skipped)
-                        .any(|(skipped, _)| skipped == *path)
+                    && !skipped_in(inputs.source, path)
+                    && !skipped_in(inputs.target, path)
             })
             .collect()
     }
 
     fn one_way(&mut self) {
-        self.forget_excluded();
         self.folders();
         self.moves(SyncRuleSide::Source);
         for path in self.paths() {
@@ -288,7 +295,6 @@ impl<'i, 'p> Planner<'i, 'p> {
     }
 
     fn two_way(&mut self) {
-        self.forget_excluded();
         self.moves(SyncRuleSide::Source);
         self.moves(SyncRuleSide::Target);
         for path in self.paths() {

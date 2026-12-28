@@ -201,7 +201,11 @@ test('another device asks only when it has no trash (spec 056 FR-038)', () => {
   assert.equal(on({ remoteTrash: true }), false, 'into its trash')
   assert.equal(on({ remoteTrash: false }), true, 'for good there')
   assert.equal(on({}), true, 'unknown: ask')
-  assert.equal(on({ source: share, remoteTrash: true, android: true }), false)
+  assert.equal(
+    on({ source: share, remoteTrash: true }),
+    true,
+    'a share may lie in a storage',
+  )
 })
 
 test('another own device keeps its encrypted folders itself (spec 056)', () => {

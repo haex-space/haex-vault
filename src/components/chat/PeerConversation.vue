@@ -221,9 +221,7 @@ watch(
         @delete="confirmDelete = true"
       />
 
-      <div
-        class="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto px-4 py-6 md:px-8"
-      >
+      <ChatPeerMessageScroller @reach-top="peer.loadOlder">
         <ChatPeerMessageList
           v-if="peer.messages.value.length > 0"
           :messages="peer.messages.value"
@@ -246,7 +244,7 @@ watch(
               : t('chat.peer.noMessages')
           }}
         </p>
-      </div>
+      </ChatPeerMessageScroller>
 
       <FilesTransferBar :tab-id="tabId" own-only />
       <div

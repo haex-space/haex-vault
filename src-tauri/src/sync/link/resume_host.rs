@@ -6,7 +6,8 @@
 //! exactly what is missing (`serve_pull` from that vector) and then the `Transfer`, as in the
 //! first exchange; the page loop is the same function. Everything that does not check ends with
 //! [`LinkError::Refused`], and the caller closes the connection without a message, so a stranger
-//! learns nothing about which links exist (research R8).
+//! learns nothing about which links exist (research R8). A new device that proved itself while
+//! its link's continuation still runs gets [`LinkError::Busy`] and tries again.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
@@ -86,22 +87,20 @@ impl<'a> RunGuard<'a> {
         running_cancel: &'a Mutex<HashMap<[u8; 32], RunControl>>,
         cancelling: &Mutex<HashSet<[u8; 32]>>,
         link_id: [u8; 32],
-    ) -> Option<Self> {
+    ) -> Result<Self, LinkError> {
         let mut set = lock_or_recover(running);
         if lock_or_recover(cancelling).contains(&link_id) {
-            return None;
+            return Err(LinkError::Refused);
         }
         // Not `then_some`: that builds the guard even when the link is taken, and dropping it
         // would then free the running one's place (and lock the set a second time).
-        // The visible status slot can represent one continued link. Do not let a second link
-        // replace it and later clear the first link's status when its attempt ends.
-        if set.is_empty() && set.insert(link_id) {
+        if set.insert(link_id) {
             let control = RunControl {
                 cancel: CancellationToken::new(),
                 done: Arc::new(Notify::new()),
             };
             lock_or_recover(running_cancel).insert(link_id, control.clone());
-            Some(Self {
+            Ok(Self {
                 running,
                 running_cancel,
                 link_id,
@@ -109,7 +108,7 @@ impl<'a> RunGuard<'a> {
                 done: control.done,
             })
         } else {
-            None
+            Err(LinkError::Busy)
         }
     }
 }
@@ -237,8 +236,7 @@ impl ResumeHost {
             &self.running_cancel,
             &self.cancelling,
             link_id,
-        )
-        .ok_or(LinkError::Refused)?;
+        )?;
 
         // Cancellation may have removed the record after the first read and MAC check. Re-read
         // it once this continuation owns the running slot, and authenticate against that record.

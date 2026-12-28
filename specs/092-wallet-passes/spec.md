@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-11
 
-**Status**: Draft
+**Status**: Implemented (open in tasks.md: gates, some tests and manual checks, and items of US9: T003, T012, T014, T020–T022, T040, T048, T049, T052, T059, T071, T076, T077, T080, T081, T087, T088, T091, T092, T094–T097)
 
 **Input**: User description: "On Android and iOS there are wallets. What would we have to do so that the password manager
 could fulfil these tasks as well?" (operator, 2026-11-11). Narrowed in the same conversation: the wallet function is a

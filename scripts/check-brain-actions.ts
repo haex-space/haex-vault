@@ -47,12 +47,15 @@ test('the tool names are those of the chat-tools contract', () => {
   assert.deepEqual(BRAIN_ACTIONS.map((a) => toToolName(a.id)).sort(), [
     'brain_add_page',
     'brain_ask',
+    'brain_decide',
+    'brain_disagreements',
     'brain_keep_full_copy',
     'brain_proposals',
     'brain_propose',
     'brain_rate_source',
     'brain_search',
     'brain_verify',
+    'brain_viewpoints',
     'brain_where_from',
   ])
 })

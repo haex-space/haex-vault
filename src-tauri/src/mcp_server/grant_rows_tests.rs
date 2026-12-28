@@ -449,3 +449,24 @@ fn the_files_rights_become_the_grants_the_checks_read() {
     let none = FilesRights::default().grants();
     assert_eq!(none.device, Some(DeviceGrant::Denied));
 }
+
+#[test]
+fn a_blocked_website_stays_blocked_whatever_row_names_it_too() {
+    let rows = [
+        row("browser", "https://bank.example.", "blocked", None),
+        row("browser", "https://bank.example", "operate", None),
+        row("browser", "request:https://bank.example.", "deny", None),
+        row("browser", "request:https://bank.example", "allow", None),
+    ];
+    let on = || row("browser", "", "on", None);
+    let forward: Vec<GrantRow> = std::iter::once(on()).chain(rows.clone()).collect();
+    let backward: Vec<GrantRow> = std::iter::once(on())
+        .chain(rows.into_iter().rev())
+        .collect();
+    for rows in [forward, backward] {
+        let browser = rights_of(rows).browser.expect("on");
+        let bank = site("https://bank.example");
+        assert_eq!(browser.sites[&bank].level, SiteLevel::Blocked);
+        assert_eq!(browser.requests[&bank], RequestRule::Deny);
+    }
+}

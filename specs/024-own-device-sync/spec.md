@@ -2,7 +2,7 @@
 
 **Feature Branch**: `024-own-device-sync`
 **Created**: 2026-09-28
-**Status**: Draft
+**Status**: Implemented
 **Input**: Entwurf [`2026-09-28-sync-architecture.md`](../../docs/plans/2026-09-28-sync-architecture.md),
 Zeile 024 der Aufteilung in §14, aus der Brainstorming-Sitzung des Betreibers
 vom 2026-09-27/28 und den Entscheidungen D26 bis D31 vom 2026-09-28. Eine Vault

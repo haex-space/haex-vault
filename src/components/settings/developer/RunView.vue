@@ -27,6 +27,7 @@ import {
   rowsOf,
   startBlockKey,
   startBlockOf,
+  suiteOf,
   verdictOf,
 } from '~/lib/selftest'
 
@@ -50,12 +51,17 @@ const unlisten: UnlistenFn[] = []
 
 const running = computed(() => starting.value || isRunning(state.value))
 const block = computed(() => startBlockOf(props.status, running.value))
-const rows = computed(() =>
-  rowsOf(
-    suites.value.filter((suite) => selectedSuites.value.includes(suite.id)),
+// A restored run knows its suites only by their results, so one that reports later counts too.
+const rows = computed(() => {
+  const shown = new Set([
+    ...selectedSuites.value,
+    ...results.value.map(suiteOf),
+  ])
+  return rowsOf(
+    suites.value.filter((suite) => shown.has(suite.id)),
     results.value,
-  ),
-)
+  )
+})
 const counts = computed(() => countsOf(results.value))
 const verdict = computed(() =>
   state.value && !isRunning(state.value)
@@ -184,9 +190,7 @@ async function restoreAsync(id: string) {
     if (disposed || runId.value !== id) return
     report.value = restored
     results.value = restored.results
-    selectedSuites.value = [
-      ...new Set(restored.results.map((result) => result.suite)),
-    ]
+    selectedSuites.value = [...new Set(restored.results.map(suiteOf))]
     state.value = restored.state
     if (!isRunning(restored.state)) emit('ended')
   } catch (error: unknown) {

@@ -4,12 +4,14 @@
 
 **Created**: 2026-10-29
 
-**Status**: Draft (sketch, spike first)
+**Status**: Implemented: llama.cpp is the only local engine since 2026-11-06 (`9a11436be`). Open: T003 (devShell `cmake`), T037 (iOS), T040 (Android emulator run), T041 (documentation), T044 and T045 (wrap-up)
 
 **Input**: User description: "Are there alternatives to mistral.rs that would make sense here?" – after
 Qwen3.5 4B failed to load as GGUF (operator, 2026-10-29)
 
 ## Background
+
+_The state on 2026-10-29, before this spec was built._
 
 - HaexVault loads local models only through mistralrs (`llm/local/loader.rs`, GGUF, CPU/CUDA/Metal).
 - Qwen3.5 (`general.architecture = qwen35`) and Gemma 4 (`gemma4`) cannot be loaded this way. In its GGUF
@@ -23,9 +25,12 @@ Qwen3.5 4B failed to load as GGUF (operator, 2026-10-29)
 
 ## Idea
 
-llama.cpp (Rust binding `llama-cpp-2`) as a second engine behind the existing adapter. It reads the same
-GGUF files and usually supports new architectures within days. mistralrs stays for everything that runs
-on it today (chat, Qwen3-VL, model jobs).
+llama.cpp (Rust binding `llama-cpp-2`) is the local engine behind the existing adapter. It reads the same GGUF files
+and usually supports new architectures within days.
+
+_Amended 2026-11-06 (`9a11436be`, #855): the idea was a second engine beside mistralrs. US5 was decided for one engine,
+and the mistralrs and Whisper runtimes were removed. Where the user stories below compare or fall back to mistralrs,
+they describe the state while both engines existed._
 
 Not part of this spec: an `llama-server` sidecar (one binary per platform, impractical on a phone),
 Ollama or LM Studio (already usable today as an external API provider), a switch to safetensors with
@@ -81,16 +86,14 @@ version 5, measured 2026-10-30) run through the new engine with Qwen3 4B; the re
 
 ### User Story 3 – Engine behind the adapter, catalog re-enables models (Priority: P2)
 
-After a successful spike there is an `LlamaCppAdapter` next to `LocalAdapter`. The loader picks the
-engine by `general.architecture`: known architectures keep running through mistralrs, the rest through
-llama.cpp when its support is built in. Qwen3.5 (and Gemma 4, if the spike supports it) return to the
-catalog.
+After a successful spike there is a `LlamaCppAdapter`, and the loader runs every local model through it. Qwen3.5 (and
+Gemma 4, if it loads) return to the catalog.
 
 **Independent Test**: Load Qwen3.5, hold a conversation with a tool call, cancel in the middle of a stream.
 
 **Acceptance Scenarios**:
 
-1. **Given** an installed Qwen3 4B, **When** it is loaded, **Then** it runs unchanged through mistralrs.
+1. **Given** an installed Qwen3 4B, **When** it is loaded, **Then** it runs through llama.cpp.
 2. **Given** an installed Qwen3.5, **When** it is loaded, **Then** it runs through llama.cpp.
 3. **Given** an architecture no engine knows, **When** it is loaded, **Then** the clear error from PR
    #640 appears, never a hanging loading indicator.
@@ -118,22 +121,18 @@ phone. For iOS, a cross-build and, on a Mac, a run on a device or simulator.
    indicators apply as with mistralrs.
 2. **Given** the iOS build, **When** a model is loaded, **Then** it runs through Metal or, if that fails,
    on CPU, with the same memory limits and indicators.
-3. **Given** a platform where the engine does not build or run, **When** a model needs it, **Then** that
-   platform keeps using mistralrs for the models it knows and shows the clear error from PR #640 for the
-   rest; the gap is recorded as a bug (FR-006).
+3. **Given** a platform where the engine does not build or run, **When** a model is loaded, **Then** a clear error
+   appears; the gap is recorded as a bug (FR-006).
 
 ### User Story 5 – One engine or two (Priority: P3)
 
 The measurements lead to a decision on whether llama.cpp eventually replaces mistralrs entirely.
 
-**Why this priority**: Two engines cost build time, binary size and maintenance. The answer depends on
-what the spike shows for tool calls, Qwen3-VL (spec 055) and speed. Until then: coexist.
+**Decided** (operator, 2026-10-31; done 2026-11-06, `9a11436be`): llama.cpp is the one local engine.
 
 ## Edge Cases
 
-- The same file is known to both mistralrs and llama.cpp: which one wins? Proposal: mistralrs, as long as
-  it works today.
-- A GGUF with a quantisation type one engine does not know (see mistralrs issue #2100, IQ4_XS): clear
+- A GGUF with a quantisation type the engine does not know (IQ4_XS, for example): clear
   error message, no crash.
 - Two engines in memory at the same time (chat and model job): shared memory budget from spec 055.
 - A crash in the C++ code takes the process down; unlike a Rust panic it cannot be caught.
@@ -142,28 +141,30 @@ what the spike shows for tool calls, Qwen3-VL (spec 055) and speed. Until then: 
 
 - **FR-001**: The spike MUST show that Qwen3.5 loads, answers and delivers tool calls before any
   production work (US1, US2).
-- **FR-002**: The new engine MUST run behind the same adapter types (`AdapterStream`, `ToolCall`,
-  `StreamChunk`) as `LocalAdapter`; chat code and frontend do not change.
-- **FR-003**: The choice of engine MUST follow from `general.architecture`, not from a list in the catalog.
+- **FR-002**: The engine MUST run behind the common adapter types (`AdapterStream`, `ToolCall`, `StreamChunk`); chat
+  code and frontend do not change.
+- **FR-003**: Every local model MUST run through llama.cpp, whatever its `general.architecture`; which files load is
+  not decided by a list in the catalog. _(Amended 2026-11-06, `9a11436be`: the engine was chosen by architecture
+  between mistralrs and llama.cpp.)_
 - **FR-004**: An architecture that no engine loads MUST fail immediately with a clear message.
 - **FR-005**: The build MUST stay possible without llama.cpp (its own feature, like `llm-cuda`), so
   `--no-default-features` builds and CI do not get slower.
-- **FR-006**: The engine MUST run on every platform where HaexVault offers local models (Linux, Windows,
-  macOS, Android; iOS where mistralrs runs today). A gap is a bug, not a decision. Android is built
-  first, iOS second.
+- **FR-006**: The engine MUST run on every platform where HaexVault offers local models (Linux, Windows, macOS,
+  Android, iOS). A gap is a bug, not a decision. _(Amended 2026-11-06, `9a11436be`: there is no other engine to fall
+  back to; iOS has no proven build until T037.)_
 - **FR-007**: The catalog MUST list a model only once it demonstrably loads and answers through the
   engine (checked in a test, not by hand).
 
 ### Key Entities
 
-- **Engine**: mistralrs or llama.cpp; determined by the architecture of the file, never chosen by the user.
-- **LlamaCppAdapter**: counterpart to `LocalAdapter`, same interface upward.
+- **Engine**: llama.cpp, never chosen by the user.
+- **LlamaCppAdapter**: the adapter of local models.
 
 ## Success Criteria _(mandatory)_
 
 - **SC-001**: Qwen3.5 4B loads and answers on the development machine through llama.cpp.
 - **SC-002**: The example sentences of the tool evaluation (spec 032) reach, with Qwen3 4B through the new engine, at
-  least the value measured through mistralrs.
+  least the value measured through mistralrs before its removal.
 - **SC-003**: Tokens per second for Qwen3 4B are no more than 20 % below mistralrs. (Provisional
   threshold; the spike fixes it.)
 - **SC-004**: The loading indicator never hangs on any file; each one fails after at most 60 seconds

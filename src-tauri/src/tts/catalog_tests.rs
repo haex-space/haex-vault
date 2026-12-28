@@ -1,8 +1,6 @@
 //! Spec 066 T015: the built-in speech catalog.
 
-use super::catalog::{
-    entries, entries_with_fit, for_language, get, pocket_for, TtsEngine, TtsVariant,
-};
+use super::catalog::{entries, fit, for_language, get, pocket_for, TtsEngine, TtsVariant};
 use super::LANGUAGES;
 use crate::hardware::{Backend, Fit, HardwareInfo};
 
@@ -126,17 +124,13 @@ fn get_reports_unknown_ids() {
 }
 
 #[test]
-fn fit_is_annotated() {
-    let roomy = entries_with_fit(&hw(32 * 1024 * 1024 * 1024)).expect("annotates");
-    assert_eq!(roomy.len(), entries().expect("parses").len());
-    assert!(roomy.iter().all(|e| e.fit == Fit::Fits));
-
-    let tiny = entries_with_fit(&hw(64 * 1024 * 1024)).expect("annotates");
-    assert!(tiny.iter().all(|e| e.fit == Fit::TooBig));
-
-    let wire = serde_json::to_value(&roomy[0]).expect("serializes");
-    assert!(wire.get("languages").is_some() && wire.get("hfRevision").is_some());
-    assert!(wire.get("qualityRank").is_some());
+fn fit_follows_the_memory_of_the_machine() {
+    let roomy = hw(32 * 1024 * 1024 * 1024);
+    let tiny = hw(64 * 1024 * 1024);
+    for entry in entries().expect("parses") {
+        assert_eq!(fit(entry, &roomy), Fit::Fits, "{}", entry.id);
+        assert_eq!(fit(entry, &tiny), Fit::TooBig, "{}", entry.id);
+    }
 }
 
 #[test]

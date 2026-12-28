@@ -23,6 +23,8 @@ use uuid::Uuid;
 
 use super::mapping::{self, PhoneSide, PhoneValue};
 use super::store::{Base, BaseValue};
+use crate::contacts::duplicates::keys::phone_digits;
+use crate::contacts::kinds::PHONE;
 
 /// A value of haex-vault of a kind that goes to a phone.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -103,8 +105,16 @@ impl Plan {
     }
 }
 
+/// Whether a value stayed as it was. A number counts by all its digits and the leading `+`, so
+/// that adding a country or area code is a change; [`mapping::same_value`] with its end-of-number
+/// rule only matches rows across the two sides.
 fn same(kind: &str, a: (&str, &str), b: (&str, &str)) -> bool {
-    a.0 == b.0 && mapping::same_value(kind, a.1, b.1)
+    a.0 == b.0
+        && if kind == PHONE {
+            phone_digits(a.1) == phone_digits(b.1)
+        } else {
+            mapping::same_value(kind, a.1, b.1)
+        }
 }
 
 /// The state of a haex-vault value or a phone row against the base.

@@ -351,12 +351,3 @@ export function onCtrlEnter(context: SendContext): 'send' | 'inject' | 'queue' {
   if (!context.turnRunning) return 'send'
   return context.injectable ? 'inject' : 'queue'
 }
-
-/** Whether a chip shows "Jetzt senden": injection is offered, and the entry is not marked already
- * (FR-093, FR-102, FR-106). */
-export function offersSendNow(
-  context: SendContext,
-  entry: Pick<QueueEntry, 'promoting'>,
-): boolean {
-  return context.turnRunning && context.injectable && !entry.promoting
-}

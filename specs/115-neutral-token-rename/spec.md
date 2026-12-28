@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-07
 
-**Status**: Draft
+**Status**: Implemented (check by eye T016 open)
 
 **Input**: User description (operator, 2026-12-07): design system step 3a. haex-vault moves to the renamed neutral
 tokens of the shared UI layer: bump the layer's pin to the release of step 1; remove the local colour overrides the

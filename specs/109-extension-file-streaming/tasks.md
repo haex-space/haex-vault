@@ -38,6 +38,10 @@ to T012 go into PR A only after T006 has passed. B needs
 A. C and D each need B (they share `open_stream` and the limit) and are independent of each other. F needs only the
 contract and can start after B is reviewed.
 
+**State on 2026-12-24**: stages A and B are built and merged, and their code tasks are ticked. Left open in them: the
+process tasks (T001, T002, T014, T023), the tab-close check of the scenario T024, the probe of the real `haex-ext` document (T004, T006, research R5), the
+`write_file` half of T022 and the hand measurements (T025, T028). Stages C, D, the SDK and the close-out are not built.
+
 ---
 
 ## Phase 1: Setup (stage A)
@@ -59,7 +63,7 @@ the origin and the policy change alone change no behavior, because no stream exi
 
 **⚠️ CRITICAL**: no user story starts before T006 has passed on all four systems.
 
-- [ ] T003 [P] Write the failing check for a new probe step `extension-frame-stream` in `scripts/check-platform-probe.ts`
+- [x] T003 [P] Write the failing check for a new probe step `extension-frame-stream` in `scripts/check-platform-probe.ts`
       and `scripts/lib/platformProbeResult.ts`: the result lists the step, and a report in which it failed makes the
       probe's verdict fail.
 - [ ] T004 Add the step to the probe's window side in `src/lib/platformProbe.ts` and `src/lib/platformProbeMedia.ts`: it
@@ -68,7 +72,7 @@ the origin and the policy change alone change no behavior, because no stream exi
       against a probe fixture served by the media server and plays and seeks the probe's video fixture in a `<video>`;
       it reports each result through the probe's IPC report. The `haex-ext` fixture must be a real extension document,
       not another `srcdoc` or a mocked protocol response.
-- [ ] T005 First read how `scripts/lib/platformProbeResult.ts` and `src-tauri/src/platform_probe.rs` name the existing
+- [x] T005 First read how `scripts/lib/platformProbeResult.ts` and `src-tauri/src/platform_probe.rs` name the existing
       steps that run only in the window (the fetch and media steps). If such a step needs a name in the Rust file, add a
       `pub const` next to `ENCRYPTED_VECTORS_STEP`; in every case add a line to the module's header comment saying what the
       new step asks. If nothing is needed in Rust, say so in the commit message.
@@ -77,24 +81,24 @@ the origin and the policy change alone change no behavior, because no stream exi
       server from both the sandboxed `srcdoc` and the real mapped `haex-ext` document. **Gate**: if either frame refuses
       on one system, stop, write down the fallback for it (research R1, second alternative) and revise `plan.md` and the
       spec's SC-002 before T007 or any host implementation starts.
-- [ ] T007 [P] Write the failing test for `MediaServer::origin()` in `src-tauri/src/files/media/server_tests.rs`: it
+- [x] T007 [P] Write the failing test for `MediaServer::origin()` in `src-tauri/src/files/media/server_tests.rs`: it
       returns `http://127.0.0.1:<port>` with the server's port and no trailing slash.
-- [ ] T008 Add `MediaServer::origin()` in `src-tauri/src/files/media/server.rs` (next to `url_of`, which should call it).
-- [ ] T009 [P] Write the failing policy tests in `src-tauri/src/extensions/protocol/csp_tests.rs`: with a stream origin,
+- [x] T008 Add `MediaServer::origin()` in `src-tauri/src/files/media/server.rs` (next to `url_of`, which should call it).
+- [x] T009 [P] Write the failing policy tests in `src-tauri/src/extensions/protocol/csp_tests.rs`: with a stream origin,
       `media-src` and `connect-src` list exactly that origin after the bundle prefix; without one the policy is
       byte-identical to today's; no other directive changes in either case; a wildcard port never appears (FR-009).
       Amended 2026-12-04: the source is `<origin>/<extension-id>/`, built by `registry/start.rs`; the policy takes it as
       a prefix ending in `/`.
-- [ ] T010 Give `policy` and `for_bundle` in `src-tauri/src/extensions/protocol/csp.rs` a `stream_origin: Option<&str>`
+- [x] T010 Give `policy` and `for_bundle` in `src-tauri/src/extensions/protocol/csp.rs` a `stream_origin: Option<&str>`
       and add it to `media-src` and `connect-src` only; update the callers in `src-tauri/src/extensions/registry/start.rs`
       (the `Started` construction near the policy) and the existing tests that call `policy`.
-- [ ] T011 Let the host learn the origin once: a field set once on `ExtensionHost` in
+- [x] T011 Let the host learn the origin once: a field set once on `ExtensionHost` in
       `src-tauri/src/extensions/host.rs`, read by `registry/start.rs` when it builds a bundle's policy, and set from
       `src-tauri/src/lib.rs` right after `MediaServer::start` (which runs in setup before any frame starts).
-- [ ] T012 Give `FsState` the media server handle: `set_media(MediaServer)` and an accessor in
+- [x] T012 Give `FsState` the media server handle: `set_media(MediaServer)` and an accessor in
       `src-tauri/src/extensions/fs/mod.rs` (a cheap clone, as the server is), called from `src-tauri/src/lib.rs` next to
       the `set_environment` call, so the stream code of stage B reaches it from a `CallContext`.
-- [ ] T013 Run the tests of stage A (`cargo test --lib extensions::protocol::csp`, `files::media`), format, commit in
+- [x] T013 Run the tests of stage A (`cargo test --lib extensions::protocol::csp`, `files::media`), format, commit in
       small Conventional Commits, open PR A.
 
 **Checkpoint**: a frame provably reaches the server on all four systems; the policy carries the origin; nothing else
@@ -118,14 +122,14 @@ while watching the app's memory (quickstart step 3, SC-001).
 
 ### Tests for User Story 1 (write first, see them fail)
 
-- [ ] T015 [P] [US1] Write `src-tauri/src/files/streaming_open_tests.rs` for the open-file source: the size is the one
+- [x] T015 [P] [US1] Write `src-tauri/src/files/streaming_open_tests.rs` for the open-file source: the size is the one
       read at opening and stays when the file grows or shrinks (FR-015); a range behind it is empty, a range past it is
       cut; ranges at the end then at the start return the right bytes; two ranges read side by side do not disturb each
       other; a file deleted from its folder stays readable (Unix); a link swapped for another file after opening does not
       change what is read (Unix); a zero-byte file reads as empty; a sparse file over 4 GiB (made with `set_len`; skipped where the file system cannot
       hold one) is read correctly at a position past 2^32; a folder, a pipe or a file that cannot seek is refused at
       construction.
-- [ ] T016 [P] [US1] Write `src-tauri/src/extensions/fs/streams_tests.rs` using `fs/test_support.rs`: every decision
+- [x] T016 [P] [US1] Write `src-tauri/src/extensions/fs/streams_tests.rs` using `fs/test_support.rs`: every decision
       `fs_tests.rs` checks for `read_file` gives the same one for `open_stream` (granted folder, `1004` ask, `1002`
       refused, a dialog choice of this frame only, a link checked at its real target, haex-vault's own places closed, a
       folder or device refused) [SC-003]; the answer holds `streamId`, `url`, `size`, `mimeType`; reading the last 4 KiB
@@ -141,16 +145,16 @@ while watching the app's memory (quickstart step 3, SC-001).
 
 ### Implementation for User Story 1
 
-- [ ] T017 [US1] Implement `OpenFileSource` in a new `src-tauri/src/files/streaming_open.rs` (declare it in
+- [x] T017 [US1] Implement `OpenFileSource` in a new `src-tauri/src/files/streaming_open.rs` (declare it in
       `src-tauri/src/files/mod.rs`): it takes an open `std::fs::File`, checks regular and seekable, reads the size once,
       implements `StreamingSource`, and reads ranges with positional reads (`read_at` on Unix and Android, `seek_read` on
       Windows) on a blocking thread, wrapped as an `AsyncRead` with `tokio_util::io::StreamReader`, through the server's
       256 KiB buffer. No new dependency. Add a `ponytail:` comment where a positional read is copied per chunk.
-- [ ] T018 [US1] Add the record store in a new `src-tauri/src/extensions/fs/streams.rs`: `FileStreams` keyed by the
+- [x] T018 [US1] Add the record store in a new `src-tauri/src/extensions/fs/streams.rs`: `FileStreams` keyed by the
       stream's token, with `id`, `frame`, `extension_id`, `allowed_by`, `root` (data-model.md), a per-frame count that
       later also counts write sessions (one helper both stages call), and `end_frame`, `end_all` and `end_unless` in the
       shape of `Watches` in `extensions/fs/watch.rs`.
-- [ ] T019 [US1] Implement `open_stream` and `close_stream` in `src-tauri/src/extensions/fs/streams.rs` per
+- [x] T019 [US1] Implement `open_stream` and `close_stream` in `src-tauri/src/extensions/fs/streams.rs` per
       `contracts/bridge-methods.md`: `authorize_by(ctx, path, Access::Read, Reach::Path)`, open without following the
       final path component, and verify the opened file's identity (device and inode on Unix; file identity on Windows)
       against the authorized target before serving it. Refuse a link swap between authorization and open. Refuse the
@@ -161,13 +165,13 @@ while watching the app's memory (quickstart step 3, SC-001).
       last, so that a failure on the way leaves neither an open file nor a registered address. The stream id is
       the address's token. Declare the module and its test module (`#[path = "streams_tests.rs"]`) in
       `src-tauri/src/extensions/fs/mod.rs`.
-- [ ] T020 [US1] Hook the lifecycle into `src-tauri/src/extensions/fs/mod.rs`: `FsState` gets `streams`; `frame_closed`
+- [x] T020 [US1] Hook the lifecycle into `src-tauri/src/extensions/fs/mod.rs`: `FsState` gets `streams`; `frame_closed`
       calls `release_tab(frame)` on the media server and drops the frame's records (and `end_all` when it was the
       extension's last frame); the drive release path also drops records for files under the released drive when
       `release_under` ends their addresses, immediately freeing those frame slots; `end_revoked_watches` also ends the
       streams a permission allowed once `decision(..., Access::Read)` no longer says allow. Extend the function, do not
       copy it.
-- [ ] T021 [US1] Add the two rows `extension_filesystem_open_stream` and `extension_filesystem_close_stream` to
+- [x] T021 [US1] Add the two rows `extension_filesystem_open_stream` and `extension_filesystem_close_stream` to
       `src-tauri/src/extensions/bridge/allowlist.rs` with `fs::streams::MODULE`; run the allowlist and dispatch tests
       (`extensions::bridge`) and fix any test that lists every method.
 - [ ] T022 [US1] Change the "file too large" error of `read_file` in `src-tauri/src/extensions/fs/ops.rs` so its message
@@ -201,11 +205,11 @@ while watching the app's memory (quickstart step 3, SC-001).
 **Independent Test**: open a large video through an extension, start it, jump to the middle and to the end on each system
 (quickstart step 3, SC-002).
 
-- [ ] T026 [P] [US2] Write the failing tests: in `src-tauri/src/extensions/fs/streams_tests.rs` the `mimeType` is
+- [x] T026 [P] [US2] Write the failing tests: in `src-tauri/src/extensions/fs/streams_tests.rs` the `mimeType` is
       `video/mp4` for `.mp4` and `application/octet-stream` for a name without an ending; in
       `src-tauri/src/files/media/server_tests.rs` a stream built from an `OpenFileSource` answers `HEAD` with the size,
       `GET` with `Range` with `206` and the right `Content-Range`, and a range behind the size with `416` and the size.
-- [ ] T027 [US2] Extend `scripts/e2e/scenarios/extension-file-streams.test.ts`: the fixture extension gives a small video
+- [x] T027 [US2] Extend `scripts/e2e/scenarios/extension-file-streams.test.ts`: the fixture extension gives a small video
       file's address to a `<video>`, waits for it to play, seeks, and checks `currentTime`; and a `fetch` from the frame to
       a second local listener the scenario starts (another port on `127.0.0.1`) is refused by the policy [US2.2, FR-009]; and a fetch from the frame to the same token under a second extension's
       id is refused by the policy too [FR-004].

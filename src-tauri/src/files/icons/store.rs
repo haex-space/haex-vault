@@ -76,6 +76,12 @@ pub fn open_cached(claimed: &str, bytes: &[u8]) -> Option<Arc<Pack>> {
     pack
 }
 
+/// What opening the pack with this hash gave before; `None` when it was not opened yet. Keys are
+/// hashes of the opened bytes, so a hit needs no bytes to be trusted.
+fn opened_before(hash: &str) -> Option<Option<Arc<Pack>>> {
+    lock_or_recover(&OPENED).get(hash).cloned()
+}
+
 /// The rows of the table, by name.
 pub fn rows(q: &mut impl Query) -> Result<Vec<SetRow>> {
     let mut rows = q.query_map(
@@ -180,6 +186,27 @@ pub fn pack_of(q: &mut impl Query, id: &str) -> Result<Option<(String, Vec<u8>)>
     )
 }
 
+/// The hash of a row without its pack; `None` when there is no such set.
+fn hash_of(q: &mut impl Query, id: &str) -> Result<Option<String>> {
+    q.query_row(
+        "SELECT sha256 FROM haex_file_icon_sets WHERE id = ?1",
+        &[&id],
+        |row| row.get(0),
+    )
+}
+
+/// The opened pack of the set `id`, `Some(None)` when it is damaged, `None` without such a set.
+/// The pack is read from the vault only when its hash was not opened before.
+fn custom_pack(q: &mut impl Query, id: &str) -> Result<Option<Option<Arc<Pack>>>> {
+    let Some(hash) = hash_of(q, id)? else {
+        return Ok(None);
+    };
+    if let Some(known) = opened_before(&hash) {
+        return Ok(Some(known));
+    }
+    Ok(pack_of(q, id)?.map(|(hash, bytes)| open_cached(&hash, &bytes)))
+}
+
 /// Whether the set `id` was deleted (a marker in the delete log), as opposed to not yet arrived.
 fn was_deleted(q: &mut impl Query, id: &str) -> Result<bool> {
     Ok(q.query_row(
@@ -213,8 +240,8 @@ pub fn in_use(q: &mut impl Query, set: &IconSetRef) -> Result<InUse> {
             },
             None => InUse::lucide(IconSetState::Damaged),
         }),
-        IconSetRef::Custom { id } => match pack_of(q, id)? {
-            Some((hash, bytes)) => Ok(match open_cached(&hash, &bytes) {
+        IconSetRef::Custom { id } => match custom_pack(q, id)? {
+            Some(pack) => Ok(match pack {
                 Some(pack) => InUse {
                     source: Source::Pack(pack),
                     state: IconSetState::Ready,

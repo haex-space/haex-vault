@@ -70,14 +70,18 @@ function selectFileByName(filename: unknown) {
   if (file) void selectFileAsync(file)
 }
 
+/** Only the preview of the latest selection counts; an earlier request may answer later. */
+let previewRequest = 0
+
 async function selectFileAsync(file: HuggingFaceFileCandidate) {
   selectedFile.value = file
   preview.value = null
   tokenizerRepoInput.value = ''
   tooBigConfirmed.value = false
   loadingPreview.value = true
+  const request = ++previewRequest
   try {
-    preview.value = await previewInstallAsync({
+    const next = await previewInstallAsync({
       repoId: file.repoId,
       filename: file.filename,
       // Details exposes the resolved source SHA. Pass only a real tracked
@@ -85,10 +89,11 @@ async function selectFileAsync(file: HuggingFaceFileCandidate) {
       // into an untracked direct SHA pin and update checks would disappear.
       revision: file.revisionRef ?? undefined,
     })
+    if (request === previewRequest) preview.value = next
   } catch (e) {
-    toast.error(t(hfErrorKey(e)))
+    if (request === previewRequest) toast.error(t(hfErrorKey(e)))
   } finally {
-    loadingPreview.value = false
+    if (request === previewRequest) loadingPreview.value = false
   }
 }
 
@@ -201,6 +206,7 @@ onMounted(loadDetailsAsync)
     <SettingsGroup
       v-if="details && visibleFiles.length > 0"
       radio
+      :disabled="installing"
       :model-value="selectedFile?.filename ?? null"
       @update:model-value="selectFileByName"
     >

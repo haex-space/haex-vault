@@ -2,7 +2,7 @@
 
 **Feature Branch**: `035-ui-foundation`
 **Created**: 2026-10-02
-**Status**: Draft
+**Status**: Implemented (open: the optional upstream task T003, the CI and manual runs T046/T047 and the PR texts T048)
 **Input**: HaexVault bekommt überall dieselben Eingabefelder im Stil von haex-vault 2.x (Legacy) (schwebendes
 Label, Ring in der Primärfarbe, Fehlertext, Löschen und Kopieren) und eine Darstellung, die
 der Nutzer zur Laufzeit wie in GNOME und COSMIC einstellt: Akzentfarbe aus Farbfeldern oder
@@ -250,6 +250,9 @@ Darstellung wiederfinden; eine kaputte Datei importieren und eine verständliche
   Reihenfolge und Art des Dialogs „Aussehen“ von COSMIC; sie MUSS wie die anderen Einstellungen
   ohne Speichern- und Übernehmen-Knopf auskommen (eine Auswahl wird gespeichert); ein Knopf
   „Auf Standard zurücksetzen“ gehört zur Gruppe (FR-017).
+  - **Geändert (Spec 116)**: Die Akzentfarbe (FR-011, FR-012, FR-015) heißt jetzt Primärfarbe
+    (`primary`, neben `secondary` und `tertiary`); `accent` wird beim Schreiben abgewiesen, und
+    Spec 116 hat auch die Standardfarbe geändert.
 - **FR-012**: Der Nutzer MUSS die Akzentfarbe aus einer Reihe vordefinierter Farbfelder
   wählen oder über „+“ eine eigene Farbe festlegen können; die Reihe MUSS die gewählte eigene
   Farbe als weiteres Feld zeigen.

@@ -2,6 +2,9 @@
 
 ## EffortLevel
 
+> **Superseded by spec 012**: the effort model below was replaced by the cached model capabilities
+> and `reasoningOption`; there is no response-length control.
+
 New enum, `src-tauri/src/adapters/effort.rs`.
 
 ```rust

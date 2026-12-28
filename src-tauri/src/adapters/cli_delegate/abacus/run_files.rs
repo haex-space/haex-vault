@@ -4,7 +4,7 @@ use super::super::DelegateVendor;
 use super::{credential_refused, not_connected};
 use crate::adapters::{AdapterError, ChatRequest};
 use crate::cli_tools::runtime::RunFolder;
-use crate::passwords::binaries::sanitize_file_name;
+use crate::passwords::binaries::run_file_name;
 use crate::providers::delegate_credential::{self, Read, KIND_DEVICE_CODE};
 use crate::vault_gate::VaultDb;
 use serde_json::Value;
@@ -30,10 +30,7 @@ pub(super) async fn write_attachments(
     let mut index = 0;
     for message in &req.messages {
         for attachment in &message.attachments {
-            let name = format!(
-                "attachment-{index}-{}",
-                sanitize_file_name(&attachment.name)
-            );
+            let name = run_file_name(index, &attachment.name);
             index += 1;
             tokio::fs::write(run.path().join(&name), &attachment.bytes)
                 .await

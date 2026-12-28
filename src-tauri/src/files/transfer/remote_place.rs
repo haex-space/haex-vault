@@ -106,7 +106,7 @@ impl Run<'_, '_> {
             return Ok(Some(place));
         }
         let name = rel.last().cloned().unwrap_or_default();
-        let choice = self.choose(&name)?;
+        let choice = self.choose_for(&name, &place)?;
         Ok(match choice {
             ConflictChoice::Replace => Some(match place {
                 Place::Device { path, .. } => Place::Device {
@@ -125,6 +125,23 @@ impl Run<'_, '_> {
                 Place::Encrypted(rel) => Place::Encrypted(self.encrypted_free(rel)?),
             }),
         })
+    }
+
+    /// [`Self::choose`], but both stay when `place` is taken by another spelling of what this
+    /// transfer wrote. An object storage and an encrypted folder tell every spelling apart.
+    pub(super) fn choose_for(&mut self, name: &str, place: &Place) -> Result<ConflictChoice, Stop> {
+        let written = match place {
+            Place::Device { path, .. } => self.written.holds(&path.to_string_lossy()),
+            Place::Key(key) => {
+                let tree = |f: &StorageFiles| f.access().location.is_tree();
+                self.target_storage().is_some_and(tree) && self.written.holds(key)
+            }
+            Place::Encrypted(_) => false,
+        };
+        if written {
+            return Ok(ConflictChoice::KeepBoth);
+        }
+        self.choose(name)
     }
 
     /// The first free `<stem> (n)<ext>` beside `key`.

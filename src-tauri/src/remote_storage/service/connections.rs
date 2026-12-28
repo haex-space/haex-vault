@@ -132,14 +132,13 @@ impl StorageService {
         if confirmed_scope.is_some_and(|scope| scope != row.endpoint_scope) {
             return Err(invalid("endpoint"));
         }
+        let tested = test_with.is_some();
         if let Some(credentials) = test_with {
             let access = Access {
                 location: Location::of(&row, &input.bucket_for_test),
                 credentials,
             };
             let result = self.probe_creating(&access, input.create_folder).await?;
-            self.record_for_bucket(&row.id, &input.bucket_for_test, result.outcome)
-                .await?;
             failed(result)?;
         }
 
@@ -172,6 +171,11 @@ impl StorageService {
         // A generated key is in the password manager now; the process forgets it (FR-008).
         if let Some(key_id) = generated {
             keys::pending().take(&key_id);
+        }
+        // Only now: a failed test saves nothing (FR-003).
+        if tested {
+            self.record_for_bucket(&row.id, &input.bucket_for_test, TestOutcome::Passed)
+                .await?;
         }
         self.view_of(&row).await
     }

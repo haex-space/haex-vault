@@ -12,6 +12,7 @@ use super::plan::{Deviation, Step};
 use super::progress::Reporter;
 use super::run_log::{RunItem, SyncRuleRunAction};
 use super::store::{self, PendingRow, Seen, StateRow};
+use crate::files::local::edit::check_new_path;
 use crate::files::{FilesError, FilesErrorCode};
 use crate::vault_gate::VaultDb;
 
@@ -19,7 +20,7 @@ mod copy;
 mod ignore_files;
 mod plan_facts;
 
-use copy::{copy, write};
+use copy::{copy, still_listed, write};
 use ignore_files::merge_ignore;
 use plan_facts::{copy_totals, implied_folders, path_of, seen, side_of};
 
@@ -181,7 +182,10 @@ pub async fn execute(target: &Target<'_>, steps: &[Step]) -> Executed {
                     RunItem::new(SyncRuleRunAction::Error, side_of(step), path_of(step))
                         .detail(error.message.clone()),
                 );
-                in_a_row += 1;
+                // A name no system takes says nothing about the next file.
+                if error.code != FilesErrorCode::InvalidName {
+                    in_a_row += 1;
+                }
                 let stop = stops_the_run(error.code) || in_a_row >= FAILURES_IN_A_ROW;
                 if done.failures.len() < MAX_FAILURES {
                     done.failures
@@ -245,6 +249,8 @@ async fn run_step(
             done.counts.moved += 1;
         }
         Step::Aside { side, path, to } => {
+            // The copy that follows would be refused; nothing moves for it.
+            check_new_path(path, |_| true)?;
             target.place(*side).rename(path, to).await?;
             done.items.push(
                 RunItem::new(SyncRuleRunAction::ConflictCopy, *side, path.clone())
@@ -269,6 +275,8 @@ async fn run_step(
             done.counts.copied += 1;
         }
         Step::Conflict { path, keep, aside } => {
+            // Both sides get this name; refused before the other version moves away.
+            check_new_path(path, |_| true)?;
             let planned = planned(target, *keep, path)?;
             let older = keep.other();
             let set_aside = put_aside(target, older, path, aside, done).await?;
@@ -313,6 +321,17 @@ async fn run_step(
             done.counts.adopted += 1;
         }
         Step::Delete { side, path } => {
+            // Changed here or back on the other side since the listing: it stays (FR-013).
+            still_listed(target, *side, path).await?;
+            // A file listed there under another case would answer for this name on a file system
+            // that ignores case.
+            let name = path.to_lowercase();
+            let other = &target.listing(side.other()).files;
+            if !other.keys().any(|listed| listed.to_lowercase() == name)
+                && target.place(side.other()).stat(path).await?.is_some()
+            {
+                return Err(changed_meanwhile().into());
+            }
             let to = target.place(*side).trash(path, target.run_id).await?;
             let gone = path.clone();
             write(target, move |tx, device, rule| {

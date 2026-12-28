@@ -82,11 +82,12 @@ async fn a_file_goes_to_a_temporary_file_and_is_moved_onto_its_name() {
         .await
         .expect("put");
     let seen = requests(&server).await;
-    assert_eq!(verbs(&seen), ["PUT", "MOVE"]);
+    // The `PROPFIND` looks whether a folder has the name.
+    assert_eq!(verbs(&seen), ["PUT", "PROPFIND", "MOVE"]);
     assert_eq!(seen[0].body, b"hallo");
-    assert_eq!(seen[0].url.path(), seen[1].url.path(), "the same file");
-    assert!(header_of(&seen[1], "destination").ends_with("/dav/Fotos/a%20b.txt"));
-    assert_eq!(header_of(&seen[1], "overwrite"), "T");
+    assert_eq!(seen[0].url.path(), seen[2].url.path(), "the same file");
+    assert!(header_of(&seen[2], "destination").ends_with("/dav/Fotos/a%20b.txt"));
+    assert_eq!(header_of(&seen[2], "overwrite"), "T");
 }
 
 #[tokio::test]
@@ -119,7 +120,7 @@ async fn a_missing_folder_below_the_storage_is_made_once() {
         .expect("put");
     assert_eq!(
         verbs(&requests(&server).await),
-        ["PUT", "MKCOL", "PUT", "MOVE"]
+        ["PUT", "MKCOL", "PUT", "PROPFIND", "MOVE"]
     );
 }
 
@@ -295,9 +296,9 @@ async fn an_upload_in_parts_streams_one_put_and_moves_it() {
         .await
         .expect("finish");
     let seen = requests(&server).await;
-    assert_eq!(verbs(&seen), ["PUT", "MOVE"]);
+    assert_eq!(verbs(&seen), ["PUT", "PROPFIND", "MOVE"]);
     assert_eq!(seen[0].body, b"aaabbb");
-    assert!(header_of(&seen[1], "destination").ends_with("/dav/Fotos/gross.bin"));
+    assert!(header_of(&seen[2], "destination").ends_with("/dav/Fotos/gross.bin"));
 }
 
 #[tokio::test]
@@ -416,4 +417,22 @@ async fn a_file_address_sent_on_to_a_folder_is_not_found() {
         Some(StorageError::Protocol),
         "any other redirect stays refused"
     );
+}
+
+#[tokio::test]
+async fn a_partly_refused_delete_or_move_is_no_success() {
+    let server = MockServer::start().await;
+    for verb in ["DELETE", "MOVE"] {
+        Mock::given(method(verb))
+            .respond_with(ResponseTemplate::new(207))
+            .mount(&server)
+            .await;
+    }
+    let store = store();
+    let removed = store.remove_tree(&access(&server), "alt/", soon()).await;
+    assert_eq!(removed.err(), Some(StorageError::Network));
+    let moved = store
+        .rename_tree(&access(&server), "alt/", "neu/", soon())
+        .await;
+    assert_eq!(moved.err(), Some(StorageError::Network));
 }

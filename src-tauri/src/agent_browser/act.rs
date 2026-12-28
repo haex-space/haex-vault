@@ -10,11 +10,13 @@
 //! off is answered. Its input is haex-vault's own ([`Session::own`]): the marker's report of it does
 //! not pause the agent.
 
+use std::future::Future;
 use std::sync::Arc;
 use std::time::Duration;
 
 use serde::Deserialize;
 use serde_json::{json, Value};
+use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
 use super::calls::{
@@ -25,12 +27,12 @@ use super::cdp::{input, Connection, Event};
 use super::error::BrowserError;
 use super::executor::BrowserTools;
 use super::frames;
-use super::personal::{form_carries_personal, personal_hint, FormField};
+use super::personal::{personal_hint, FormField};
 use super::prompts::{need, BrowserPromptKind, BrowserQuestion, Effect, Need, PROMPT_TIMEOUT};
 use super::read;
 use super::session::{Session, Tabs};
 use super::sites::may_operate;
-use super::submit::{element_asks, named_submitting, shown, BrowserField, Facts};
+use super::submit::{element_asks, shown, BrowserField, Facts};
 use super::tab::Tab;
 use crate::chat::tools::native_action::{NativeError, NativeReply};
 use crate::chat::tools::permission::PermissionMode;
@@ -45,13 +47,19 @@ pub(super) mod entry_fill;
 #[path = "act_files.rs"]
 mod files;
 #[path = "act_frames.rs"]
-mod in_frames;
+pub(super) mod in_frames;
 #[path = "act_input.rs"]
 mod keyboard;
 #[path = "act_new_login.rs"]
 pub(super) mod new_login;
 #[path = "act_pointer.rs"]
 mod pointer;
+#[path = "act_type.rs"]
+mod typing;
+
+/// How long a question has to take before the page is looked at again: it may have moved on while
+/// the user thought.
+const THOUGHT: Duration = Duration::from_millis(250);
 
 /// What the reading script reports about the element of a number.
 #[derive(Debug, Default, Deserialize)]
@@ -94,8 +102,33 @@ pub(super) struct Acting<'a> {
     pub cancel: &'a CancellationToken,
 }
 
+impl Target {
+    /// Whether `self` and `other` are the same element, as far as a question could tell. What a
+    /// question showed counts too: the website and, for a submit, the form's data. A value
+    /// changed while the question was open must not go out under the approval.
+    fn same(&self, other: &Target) -> bool {
+        self.none == other.none
+            && self.frame == other.frame
+            && self.kind == other.kind
+            && self.name == other.name
+            && self.field == other.field
+            && self.url == other.url
+            && self.facts == other.facts
+            && self.fields == other.fields
+            && self.default_submit == other.default_submit
+            && self.form_autocomplete == other.form_autocomplete
+    }
+}
+
 fn element_gone() -> NativeError {
     browser_error(BrowserError::Protocol("element_gone".to_owned()))
+}
+
+fn view_changed() -> NativeError {
+    NativeError::new(
+        "view_changed",
+        "The page changed before the action. Read the page again.",
+    )
 }
 
 /// What a click on the element of `target` is as a question: a submit with the form it sends when
@@ -258,32 +291,18 @@ impl Acting<'_> {
         }
     }
 
-    /// Asks what the approval table asks for `effect`; an allowed submit arms the tab.
+    /// Asks what the approval table asks for `effect`; returns whether the user allowed a submit.
+    /// That lets no request go yet: the caller arms the tab ([`Self::arm`]) once the page is known
+    /// to still be the one that was asked about, right before its input.
     async fn approve(
         &self,
-        tab: &Tab,
         tool: &str,
         effect: Effect,
         target: &Target,
         fields: Vec<BrowserField>,
-    ) -> Result<(), NativeError> {
-        self.approve_as(tab, tool, effect, target, fields, true)
-            .await
-    }
-
-    /// [`Self::approve`]; with `arm` false an allowed submit lets no request go (an upload sends
-    /// nothing by itself).
-    async fn approve_as(
-        &self,
-        tab: &Tab,
-        tool: &str,
-        effect: Effect,
-        target: &Target,
-        fields: Vec<BrowserField>,
-        arm: bool,
-    ) -> Result<(), NativeError> {
+    ) -> Result<bool, NativeError> {
         let kind = match need(self.mode, effect) {
-            Need::Run => return Ok(()),
+            Need::Run => return Ok(false),
             Need::Refuse(code) => {
                 return Err(NativeError::new(
                     code,
@@ -307,10 +326,31 @@ impl Acting<'_> {
             grants_site: false,
         };
         self.tools.ask(self.session, question, self.cancel).await?;
-        if arm && kind == BrowserPromptKind::Submit {
+        Ok(kind == BrowserPromptKind::Submit)
+    }
+
+    /// Lets the next changing request of `tab` go when the user allowed a submit (`submits`).
+    fn arm(&self, tab: &Tab, submits: bool) {
+        if submits {
             self.session.arm(&tab.id);
         }
-        Ok(())
+    }
+
+    /// The element to act on once a question asked at `asked` was answered: `before`, or, after
+    /// one that took the user a while, what `again` finds now, which must be the same element.
+    async fn still(
+        &self,
+        asked: Instant,
+        before: Target,
+        again: impl Future<Output = Result<Target, NativeError>>,
+    ) -> Result<Target, NativeError> {
+        if asked.elapsed() < THOUGHT {
+            return Ok(before);
+        }
+        match again.await {
+            Ok(now) if now.same(&before) => Ok(now),
+            outcome => Err(outcome.err().unwrap_or_else(view_changed)),
+        }
     }
 
     /// Waits until the page settled and the questions the action set off are answered, then
@@ -346,8 +386,18 @@ impl Acting<'_> {
             ));
         }
         let (effect, fields) = click_effect(&target);
-        self.approve(tab, "browser.click", effect, &target, fields)
+        let asked = Instant::now();
+        let submits = self
+            .approve("browser.click", effect, &target, fields)
             .await?;
+        let target = self
+            .still(
+                asked,
+                target,
+                self.target(tab, json!({ "target": element })),
+            )
+            .await?;
+        self.arm(tab, submits);
         tab.take_refusal();
         let events = tab.events();
         let clicked = self
@@ -365,121 +415,6 @@ impl Acting<'_> {
             self.session.disarm();
         }
         clicked.map_err(browser_error)?;
-        self.finish(tab, events).await
-    }
-
-    /// `browser.type`: replaces the field's text; `submit` presses Enter, which submits.
-    async fn type_text(
-        &self,
-        tab: &Tab,
-        element: u32,
-        text: &str,
-        submit: bool,
-        mode: Option<&str>,
-    ) -> Result<NativeReply, NativeError> {
-        let presses = match mode {
-            None | Some("text") => None,
-            Some("keys") => Some(keyboard::key_presses(text)?),
-            Some(_) => {
-                return Err(NativeError::invalid_input(Some("mode"), "text or keys"));
-            }
-        };
-        // Before the field gets the focus and its text is selected: a website the agent may only
-        // read is not touched at all.
-        self.operable(&tab.url().await.map_err(browser_error)?)?;
-        let target = self.target(tab, json!({ "focus": element })).await?;
-        if target.not_field {
-            return Err(NativeError::invalid_input(
-                Some("element"),
-                "not a field to type into",
-            ));
-        }
-        self.operable(&target.url)?;
-        if !submit {
-            self.approve(tab, "browser.type", Effect::Change, &target, Vec::new())
-                .await?;
-        }
-        tab.take_refusal();
-        let events = tab.events();
-        match &presses {
-            None => self
-                .session
-                .own(input::insert_text(self.connection, &tab.session, text))
-                .await
-                .map_err(browser_error)?,
-            Some(presses) => {
-                for press in presses {
-                    self.session
-                        .own(input::press(self.connection, &tab.session, press))
-                        .await
-                        .map_err(browser_error)?;
-                }
-            }
-        }
-        if submit {
-            // The question shows the form as it would be sent, with what was just typed. It is
-            // asked only when the form carries personal data (a search sends none): else Enter
-            // is a change like the typing before it.
-            let form = self.target(tab, json!({ "formOf": element })).await?;
-            if form_carries_personal(&form.fields)
-                || personal_hint(&form.form_autocomplete)
-                || named_submitting(&form.default_submit)
-            {
-                self.approve(
-                    tab,
-                    "browser.type",
-                    Effect::Submit,
-                    &target,
-                    shown_fields(&form.fields),
-                )
-                .await?;
-            } else {
-                self.approve(tab, "browser.type", Effect::Change, &target, Vec::new())
-                    .await?;
-            }
-            let entered = self
-                .session
-                .own(input::enter(self.connection, &tab.session))
-                .await;
-            if entered.is_err() {
-                self.session.disarm();
-            }
-            entered.map_err(browser_error)?;
-        }
-        self.finish(tab, events).await
-    }
-
-    /// `browser.select`: chooses the option with that value or text.
-    async fn select(
-        &self,
-        tab: &Tab,
-        element: u32,
-        value: &str,
-    ) -> Result<NativeReply, NativeError> {
-        let target = self.target(tab, json!({ "target": element })).await?;
-        if target.kind != "select" {
-            return Err(NativeError::invalid_input(
-                Some("element"),
-                "not a selection list",
-            ));
-        }
-        self.operable(&target.url)?;
-        self.approve(tab, "browser.select", Effect::Change, &target, Vec::new())
-            .await?;
-        tab.take_refusal();
-        let events = tab.events();
-        let chosen = self
-            .target(tab, json!({ "choose": element, "value": value }))
-            .await?;
-        if chosen.not_select {
-            return Err(NativeError::invalid_input(
-                Some("element"),
-                "not a selection list",
-            ));
-        }
-        if chosen.no_option {
-            return Err(NativeError::invalid_input(Some("value"), "no such option"));
-        }
         self.finish(tab, events).await
     }
 }

@@ -250,6 +250,16 @@ impl Written<'_> {
         counts: &mut Counts,
     ) -> Result<()> {
         let id = &item.contact_id;
+        // The vault was not held while the run talked to the phone: the contact may be gone or
+        // edited by now.
+        let current = store::updated_at_of(tx, id)?;
+        if current.is_none() && !item.import {
+            // Known without a link: the next run deletes these from the phone.
+            for raw in &item.index {
+                store::remember_raw(tx, raw.id, id)?;
+            }
+            return Ok(());
+        }
         if self.answers.failed.contains(id) {
             return store::set_issue(tx, self.device, id, IssueReason::Failed, None, self.now);
         }
@@ -289,7 +299,9 @@ impl Written<'_> {
         };
         let loaded = item.loaded.as_ref().unwrap_or(&empty);
         let (head, values) = sides::after(&loaded.side, &item.plan);
-        let updated_at = if item.import || item.plan.changes_haex() {
+        // An edit made meanwhile keeps the old stamp in the base, so the next run sees it.
+        let edited = current.is_some_and(|current| current != loaded.updated_at);
+        let updated_at = if !edited && (item.import || item.plan.changes_haex()) {
             self.now.to_owned()
         } else {
             loaded.updated_at.clone()
@@ -372,6 +384,12 @@ impl Written<'_> {
     ) -> Result<()> {
         for target in creates {
             let id = &target.contact_id;
+            if store::updated_at_of(tx, id)?.is_none() {
+                if let Some((raw, _)) = self.answers.created.get(id) {
+                    store::remember_raw(tx, *raw, id)?;
+                }
+                continue;
+            }
             if missing_account.contains(id) {
                 store::set_issue(
                     tx,

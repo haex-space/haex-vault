@@ -9,6 +9,7 @@
  */
 import { toast } from 'vue-sonner'
 import { connectionBlocks } from '~/lib/connectionInfo'
+import { permissionMissing } from '~/lib/permissions/state'
 
 const props = defineProps<{
   /** The other device's endpoint id (hex); `null` while it is not known. */
@@ -42,8 +43,7 @@ useEventListener(document, 'visibilitychange', () => {
 async function refreshAsync() {
   void readAsync()
   try {
-    const state = await stateAsync()
-    localNetworkBlocked.value = state === 'denied' || state === 'undecided'
+    localNetworkBlocked.value = permissionMissing(await stateAsync())
   } catch (failure) {
     toast.error(errString(failure), { id: 'connection-info-read' })
   }

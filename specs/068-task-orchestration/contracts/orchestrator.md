@@ -52,7 +52,6 @@ Regeln:
 | `chat_task_get`               | `{taskId}`        | `TaskWire`       | FR-022 |
 | `chat_task_cancel`            | `{taskId}`        | –                | FR-020 |
 | `chat_task_retry`             | `{taskId, stage}` | `TaskWire`       | FR-023 |
-| `abort_turn_by_id`            | `{turnId}`        | –                | R1     |
 | `orchestration_stage_options` | –                 | Modelle je Stufe | FR-007 |
 
 `TaskWire` = Zeile aus `chat_tasks` plus `questions[]` und `executorThreadId`.

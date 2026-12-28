@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-08
 
-**Status**: Draft
+**Status**: Implemented (check by eye T033 open)
 
 **Input**: User description (operator, 2026-12-08): design system step 3b. The appearance gets two more colours the
 person can choose, `secondary` and `tertiary` (seven controls instead of five), with the derived tokens `secondary`,

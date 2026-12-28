@@ -3,7 +3,6 @@
 
 use crate::sync::wire::expect_frame;
 use crate::sync::wire::Signature;
-use std::collections::BTreeSet;
 use std::sync::Mutex;
 
 use tokio::io::{duplex, split, AsyncWriteExt};
@@ -32,7 +31,7 @@ async fn run_noting(
     at_a: &Seen,
     at_d: &Seen,
 ) -> (Result<Peer, HandshakeError>, Result<Peer, HandshakeError>) {
-    let noop = |_tables: BTreeSet<String>| {};
+    let noop: OnApplied = Arc::new(|_| {});
     let (a_side, d_side) = duplex(1 << 20);
     let (mut a_recv, mut a_send) = split(a_side);
     let (mut d_recv, mut d_send) = split(d_side);
@@ -192,7 +191,7 @@ async fn nothing_is_noted_for_a_device_of_another_vault_or_a_bad_signature() {
     let at_main = Seen::default();
     let none = Seen::default();
     // The connection claims to come from an endpoint the dialer did not sign for.
-    let noop = |_tables: BTreeSet<String>| {};
+    let noop: OnApplied = Arc::new(|_| {});
     let (a_side, d_side) = duplex(1 << 20);
     let (mut a_recv, mut a_send) = split(a_side);
     let (mut d_recv, mut d_send) = split(d_side);
@@ -234,7 +233,7 @@ async fn nothing_is_noted_for_a_device_of_another_vault_or_a_bad_signature() {
 async fn an_older_dialer_is_noted_and_refused_as_incompatible() {
     let (main, linked) = pair();
     let at_main = Seen::default();
-    let noop = |_tables: BTreeSet<String>| {};
+    let noop: OnApplied = Arc::new(|_| {});
     let on_a = noting(&at_main);
     let (a_side, d_side) = duplex(1 << 20);
     let (mut a_recv, mut a_send) = split(a_side);
@@ -315,7 +314,7 @@ async fn an_older_dialer_is_noted_and_refused_as_incompatible() {
 async fn an_older_acceptor_is_refused_before_anything_is_answered() {
     let (_main, linked) = pair();
     let at_linked = Seen::default();
-    let noop = |_tables: BTreeSet<String>| {};
+    let noop: OnApplied = Arc::new(|_| {});
     let on_d = noting(&at_linked);
     let (a_side, d_side) = duplex(1 << 20);
     let (a_recv, mut a_send) = split(a_side);

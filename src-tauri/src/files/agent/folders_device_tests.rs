@@ -67,6 +67,69 @@ async fn on_a_drive_an_agent_reaches_an_encrypted_folder_by_device_paths() {
     reaches_only_with_its_grant(DeviceScene::on_drive()).await;
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn a_device_folder_holding_an_encrypted_folder_needs_that_folders_grant() {
+    let (device, raw) = with_folder(DeviceScene::new()).await;
+    let scene = Scene::over_device(&device, None);
+    let home = scene.root.to_string_lossy().into_owned();
+
+    let refused = scene
+        .run(
+            "files.delete",
+            json!({ "source": "device", "paths": [home] }),
+        )
+        .await
+        .expect_err("refused");
+
+    assert_eq!(refused.code, "files_not_granted");
+    assert!(scene.root.join(raw).join("h").exists());
+}
+
+/// A move with "replace" merges two folders: an encrypted folder beside what it replaces stays as
+/// it is and needs no grant.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_replacing_move_needs_a_grant_only_for_what_it_replaces() {
+    let (device, raw) = with_folder(DeviceScene::new()).await;
+    let scene = Scene::over_device(&device, None);
+    let from = scene.root.join("von").join(scene.root.file_name().unwrap());
+    std::fs::create_dir_all(&from).unwrap();
+    std::fs::write(from.join("offen.txt"), "neu").unwrap();
+
+    let replaced = super::nested::replaced_folders(&from, &scene.root);
+    assert!(replaced.is_empty(), "{replaced:?}");
+
+    // A file takes the place of the whole folder.
+    let replaced = super::nested::replaced_folders(&from.join("offen.txt"), &scene.root);
+    assert_eq!(replaced, std::slice::from_ref(&scene.root));
+
+    // The encrypted folder's own directory is replaced, never merged into.
+    std::fs::create_dir_all(from.join(&raw)).unwrap();
+    let replaced = super::nested::replaced_folders(&from, &scene.root);
+    assert_eq!(replaced, [scene.root.join(&raw)]);
+}
+
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_link_to_a_folder_with_an_encrypted_one_is_deleted_without_its_grant() {
+    let (device, raw) = with_folder(DeviceScene::new()).await;
+    let scene = Scene::over_device(&device, None);
+    let (inside, link) = (scene.root.join("ordner"), scene.root.join("link"));
+    std::fs::create_dir(&inside).unwrap();
+    std::fs::rename(scene.root.join(&raw), inside.join(&raw)).unwrap();
+    std::os::unix::fs::symlink(&inside, &link).unwrap();
+
+    scene
+        .run(
+            "files.delete",
+            json!({ "source": "device", "paths": [at(&scene, "link")] }),
+        )
+        .await
+        .expect("only the link goes");
+
+    assert!(std::fs::symlink_metadata(&link).is_err());
+    assert!(inside.join(&raw).join("h").exists());
+}
+
 async fn reaches_only_with_its_grant(device: DeviceScene) {
     let (device, raw) = with_folder(device).await;
     let read = FilesAgentAnswer {

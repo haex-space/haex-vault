@@ -2,7 +2,7 @@
 
 **Feature Branch**: `120-model-picker-redesign`
 **Created**: 2026-12-16
-**Status**: Draft
+**Status**: Implemented (checks T041 to T043 open)
 **Input**: User description: "Chat model picker redesign in the style of T3 Code"
 **Builds on**: [031 chat model search](../031-chat-model-search/spec.md), [012 unified model capabilities](../012-unified-model-capabilities/spec.md), [083 agent profiles](../083-agent-profiles/spec.md) (FR-006b), [094 vault CLI tools](../094-vault-cli-tools/spec.md)
 

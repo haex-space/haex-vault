@@ -43,7 +43,7 @@ the same new code each add a row, and the user removes the duplicate. Refuses a 
 
 ### `passwords_pass_codes`
 
-`{ id }` returns `[{ id, format, label, position, flag, value }]` for one pass, ordered by position. The only bulk read of
+`{ id }` returns `[{ id, format, label, position, flag, value, drawing? }]` for one pass, ordered by position (`drawing` is the drawing of exactly this value, made in the same read). The only bulk read of
 values; one entry per call. Refused for an entry that is not a pass or is in another caller's scope.
 
 ### `passwords_pass_code_svg`
@@ -74,7 +74,7 @@ existing one of the same name (case ignored).
 ```text
 { previewId, pass: { passKind, title, provider, start?, expiresAt?, codes: [{ format, label, flag? }], fields: [{ name, value }],
   hasIcon }, proposal: { folderPath, tagName },
-  duplicateOf?: { id, title }, signature?: { state: "valid"|"invalid"|"not_checkable", issuer?, reason? },
+  duplicateOf?: { id, title },
   notKept: [{ what, why }] }
 ```
 
@@ -92,9 +92,9 @@ the import and a signed pass is not treated as trusted. `valid` says that the fi
 ### `passwords_pass_import_save`
 
 `{ previewId, choices: { title?, passKind?, start?, folderPath: string[], tagName?, parentId?, onDuplicate: "ask"|"skip"|"add" } }`
-returns `{ id?, report: PassImportReport }` (`id` is absent when a duplicate is skipped; `ask` with a duplicate is refused with `pass.duplicate` and the existing id) (a new type for one pass: the existing `ImportReport` only holds counters). Writes through the same transaction as `passwords_pass_create` and removes the
-temporary file. The report names the entry, the place and what was not kept, and holds no code or secret (FR-032).
-`passwords_pass_import_cancel { previewId }` removes the temporary file.
+returns `{ id?, report: PassImportReport }` (`id` is absent when a duplicate is skipped; `ask` with a duplicate is refused with `pass.duplicate` and the existing id) (a new type for one pass: the existing `ImportReport` only holds counters). Writes through the same transaction as `passwords_pass_create` and drops the
+preview, which is held in memory only. The report names the entry, the place and what was not kept, and holds no code or secret (FR-032).
+`passwords_pass_import_cancel { previewId }` drops the in-memory preview.
 
 ### `passwords_pass_codes_scan`
 

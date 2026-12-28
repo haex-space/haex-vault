@@ -287,8 +287,13 @@ pub async fn refresh(files: &StorageFiles, path: &str) -> Result<(), FilesError>
         return Err(state_error(at.head.state));
     }
     let folder = open(files, &at).await?;
+    reload(files, &folder).await
+}
+
+/// Reads the sidecars of the opened `folder` again.
+pub async fn reload(files: &StorageFiles, folder: &OpenFolder) -> Result<(), FilesError> {
     let mark = folder.mark().await;
-    let loaded = route::load_view(files, &folder).await?;
+    let loaded = route::load_view(files, folder).await?;
     folder.reload(loaded, mark).await;
     Ok(())
 }

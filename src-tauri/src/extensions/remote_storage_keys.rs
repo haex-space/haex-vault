@@ -16,6 +16,7 @@ use super::bridge::dispatch::CallContext;
 use super::bridge::frames::FrameSource;
 use super::error::{BridgeError, ExtensionErrorCode};
 use super::ids::storage_vault_id;
+use crate::files::local::edit::is_path_part;
 
 /// The longest key S3 stores, prefix included.
 pub const MAX_KEY_BYTES: usize = 1024;
@@ -53,10 +54,7 @@ pub(super) fn valid(text: &str, list: bool) -> bool {
     } else {
         text
     };
-    !body.is_empty()
-        && body
-            .split('/')
-            .all(|part| !part.is_empty() && part != "." && part != "..")
+    !body.is_empty() && body.split('/').all(is_path_part)
 }
 
 /// Whether a key or list prefix that passed [`valid`] can be stored on a server with real folders

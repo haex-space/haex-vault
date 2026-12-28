@@ -8,9 +8,9 @@
 pnpm test:e2e [options]
 ```
 
-The package script runs `scripts/e2e/cli.ts` through `scripts/with-nix-host-bridge.sh`, the way
-`tauri:dev` and `tauri:build` do, so the host's web view and graphics paths are set up. Outside the
-Nix shell the bridge script runs the command unchanged.
+The package script runs `scripts/e2e/cli.ts` through `scripts/with-nix-gl.sh`, the way `tauri:dev`
+and `tauri:build` do, so the graphics paths are set up. Outside the Nix shell the script runs the
+command unchanged.
 
 ## Options
 
@@ -23,6 +23,9 @@ Nix shell the bridge script runs the command unchanged.
 | `--keep`                          | Keep the run directory's material for passing scenarios too.                                                     |
 | `--scenario-timeout <seconds>`    | Per-scenario limit. Default 60.                                                                                  |
 | `--run-timeout <seconds>`         | Whole-run limit. Default 1800 (600 until the multi-device scenarios of spec 033)                                 |
+| `--platform <name>`               | Run for `linux` (default) or `android` (spec 043).                                                               |
+| `--apk <path>`                    | Test this APK and skip the APK build; only with `--platform android`.                                            |
+| `--shard <i>/<n>`                 | Run only part `i` of `n` of the scenarios.                                                                       |
 
 Environment: `E2E_APP` (same as `--app`), `E2E_ARTIFACTS_DIR` (run directory root),
 `E2E_TIME_SCALE` (multiplies generic scenario and run timeouts, default 1; close-promise conformance

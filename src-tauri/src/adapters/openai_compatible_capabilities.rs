@@ -100,6 +100,7 @@ impl Described {
             return Some(match model_type {
                 "text_generation" | "chat" => ModelKind::Text,
                 "image_generation" => ModelKind::Image,
+                "video_generation" => ModelKind::Video,
                 "audio_generation" => ModelKind::Audio,
                 _ => ModelKind::Other,
             });
@@ -109,6 +110,8 @@ impl Described {
             ModelKind::Text
         } else if names(outputs, "image") {
             ModelKind::Image
+        } else if names(outputs, "video") {
+            ModelKind::Video
         } else if names(outputs, "audio") {
             ModelKind::Audio
         } else {

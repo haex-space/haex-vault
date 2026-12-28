@@ -37,8 +37,9 @@ pub use reserved::Reserved;
 mod execution;
 mod work;
 
-use execution::{confirm_leaving, delete_on_storage, with_hooks, work_local};
+use execution::{confirm_leaving, delete_on_storage, no_transfer, with_hooks};
 pub use execution::{platform_removal, same_device};
+pub use remote_plan_encrypted::encrypted_below;
 use work::Work;
 
 /// What a transfer does.
@@ -207,6 +208,7 @@ impl TransferManager {
             job,
             totals,
             removal,
+            written: Default::default(),
         };
         self.launch(gate, &id, work, channel, None, None)?;
         Ok(id)
@@ -337,10 +339,13 @@ impl TransferManager {
                 job,
                 totals,
                 removal,
+                written,
             } => gate
                 .spawn_blocking(move || {
                     let outcome =
-                        work_local(&job, &totals, removal, &cancel, &pause, &channel, &answered);
+                        with_hooks(removal, &cancel, &pause, &channel, &answered, |hooks| {
+                            local::run_keeping(&job, &totals, hooks, &written)
+                        });
                     manager.finish(&owned_id, outcome, &channel);
                     ended.send_replace(true);
                 })
@@ -348,9 +353,7 @@ impl TransferManager {
             Work::Remote { job, plan } => gate
                 .spawn_blocking(move || {
                     let handle = tokio::runtime::Handle::current();
-                    let send = |event| {
-                        let _ = channel.send(event);
-                    };
+                    let send = |event| drop(channel.send(event));
                     let outcome = if confirm_leaving(&plan, &cancel, &send, &answered) {
                         with_hooks(
                             Removal::Permanent,
@@ -483,10 +486,6 @@ impl TransferManager {
         let (work, channel, failed) = known.ok_or_else(no_transfer)?;
         self.launch(gate, id, work, channel, kept, Some(failed))
     }
-}
-
-fn no_transfer() -> FilesError {
-    FilesError::new(FilesErrorCode::NotFound, "no such transfer")
 }
 
 #[cfg(test)]

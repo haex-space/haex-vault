@@ -358,6 +358,7 @@ useFilesPanelHeader({
         :hits="search.hits.value"
         :running="search.running.value"
         :truncated="search.truncated.value"
+        :incomplete="search.incomplete.value"
         :dirs="search.dirs.value"
         :error="search.error.value"
         @open="openHit"

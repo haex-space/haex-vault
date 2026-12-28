@@ -40,7 +40,7 @@ description: 'Actionable, dependency-ordered task list for chat window and sessi
 - [x] T009 Wire the preload start after active-instance publication in `src-tauri/src/instances/create.rs` and `src-tauri/src/instances/open.rs`; in `open.rs`'s Vault-switch path, call and await `cancel_preload_and_wait` on any preload of the previous Vault, then bump `vaultGeneration`, before publishing the new Vault.
 - [x] T010 Cancel and await any running preload before close or manual model replacement in `src-tauri/src/instances/close.rs` and `src-tauri/src/chat/commands.rs`.
 - [x] T011 [P] Add unit coverage for `vault_generation` and `load_id` monotonicity, stale-result rejection across a Vault switch, and status transitions in `src-tauri/src/chat/session_tests.rs`; register the test module in `src-tauri/src/chat/mod.rs`.
-- [ ] T012 Add lifecycle integration coverage in `src-tauri/tests/chat_model_preload.rs` for preload after Vault publication, no duplicate load when the Chat mounts, cancellation during a Vault switch, and a stale-`vaultGeneration` event from a cancelled preload not overwriting the new Vault's status.
+- [ ] T012 _(entfallen: kein Preload beim Vault-Open mehr, spec.md)_ Add lifecycle integration coverage in `src-tauri/tests/chat_model_preload.rs` for preload after Vault publication, no duplicate load when the Chat mounts, cancellation during a Vault switch, and a stale-`vaultGeneration` event from a cancelled preload not overwriting the new Vault's status.
 
 **Checkpoint**: A background preload can run, be observed by a later-mounted page, and be cancelled without publishing stale state or blocking Vault lifecycle operations.
 
@@ -77,8 +77,8 @@ description: 'Actionable, dependency-ordered task list for chat window and sessi
 - [x] T020 [US2] Replace Chat-page-only model resolution in `src/pages/chat/[instance].vue` with listener registration plus `modelLoadStatusAsync`; reuse the global ready session and show loading/error states until the current status is settled.
 - [x] T021 [US2] Guard manual model selection in `src/pages/chat/[instance].vue` so selecting another model invalidates the current preload and cannot be overwritten by a stale completion.
 - [x] T022 [US2] Add structured preload error localization and retry/model-selection affordances in `src/pages/chat/[instance].vue` and `src/i18n/locales/de.json`.
-- [ ] T023 [US2] Add test coverage in `src-tauri/tests/chat_model_preload.rs` for no candidate, a provider-only candidate (preload stays `idle`, no proactive connection), local model ready, preload failure, and a second Vault replacing the first Vault's load.
-- [ ] T024 [US2] Execute the Vault-open and model-preload scenarios in `specs/004-chat-window-handling/quickstart.md` on the normal build and a local-model build.
+- [ ] T023 _(entfallen: kein Preload beim Vault-Open mehr, spec.md)_ [US2] Add test coverage in `src-tauri/tests/chat_model_preload.rs` for no candidate, a provider-only candidate (preload stays `idle`, no proactive connection), local model ready, preload failure, and a second Vault replacing the first Vault's load.
+- [ ] T024 _(entfallen: kein Preload beim Vault-Open mehr, spec.md)_ [US2] Execute the Vault-open and model-preload scenarios in `specs/004-chat-window-handling/quickstart.md` on the normal build and a local-model build.
 
 **Checkpoint**: Model startup begins at Vault-open, is visible to Workspace/Chat, and remains correct across failures and Vault switches.
 

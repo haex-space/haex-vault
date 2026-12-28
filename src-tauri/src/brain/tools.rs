@@ -3,13 +3,16 @@
 //! that call `brain-kb` and answer with its JSON views. They decide nothing themselves.
 //!
 //! - Who calls: the read and propose actions run as the assistant, attributed to the model of the
-//!   running turn; `brain_add_page`, `brain_rate_source` and `brain_keep_full_copy` are the user's
-//!   decisions, run as the user and only after the user approved the call; Plan mode blocks these
-//!   changes ([`NativeExecutor::always_asking_action_ids`], contract rule 2). Agents outside haex-vault are
+//!   running turn; `brain_add_page`, `brain_decide`, `brain_rate_source` and `brain_keep_full_copy`
+//!   are the user's decisions, run as the user and only after the user approved the call; Plan mode
+//!   blocks these changes ([`NativeExecutor::always_asking_action_ids`], contract rule 2). Agents outside haex-vault are
 //!   never offered any of them: the executor serves only the built-in agent until the rights group
 //!   `knowledge` of haex-brain T131 exists.
 //! - Fetching: the brain's permitted sources and, in front of them, the profile's browser rights
 //!   ([`grant`], host-ports rule 3).
+//! - The model: `brain_propose` asks the model of the running turn for help
+//!   ([`super::model_port`]), and only when the profile also lets it read the knowledge base, since
+//!   the question about conflicts shows it claims of others.
 //! - Ports: one set per open vault, kept here with the per-host rate limit of its fetch port and
 //!   built again when the vault, the device or the knowledge-base settings change. Closing the vault
 //!   ends the process (spec 013), which drops them. They are built and used off the async runtime,
@@ -24,6 +27,7 @@ use brain_core::error::PortError;
 use brain_core::model_identity::ModelIdentity;
 use brain_core::settings::Settings;
 use brain_kb::{Env, KbError};
+use brain_run::ports::ModelPort;
 use brain_sources::archive::SourcesError;
 use brain_store::db::{CrdtTransaction, Reader, Transactions};
 use brain_store::StoreError;
@@ -31,9 +35,11 @@ use futures::future::BoxFuture;
 use haex_crdt::Error as CrdtError;
 use serde_json::Value;
 use tauri::{AppHandle, Manager};
+use tokio::runtime::Handle;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
+use super::model_port::TurnModelPort;
 use super::ports::Ports;
 use super::settings;
 use crate::agent_profiles::local::{builtin_subject, rights_for};
@@ -42,12 +48,15 @@ use crate::chat::tools::agent_task;
 use crate::chat::tools::native_action::{
     builtin_only, NativeCall, NativeError, NativeExecutor, NativeReply,
 };
+use crate::chat::tools::turn_model;
 use crate::device::commands::resolve_vault_device_uuid;
 use crate::error::HaexError;
+use crate::files::access::Locality;
 use crate::instances::paths::vault_paths;
 use crate::instances::vault_paths::VaultPaths;
 use crate::mcp_server::grants::{BrowserRights, OperateLevel, Rights};
 use crate::state::AppState;
+use crate::storage::models::{get_model, IntegrityStatus};
 use crate::vault_gate::VaultDb;
 
 #[derive(Debug, thiserror::Error)]
@@ -101,14 +110,19 @@ use crate::locks::lock_or_recover;
 #[cfg(test)]
 #[path = "tools_tests.rs"]
 mod tests;
+#[cfg(test)]
+mod turn_tests;
 
 pub const ASK: &str = "brain.ask";
 pub const SEARCH: &str = "brain.search";
 pub const WHERE_FROM: &str = "brain.where.from";
 pub const VERIFY: &str = "brain.verify";
+pub const DISAGREEMENTS: &str = "brain.disagreements";
+pub const VIEWPOINTS: &str = "brain.viewpoints";
 pub const PROPOSE: &str = "brain.propose";
 pub const PROPOSALS: &str = "brain.proposals";
 pub const ADD_PAGE: &str = "brain.add.page";
+pub const DECIDE: &str = "brain.decide";
 pub const RATE_SOURCE: &str = "brain.rate.source";
 pub const KEEP_FULL_COPY: &str = "brain.keep.full.copy";
 
@@ -118,9 +132,12 @@ pub const BRAIN_ACTION_IDS: &[&str] = &[
     "brain.search",
     "brain.where.from",
     "brain.verify",
+    "brain.disagreements",
+    "brain.viewpoints",
     "brain.propose",
     "brain.proposals",
     "brain.add.page",
+    "brain.decide",
     "brain.rate.source",
     "brain.keep.full.copy",
 ];
@@ -130,12 +147,15 @@ pub const READ_ACTION_IDS: &[&str] = &[
     "brain.search",
     "brain.where.from",
     "brain.verify",
+    "brain.disagreements",
+    "brain.viewpoints",
 ];
 /// The actions of the scope `knowledge.propose`.
 pub const PROPOSE_ACTION_IDS: &[&str] = &["brain.propose", "brain.proposals"];
 /// The actions of the scope `knowledge.user`: the user's decisions, asked for every call.
 pub const USER_ACTION_IDS: &[&str] = &[
     "brain.add.page",
+    "brain.decide",
     "brain.rate.source",
     "brain.keep.full.copy",
 ];
@@ -210,18 +230,28 @@ fn ports_for(
     Ok(cached)
 }
 
-/// The assistant as the model of the running turn: its name and its model id name the identity.
-fn assistant() -> Result<Actor, NativeError> {
+/// The model of the running turn: its name and its model id, and for a local model the fingerprint
+/// of its file, so that other weights under the same id are another model.
+async fn turn_identity(db: &VaultDb) -> Result<ModelIdentity, NativeError> {
     let task = agent_task::current()
         .ok_or_else(|| internal("the knowledge base is used only within a turn of the chat"))?;
     let model_id = match &task.subject {
         Some(Subject::Model(id)) => id.clone(),
         _ => task.model.clone(),
     };
-    let identity = ModelIdentity::new(&task.model, &model_id, "", "").map_err(internal)?;
-    Ok(Actor::Assistant {
-        model_identity_id: identity.id(),
-    })
+    let weights = if task.locality == Locality::Local {
+        let id = model_id.clone();
+        let row = db
+            .read(move |q| get_model(q, &id))
+            .await
+            .map_err(internal)?;
+        // The user accepted a file that does not match the stored fingerprint: it names other weights.
+        row.filter(|row| row.integrity_status != IntegrityStatus::Untrusted)
+            .and_then(|row| row.file_sha256)
+    } else {
+        None
+    };
+    ModelIdentity::new(&task.model, &model_id, &weights.unwrap_or_default(), "").map_err(internal)
 }
 
 /// What a failed operation tells the model.
@@ -283,6 +313,22 @@ fn profile_allows_scope(rights: &Rights, scope: &str, write: bool) -> bool {
     }
 }
 
+/// The model of the running turn as the helper of an intake. A profile that may only propose gets
+/// none: the question about conflicts shows the model claims it may not read.
+fn intake_model(
+    rights: &Rights,
+    identity: ModelIdentity,
+    cancel: &CancellationToken,
+) -> Option<TurnModelPort> {
+    let model = turn_model::current()?;
+    profile_allows_scope(rights, KNOWLEDGE_READ_SCOPE, false).then(|| TurnModelPort {
+        model,
+        identity,
+        runtime: Handle::current(),
+        cancel: cancel.clone(),
+    })
+}
+
 #[async_trait]
 impl<E: BrainEnv + 'static> NativeExecutor for BrainActions<E> {
     fn action_ids(&self) -> &'static [&'static str] {
@@ -307,11 +353,6 @@ impl<E: BrainEnv + 'static> NativeExecutor for BrainActions<E> {
                 format!("{action_id} is no action of the knowledge base"),
             ))
         })?;
-        let actor = if USER_ACTION_IDS.contains(&action_id) {
-            Actor::User
-        } else {
-            assistant()?
-        };
         let db = self.env.database().map_err(internal)?;
         let rights = Self::profile_rights(&db).await;
         let (scope, write) = op.required_profile_scope();
@@ -326,6 +367,19 @@ impl<E: BrainEnv + 'static> NativeExecutor for BrainActions<E> {
         } else {
             None
         };
+        let identity = if USER_ACTION_IDS.contains(&action_id) {
+            None
+        } else {
+            Some(turn_identity(&db).await?)
+        };
+        let actor = identity
+            .as_ref()
+            .map_or(Actor::User, |identity| Actor::Assistant {
+                model_identity_id: identity.id(),
+            });
+        let model = identity
+            .filter(|_| matches!(op, ops::Op::Propose(_)))
+            .and_then(|identity| intake_model(&rights, identity, cancel));
         let open = self.env.open_vault(&db).await.map_err(internal)?;
         let slot = Arc::clone(&self.ports);
         let cancel = cancel.clone();
@@ -344,7 +398,8 @@ impl<E: BrainEnv + 'static> NativeExecutor for BrainActions<E> {
                 ..base
             };
             let cancellable = CancellableDb { db: &db, cancel };
-            ops::run(&cancellable, &env, &actor, op)
+            let model = model.as_ref().map(|port| port as &dyn ModelPort);
+            ops::run(&cancellable, &env, &actor, model, op)
                 .map_err(|error| refused(error, browser.as_ref()))
         })
         .await

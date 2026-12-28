@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-14
 
-**Status**: Draft
+**Status**: Implemented (T045, manual quickstart, open)
 
 **Input**: User description: "die zugangsdaten für den cloud storage sollte entweder direkt aus dem
 passwort manager herausgeholt werden oder darin gespeichert werden können" (Betreiber, 2026-10-14).

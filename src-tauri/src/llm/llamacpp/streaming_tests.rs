@@ -127,10 +127,12 @@ fn a_tool_call_is_held_back_and_arrives_as_a_call() {
     );
     assert_eq!(out.content, "Let me check. ");
     assert!(out.saw_tool_calls);
+    let id = out.calls[0].id.clone();
+    assert!(id.starts_with("call_"), "{id}");
     assert_eq!(
         out.calls,
         vec![ToolCall {
-            id: "call_0".to_owned(),
+            id,
             name: "open_settings".to_owned(),
             input: json!({"page": "sync"}),
         }]
@@ -265,4 +267,12 @@ fn a_gemma4_thought_the_prompt_opened_ends_at_the_closing_tag() {
     );
     assert_eq!(out.reasoning, "Checking the result.");
     assert_eq!(out.content, "It is open.");
+}
+
+#[test]
+fn two_answers_never_share_a_call_id() {
+    let call = "<tool_call>\n{\"name\": \"open_settings\", \"arguments\": {}}\n</tool_call>";
+    let first = run(hermes(), &[call]);
+    let second = run(hermes(), &[call]);
+    assert_ne!(first.calls[0].id, second.calls[0].id);
 }

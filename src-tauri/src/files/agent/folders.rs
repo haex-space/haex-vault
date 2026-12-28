@@ -60,7 +60,7 @@ fn not_found() -> NativeError {
     files_error(FilesError::new(FilesErrorCode::NotFound, "not found"))
 }
 
-fn not_granted() -> NativeError {
+pub(super) fn not_granted() -> NativeError {
     files_error(FilesError::new(
         FilesErrorCode::NotGranted,
         "this encrypted folder is not granted",
@@ -205,7 +205,7 @@ impl<E: AgentEnv> FilesAgent<E> {
     /// Settles the encrypted folder `path` leads into: without a fitting grant the user is asked
     /// (one question at a time), but only for a folder the agent named by its opaque name; one
     /// named by its real name is not found unless it is granted already.
-    async fn gate(
+    pub(super) async fn gate(
         &self,
         storage: &StorageSource,
         files: &StorageFiles,

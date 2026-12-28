@@ -108,6 +108,20 @@ fn recovery_finishes_every_folder_of_a_kind_after_partial_staging() {
 }
 
 #[test]
+fn a_folder_made_again_after_a_partial_removal_stays() {
+    let dir = tempfile::tempdir().expect("dir");
+    let folder = folder_with_file(dir.path(), "models");
+    hide(std::slice::from_ref(&folder)).expect("hide");
+    folder_with_file(dir.path(), "models");
+
+    let outcome = recover(std::slice::from_ref(&folder), false);
+
+    assert_eq!(outcome.removed, vec![hidden_name(&folder)]);
+    assert!(folder.join("sub").join("file").exists(), "downloaded again");
+    assert!(!hidden_name(&folder).exists());
+}
+
+#[test]
 fn start_restores_a_folder_that_was_aside_when_the_rows_remain() {
     let dir = tempfile::tempdir().expect("dir");
     let folder = folder_with_file(dir.path(), "reports");

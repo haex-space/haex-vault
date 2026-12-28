@@ -160,7 +160,8 @@ F; US5 is G.
       phones included; otherwise mistralrs stays everywhere. Runtime and memory validation of the phone
       profiles remains in T044.
 - [ ] T037 iOS: build on a Mac with Metal; `llama-cpp-sys-2`'s `build.rs` has no iOS branch, so patch it
-      upstream or in a fork. If it cannot be done, iOS keeps mistralrs and the gap is filed (FR-006).
+      upstream or in a fork. If it cannot be done, the gap is filed (FR-006). (mistralrs, the former fallback,
+      was removed on 2026-11-06, `9a11436be`.)
 - [x] T038 Settle R3 (CPU kernels): measure CPU speed on a quiet machine with and without AVX2, then choose
       runtime dispatch (`dynamic-backends`) or a fixed baseline; apply it to every desktop build.
       Result (`research.md` R3): a fixed AVX2 baseline in `.cargo/config.toml`, a processor without it gets
@@ -195,6 +196,7 @@ F; US5 is G.
 - [x] T043 Decide US5: llama.cpp replaces mistralrs, or both stay. Amend the ADR with the numbers.
       Result (operator, 2026-10-31): llama.cpp is the one engine; desktop and Android switch now, iOS when it
       builds on a Mac (T037), and only then does mistralrs leave. ADR 0023 amended (R3 and US5).
+      Changed 2026-11-06 (`9a11436be`, #855): mistralrs was removed without waiting for iOS.
 - [ ] T044 Apply the decision: flip `engine_for` (one line) or leave it, and set the desktop profile.
       Progress (PR G): `llm-llamacpp` is a default feature; `engine_for` prefers llama.cpp wherever it runs;
       the desktop profile is Qwen3.5 4B; OpenMP is off (research.md R3); CI's third leg checks mistralrs
@@ -203,6 +205,7 @@ F; US5 is G.
       One engine everywhere (T036): if llama.cpp wins, the switch carries Android (T040, the phone profiles
       and their memory limits) and iOS (T037, which needs a Mac). mistralrs leaves only when every platform
       runs llama.cpp.
+      Changed 2026-11-06 (`9a11436be`): mistralrs is removed, `engine_for` knows only llama.cpp.
 - [ ] T045 Wrap-up: remove leftovers (spike paths, the dev-profile override if still there), update
       memory notes and the spec status to Implemented.
 

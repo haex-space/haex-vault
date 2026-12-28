@@ -2,10 +2,12 @@
 //! path in `commands.rs`.
 
 use serde::{Deserialize, Serialize};
+use std::time::Duration;
 use tauri::State;
 use unicode_segmentation::UnicodeSegmentation;
 use uuid::Uuid;
 
+use crate::chat::session::ChatState;
 use crate::error::{HaexError, Result};
 use crate::state::AppState;
 use crate::state_utils::active_database;
@@ -119,11 +121,19 @@ pub async fn rename_thread(
 }
 
 #[tauri::command]
-pub async fn delete_thread(state: State<'_, AppState>, args: DeleteThreadArgs) -> Result<()> {
+pub async fn delete_thread(
+    state: State<'_, AppState>,
+    chat: State<'_, ChatState>,
+    args: DeleteThreadArgs,
+) -> Result<()> {
     let thread_id = Uuid::parse_str(&args.thread_id).map_err(|_| HaexError::InvalidInput {
         reason: "threadId must be a valid UUID".into(),
     })?;
     let db = active_database(&state)?;
+    // A turn still running would go on writing rows of the deleted conversation.
+    let _reserved = chat
+        .stop_and_reserve_thread(thread_id, Duration::from_secs(10))
+        .await?;
     let deleted = db
         .write(move |tx| thread_store::delete_thread_and_messages(tx, thread_id))
         .await?;

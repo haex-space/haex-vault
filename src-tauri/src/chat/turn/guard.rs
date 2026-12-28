@@ -51,31 +51,38 @@ impl From<&str> for Seen {
 /// What the model has seen in `messages` ([`Seen`]).
 pub fn seen_text(messages: &[ChatMessage]) -> Seen {
     let mut seen = Seen::default();
-    for message in messages {
-        let text = match &message.role {
-            ChatRole::User => {
-                seen.said.extend(
-                    message
-                        .content
-                        .split(apart)
-                        .filter_map(id_like)
-                        .map(str::to_owned),
-                );
-                continue;
-            }
-            ChatRole::ToolResult {
-                content,
-                is_error: false,
-                ..
-            } => content.as_str(),
-            ChatRole::ToolResult { .. } | ChatRole::Assistant | ChatRole::ToolCall { .. } => {
-                continue
-            }
-        };
-        seen.results.push_str(text);
-        seen.results.push('\n');
-    }
+    seen.extend(messages);
     seen
+}
+
+impl Seen {
+    /// Adds what `messages` show the model.
+    pub fn extend(&mut self, messages: &[ChatMessage]) {
+        for message in messages {
+            let text = match &message.role {
+                ChatRole::User => {
+                    self.said.extend(
+                        message
+                            .content
+                            .split(apart)
+                            .filter_map(id_like)
+                            .map(str::to_owned),
+                    );
+                    continue;
+                }
+                ChatRole::ToolResult {
+                    content,
+                    is_error: false,
+                    ..
+                } => content.as_str(),
+                ChatRole::ToolResult { .. } | ChatRole::Assistant | ChatRole::ToolCall { .. } => {
+                    continue
+                }
+            };
+            self.results.push_str(text);
+            self.results.push('\n');
+        }
+    }
 }
 
 /// What separates the words of the user's message: white space and list punctuation, so the ids

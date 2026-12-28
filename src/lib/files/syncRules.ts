@@ -98,11 +98,6 @@ export function intervalSecs(minutes: number): number {
   return kept * 60
 }
 
-/** The state a rule shows: "haex-vault nicht aktiv" while the service does not run (FR-026). */
-export function shownState(state: SyncState, serviceRuns: boolean): SyncState {
-  return serviceRuns || state === 'paused' ? state : 'inactive'
-}
-
 /**
  * How far a running rule is, from 0 to 1, or `null` while it cannot tell (listing the places, or
  * nothing to copy): the bar then only shows that something runs.

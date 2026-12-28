@@ -17,7 +17,7 @@ pub(super) async fn run(
     d_local: Local<'_>,
     endpoint_a_sees: [u8; 32],
 ) -> (Result<Peer, HandshakeError>, Result<Peer, HandshakeError>) {
-    let noop = |_tables: BTreeSet<String>| {};
+    let noop: OnApplied = Arc::new(|_| {});
     run_with_callbacks(a, d, a_local, d_local, endpoint_a_sees, &noop, &noop).await
 }
 
@@ -27,8 +27,8 @@ async fn run_with_callbacks(
     a_local: Local<'_>,
     d_local: Local<'_>,
     endpoint_a_sees: [u8; 32],
-    a_applied: &(dyn Fn(BTreeSet<String>) + Send + Sync),
-    d_applied: &(dyn Fn(BTreeSet<String>) + Send + Sync),
+    a_applied: &OnApplied,
+    d_applied: &OnApplied,
 ) -> (Result<Peer, HandshakeError>, Result<Peer, HandshakeError>) {
     let no_schema = |_schema: SchemaVersion| {};
     let (a_side, d_side) = duplex(1 << 20);
@@ -114,10 +114,10 @@ async fn a_device_list_learned_during_the_handshake_notifies_the_service() {
     main.add(&linked);
     let applied = Arc::new(Mutex::new(Vec::<BTreeSet<String>>::new()));
     let signal = Arc::clone(&applied);
-    let on_linked_applied = move |tables: BTreeSet<String>| {
+    let on_linked_applied: OnApplied = Arc::new(move |tables| {
         signal.lock().expect("callback lock").push(tables);
-    };
-    let noop = |_tables: BTreeSet<String>| {};
+    });
+    let noop: OnApplied = Arc::new(|_| {});
 
     let (_, at_linked) = run_with_callbacks(
         &main,

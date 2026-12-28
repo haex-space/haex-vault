@@ -198,6 +198,7 @@ async fn a_failed_exclusion_union_write_keeps_both_original_files() {
         stats: AtomicUsize::new(0),
         after: usize::MAX,
         fail_ignore_write: true,
+        grows: None,
     };
 
     let report = w

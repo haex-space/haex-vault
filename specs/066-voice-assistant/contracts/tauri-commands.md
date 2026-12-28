@@ -12,7 +12,6 @@ der Nutzer im Fenster; kein Command nimmt eine Identität aus dem Frontend.
 | `assistant_readiness`         | `{language}`                                                    | `{missing: Missing[]}`                                   | FR-005          |
 | `assistant_set_enabled`       | `{enabled: bool, language, utcOffsetMinutes}`                   | `AssistantStateWire`                                     | FR-001, FR-005  |
 | `assistant_set_muted`         | `{muted: bool}`                                                 | `AssistantStateWire`                                     | US9             |
-| `assistant_end_conversation`  | –                                                               | –                                                        | FR-014, FR-039  |
 | `assistant_enroll_start`      | `{label: string}`                                               | `{sessionId}`                                            | FR-008          |
 | `assistant_enroll_record`     | `{sessionId}`                                                   | `EnrollStep`                                             | FR-008          |
 | `assistant_enroll_finish`     | `{sessionId}`                                                   | `EnrollResult`                                           | FR-008          |
@@ -26,8 +25,6 @@ der Nutzer im Fenster; kein Command nimmt eine Identität aus dem Frontend.
 | `assistant_tone_delete`       | `{customId}`                                                    | –                                                        | FR-045a         |
 | `speech_credits`              | –                                                               | `SpeechCredit[]`                                         | FR-046          |
 | `tts_voices_list`             | –                                                               | `VoiceOption[]`                                          | FR-029, FR-053  |
-| `list_tts_catalog`            | –                                                               | `TtsCatalogEntry[]` mit Eignung                          | FR-029          |
-| `list_installed_tts_voices`   | –                                                               | `string[]`                                               | FR-029          |
 | `download_tts_voice`          | `{voiceId}`                                                     | – (Fortschritt als Ereignis)                             | FR-005, FR-029  |
 | `tts_clone_record_start`      | –                                                               | `{sessionId}`                                            | FR-049          |
 | `tts_clone_record_stop`       | `{sessionId}`                                                   | `CloneCheck`                                             | FR-049          |
@@ -39,7 +36,6 @@ der Nutzer im Fenster; kein Command nimmt eine Identität aus dem Frontend.
 | `tts_model_import`            | `{source, name, languages, licenseNote, rightsConfirmed: true}` | `VoiceOption[]`                                          | FR-051          |
 | `assistant_transcript_list`   | `{threadId}`                                                    | `TranscriptEntryWire[]`                                  | FR-048          |
 | `assistant_transcript_search` | `{query, cursor?, limit?}`                                      | `{entries: {threadId, seq, id, snippet}[], nextCursor?}` | FR-048          |
-| `download_assistant_assets`   | `{language}`                                                    | – (Fortschritt als Ereignis)                             | FR-005          |
 
 `language` ist die Sprache des Fensters. Gilt auf diesem Gerät eine eigene Gesprächssprache
 (`assistant.language`), nehmen `assistant_readiness` und `assistant_set_enabled` diese; sie bestimmt,
@@ -57,12 +53,11 @@ beginnt das Einschalten selbst ein Gespräch, und nach „Pause“ schaltet sich
 sobald haex still ist, ohne zweiten Ton. haex hört erst zu, wenn
 eigene Töne und Sätze verklungen sind; bis zur Echo-Unterdrückung (PR G) unterbricht nur das
 Ausschalten eine laufende Antwort (`echoMode: "keywordOnly"`).
-`assistant_set_muted` und `assistant_end_conversation` antworten, nachdem der Assistent die Änderung
+`assistant_set_muted` antwortet, nachdem der Assistent die Änderung
 übernommen hat. `assistant_set_enabled` und `assistant_set_muted` speichern den neuen Zustand als
 Geräteeinstellung `assistant.enabled` bzw. `assistant.muted` (Ausschalten setzt auch `assistant.muted`
 zurück); nach dem Entsperren schaltet das Fenster den Assistenten damit wieder ein, wenn nichts fehlt
-(FR-002). `download_assistant_assets` lädt, was haex selbst laden kann: das gewählte
-Spracherkennungsmodell und das Stimmenmodell dieser Sprache. Die Wake-Word-Modelle (etwa 3 MB)
+(FR-002). Die Wake-Word-Modelle (etwa 3 MB)
 liefert die App im Binary mit; neuere Versionen holt haex beim Einschalten selbst
 (`assistant::wakeword::update`, FR-011), ohne Befehl und ohne Einstellungsseite.
 

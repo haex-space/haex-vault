@@ -129,15 +129,16 @@ pub async fn contacts_phone_enable(
 #[tauri::command]
 pub async fn contacts_phone_disable(app: AppHandle, state: State<'_, AppState>) -> Result<()> {
     available()?;
-    let db = active_database(&state)?;
-    let device = db.device_id().to_string();
-    let vault = vault_name(&db).await?;
-    let status = db
-        .write(move |tx| {
+    let vault = vault_name(&active_database(&state)?).await?;
+    // Waits for a run under way, which would otherwise save its state again afterwards.
+    let status = with_phone(&app, &state, |db, _, device| {
+        let device = device.to_owned();
+        db.write_blocking(move |tx| {
             state::disable(tx, &device)?;
             state::status(tx, &device).map_err(Into::into)
         })
-        .await?;
+    })
+    .await?;
     state::mark_vault(&vaults_file(&app)?, &vault, false);
     let _ = tauri::Emitter::emit(&app, crate::contacts::phone::trigger::STATUS_EVENT, &status);
     Ok(())

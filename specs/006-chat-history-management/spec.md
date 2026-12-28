@@ -260,6 +260,9 @@ Der Eintrag und seine Nachrichten dürfen nicht mehr erscheinen.
   (spec 002 FR-009 as amended), then the device default, the vault default and the first model
   that loads (spec 002 FR-014). Text and voice (spec 066) follow the same rule; there is no model
   of their own.
+  - **Geändert (2026-11-02, Spec 002 FR-014)**: There is no device default, vault default or
+    first-loadable fallback. A new session starts with the model last picked in the model menu while
+    it can load; without one no model is loaded and the person chooses.
 
 ### Key Entities
 

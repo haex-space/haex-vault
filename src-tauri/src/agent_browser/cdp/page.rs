@@ -16,6 +16,23 @@ pub async fn enable(connection: &Connection, session: &str) -> Result<()> {
         .map(drop)
 }
 
+/// `Page.setInterceptFileChooserDialog`: while `intercept` is set, no file chooser opens; the
+/// browser reports `Page.fileChooserOpened` instead.
+pub async fn intercept_file_chooser(
+    connection: &Connection,
+    session: &str,
+    intercept: bool,
+) -> Result<()> {
+    connection
+        .call(
+            "Page.setInterceptFileChooserDialog",
+            json!({ "enabled": intercept }),
+            Some(session),
+        )
+        .await
+        .map(drop)
+}
+
 /// `Page.navigate`; reports whether a new document loader was created. An error text of the
 /// browser (`net::ERR_BLOCKED_BY_CLIENT`) is an error.
 pub async fn navigate(connection: &Connection, session: &str, url: &str) -> Result<bool> {

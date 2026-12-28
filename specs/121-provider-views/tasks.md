@@ -157,7 +157,7 @@ remove; after each step the view and the row show the new state.
 - [ ] T020 Live check (operator request): start `pnpm tauri:dev:cuda` from the worktree in the nix dev shell (fetch nothing on
       the host; the first start can fail on Vite dependency optimization, restart once or twice), open Settings → KI → Anbieter
       and walk steps 1 to 6 of `quickstart.md`. From then on the worktree is hands-off for edits until the operator is done.
-- [ ] T021 Push the branch with the `haex-space` token recipe, open the PR against `main` (title `feat(settings): provider list
+- [x] T021 Push the branch with the `haex-space` token recipe, open the PR against `main` (title `feat(settings): provider list
 and views, stage A (spec 121)`), run `gh workflow run ci.yml --ref feat/121-a-provider-views` for the e2e scenarios, and
       trigger CodeRabbit if the diff is over 1000 lines. The operator merges.
 

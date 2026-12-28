@@ -9,15 +9,19 @@ Nachrichten oder zu große Rahmen schließen die Verbindung mit einem Fehlercode
 
 ## ALPN `haex-sync/1`
 
+> **Geändert (Spec 118, [wire-change.md](../../118-adopt-haex-crdt-0.6/contracts/wire-change.md))**:
+> Es gilt Protokollversion 3 (`PROTOCOL_VERSION` in `sync/wire.rs`). `Change` trägt zusätzlich `sig`
+> und `delivered_at`; ein Gerät mit Protokoll 2 wird wie bei jeder Versionsabweichung abgewiesen.
+
 ### 1. Handshake (erster Bi-Stream, vom Annehmenden geöffnet)
 
 ```text
 A = annehmendes Gerät, D = wählendes Gerät
 
-A → D  Challenge   { v: 2, nonce_a: [u8;32], endpoint_a: [u8;32], list: ListRef,
+A → D  Challenge   { v: 3, nonce_a: [u8;32], endpoint_a: [u8;32], list: ListRef,
                      schema: SchemaVersion }
 D → A  DeviceListPush*   (wenn die geltende Liste von D vor der von A rangiert)
-D → A  Response    { v: 1, device_d: [u8;32], vault: [u8;32], nonce_d: [u8;32],
+D → A  Response    { v: 3, device_d: [u8;32], vault: [u8;32], nonce_d: [u8;32],
                      schema: SchemaVersion, list: ListRef, sig_d: [u8;64] }
 A → D  DeviceListPush*   (wenn die geltende Liste von A vor der von D rangiert)
 A → D  Accept      { device_a: [u8;32], schema: SchemaVersion, list: ListRef, sig_a: [u8;64] }
@@ -42,10 +46,10 @@ lp(endpoint_x) ‖ lp(endpoint_y) ‖ lp(vault)))`, `lp` = `u32 BE Länge ‖ By
 - `RejectCode`: `ForeignVault`, `NotOnList`, `Removed`, `BadSignature`, `Incompatible`,
   `Duplicate`, `Closing`. Vor `Accept` fließt nur die Geräteliste (FR-009).
 
-`SchemaVersion = { protocol: 2, haex_migration: u32, crdt_trigger: u32 }`.
+`SchemaVersion = { protocol: 3, haex_migration: u32, crdt_trigger: u32 }`.
 
 **Spec 059 (Versionsstände der Geräte)**: `Challenge.schema` ist der Stand des annehmenden Geräts und das
-letzte Feld, `v` und `SchemaVersion.protocol` sind `PROTOCOL_VERSION` (2). Beide Seiten halten den Stand,
+letzte Feld, `v` und `SchemaVersion.protocol` sind `PROTOCOL_VERSION` (seit Spec 118: 3). Beide Seiten halten den Stand,
 den sie sehen, für das Gerät fest, das die geltende Liste für den Endpunkt der Verbindung nennt, bevor sie
 entscheiden, also auch bei `Reject`. Das wählende Gerät liest die `Challenge` als ganzen Rahmen und prüft
 `v` (das Byte nach dem Variantenkennzeichen), bevor es dekodiert; bei einem anderen `v` endet es mit
@@ -69,8 +73,9 @@ Gerät mit der kleineren `endpoint_id` gewählt hat.
 | `Page`           | beide    | `{ changes: Vec<Change>, group_continues: bool, more: bool, served }` (≤ 4 MiB)     | –                                         |
 | `Resync`         | beide    | `{ reason: TombstonesExpired }`                                                     | Ablauf „Resync“ unten                     |
 
-`Change = { table, row_pks, column, hlc, value, continues }`: `ColumnChange` von haex-crdt ohne
-`device_id` und `sig`; `value` ist der JSON-Text des Werts in der Kodierung von haex-crdt (BLOB als
+`Change = { table, row_pks, column, hlc, value, continues, sig, delivered_at }` (`sig` und
+`delivered_at` seit Spec 118, [wire-change.md](../../118-adopt-haex-crdt-0.6/contracts/wire-change.md)):
+`ColumnChange` von haex-crdt ohne `device_id`; `value` ist der JSON-Text des Werts in der Kodierung von haex-crdt (BLOB als
 `{"$blob_hex": …}`), weil postcard keinen `serde_json::Value` tragen kann. Ein Wert, der allein nicht
 in eine Seite passt, reist in Teilen: Jeder Teil außer dem letzten trägt `continues`, die Teile einer
 Zelle folgen aufeinander. `served` ist nur auf der letzten Seite (`more = false`) gefüllt: der
@@ -109,11 +114,15 @@ Ablauf:
    jede Schreibung erhöht), sondern der jüngste eigene Spalten-HLC in einer synchronisierten
    Tabelle.
 
-**Resync** (research R20): Nennt ein `Pull` für irgendeinen Ursprung einen Stand, der älter ist als
-die Frist für Löschvermerke, antwortet der Sender mit `Resync`. Das veraltete Gerät lässt die
-Gegenseite zuerst seine eigenen Änderungen per `Pull` holen, dann fordert es eine Momentaufnahme an
-(`Pull` mit leerem Stand und dem Merkmal `replace`) und ersetzt damit seine synchronisierten Tabellen
-in einer Transaktion.
+**Resync** (research R20): Ein Sender antwortet mit `Resync`, wenn der Anfragende für einen Ursprung
+zurückliegt und sein Stand dafür älter ist als die Frist für Löschvermerke. Das veraltete Gerät
+fordert dann sofort eine Momentaufnahme an (`Pull` mit leerem Stand und dem Merkmal `replace`) und
+wendet sie Seite für Seite an: Es mischt zuerst und räumt danach auf, damit ein Absturz dazwischen
+eine Vereinigung beider Stände hinterlässt, nie eine Lücke. Nach der letzten Seite entfernt es eine
+lokale Zeile, wenn die Momentaufnahme sie nicht enthielt und jede ihrer Zellen höchstens so neu ist
+wie der vom Sender für ihren Ursprung gemeldete Stand. Was der Sender noch nicht gesehen hatte,
+bleibt und reist danach auf dem üblichen Weg. `device_lists`, `vault_key_generations` und
+`vault_key_envelopes` werden nie aufgeräumt (`sync/resync.rs`).
 
 Daten gehen nie ungefragt über die Leitung; so entsteht beim Empfänger keine Lücke (FR-019).
 `ColumnChange.device_id` wird nicht gesendet oder beim Empfang ignoriert; der Ursprung ist der

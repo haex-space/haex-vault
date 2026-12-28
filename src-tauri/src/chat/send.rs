@@ -35,7 +35,7 @@ use super::send_admission::{
     derive_message_ids, resolve_idempotent_send, IdempotentSend, PersistedSend,
 };
 use super::session::ChatState;
-use super::turn::{run_turn, start_step_stream, StreamStartError};
+use super::turn::{guard::seen_text, run_turn, start_step_stream, StreamStartError};
 
 mod first_step;
 mod history;
@@ -46,7 +46,7 @@ use first_step::{first_step_offer, FirstStepOffer};
 pub(crate) use history::{
     history_to_messages, reasoning_requested_for, validated_reasoning_option,
 };
-use staging::{cleanup_staged_send, persist_send};
+use staging::{cleanup_staged_send, persist_send, Staged};
 pub use turn_args::{Emit, SendMessageResult, StartTurn};
 
 /// Persists the user message, starts the first step and spawns the rest of the turn; returns the
@@ -177,8 +177,14 @@ pub(crate) async fn start_turn_with_cancel(
     // FR-009 as amended 2026-11-02), so continuing a session with its own model does not change
     // what a new session starts with.
     // Build the request from full history + the just-inserted user turn.
+    let staged = Staged {
+        db: db.clone(),
+        user_message_id,
+        thread_id,
+        is_new_thread,
+    };
     let capabilities_model_id = session.model_id.clone();
-    let (history, model_capabilities) = db
+    let read_history = db
         .read(move |r| {
             let msgs = msg_store::list_messages(r, thread_id)?;
             // The selected model's cached capabilities, read in this same
@@ -188,7 +194,8 @@ pub(crate) async fn start_turn_with_cancel(
                 .and_then(|row| row.capabilities);
             Ok((msgs, capabilities))
         })
-        .await?;
+        .await;
+    let (history, model_capabilities) = staged.or_take_back(read_history).await?;
 
     // For api_key models the adapter needs the raw remote id, not the
     // composite one — split it off here so the adapter stays vendor-
@@ -234,38 +241,29 @@ pub(crate) async fn start_turn_with_cancel(
     let attachment_paths = turn.attachments;
     let attachment_capabilities = model_capabilities.clone();
     let opener = app.clone();
-    let (read_attachments, excluded_attachments) =
-        tauri::async_runtime::spawn_blocking(move || {
-            crate::chat::attachments::read_usable(
-                &opener,
-                &attachment_paths,
-                attachment_capabilities.as_ref(),
-            )
-        })
-        .await
-        .map_err(|e| HaexError::CrdtInit {
-            reason: format!("attachment read join: {e}"),
-        })?;
+    let read_attachments = tauri::async_runtime::spawn_blocking(move || {
+        crate::chat::attachments::read_usable(
+            &opener,
+            &attachment_paths,
+            attachment_capabilities.as_ref(),
+        )
+    })
+    .await
+    .map_err(|e| HaexError::CrdtInit {
+        reason: format!("attachment read join: {e}"),
+    });
+    let (read_attachments, excluded_attachments) = staged.or_take_back(read_attachments).await?;
 
     // Recover older foreign-content marks before the model sees the history.
     if !is_new_thread && session.provider_kind != ProviderKind::CliDelegate {
-        if let Err(error) = crate::agent_memory::foreign::recover_mark(
+        let recovered = crate::agent_memory::foreign::recover_mark(
             &db,
             &chat.tool_registry,
             thread_id,
             &history,
         )
-        .await
-        {
-            if let Err(cleanup_error) =
-                cleanup_staged_send(db.clone(), user_message_id, thread_id, is_new_thread).await
-            {
-                return Err(HaexError::CrdtInit {
-                    reason: format!("memory foreign mark recovery: {error}; {cleanup_error}"),
-                });
-            }
-            return Err(error);
-        }
+        .await;
+        staged.or_take_back(recovered).await?;
     }
     let mut history = history;
     let excluded = crate::agent_memory::gate::excluded_calls(&history, memory_level);
@@ -274,6 +272,8 @@ pub(crate) async fn start_turn_with_cancel(
     if let Some(current_turn_message) = messages.last_mut() {
         current_turn_message.attachments = read_attachments;
     }
+    // Read before the request is shortened to fit the model (spec 082 FR-011).
+    let seen = seen_text(&messages);
 
     // The language the agent answers in (spec 066 FR-002a): a spoken turn brings the language its
     // conversation is held in, a typed one takes the interface language. Without one the model
@@ -289,7 +289,8 @@ pub(crate) async fn start_turn_with_cancel(
         let model = session.model_id.clone();
         let rights = db
             .read(move |q| crate::agent_profiles::resolve::delegate_rights(q, &model))
-            .await?;
+            .await;
+        let rights = staged.or_take_back(rights).await?;
         (rights.autonomy, rights.deny.into_iter().collect())
     } else {
         (AutonomyMode::Standard, Vec::new())
@@ -362,7 +363,7 @@ pub(crate) async fn start_turn_with_cancel(
     let emit = turn.emit;
     let mut attempt = 0;
     let mut forward = |name: &'static str, payload: Value| emit(name, payload);
-    let stream = match start_step_stream(
+    let started = match start_step_stream(
         &session,
         &chat,
         &request,
@@ -374,28 +375,18 @@ pub(crate) async fn start_turn_with_cancel(
     )
     .await
     {
-        Ok(stream) => stream,
-        Err(error) => {
-            let (error, untrusted) = match error {
-                StreamStartError::Cancelled => ("generation cancelled".to_string(), false),
-                StreamStartError::Failed(reason) => (reason, false),
-                StreamStartError::UntrustedCertificate(reason) => (reason, true),
-            };
-            if let Err(cleanup_error) =
-                cleanup_staged_send(db.clone(), user_message_id, thread_id, is_new_thread).await
-            {
-                return Err(HaexError::CrdtInit {
-                    reason: format!("adapter start: {error}; {cleanup_error}"),
-                });
-            }
-            if untrusted {
-                return Err(HaexError::UntrustedCertificate { reason: error });
-            }
-            return Err(HaexError::InvalidInput {
-                reason: format!("adapter start: {error}"),
-            });
+        Ok(stream) => Ok(stream),
+        Err(StreamStartError::UntrustedCertificate(reason)) => {
+            Err(HaexError::UntrustedCertificate { reason })
         }
+        Err(StreamStartError::Failed(reason)) => Err(HaexError::InvalidInput {
+            reason: format!("adapter start: {reason}"),
+        }),
+        Err(StreamStartError::Cancelled) => Err(HaexError::InvalidInput {
+            reason: "adapter start: generation cancelled".into(),
+        }),
     };
+    let stream = staged.or_take_back(started).await?;
 
     if let Ok(payload) = serde_json::to_value(ToolAvailabilityEvent {
         thread_id,
@@ -425,6 +416,7 @@ pub(crate) async fn start_turn_with_cancel(
             assistant_message_id,
             request,
             search_prompt,
+            seen,
             stream,
             attempt,
             cancel_token,
@@ -432,16 +424,7 @@ pub(crate) async fn start_turn_with_cancel(
         )
         .await;
     });
-    if let Err(error) = spawn_result {
-        if let Err(cleanup_error) =
-            cleanup_staged_send(db, user_message_id, thread_id, is_new_thread).await
-        {
-            return Err(HaexError::CrdtInit {
-                reason: format!("generation spawn rejected: {error}; {cleanup_error}"),
-            });
-        }
-        return Err(error);
-    }
+    staged.or_take_back(spawn_result).await?;
 
     Ok(SendMessageResult {
         thread_id,
