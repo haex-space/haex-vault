@@ -7,6 +7,7 @@ merge queue, Dependabot, release), and the Dependabot merge still waits for them
 
 from pathlib import Path
 import re
+import subprocess
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -25,7 +26,29 @@ def triggers(workflow: str) -> list[str]:
     return re.findall(r"^  ([a-z_]+):", block.group(1), re.M)
 
 
+def probes_exercise(path: str) -> bool:
+    """The path filter of the `changes` job, run with bash for one changed path."""
+    loop = re.search(
+        r'^          platform=false\n.*?^          done <<< "\$changed_paths"\n',
+        read("platform-probes.yml"),
+        re.S | re.M,
+    ).group(0)
+    script = f'changed_paths=$1\n{loop}echo "$platform"\n'
+    result = subprocess.run(["bash", "-c", script, "-", path], capture_output=True, text=True, check=True)
+    return result.stdout.strip() == "true"
+
+
 class PlatformProbesWorkflowTest(unittest.TestCase):
+    def test_a_changed_build_input_runs_the_windows_and_macos_probes(self):
+        for path in (".cargo/config.toml", "src-tauri/Cargo.toml", "scripts/lib/sherpaOnnxDownload.ts"):
+            self.assertTrue(probes_exercise(path), path)
+        self.assertFalse(probes_exercise("README.md"))
+
+    def test_the_android_probe_restores_the_emulator_the_ci_saves(self):
+        key = re.compile(r"key: (avd-\S+)")
+        saved = set(key.findall(read("ci.yml")))
+        self.assertEqual(set(key.findall(read("platform-probes.yml"))) - saved, set())
+
     def test_ci_runs_no_platform_probe(self):
         self.assertNotIn("Platform probe", read("ci.yml"))
 

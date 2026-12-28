@@ -28,8 +28,11 @@ const current = ref<TotpCode | null>(null)
 const remaining = ref(0)
 let timer: ReturnType<typeof setInterval> | null = null
 let deadline = 0
+/** Raised by every stop, so a load that was overtaken or unmounted starts no timer. */
+let generation = 0
 
 function stop() {
+  generation += 1
   if (timer !== null) clearInterval(timer)
   timer = null
 }
@@ -40,8 +43,10 @@ async function loadAsync() {
     current.value = null
     return
   }
+  const run = generation
   try {
     const code = await totpCodeAsync(props.itemId)
+    if (run !== generation) return
     current.value = code
     deadline = Date.now() + code.remainingSeconds * 1000
     remaining.value = code.remainingSeconds
@@ -52,6 +57,7 @@ async function loadAsync() {
       if (left <= 0) void loadAsync()
     }, 500)
   } catch (cause) {
+    if (run !== generation) return
     current.value = null
     toast.error(errString(cause))
   }

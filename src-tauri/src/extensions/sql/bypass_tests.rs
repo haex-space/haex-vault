@@ -179,6 +179,28 @@ fn sync_columns_are_refused_by_the_pre_check_and_overwritten_without_it() {
 }
 
 #[test]
+fn single_quoted_sync_columns_are_refused_by_the_pre_check() {
+    let s = seeded();
+    for sql in [
+        "UPDATE t:pages SET 'haex_column_hlcs_no_sync' = 'forged' WHERE id = 'seed'",
+        "UPDATE t:pages SET 'haex_column_sigs_no_sync' = 'forged' WHERE id = 'seed'",
+        "INSERT INTO t:pages (id, 'haex_column_hlcs_no_sync') VALUES ('q', 'forged')",
+    ] {
+        assert_eq!(
+            pre_check_only(&s, sql).unwrap_err().code.as_u16(),
+            1000,
+            "{sql}"
+        );
+    }
+    // The same text as a value is an ordinary string.
+    both(
+        &s,
+        "UPDATE t:pages SET body = 'haex_column_hlcs_no_sync' WHERE id = 'seed'",
+    )
+    .unwrap();
+}
+
+#[test]
 fn two_statements_in_one_string_fail_without_the_pre_check_too() {
     let s = seeded();
     let sql = "SELECT * FROM t:pages; SELECT 1";

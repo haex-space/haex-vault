@@ -35,7 +35,7 @@ Grenzen werden im Code geprüft (Import und Lader), nicht per `CHECK` in der Tab
 | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Scope       | Vault (nicht Gerät): geht über den Sync auf alle Geräte                                                                                              |
 | Schlüssel   | `files.iconSet`                                                                                                                                      |
-| Werte       | `builtin:lucide`, `builtin:phosphor`, `builtin:material`, `custom:<uuid>` (die UUID einer Zeile)                                                     |
+| Werte       | `builtin:lucide`, `builtin:phosphor`, `builtin:material`, `builtin:thesvg` (Spec 103), `custom:<uuid>` (die UUID einer Zeile)                        |
 | Standard    | fehlt der Schlüssel: `builtin:material`                                                                                                              |
 | Prüfung     | Form in `validate_value` (`storage/preferences_commands.rs`); ein unbekannter oder fehlender Wert ist beim Lesen kein Fehler, er ergibt den Rückfall |
 
@@ -99,6 +99,6 @@ Prüfregeln (Import und Lader, eine Funktion): jeder Pfad besteht `haex_bundle::
 ```text
 (Datei oder Ordner) --Vorschau--> Bericht --Import--> Zeile in haex_file_icon_sets
 Zeile --Sync--> andere Geräte (Prüfung beim ersten Öffnen: ready | damaged)
-Zeile --Entfernen--> Löschmarker --Sync--> überall weg; Wahl auf diesem Set fällt auf Lucide
+Zeile --Entfernen--> Löschmarker --Sync--> überall weg; Wahl auf diesem Set fällt auf das Standard-Set (Material)
 Ersetzen: neue Zeile, dann alte löschen (Wahl auf der alten Zeile zeigt auf die neue UUID, wenn der Nutzer das beim Ersetzen bestätigt)
 ```

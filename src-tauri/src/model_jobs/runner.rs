@@ -32,8 +32,7 @@ pub(crate) use outcome::{
 };
 pub(crate) use request::request;
 use request::{answer, ask_user};
-#[cfg(test)]
-pub(super) use request::{start_failure, stream_failure};
+pub(crate) use request::{start_failure, stream_failure};
 
 /// The fixed sentence haex-vault adds after the input (`contracts/job-format.md` §Auftrag).
 const FORMAT_SENTENCE: &str =

@@ -148,14 +148,19 @@ pub fn recover(paths: &[PathBuf], has_rows: bool) -> Recovery {
         } else {
             // A staged folder is durable evidence that the whole kind's deletion had started. Finish
             // every folder of that kind, including ones not yet renamed when the app stopped.
-            for candidate in [path, hidden.as_path()] {
-                if fs::symlink_metadata(candidate).is_err() {
-                    continue;
-                }
-                match remove_any(candidate) {
-                    Ok(()) => out.removed.push(candidate.to_path_buf()),
-                    Err(error) => out.failed.push(left(candidate, &error)),
-                }
+            // A live folder beside its renamed one was made after the deletion (a model
+            // downloaded again), so only the leftover goes.
+            let candidate = if fs::symlink_metadata(&hidden).is_ok() {
+                &hidden
+            } else {
+                path
+            };
+            if fs::symlink_metadata(candidate).is_err() {
+                continue;
+            }
+            match remove_any(candidate) {
+                Ok(()) => out.removed.push(candidate.clone()),
+                Err(error) => out.failed.push(left(candidate, &error)),
             }
         }
     }

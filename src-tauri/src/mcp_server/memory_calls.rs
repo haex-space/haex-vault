@@ -114,7 +114,8 @@ pub(super) async fn tracing_shares<F: std::future::Future>(work: F) -> (F::Outpu
         .await
 }
 
-/// Marks the delegate's thread after a successful call that brought foreign content.
+/// Marks the delegate's thread after a call that ran and brought foreign content. A failed call
+/// counts too: its output or the extension's error data reaches the model like any answer.
 pub(super) async fn mark_after(
     core: &Core,
     thread: Option<Uuid>,
@@ -126,7 +127,7 @@ pub(super) async fn mark_after(
     let Some(thread) = thread else {
         return;
     };
-    if outcome != Outcome::Ok {
+    if !matches!(outcome, Outcome::Ok | Outcome::Error) {
         return;
     }
     let (source, scope) = match callee {

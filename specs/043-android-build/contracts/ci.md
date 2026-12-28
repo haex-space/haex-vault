@@ -10,6 +10,10 @@
 | `android-e2e`   | PR, Push auf main | Matrix `shard: [1, 2, 3]`; KVM freischalten, Emulator (API 35, `google_apis`, x86_64, Snapshot-Cache), APK installieren, Linux-App für gemischte Gruppen bauen, `pnpm test:e2e --platform android --shard ${shard}/3` | Fehlerunterlagen als Artefakt bei Fehlschlag |
 | `android`       | PR, Push auf main | `needs: [android-build, android-e2e]`, scheitert, wenn einer scheitert                                                                                                                                                | **Pflicht-Check** im Branch-Schutz           |
 
+**Geändert (Commits d13cb3335, 3e9dd6d9c)**: `android-e2e` läuft nicht bei jedem Pull Request,
+sondern nur mit dem Label `full-ci` (und bei Dependabot), in der Merge-Queue, auf `main` und beim
+Release.
+
 Festgelegte Versionen (dieselben wie die devShell, geprüft von `pnpm check:android-versions`):
 `platforms;android-36`, `platforms;android-37.0`, `build-tools;36.0.0`, `build-tools;37.0.0`,
 `ndk;28.2.13676358`, Rust `1.98.1`, Ziele `aarch64-linux-android`, `x86_64-linux-android`.

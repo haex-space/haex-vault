@@ -8,6 +8,7 @@ import {
   hasWork,
   type DuplicateContact,
   type DuplicatesOverview,
+  expectedMerges,
   initialSelection,
   keptApart,
   mergeArgs,
@@ -69,6 +70,21 @@ test('a pair set to "two people" is remembered, not merged', () => {
     { first: 'd1', second: 'd2' },
   ])
   assert.equal(hasWork(OVERVIEW, selection), true)
+})
+
+test('contacts that merge away count once, also when choices overlap', () => {
+  const pair = (first: string, second: string) => ({ first, second })
+  assert.equal(
+    expectedMerges({
+      groups: [
+        { winner: 'a1', losers: ['a2'] },
+        { winner: 'b1', losers: ['b2', 'b3'] },
+      ],
+      pairs: [pair('a2', 'b1'), pair('a1', 'b3'), pair('c1', 'c2')],
+      keepApart: [pair('d1', 'd2')],
+    }),
+    5,
+  )
 })
 
 test('nothing ticked and nothing decided is no work', () => {

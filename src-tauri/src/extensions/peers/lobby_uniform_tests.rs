@@ -144,6 +144,7 @@ fn the_host_takes_as_long_for_every_join_that_cannot_enter() {
         device_pubkey: [3; 32],
         vault: [4; 32],
         endpoint_id: [5; 32],
+        list_generation: 1,
         trust: Trust::Contact {
             contact_id: "c".to_owned(),
             card_name: "Ben".to_owned(),

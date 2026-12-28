@@ -18,18 +18,26 @@ A row never carries an action button.
 
 ## Vendor view (`VendorView`)
 
-Header: icon, name, installed version (and, from spec 122, its rating). Sections in this order:
+Amended to the shipped view (FR-007 and FR-010, operator 2026-12-17 and 2026-12-22, commits `5ef3cf26c`, `962a88ad0`).
+The view has no header of its own: the name labels the Status group and the version stands in the state line. The "Check for
+update" action of FR-007 (spec 122) is not built.
 
-1. **Status**: the state line of the row in full, the standing notes (unconfirmed update with the way back, outdated, untested,
-   approvals unverified), the isolation level (`isolationKey`), the not-on-this-device notice.
-2. **Setup**: Environment ("This device", read-only); Runtime: install with size, progress and cancel while installing,
-   update, go back, remove program and connection (confirmation dialog stating scope).
-3. **Account**: connect or reconnect, show sign-in while one is running, the two sign-in dialogs.
-4. **Models**: the count and "Refresh models" (the list with switches arrives in Stage E).
+1. **Status**, a group labelled with the provider's name:
+   - the **Status** row with the state line and every action on the provider as an icon button: install (with progress
+     and cancel while installing), update or go back, show sign-in or connect, sign out, remove program and connection,
+     and the on/off switch of a stored provider. Sign out and remove ask first. There is no reconnect: that is sign out,
+     then connect;
+   - the **Environment** row ("This device", read-only);
+   - the display name row of a stored provider;
+   - the standing notes, the isolation level (`isolationKey`) and the approvals-unverified notice.
+2. **Models**: the model list with its switches and refresh; while not connected, a row saying that the models need a
+   connection.
+
+The sign-in dialogs belong to the view; the not-on-this-device notice stands above the groups.
 
 Test ids move with their controls: `cli-tool-install-<vendor>`, `cli-tool-cancel-<vendor>`, `cli-tool-update-<vendor>`,
-`cli-tool-revert-<vendor>`, `cli-tool-remove-<vendor>`, `cli-tool-info-<vendor>`, `cli-delegate-connect-<vendor>`,
-`delegate-approvals-unverified-<vendor>`.
+`cli-tool-revert-<vendor>`, `cli-tool-remove-<vendor>`, `cli-delegate-connect-<vendor>`,
+`cli-delegate-sign-out-<vendor>`, `delegate-approvals-unverified-<vendor>`.
 
 ## Feedback
 

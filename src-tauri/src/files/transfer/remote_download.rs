@@ -9,7 +9,7 @@ use tokio::io::{AsyncRead, AsyncReadExt};
 
 use super::keep::{Complete, Progress};
 use super::resume::{self, Got, ResumingRead};
-use super::{soon, Run, Stop};
+use super::{soon, Place, Run, Stop};
 use crate::files::local::ops::io_error;
 use crate::files::storage_source::{storage_error, StorageFiles};
 use crate::files::transfer::entries::{entry_name, free_name, place_new, sync_folder};
@@ -37,11 +37,13 @@ impl Source<'_> {
 impl Run<'_, '_> {
     /// Fills a part file beside `path` with `fetch` and gives it the name at the end; only with
     /// `replace` over an entry that is there. What `fetch` tells of the complete file is noted before
-    /// it gets its name.
+    /// it gets its name. The file keeps the source's time of change `modified_ms` when that is known
+    /// (spec 061 FR-016).
     pub(super) fn download(
         &mut self,
         path: &Path,
         replace: bool,
+        modified_ms: Option<i64>,
         fetch: impl FnOnce(&mut Self, &Path) -> Result<Option<Complete>, Stop>,
     ) -> Result<(), Stop> {
         let folder = path
@@ -54,8 +56,12 @@ impl Run<'_, '_> {
             .unwrap_or_default();
         let part = folder.join(format!(".{name}.haex-part-{}", uuid::Uuid::new_v4()));
         let part = self.part_for(path, part);
-        let result = fetch(self, &part)
-            .and_then(|complete| self.publish(&part, path, replace, complete.as_ref()));
+        let result = fetch(self, &part).and_then(|complete| {
+            if let Some(ms) = modified_ms.filter(|ms| *ms > 0) {
+                keep_time(&part, ms);
+            }
+            self.publish(&part, path, replace, complete.as_ref())
+        });
         match &result {
             Err(Stop::Skipped) => self.drop_part(&part)?,
             Err(_) if !self.keeps_part() => {
@@ -87,6 +93,7 @@ impl Run<'_, '_> {
                 Err(error) if !replace && error.kind() == ErrorKind::AlreadyExists => {}
                 Err(error) => return Err(io_error(error, &target).into()),
                 Ok(()) => {
+                    self.written.add(&target.to_string_lossy());
                     if let (true, Some(folder)) = (self.keeper.is_some(), target.parent()) {
                         sync_folder(folder);
                     }
@@ -94,7 +101,11 @@ impl Run<'_, '_> {
                 }
             }
             let name = entry_name(&target)?.to_string_lossy().into_owned();
-            match self.choose(&name)? {
+            let place = Place::Device {
+                path: target.clone(),
+                replace,
+            };
+            match self.choose_for(&name, &place)? {
                 ConflictChoice::Skip => return Err(Stop::Skipped),
                 ConflictChoice::Replace => replace = true,
                 ConflictChoice::KeepBoth => {
@@ -200,4 +211,14 @@ impl Run<'_, '_> {
             self.report();
         }
     }
+}
+
+/// Gives `part` the time of change `ms`; a file system that refuses keeps its own, as a copy on
+/// the device does.
+fn keep_time(part: &Path, ms: i64) {
+    let time = filetime::FileTime::from_unix_time(
+        ms.div_euclid(1000),
+        u32::try_from(ms.rem_euclid(1000)).unwrap_or(0) * 1_000_000,
+    );
+    let _ = filetime::set_file_mtime(part, time);
 }

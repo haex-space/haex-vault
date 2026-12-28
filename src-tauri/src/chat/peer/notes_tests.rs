@@ -263,3 +263,39 @@ fn a_long_note_falls_to_a_file_only_when_it_is_published() {
         .expect("probe");
     assert!(fits, "a note nobody else receives has no wrap to fit");
 }
+
+#[test]
+fn paging_goes_on_through_messages_of_the_same_millisecond() {
+    let anna = ChatDevice::genesis(&[]);
+    let thread = open(&anna, 1);
+    for event in ["e1", "e2", "e3", "e4", "e5"] {
+        note(&anna, thread, event, event).expect("note");
+    }
+    let page = |before| {
+        let own = anna.me.vault_hex.clone();
+        let page = messages::Page { before, limit: 2 };
+        anna.db
+            .read_blocking(move |r| Ok(messages::list(r, &own, thread, page)?))
+            .expect("page")
+    };
+    let mut seen = Vec::new();
+    let mut before = None;
+    loop {
+        let shown = page(before);
+        let Some(oldest) = shown.first() else { break };
+        before = Some((oldest.sort_at, oldest.id.parse().expect("uuid")));
+        seen.extend(shown.iter().rev().map(|m| m.id.clone()));
+        assert!(seen.len() <= 5, "a page came twice: {seen:?}");
+    }
+    let all: Vec<_> = {
+        let own = anna.me.vault_hex.clone();
+        anna.db
+            .read_blocking(move |r| Ok(messages::list(r, &own, thread, Default::default())?))
+            .expect("all")
+    };
+    assert!(all.iter().all(|m| m.sort_at == all[0].sort_at));
+    assert_eq!(
+        seen,
+        all.iter().rev().map(|m| m.id.clone()).collect::<Vec<_>>()
+    );
+}

@@ -25,8 +25,10 @@ pub(super) async fn session(stream: TcpStream, state: Shared) {
             if decoded == format!("\0{USER}\0{PASSWORD}").as_bytes() {
                 "235 ok\r\n".into()
             } else {
-                "535 5.7.8 authentication failed\r\n".into()
+                "535 5.7.8 Username and Password not accepted\r\n".into()
             }
+        } else if upper.starts_with("MAIL FROM") && state.lock().unwrap().needs_starttls {
+            "530 5.7.0 Must issue a STARTTLS command first\r\n".into()
         } else if upper.starts_with("MAIL FROM") {
             "250 ok\r\n".into()
         } else if upper.starts_with("RCPT TO") {

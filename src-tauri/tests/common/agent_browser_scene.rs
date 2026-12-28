@@ -209,6 +209,8 @@ pub struct Scene {
     pub asked: Arc<Mutex<Vec<BrowserQuestion>>>,
     /// What the next question is answered with.
     pub allow: Arc<Mutex<bool>>,
+    /// How long the user takes to answer; no time unless a test sets some.
+    pub delay: Arc<Mutex<std::time::Duration>>,
     /// What an allowed answer remembers (`"fill"`, `"site-read"`, …); nothing by default.
     pub remember: Arc<Mutex<Option<&'static str>>>,
     /// More fields of the answer, such as `entry` and `skip` of an entry fill.
@@ -364,6 +366,7 @@ pub async fn scene_with(tls: bool, level: SiteLevel) -> Option<Scene> {
     let allow = Arc::new(Mutex::new(false));
     let remember: Arc<Mutex<Option<&'static str>>> = Arc::default();
     let extra: Arc<Mutex<serde_json::Map<String, Value>>> = Arc::default();
+    let delay: Arc<Mutex<std::time::Duration>> = Arc::default();
     {
         let (asked, allow, answering, remembering, adding) = (
             Arc::clone(&asked),
@@ -372,6 +375,7 @@ pub async fn scene_with(tls: bool, level: SiteLevel) -> Option<Scene> {
             Arc::clone(&remember),
             Arc::clone(&extra),
         );
+        let waiting = Arc::clone(&delay);
         prompts.set_emitter(Arc::new(move |id: &str, question: &BrowserQuestion| {
             asked.lock().unwrap().push(question.clone());
             let decision = if *allow.lock().unwrap() {
@@ -388,7 +392,9 @@ pub async fn scene_with(tls: bool, level: SiteLevel) -> Option<Scene> {
             }
             let answer = serde_json::from_value(answer).unwrap();
             let (answering, id) = (answering.clone(), id.to_owned());
+            let delay = *waiting.lock().unwrap();
             tokio::spawn(async move {
+                tokio::time::sleep(delay).await;
                 answering.answer(&id, answer);
             });
             true
@@ -413,6 +419,7 @@ pub async fn scene_with(tls: bool, level: SiteLevel) -> Option<Scene> {
         site,
         asked,
         allow,
+        delay,
         remember,
         extra,
     };

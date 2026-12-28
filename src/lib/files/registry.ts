@@ -84,6 +84,18 @@ export function isRemoteStorage(storageId: string): boolean {
   return isPeerStorage(storageId) || storageId.startsWith(SHARE_PREFIX)
 }
 
+/** Whether the other device `source` stands on deletes into its trash; `undefined` when `source`
+ * is not on another device. */
+export async function remoteTrashOf(
+  source: SourceRef,
+  peerTrashAsync: (storageId: string) => Promise<boolean>,
+): Promise<boolean | undefined> {
+  if (source.kind !== 'storage' || !isRemoteStorage(source.storageId))
+    return undefined
+  // Not known: ask before deleting.
+  return await peerTrashAsync(source.storageId).catch(() => false)
+}
+
 /** Whose device `storageId` is reached on: the own device's name, or the contact who gave the share. */
 export function deviceNameOf(
   sources: {

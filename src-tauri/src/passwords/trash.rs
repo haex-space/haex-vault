@@ -11,6 +11,8 @@
 //! Binary data of removed links is only marked (`orphaned_at`); the clean-up removes it after the
 //! grace period.
 
+use std::collections::{HashMap, HashSet};
+
 use haex_crdt::rusqlite::params;
 use haex_crdt::CrdtTransaction;
 
@@ -111,12 +113,71 @@ fn check_target(tx: &mut CrdtTransaction<'_>, target: &Target) -> Result<()> {
     Ok(())
 }
 
+/// The folders above `start`, itself included, nearest first. A loop in the data ends.
+fn chain(parents: &HashMap<String, Option<String>>, start: Option<String>) -> Vec<String> {
+    let mut above = Vec::new();
+    let mut seen = HashSet::new();
+    let mut next = start;
+    while let Some(id) = next {
+        if !seen.insert(id.clone()) {
+            break;
+        }
+        next = parents.get(&id).cloned().flatten();
+        above.push(id);
+    }
+    above
+}
+
+/// The targets without repeats and without what lies inside a folder that is a target as well:
+/// whatever is done to the folder takes its content along. Of folders that lie in each other (a
+/// loop in the data) the first stays. Decided before anything moves.
+pub(super) fn outermost(tx: &mut CrdtTransaction<'_>, targets: &[Target]) -> Result<Vec<Target>> {
+    let parents: HashMap<String, Option<String>> = tx
+        .query_map(
+            "SELECT id, parent_id FROM haex_passwords_groups",
+            params![],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?
+        .into_iter()
+        .collect();
+    let parent_of = |id: &str| parents.get(id).cloned().flatten();
+    let mut folders: HashMap<&str, usize> = HashMap::new();
+    for (at, target) in targets.iter().enumerate() {
+        if target.kind == TargetKind::Group {
+            folders.entry(&target.id).or_insert(at);
+        }
+    }
+    let mut kept: Vec<Target> = Vec::new();
+    for (at, target) in targets.iter().enumerate() {
+        if kept.contains(target) {
+            continue;
+        }
+        let above = match target.kind {
+            TargetKind::Item => chain(&parents, group_of_item(tx, &target.id)?),
+            TargetKind::Group => chain(&parents, parent_of(&target.id)),
+        };
+        // A folder above itself lies in a loop with every folder above it.
+        let in_loop = target.kind == TargetKind::Group && above.contains(&target.id);
+        let covered = above.iter().any(|id| {
+            folders
+                .get(id.as_str())
+                .is_some_and(|other| !in_loop || *other < at)
+        });
+        if !covered {
+            kept.push(target.clone());
+        }
+    }
+    Ok(kept)
+}
+
 /// Moves entries and folders into the trash and remembers where they were; what is in the trash
 /// already is deleted for good. Returns the number of entries and folders affected.
 pub fn trash(tx: &mut CrdtTransaction<'_>, targets: &[Target]) -> Result<u32> {
     let mut affected = 0;
     for target in targets {
         check_target(tx, target)?;
+    }
+    for target in &outermost(tx, targets)? {
         if target_in_trash(tx, target)? {
             affected += purge(tx, target)?;
             continue;
@@ -181,6 +242,8 @@ pub fn restore(tx: &mut CrdtTransaction<'_>, targets: &[Target]) -> Result<u32> 
     let mut affected = 0;
     for target in targets {
         check_target(tx, target)?;
+    }
+    for target in &outermost(tx, targets)? {
         if !target_in_trash(tx, target)? {
             continue;
         }

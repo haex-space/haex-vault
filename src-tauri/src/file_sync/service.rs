@@ -10,7 +10,7 @@ use tauri::{AppHandle, Emitter, Listener, Manager};
 use tokio::sync::mpsc::{unbounded_channel, UnboundedSender};
 use tokio_util::sync::CancellationToken;
 
-use super::model::{SyncRule, SyncRuleDirection, SyncRulePlace, SyncRuleSide};
+use super::model::{SyncRule, SyncRulePlace, SyncRuleSide};
 use super::place::Place;
 use super::place_device::DevicePlace;
 use super::place_file::{split_file_path, OneFilePlace};
@@ -20,7 +20,7 @@ use super::run::{note, run, RunContext, RunReport, Started};
 use super::run_log::SyncRuleRunCause;
 use super::schedule::{control, Command, Runner, Shared};
 use super::store;
-use super::watch::{watch_file, watch_place};
+use super::watch::watch_sides;
 use crate::file_sync::model::SyncRuleOutcome;
 use crate::files::access::Want;
 use crate::files::browser_commands::{place_of, window_storage, Place as WindowPlace};
@@ -72,21 +72,21 @@ impl FileSyncState {
         }
     }
 
-    /// Cancels a rule and waits until the session has stopped its run, if any.
-    pub async fn cancel_and_wait(&self, id: String) {
+    /// Cancels a rule and waits until the session has stopped its run, if any. The rule stays
+    /// stopped until the caller drops the answer, after its database operation and its reload
+    /// command.
+    pub async fn cancel_and_wait(&self, id: String) -> CancelHold {
         let Some(session) = self.session() else {
-            return;
+            return CancelHold { id, session: None };
         };
-        {
-            let mut shared = lock_or_recover(&session.shared);
-            shared.cancel_processed.remove(&id);
-            shared.cancel_requested.insert(id.clone());
-        }
+        lock_or_recover(&session.shared).hold_cancel(&id);
+        // From here on a caller that goes away while it waits lets go of the rule, too.
+        let hold = CancelHold {
+            id: id.clone(),
+            session: Some(Arc::clone(&session)),
+        };
         if session.commands.send(Command::Cancel(id.clone())).is_err() {
-            let mut shared = lock_or_recover(&session.shared);
-            shared.cancel_requested.remove(&id);
-            shared.cancel_processed.remove(&id);
-            return;
+            return hold;
         }
         loop {
             // Closing a vault can stop the control loop after the command was sent but before it
@@ -94,32 +94,44 @@ impl FileSyncState {
             // written; a replacement session must not satisfy the old cancellation either.
             match self.session() {
                 Some(current) if Arc::ptr_eq(&current, &session) => {}
-                _ => return,
+                _ => return hold,
             }
             let done = {
                 let shared = lock_or_recover(&session.shared);
                 shared.cancel_processed.contains(&id) && !shared.running.contains(&id)
             };
             if done {
-                return;
+                return hold;
             }
             tokio::time::sleep(std::time::Duration::from_millis(5)).await;
         }
     }
+}
 
-    /// Releases the guard after the database operation and its reload command are queued.
-    pub fn release_cancel(&self, id: String) {
-        let Some(session) = self.session() else {
+/// Keeps the runs of a rule stopped while it lives ([`FileSyncState::cancel_and_wait`]).
+#[must_use = "the rule may run again as soon as this is dropped"]
+pub struct CancelHold {
+    pub(super) id: String,
+    /// The session whose rule it holds; none without a running session.
+    pub(super) session: Option<Arc<Session>>,
+}
+
+impl Drop for CancelHold {
+    fn drop(&mut self) {
+        let Some(session) = self.session.take() else {
             return;
         };
+        if !lock_or_recover(&session.shared).release_cancel(&self.id) {
+            return;
+        }
         if session
             .commands
-            .send(Command::ReleaseCancel(id.clone()))
+            .send(Command::ReleaseCancel(self.id.clone()))
             .is_err()
         {
             let mut shared = lock_or_recover(&session.shared);
-            shared.cancel_requested.remove(&id);
-            shared.cancel_processed.remove(&id);
+            shared.cancel_requested.remove(&self.id);
+            shared.cancel_processed.remove(&self.id);
         }
     }
 }
@@ -262,34 +274,8 @@ impl Runner for TauriRunner {
     }
 
     fn watch(&self, rule: &SyncRule, notify: Arc<dyn Fn() + Send + Sync>) -> Option<Box<dyn Send>> {
-        // A one-way rule changes when its source does, a two-way rule when either place does.
-        let source = watch_side(rule, SyncRuleSide::Source, Arc::clone(&notify));
-        if rule.direction != SyncRuleDirection::Both {
-            return source;
-        }
-        match (source, watch_side(rule, SyncRuleSide::Target, notify)) {
-            (None, None) => None,
-            (source, target) => Some(Box::new((source, target))),
-        }
+        watch_sides(rule, notify)
     }
-}
-
-/// A side of a rule as the watcher sees it: the folder of a folder rule, or for a file rule the one file
-/// (the source file, and the copy in the target folder) (spec 074 research R7).
-fn watch_side(
-    rule: &SyncRule,
-    side: SyncRuleSide,
-    notify: Arc<dyn Fn() + Send + Sync>,
-) -> Option<Box<dyn Send>> {
-    if !rule.is_file_rule() {
-        return watch_place(rule.place(side), notify);
-    }
-    let (source_folder, name) = split_file_path(&rule.source.location, &rule.source.path)?;
-    let folder = match side {
-        SyncRuleSide::Source => source_folder,
-        SyncRuleSide::Target => rule.target.path.clone(),
-    };
-    watch_file(&rule.place(side).location, &folder, &name, notify)
 }
 
 /// A side of a rule as the window opens it, to write.
@@ -370,3 +356,7 @@ async fn failed_open(
     note(ctx, rule, &report, started).await;
     report
 }
+
+#[cfg(test)]
+#[path = "service_tests.rs"]
+mod tests;

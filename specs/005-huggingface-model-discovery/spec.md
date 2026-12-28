@@ -2,7 +2,7 @@
 
 **Feature Branch**: `005-huggingface-model-discovery`
 **Created**: 2026-09-14
-**Status**: Draft
+**Status**: Implemented (open: the update recovery journal of `data-model.md`, the remaining tests and the manual quickstart in `tasks.md`)
 **Input**: Nutzer möchte neben den kuratierten Qwen3-Vorschlägen beliebige kompatible Modelle von Hugging Face suchen, herunterladen und lokal verwenden können.
 
 ## Clarifications

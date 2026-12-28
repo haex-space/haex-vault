@@ -81,3 +81,43 @@ fn a_removal_in_a_list_that_lost_the_tie_break_does_not_reject_changes() {
     assert_eq!(title(&b, "after").as_deref(), Some("kept too"));
     assert_eq!(received.iter().map(|r| r.rejected_groups).sum::<usize>(), 0);
 }
+
+#[test]
+fn a_synced_delete_leaves_device_lists_and_vault_keys() {
+    let (a, b) = (Device::new(), Device::new());
+    crate::sync::genesis::ensure_sync_state(a.db(), Uuid::new_v4(), true).expect("genesis");
+    write_thread(&a, "t", "goes");
+    b.pull_from(&a);
+    let rows = |device: &Device| -> Vec<i64> {
+        [
+            "SELECT count(*) FROM device_lists",
+            "SELECT count(*) FROM vault_key_generations",
+            "SELECT count(*) FROM vault_key_envelopes",
+        ]
+        .iter()
+        .map(|sql| {
+            query::read(device.db(), |r| {
+                r.query_row(sql, &[], |row| row.get::<_, i64>(0))
+            })
+            .expect("count")
+            .expect("a count")
+        })
+        .collect()
+    };
+    let before = rows(&b);
+    assert!(before.iter().all(|count| *count > 0), "{before:?}");
+
+    a.db()
+        .write(|tx| {
+            tx.execute("DELETE FROM device_lists", &[])?;
+            tx.execute("DELETE FROM vault_key_envelopes", &[])?;
+            tx.execute("DELETE FROM vault_key_generations", &[])?;
+            Ok(())
+        })
+        .expect("delete");
+    delete_thread(&a, "t");
+    b.pull_from(&a);
+
+    assert_eq!(rows(&b), before);
+    assert_eq!(title(&b, "t"), None, "every other delete still applies");
+}

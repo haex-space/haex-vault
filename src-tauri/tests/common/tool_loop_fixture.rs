@@ -25,6 +25,7 @@ use haex_lib::adapters::{
 };
 use haex_lib::chat::session::{ActiveSession, ChatState};
 use haex_lib::chat::tools::{ApprovalDecision, RiskClass, Tool, ToolResult as ToolExecResult};
+use haex_lib::chat::turn::guard::seen_text;
 use haex_lib::chat::turn::{run_turn, MAX_TOOL_ROUNDS};
 use haex_lib::identity::{
     haex_migration_source, installation_id_path, HaexBootstrap, HAEX_TRIGGER_VERSION,
@@ -331,6 +332,7 @@ pub fn spawn_turn(
         let mut emit = move |name: &'static str, payload: Value| {
             let _ = tx.send((name.to_string(), payload));
         };
+        let seen = seen_text(&request.messages);
         run_turn(
             &vault_db(&db),
             &chat_state,
@@ -340,6 +342,7 @@ pub fn spawn_turn(
             assistant_message_id,
             request,
             None,
+            seen,
             stream,
             0,
             cancel_token,
@@ -418,6 +421,7 @@ pub async fn run_scripted_turn_with(
         events.push((name.to_string(), payload));
     };
 
+    let seen = seen_text(&request.messages);
     run_turn(
         &vault_db(db),
         chat_state,
@@ -427,6 +431,7 @@ pub async fn run_scripted_turn_with(
         assistant_message_id,
         request,
         None,
+        seen,
         stream,
         0,
         CancellationToken::new(),

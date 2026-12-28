@@ -237,11 +237,11 @@ the rule list is unchanged.
 - [x] T037 Final gates, in order: clippy desktop and `aarch64-linux-android` (10 GB scope); `cargo test` for `file_sync` and
       `identity::migrations_sync_rules` (scope agreed with the operator; the timing tests of `contacts::phone::acceptance_tests` may
       flake under load and are unrelated); `pnpm typecheck`, `typecheck:scripts`, `lint`, every `check:*`, `format:check`.
-- [ ] T038 Commit in the order Phase 2 + T008 together first, then the Rust engine, bindings, frontend, agent, docs; Conventional
+- [x] T038 Commit in the order Phase 2 + T008 together first, then the Rust engine, bindings, frontend, agent, docs; Conventional
       Commits in English (`refactor(file-sync): …`, `feat(identity): …` for the migration), **no** Claude trailer or "Generated
       with" line (the user's global rule). Branch has no upstream (`--no-track`); `git log origin/main..HEAD` and
       `git diff --stat origin/main HEAD` before the push; fetch first, never force-push (the operator may push review fixes).
-- [ ] T039 Pull request, only after the operator agrees: `gh` as `haex-space` (switch back afterwards; if `gh pr create` hits the GraphQL
+- [x] T039 Pull request, only after the operator agrees: `gh` as `haex-space` (switch back afterwards; if `gh pr create` hits the GraphQL
       bug use `gh api -X POST …/pulls`), body with the SC-001 numbers from T001 and T035, the migration note, and the open M1 check.
       Then `gh workflow run ci.yml --ref 075-sync-rule-source-target` for the E2E scenarios `files-sync-rules` and `agent-sync-rules`
       (E2E does not run on pull requests), and read `gh pr checks` before reporting "ready". Merge by rebase-merge or merge-commit, never squash (Spec Kit constitution,

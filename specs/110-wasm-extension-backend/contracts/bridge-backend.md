@@ -22,7 +22,7 @@ A method of the bridge allowlist, like any other. The frame session says who cal
 
 | `details.class`         | Code | When                                                                                          |
 | ----------------------- | ---- | --------------------------------------------------------------------------------------------- |
-| `no_backend`            | 8001 | the extension has none, or the frame is a development frame                                   |
+| `no_backend`            | 8001 | the extension has none                                                                        |
 | `invalid_payload`       | 3001 | the parameters do not have this shape, or the payload is too large                            |
 | `busy`                  | 7000 | the queue is full, or the call was not served in time                                         |
 | `timeout`               | 7000 | the wall clock ran out (queue time included)                                                  |

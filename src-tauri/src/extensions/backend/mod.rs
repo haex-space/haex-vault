@@ -4,6 +4,7 @@
 
 pub mod caller;
 pub mod clock;
+pub mod dev_source;
 pub mod error;
 #[cfg(test)]
 pub(crate) mod fixtures;

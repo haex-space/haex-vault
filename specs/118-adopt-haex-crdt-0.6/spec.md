@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-09
 
-**Status**: Draft
+**Status**: Implemented (manual T057 open)
 
 **Input**: User description (operator, 2026-12-09): update haex-vault to haex-crdt 0.6.0. Give every synced table a
 primary key of one id column, replace haex-vault's own parking of remote changes with the holds of the crate, and sign

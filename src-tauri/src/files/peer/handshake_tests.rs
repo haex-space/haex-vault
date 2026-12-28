@@ -58,3 +58,15 @@ async fn a_vault_without_a_stored_card_is_closed_out_despite_a_grant() {
         Err(DialError::Refused)
     ));
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_list_older_than_the_contacts_card_is_no_longer_served() {
+    let anna = Device::of(Member::genesis()).await;
+    let ben = Device::of(Member::genesis()).await;
+    store_card(&ben, &anna).await;
+    let vault = ben.member.vault;
+
+    // Ben's card names generation 1 of his device list.
+    assert!(super::card_allows(&anna.db, vault, 1).await);
+    assert!(!super::card_allows(&anna.db, vault, 0).await, "FR-005");
+}

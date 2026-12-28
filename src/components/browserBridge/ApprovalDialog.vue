@@ -27,6 +27,8 @@ const draft = ref<GrantDraft>(draftOf('read', null, null))
 const remember = ref(false)
 
 const canAllow = computed(() => grantComplete(draft.value))
+/** The buttons rest for a moment when another question takes this one's place. */
+const swapping = useSwapDelay(() => store.shown?.promptId)
 
 watch(
   () => store.shown?.promptId,
@@ -141,6 +143,7 @@ async function answerAsync(allow: boolean) {
           type="button"
           size="sm"
           variant="outline"
+          :disabled="swapping"
           data-testid="bridge-approval-deny"
           @click="answerAsync(false)"
         >
@@ -149,7 +152,7 @@ async function answerAsync(allow: boolean) {
         <UiButton
           type="button"
           size="sm"
-          :disabled="!canAllow"
+          :disabled="swapping || !canAllow"
           data-testid="bridge-approval-allow"
           @click="answerAsync(true)"
         >

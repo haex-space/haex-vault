@@ -149,11 +149,11 @@ function onStatus(status: LinkingStatus | null) {
  * it).
  */
 async function endSending(endingLinkId: string | null) {
-  if (devicesChanged) return finish('done')
   const eventsBeforeRead = transferEvents
   const paused = await readPaused()
   if (paused === null || transferEvents !== eventsBeforeRead) return
-  if (devicesChanged) return finish('done')
+  // Before `devicesChanged`: the device list may have changed through another link that finished
+  // meanwhile, and a link that is still paused did not.
   if (
     endingLinkId !== null &&
     paused.some((link) => link.linkId === endingLinkId)
@@ -161,6 +161,7 @@ async function endSending(endingLinkId: string | null) {
     phase.value = 'idle'
     return
   }
+  if (devicesChanged) return finish('done')
   finish('failed')
 }
 

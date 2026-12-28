@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-29
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description (operator, 2026-11-29): "ich brauche noch einen onboarding prozess für nutzer. 1. wenn die
 vault das erste mal auf einem neuen gerät geöffnet wurde, soll ein dialog/drawer hochkommen, der den nutzer nach einem

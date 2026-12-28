@@ -71,8 +71,9 @@ pub fn found_at(share: &FileShareRow) -> FileShareSourceState {
     let Ok(at) = roots::on_device(&share.path) else {
         return FileShareSourceState::Missing;
     };
-    match std::fs::symlink_metadata(at.path()) {
-        Ok(_) => FileShareSourceState::Ok,
+    match roots::unmoved(&at.path()) {
+        Ok(true) => FileShareSourceState::Ok,
+        Ok(false) => FileShareSourceState::Missing,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => FileShareSourceState::Missing,
         Err(_) => FileShareSourceState::Unavailable,
     }

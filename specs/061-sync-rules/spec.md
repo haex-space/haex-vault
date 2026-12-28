@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-26
 
-**Status**: Draft
+**Status**: Implemented (open: T069 Android and platform check, T072 hand check on two devices, T073 final pass)
 
 **Input**: User description: "Sync-Regeln (Spec 061): Regeln pro Gerät, die zwei Orte des Dateibrowsers
 einseitig oder beidseitig gleich halten. Grundlage ist das abgestimmte Design
@@ -334,6 +334,12 @@ löschen.
 - **Namensunterschiede** (Groß- und Kleinschreibung, unzulässige Zeichen, Sonderzeichen einer Seite):
   eine Datei, die ein Ort nicht ablegen kann, steht mit Grund unter den Fehlern; sie stoppt den
   Abgleich nicht.
+  _Ergänzt (Betreiber, 2026-12-25): Geschrieben wird nur ein Name, der auf allen Systemen gültig ist
+  (Spec 044 FR-017), auch wenn das Ziel ihn annähme. Die Datei steht unter den Fehlern mit dem
+  Hinweis, sie zuerst umzubenennen. Sie zählt nicht zu den zehn Fehlschlägen hintereinander
+  (FR-049), ihre Quelle bleibt, und der Abgleich löscht und verschiebt ihretwegen nichts. Eine
+  gespiegelte Löschung geht auch für eine Datei mit einem solchen Namen; im Papierkorb der Regel
+  steht sie unter einem bereinigten Namen._
 - **Uhren verschiedener Geräte weichen ab**: die Erkennung von Änderungen vergleicht Zeiten nur mit dem
   Stand derselben Seite. Nur die Wahl der neueren Version bei einem Konflikt vergleicht Zeiten
   verschiedener Seiten.

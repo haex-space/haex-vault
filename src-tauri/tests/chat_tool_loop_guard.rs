@@ -21,6 +21,8 @@ use haex_lib::adapters::types::{ChatRequest, ToolSpec};
 use haex_lib::adapters::StreamChunk;
 use haex_lib::chat::session::ChatState;
 use haex_lib::chat::tools::{ApprovalDecision, RiskClass, Tool, ToolOrigin, ToolResult};
+use haex_lib::chat::turn::guard::seen_text;
+use haex_lib::chat::turn::run_turn;
 use haex_lib::storage::chat_messages::{ChatMessage, MessageRole};
 
 const DELETE: &str = "x_mail_delete_messages";
@@ -309,4 +311,53 @@ async fn an_asked_for_risky_call_still_meets_the_dialog() {
     .await;
     assert_eq!(tool_result(&rows).content, "blocked_by_plan_mode");
     assert!(!ran.load(Ordering::SeqCst));
+}
+
+/// The request is shortened to fit a small model; an id from a message it no longer holds still
+/// counts as seen: the call reaches the dialog instead of being turned away.
+#[tokio::test]
+async fn an_id_from_a_message_the_request_dropped_is_still_known() {
+    let ran = Arc::new(AtomicBool::new(false));
+    let db = open_db();
+    let (thread_id, user_message_id) = (Uuid::new_v4(), Uuid::new_v4());
+    seed_thread(&db, thread_id, user_message_id);
+    set_permission_mode(&db, "auto");
+    let chat_state = ChatState::new();
+    chat_state
+        .tool_registry
+        .lock()
+        .unwrap()
+        .register(Arc::new(DeleteTool { ran: ran.clone() }));
+    let session = session_with(one_call(DELETE, json!({ "ids": ["msg-42"] }))).await;
+    let seen = seen_text(&request("Die Mail msg-42 ist von Bernd.", &[]).messages);
+    let request = request("Lösch sie.", &[DELETE]);
+    let stream = session.adapter.stream_chat(request.clone()).await.unwrap();
+    let mut emit = |name: &'static str, payload: Value| {
+        if name == "tool-permission-request" {
+            let id = extract_request_id(&payload);
+            respond(&chat_state, id, ApprovalDecision::Allow);
+        }
+    };
+    let vault = vault_db(&db);
+
+    let turn = run_turn(
+        &vault,
+        &chat_state,
+        &session,
+        thread_id,
+        user_message_id,
+        Uuid::new_v4(),
+        request,
+        None,
+        seen,
+        stream,
+        0,
+        CancellationToken::new(),
+        &mut emit,
+    );
+    tokio::time::timeout(Duration::from_secs(10), turn)
+        .await
+        .expect("the turn hung");
+
+    assert!(ran.load(Ordering::SeqCst), "the call was turned away");
 }

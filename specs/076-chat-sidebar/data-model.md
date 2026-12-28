@@ -1,4 +1,6 @@
-# Data model: Chat sidebar as a rail, search, and one composer for contacts
+# Data model: Chat sidebar, search, and one composer for contacts
+
+_Revised 2026-11-14 with spec FR-001: the rail is gone, the sidebar can be hidden completely._
 
 No table, column or migration is added. Everything below is read-only or window state.
 
@@ -6,7 +8,7 @@ No table, column or migration is added. Everything below is read-only or window 
 
 | Name                | Where                                     | Lives                          | On remount                                             |
 | ------------------- | ----------------------------------------- | ------------------------------ | ------------------------------------------------------ |
-| `collapsed`         | Pinia store `src/stores/chatSidebar.ts`   | until the window closes        | survives (FR-008)                                      |
+| `hidden`            | Pinia store `src/stores/chatSidebar.ts`   | until the window closes        | survives (FR-008)                                      |
 | narrow overlay open | `useSidebarFrame().menuOpen`              | until pick or toggle           | resets (a fresh chat opens without a covering overlay) |
 | search text         | `useChatSearch()` (component-local `ref`) | until cleared or chat remounts | resets                                                 |
 
@@ -39,5 +41,5 @@ The names are domain-prefixed (`ChatSearch…`) so they cannot overwrite another
 
 ## State transitions
 
-None. The sidebar's `expanded ⇄ rail` flag and the narrow overlay are independent: in a wide window the
-flag decides; in a narrow window the rail is fixed and only the overlay opens.
+None. The sidebar's `shown ⇄ hidden` flag and the narrow overlay are independent: in a wide window the flag decides; in
+a narrow window the sidebar is gone and only the overlay opens it.

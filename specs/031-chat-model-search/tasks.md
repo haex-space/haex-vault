@@ -11,13 +11,16 @@ description: 'Task list for 031-chat-model-search'
 **Tests**: Included — plan.md and quickstart.md call for a `node --test` check
 of the pure filter function and a new Tauri e2e scenario.
 
+> **Note**: The picker named by T006–T011 (`ComposerSettingsPopover.vue`) was later replaced by
+> the picker of spec 120; those tasks were done against the component of that time.
+
 ## Format: `[ID] [P?] [Story] Description`
 
 ## Phase 1: Setup
 
-- [ ] T001 Add `fuse.js` to `dependencies` in `package.json` and run
+- [x] T001 Add `fuse.js` to `dependencies` in `package.json` and run
       `pnpm install` (research.md R1).
-- [ ] T002 [P] Add the new i18n keys
+- [x] T002 [P] Add the new i18n keys
       `chat.composer.settingsPopover.modelSearch.placeholder` and
       `chat.composer.settingsPopover.modelSearch.noResults` to
       `src/i18n/locales/de.json` and `src/i18n/locales/en.json` in lockstep
@@ -27,7 +30,7 @@ of the pure filter function and a new Tauri e2e scenario.
 
 **⚠️ CRITICAL**: Both user stories build directly on this.
 
-- [ ] T003 Create `filterModelGroups(groups: ModelGroup[], query: string):
+- [x] T003 Create `filterModelGroups(groups: ModelGroup[], query: string):
 ModelGroup[]` in new `src/lib/chat/modelSearch.ts`, using `fuse.js`
       over `providerName` and `models[].name` (data-model.md); empty query
       returns `groups` unchanged; a group with no matching models is
@@ -36,14 +39,14 @@ ModelGroup[]` in new `src/lib/chat/modelSearch.ts`, using `fuse.js`
       `ModelGroup` type from here (or re-export from
       `ComposerSettingsPopover.vue`) so the check script can import it
       without Vue.
-- [ ] T004 [P] Create `scripts/check-chat-model-search.ts` (pattern:
+- [x] T004 [P] Create `scripts/check-chat-model-search.ts` (pattern:
       `scripts/check-settings.ts`), with `node:test` cases for: a
       non-contiguous match ("gpt4o" finds "GPT-4o"), a single-substitution
       typo (e.g. "cluade" finds "claude"), a query matching only the
       provider name, no match (empty result), empty query (returns input
       unchanged, groups and order untouched), and a group with zero
       matches being dropped while a sibling group with a match is kept.
-- [ ] T005 Add a `"check:chat-model-search": "node --test
+- [x] T005 Add a `"check:chat-model-search": "node --test
 scripts/check-chat-model-search.ts"` script to `package.json`
       alongside the existing `check:*` scripts, and run it to confirm T003
       passes T004's cases.
@@ -65,25 +68,25 @@ the full list (spec.md Independent Test, User Story 1).
 
 ### Implementation for User Story 1
 
-- [ ] T006 [US1] In `src/components/chat/ComposerSettingsPopover.vue`, add
+- [x] T006 [US1] In `src/components/chat/ComposerSettingsPopover.vue`, add
       a `query` ref (component-local, starts empty) and a `computed`
       `filteredModelGroups` calling `filterModelGroups(props.modelGroups,
 query.value)` (T003).
-- [ ] T007 [US1] Add a text `<input>` as the first child inside
+- [x] T007 [US1] Add a text `<input>` as the first child inside
       `ShadcnSelectContent` (before the `ShadcnSelectGroup` loop), bound to
       `query`, with `:placeholder="t('chat.composer.settingsPopover
 .modelSearch.placeholder')"` (T002) and an accessible label; render
       the existing `ShadcnSelectGroup`/`ShadcnSelectItem` loop over
       `filteredModelGroups` instead of `props.modelGroups`.
-- [ ] T008 [US1] When `filteredModelGroups` is empty, render
+- [x] T008 [US1] When `filteredModelGroups` is empty, render
       `t('chat.composer.settingsPopover.modelSearch.noResults')` in place
       of the group list (spec FR-005, research.md R3) instead of an empty
       area.
-- [ ] T009 [US1] Reset `query` to `''` whenever the popover closes and
+- [x] T009 [US1] Reset `query` to `''` whenever the popover closes and
       reopens (spec FR-006) — hook into the existing open/close state in
       `ComposerSettingsPopover.vue` (`isOpen`/`onMounted`/watch, whichever
       the component already uses for popover lifecycle).
-- [ ] T010 [US1] Verify the already-selected model (`props.modelId`) stays
+- [x] T010 [US1] Verify the already-selected model (`props.modelId`) stays
       the active selection even when it is filtered out of the visible
       list and the user closes without picking another (spec FR-008) — no
       code change expected since `ShadcnSelect`'s `model-value` is
@@ -107,7 +110,7 @@ without touching the mouse (spec.md Independent Test, User Story 2).
 
 ### Implementation for User Story 2
 
-- [ ] T011 [US2] On the search input from T007, handle `@keydown`: stop
+- [x] T011 [US2] On the search input from T007, handle `@keydown`: stop
       propagation for character-producing keys and Backspace/Delete (so
       Reka `Select`'s own type-ahead-jump does not also fire while typing
       in the search field, research.md R2), while letting ArrowDown,
@@ -127,7 +130,7 @@ keyboard control, no regression.
 
 ## Phase 5: Polish & Cross-Cutting Concerns
 
-- [ ] T013 [P] Add `scripts/e2e/scenarios/chat-model-search.test.ts`
+- [x] T013 [P] Add `scripts/e2e/scenarios/chat-model-search.test.ts`
       (pattern: `scripts/e2e/scenarios/*.test.ts`), covering: opening the
       composer's model popover with the stand-in provider's models
       (`scripts/e2e/lib/provider.ts`), typing a non-contiguous filter and

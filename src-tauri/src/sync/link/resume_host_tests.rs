@@ -73,13 +73,15 @@ async fn answer(
     Result<crate::sync::link::resume_host::Resumed, LinkError>,
     bool,
 ) {
-    let (host_side, client_side) = duplex(1 << 20);
+    // Large enough for every page: nothing reads the replies while the main device runs.
+    let (host_side, client_side) = duplex(1 << 26);
     let (mut host_recv, mut host_send) = split(host_side);
     let (mut client_recv, mut client_send) = split(client_side);
     client_send
         .write_all(&frame)
         .await
         .expect("write the hello");
+    client_send.shutdown().await.expect("nothing more to say");
     let result = host
         .serve(
             &mut host_send,
@@ -249,24 +251,42 @@ async fn a_message_that_is_not_a_hello_is_refused() {
 }
 
 #[tokio::test]
-async fn a_second_continuation_of_a_link_that_runs_is_refused() {
+async fn a_second_continuation_of_a_link_that_runs_is_told_to_wait() {
     let p = paused().await;
     let host = resume_host(&p.main);
     // One is running for this link now.
     host.running.lock().expect("lock").insert(p.link_id);
 
-    assert_refused(
+    let (result, replied) = answer(
         &host,
         p.joiner.keys.endpoint_id,
         frame(&p.hello(p.joiner.keys.endpoint_id)).await,
         2_000,
-        "a second one",
     )
     .await;
+    assert!(matches!(result, Err(LinkError::Busy)), "{result:?}");
+    assert!(!replied);
     assert!(
         host.running.lock().expect("lock").contains(&p.link_id),
         "the running one is not disturbed"
     );
+}
+
+#[tokio::test]
+async fn a_continuation_of_another_link_does_not_keep_this_one_out() {
+    let p = paused().await;
+    let host = resume_host(&p.main);
+    host.running.lock().expect("lock").insert([9; 32]);
+
+    let (result, replied) = answer(
+        &host,
+        p.joiner.keys.endpoint_id,
+        frame(&p.hello(p.joiner.keys.endpoint_id)).await,
+        2_000,
+    )
+    .await;
+
+    assert!(replied, "{result:?}");
 }
 
 #[tokio::test]

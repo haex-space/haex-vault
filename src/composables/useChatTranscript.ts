@@ -6,6 +6,7 @@
 // `setThreadError`, `clearThreadError`) into `useThreadErrors`; tokens, retry, completion and the
 // turn end stay here.
 import type { Ref } from 'vue'
+import { NEW_CONVERSATION } from '~/lib/chat/messageQueue'
 import type {
   Message,
   MessageCompleteEvent,
@@ -85,7 +86,7 @@ export function useChatTranscript(
     return (
       streamingThreadId.value === threadId ||
       streams.isParked(threadId) ||
-      (turnSetupPending.value && activeThreadId.value === threadId) ||
+      streams.isSettingUp(threadId) ||
       pendingPromptsByThread.has(threadId) ||
       (activeThreadId.value === threadId && pendingPrompts.value.length > 0)
     )
@@ -250,8 +251,7 @@ export function useChatTranscript(
     // certificate); every other one shows its reason.
     const message =
       e.kind === undefined ? e.reason : errString({ kind: e.kind })
-    errorsByThread.set(e.threadId, message)
-    if (activeThreadId.value === e.threadId) lastError.value = message
+    setThreadError(e.threadId, message)
     const list = messagesByThread.value[e.threadId] ?? []
     const idx = list.findIndex((m) => m.id === e.messageId)
     const existing = list[idx]
@@ -261,9 +261,9 @@ export function useChatTranscript(
     }
   }
 
-  /** Shows the saved message error for the selected conversation, if any. */
+  /** Shows the saved message error for the selected conversation (`null`: a new one), if any. */
   function activateThreadError(threadId: string | null) {
-    lastError.value = threadId ? (errorsByThread.get(threadId) ?? null) : null
+    lastError.value = errorsByThread.get(threadId ?? NEW_CONVERSATION) ?? null
   }
 
   /** Associates a send/setup error with its conversation without disturbing the open one. */
@@ -336,14 +336,14 @@ export function useChatTranscript(
    * own thread is the one currently open AND that thread's turn placeholder
    * rows are in place — unlike token/complete/error events, these carry no
    * pre-known placeholder to buffer against, so while `send()` is still
-   * setting one up (`turnSetupPending`) an event for the now-active thread
+   * setting one up (`streams.isSettingUp`) an event for the now-active thread
    * would otherwise render above the user message that triggered it. The
    * row is safely in `chat_messages` regardless; switching back to that
    * thread reloads it via `selectThread`. */
   function handleToolCall(e: ToolCallEvent, restoring = false) {
     if (
       !restoring &&
-      (e.threadId !== activeThreadId.value || turnSetupPending.value)
+      (e.threadId !== activeThreadId.value || streams.isSettingUp(e.threadId))
     ) {
       const queued = pendingToolEvents.get(e.threadId) ?? []
       pendingToolEvents.set(e.threadId, [...queued, e])
@@ -378,7 +378,7 @@ export function useChatTranscript(
   function handleToolResult(e: ToolResultEvent, restoring = false) {
     if (
       !restoring &&
-      (e.threadId !== activeThreadId.value || turnSetupPending.value)
+      (e.threadId !== activeThreadId.value || streams.isSettingUp(e.threadId))
     ) {
       const queued = pendingToolEvents.get(e.threadId) ?? []
       pendingToolEvents.set(e.threadId, [...queued, e])
@@ -506,11 +506,11 @@ export function useChatTranscript(
       await endTurnOnce(e)
       return
     }
-    if (turnSetupPending.value) {
-      pendingTurnCompletions.set(e.threadId, e)
+    if (e.threadId !== streamingThreadId.value) {
+      // It may be the turn a send is still setting up: `send()` drains it.
+      if (turnSetupPending.value) pendingTurnCompletions.set(e.threadId, e)
       return
     }
-    if (e.threadId !== streamingThreadId.value) return
     if (
       e.assistantMessageId &&
       streamingMessageId.value !== e.assistantMessageId

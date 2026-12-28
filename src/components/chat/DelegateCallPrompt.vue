@@ -63,6 +63,7 @@ async function answerAsync(allow: boolean) {
     <template #footer>
       <AgentsCallAnswerButtons
         :destructive="call.question.effect === 'destructive'"
+        :request-id="call.requestId"
         @answer="answerAsync"
       />
     </template>

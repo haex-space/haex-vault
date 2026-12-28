@@ -224,6 +224,29 @@ async fn deleting_many_on_the_phone_waits_for_the_person() {
 }
 
 #[tokio::test]
+async fn keep_holds_when_the_deletions_fell_below_the_limit_meanwhile() {
+    let rig = Rig::new();
+    let raws = many(&rig, 100);
+    rig.start();
+    for raw in &raws[..11] {
+        rig.book.delete(*raw);
+    }
+    rig.run(Mode::Normal).expect("paused");
+    let gone = rig.named("Person 000").id;
+    rig.vault
+        .service
+        .delete(&Caller::User, &[], vec![gone])
+        .await
+        .expect("delete");
+
+    let summary = rig.run(Mode::Decided(MassDecision::Keep)).expect("keep");
+
+    assert_eq!(summary.counts.deleted, 0);
+    assert_eq!(rig.headers().len(), 99);
+    assert_eq!(rig.book.live().len(), 99, "the ten went back to the phone");
+}
+
+#[tokio::test]
 async fn deleting_many_goes_ahead_when_the_person_says_so() {
     let rig = Rig::new();
     let raws = many(&rig, 100);
@@ -369,4 +392,73 @@ async fn a_refused_batch_is_shown_and_tried_again() {
         rig.status().issues.is_empty(),
         "the issue clears once the change arrived"
     );
+}
+
+/// A patch that gives a contact an e-mail address, so that the next run writes to the phone.
+fn add_email() -> ContactPatch {
+    ContactPatch {
+        values: Some(ValuesPatch {
+            upsert: vec![ValueUpsert {
+                id: None,
+                kind: "email".to_owned(),
+                label: "home".to_owned(),
+                value: "anna@example.org".to_owned(),
+                position: None,
+            }],
+            remove: vec![],
+        }),
+        ..ContactPatch::default()
+    }
+}
+
+#[tokio::test]
+async fn a_contact_deleted_while_the_run_writes_the_phone_stays_deleted() {
+    let (rig, raw, id) = synced();
+    rig.vault
+        .service
+        .update(&Caller::User, &[], &id, add_email())
+        .await
+        .expect("update");
+    let (db, gone) = (rig.vault.db.clone(), id.clone());
+    rig.book.on_next_apply(move || {
+        db.write_blocking(move |tx| crate::contacts::store::delete(tx, &gone).map_err(Into::into))
+            .expect("delete");
+    });
+
+    rig.run(Mode::Normal).expect("the run goes through");
+    rig.run(Mode::Normal).expect("again");
+
+    assert!(rig.book.raw(raw).is_none(), "deleted on the phone too");
+    assert!(rig.headers().is_empty(), "not taken over again");
+}
+
+#[tokio::test]
+async fn an_edit_made_while_the_run_writes_the_phone_reaches_it_next_time() {
+    let (rig, raw, id) = synced();
+    rig.vault
+        .service
+        .update(&Caller::User, &[], &id, add_email())
+        .await
+        .expect("update");
+    // A change of the phone too, so that the run stamps the contact.
+    rig.book.edit(
+        raw,
+        data_id(&rig, raw, "Phone"),
+        json!({ "value": "0170 7654321" }),
+    );
+    let (db, edited) = (rig.vault.db.clone(), id.clone());
+    rig.book.on_next_apply(move || {
+        db.write_blocking(move |tx| {
+            crate::contacts::store::set_head(tx, &edited, "nickname", Some("Anni"))?;
+            crate::contacts::store::touch(tx, &edited, "2001-01-01T00:00:00Z")?;
+            Ok(())
+        })
+        .expect("edit");
+    });
+
+    rig.run(Mode::Normal).expect("run");
+    rig.run(Mode::Normal).expect("again");
+
+    let rows = rig.book.raw(raw).expect("raw").rows;
+    assert!(rows.iter().any(|row| row.mimetype == "Nickname"));
 }

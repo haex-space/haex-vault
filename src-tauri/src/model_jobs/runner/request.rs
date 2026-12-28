@@ -77,7 +77,7 @@ pub(crate) fn request(
 
 /// The message of a request that failed before the stream: never the body of the provider's
 /// answer, which can echo the request (`contracts/bridge.md` §Ereignis).
-pub(in super::super) fn start_failure(error: &AdapterError) -> String {
+pub(crate) fn start_failure(error: &AdapterError) -> String {
     match error {
         AdapterError::Status { status, .. } => {
             format!("the provider answered with status {status}")
@@ -94,7 +94,7 @@ pub(in super::super) fn start_failure(error: &AdapterError) -> String {
 
 /// Stream errors may contain provider response bodies. Keep their category, never their details:
 /// the extension must not receive an answer body or arbitrary provider text.
-pub(in super::super) fn stream_failure(error: &StreamError) -> &'static str {
+pub(crate) fn stream_failure(error: &StreamError) -> &'static str {
     match error {
         StreamError::Validation(_) => "the provider response was invalid",
         StreamError::Model(_) => "the provider rejected the request",

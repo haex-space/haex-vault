@@ -48,7 +48,7 @@ pub(super) fn tried(model: &JobModel, effort: &str, outcome: Outcome) {
 
 /// Whether a provider ended an answer because it hit the token limit (Anthropic `max_tokens`,
 /// OpenAI-compatible `length`): the answer is cut off, not wrong.
-pub(super) fn cut_off(finish_reason: Option<&str>) -> bool {
+pub(crate) fn cut_off(finish_reason: Option<&str>) -> bool {
     matches!(finish_reason, Some("max_tokens" | "length"))
 }
 

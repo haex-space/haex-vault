@@ -7,6 +7,10 @@ import {
   connectionBlocks,
   type ConnectionEntryView,
 } from '../src/lib/connectionInfo.ts'
+import {
+  permissionMissing,
+  permissionState,
+} from '../src/lib/permissions/state.ts'
 
 function entry(
   purpose: ConnectionEntryView['purpose'],
@@ -69,6 +73,30 @@ test('a blocked local network is named at a relay path only', () => {
     blocks.map((block) => block.localNetworkBlocked ?? false),
     [false, true, false],
   )
+})
+
+test('the local network counts as blocked in every state but allowed, unread and not there', () => {
+  const cases = [
+    [null, false],
+    ['granted', false],
+    ['unknown', false],
+    ['undecided', true],
+    ['refused', true],
+    ['denied', true],
+  ] as const
+  for (const [state, expected] of cases) {
+    const listed = state
+      ? [
+          { permission: 'camera', state: 'granted' } as const,
+          { permission: 'localNetwork', state } as const,
+        ]
+      : [{ permission: 'camera', state: 'denied' } as const]
+    assert.equal(
+      permissionMissing(permissionState(listed, 'localNetwork')),
+      expected,
+      `localNetwork: ${state ?? 'not listed'}`,
+    )
+  }
 })
 
 test('the host of an iroh-Relay is shown without the dot of the DNS root', () => {

@@ -23,6 +23,8 @@ fn a_name_without_anything_usable_falls_back() {
 fn characters_not_allowed_in_a_file_name_are_dropped() {
     assert_eq!(safe_name("a<b>c:d\"e|f?g*h.txt"), "abcdefgh.txt");
     assert_eq!(safe_name("line\nbreak.txt"), "linebreak.txt");
+    assert_eq!(safe_name("<.hidden"), "hidden");
+    assert_eq!(safe_name(" <. .CON"), "_CON");
 }
 
 #[test]

@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-01
 
-**Status**: Draft
+**Status**: Implemented (T027, the operator hand check, open)
 
 **Input**: User description (operator, 2026-11-01): "Ich möchte gerne im Kontextmenü im Dateibrowser die
 Möglichkeit, Sync-Regeln anlegen zu können."

@@ -39,16 +39,12 @@ Regeln:
   `requests: BTreeMap<Site, RequestRule>` (`allow` | `deny`). `grants::validate` weist fremde
   Schemata, Zugangsdaten in der Adresse und `http` mit `operate` ab.
 
-## Einstellung des eingebauten Agenten
+## Rechte des eingebauten Agenten
 
-Geräteeinstellung `agent_browser.builtin` (JSON, Form wie `BrowserRights`), ab Werk nicht
-gesetzt = aus. Leitplanke: nur über die Aktion `settings.agentBrowser.builtin.set` änderbar, die
-kein Agent aufrufen kann.
-
-Geräteeinstellung `agent_browser.builtin_passwords` (JSON, Form wie `PasswordRights`: `level`,
-`tags`, `defaultTag`), ab Werk nicht gesetzt = aus: die Einträge, aus denen haex-vault für den
-eingebauten Agenten eintragen darf (2026-11-02). Leitplanke: nur über
-`settings.agentBrowser.builtinPasswords.set`.
+_Geändert durch Spec 083 (FR-021):_ Die Rechte des eingebauten Agenten, Browser (Form `BrowserRights`) wie Passwörter
+(Form `PasswordRights`), kommen aus dem Agentenprofil, das für das Modell gilt. Die früheren Geräteeinstellungen
+`agent_browser.builtin` und `agent_browser.builtin_passwords` samt ihren Aktionen gibt es nicht mehr; vorhandene Werte
+löscht die Speicherpflege.
 
 ## `PasswordRights.defaultTag` (021, erweitert)
 

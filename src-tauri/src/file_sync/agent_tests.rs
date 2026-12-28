@@ -26,6 +26,7 @@ use crate::file_sync::model::{
     SyncRuleDeleteMode, SyncRuleDirection, SyncRuleDraft, SyncRulePlace,
 };
 use crate::file_sync::rules::SyncRuleError;
+use crate::file_sync::service::CancelHold;
 use crate::files::local::OwnPlaces;
 use crate::files::SourceRef;
 use crate::remote_storage::test_support::vault;
@@ -62,18 +63,22 @@ impl SyncRulesEnv for FakeEnv {
         &self.confirm
     }
 
-    async fn stop(&self, id: &str) {
+    async fn stop(&self, id: &str) -> CancelHold {
         self.session
             .lock()
             .expect("session")
             .push(format!("stop:{id}"));
+        CancelHold {
+            id: id.to_owned(),
+            session: None,
+        }
     }
 
-    fn reload(&self, stopped: Option<String>) {
-        self.session
-            .lock()
-            .expect("session")
-            .push(format!("reload:{}", stopped.as_deref().unwrap_or("-")));
+    fn reload(&self, stopped: Option<CancelHold>) {
+        self.session.lock().expect("session").push(format!(
+            "reload:{}",
+            stopped.as_ref().map_or("-", |hold| &hold.id)
+        ));
     }
 }
 

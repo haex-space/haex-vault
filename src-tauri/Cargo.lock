@@ -1019,7 +1019,7 @@ dependencies = [
 [[package]]
 name = "brain-core"
 version = "0.1.0"
-source = "git+https://github.com/haexhub/haex-brain?rev=a9b5d06f1756d4fd2677332ebf4eb8b4e4e7516e#a9b5d06f1756d4fd2677332ebf4eb8b4e4e7516e"
+source = "git+https://github.com/haexhub/haex-brain?rev=e0a0be90ad77f2693d43ad16d84ba91894e6a0cf#e0a0be90ad77f2693d43ad16d84ba91894e6a0cf"
 dependencies = [
  "pulldown-cmark",
  "regex",
@@ -1035,7 +1035,7 @@ dependencies = [
 [[package]]
 name = "brain-kb"
 version = "0.1.0"
-source = "git+https://github.com/haexhub/haex-brain?rev=a9b5d06f1756d4fd2677332ebf4eb8b4e4e7516e#a9b5d06f1756d4fd2677332ebf4eb8b4e4e7516e"
+source = "git+https://github.com/haexhub/haex-brain?rev=e0a0be90ad77f2693d43ad16d84ba91894e6a0cf#e0a0be90ad77f2693d43ad16d84ba91894e6a0cf"
 dependencies = [
  "brain-core",
  "brain-sources",
@@ -1047,9 +1047,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "brain-run"
+version = "0.1.0"
+source = "git+https://github.com/haexhub/haex-brain?rev=e0a0be90ad77f2693d43ad16d84ba91894e6a0cf#e0a0be90ad77f2693d43ad16d84ba91894e6a0cf"
+dependencies = [
+ "brain-core",
+ "brain-kb",
+ "brain-sources",
+ "brain-store",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "uuid",
+]
+
+[[package]]
 name = "brain-sources"
 version = "0.1.0"
-source = "git+https://github.com/haexhub/haex-brain?rev=a9b5d06f1756d4fd2677332ebf4eb8b4e4e7516e#a9b5d06f1756d4fd2677332ebf4eb8b4e4e7516e"
+source = "git+https://github.com/haexhub/haex-brain?rev=e0a0be90ad77f2693d43ad16d84ba91894e6a0cf#e0a0be90ad77f2693d43ad16d84ba91894e6a0cf"
 dependencies = [
  "brain-core",
  "flate2",
@@ -1069,7 +1084,7 @@ dependencies = [
 [[package]]
 name = "brain-store"
 version = "0.1.0"
-source = "git+https://github.com/haexhub/haex-brain?rev=a9b5d06f1756d4fd2677332ebf4eb8b4e4e7516e#a9b5d06f1756d4fd2677332ebf4eb8b4e4e7516e"
+source = "git+https://github.com/haexhub/haex-brain?rev=e0a0be90ad77f2693d43ad16d84ba91894e6a0cf#e0a0be90ad77f2693d43ad16d84ba91894e6a0cf"
 dependencies = [
  "brain-core",
  "haex-crdt",
@@ -4956,6 +4971,7 @@ dependencies = [
  "base64 0.23.1",
  "brain-core",
  "brain-kb",
+ "brain-run",
  "brain-sources",
  "brain-store",
  "calamine",
@@ -5034,6 +5050,7 @@ dependencies = [
  "rustls-platform-verifier",
  "rusty-s3",
  "rxing",
+ "same-file",
  "secp256k1 0.33.1",
  "semver",
  "serde",

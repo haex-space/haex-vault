@@ -13,6 +13,13 @@ import { useWindowManagerStore } from '~/stores/windowManager'
 export const MAX_TEXT_CHARS = 1_000_000
 /** The character count shows from here on. */
 export const COUNTER_FROM = MAX_TEXT_CHARS - 10_000
+/** Messages per page of `chat_peer_messages_list` (`messages::PAGE`). */
+const PAGE = 200
+
+/** The order of `messages::list`: messages of the same millisecond follow each other by id. */
+function isOlder(a: ChatPeerMessage, b: ChatPeerMessage): boolean {
+  return a.sortAt < b.sortAt || (a.sortAt === b.sortAt && a.id < b.id)
+}
 
 /**
  * The messages of one contact conversation (spec 072 US2, FR-021–FR-024): loaded by `sortAt`,
@@ -35,6 +42,9 @@ export function usePeerConversation(
   const error = ref<string | null>(null)
   const loading = ref(false)
   let refreshSeq = 0
+  /** Pages the reader asked for, and whether the conversation may hold older messages. */
+  let pages = 1
+  const hasOlder = ref(false)
 
   // action-exempt: which conversation a view shows is view state, not an action.
   const viewId = crypto.randomUUID()
@@ -98,24 +108,48 @@ export function usePeerConversation(
     }
   }
 
+  /** The newest page and as many older ones as were paged in, so a refresh keeps them all. */
+  async function loadAsync(id: string) {
+    const shown = messages.value[0]
+    let list = await commands.messagesAsync(id)
+    let more = list.length >= PAGE
+    for (let page = 1; more; page++) {
+      const oldest = list[0]!
+      if (page >= pages && (!shown || !isOlder(shown, oldest))) break
+      const older = await commands.messagesAsync(id, oldest)
+      list = [...older, ...list]
+      more = older.length >= PAGE
+    }
+    return { list, more }
+  }
+
+  /** The reader reached the oldest message shown. */
+  async function loadOlder() {
+    if (!hasOlder.value || loading.value) return
+    pages++
+    await refresh()
+  }
+
   async function refresh() {
     const id = threadId.value
     if (!id) {
       refreshSeq++
       messages.value = []
       protection.value = null
+      hasOlder.value = false
       loading.value = false
       return
     }
     const request = ++refreshSeq
     loading.value = true
     try {
-      const [list, state] = await Promise.all([
-        commands.messagesAsync(id),
+      const [{ list, more }, state] = await Promise.all([
+        loadAsync(id),
         commands.protectionAsync(id),
       ])
       if (request !== refreshSeq || threadId.value !== id) return
       messages.value = list
+      hasOlder.value = more
       protection.value = state
       error.value = null
       await markRead()
@@ -134,6 +168,8 @@ export function usePeerConversation(
     threadId,
     () => {
       readUpTo = 0
+      pages = 1
+      hasOlder.value = false
       messages.value = []
       protection.value = null
       void refresh()
@@ -216,5 +252,13 @@ export function usePeerConversation(
     }
   })
 
-  return { messages, protection, error, loading, refresh, download }
+  return {
+    messages,
+    protection,
+    error,
+    loading,
+    refresh,
+    loadOlder,
+    download,
+  }
 }

@@ -229,6 +229,22 @@ const FROZEN_DIGESTS: &[(&str, &str)] = &[
         "0009_free_text_position.sql",
         "2a2afb803a59c5ad0b1d3537c15d37ef5f96d09e2b1c28d838a33c085908e19d",
     ),
+    (
+        "0010_disagreements.sql",
+        "d7ab022786790386b62ca0df6860ca409459f8d76dbad3d977249802c7f9e234",
+    ),
+    (
+        "0011_model_records.sql",
+        "a5b53b58148d1828215affb54c37cd93518fc5ef64943ad5569e6574c86856a4",
+    ),
+    (
+        "0012_model_record_removal.sql",
+        "ed359411ee7129809d1cea245ca33cadd5c0d3a676354a0ea7041a5d2a0281cb",
+    ),
+    (
+        "0013_disagreement_model_record.sql",
+        "52edfbef702a18394be0ffc8bc03df11d4bf8ef62fd070daf337582455e1e2ec",
+    ),
 ];
 
 #[test]

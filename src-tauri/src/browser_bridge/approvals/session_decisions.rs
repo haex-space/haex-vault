@@ -25,11 +25,13 @@ pub struct SessionDecisions {
 
 impl SessionDecisions {
     pub fn allow(&mut self, entry: SessionApproval) {
+        self.reset_write(&entry.identity.client_id);
         self.blocked.remove(&entry.identity.client_id);
         self.allowed.insert(entry.identity.client_id.clone(), entry);
     }
 
     pub fn block(&mut self, identity: ClientIdentity, now: i64) {
+        self.reset_write(&identity.client_id);
         self.allowed.remove(&identity.client_id);
         self.blocked
             .insert(identity.client_id.clone(), (identity, now));

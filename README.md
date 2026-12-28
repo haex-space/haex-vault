@@ -145,14 +145,15 @@ in the [developer and maintainer guide](#building-haexvault).
 ## Building HaexVault
 
 HaexVault is a Tauri 2 app with a Nuxt frontend and a Rust backend. CI builds
-and tests it on Ubuntu 24.04 (`.github/workflows/ci.yml`). The other systems
-below follow the upstream requirements of Tauri and HaexVault's native
-dependencies but are not built in CI.
+and tests it on Ubuntu 24.04 (`.github/workflows/ci.yml`); Windows and macOS
+are built by `platform-probes.yml`, `llamacpp-platforms.yml` and
+`desktop-release.yml`. The requirements of the systems below follow those of
+Tauri and HaexVault's native dependencies.
 
 ### Requirements on every system
 
 - **Rust** 1.95 or newer through [rustup](https://rustup.rs) (`rust-version`
-  in `src-tauri/Cargo.toml`; CI uses the current stable).
+  in `src-tauri/Cargo.toml`; CI pins 1.98.1).
 - **Node.js** `^22.19.0`, `^24.11.0` or `>=26` and **pnpm** 9.15 through
   Corepack: `corepack enable`.
 - Native build tools for these crates, all compiled from source during the
@@ -297,7 +298,7 @@ adb install -r src-tauri/gen/android/app/build/outputs/apk/x86_64/debug/app-x86_
 ```
 
 Without building: every pull request's CI run has the debug APKs as the
-artifact `haex-android-debug`. They are signed with the CI's debug key, so
+artifact `haex-android-debug-ci`. They are signed with the CI's debug key, so
 uninstall a locally built HaexVault before installing one of them (and the other
 way round); uninstalling deletes the vaults on the phone.
 
@@ -532,7 +533,7 @@ HAEX_TEST_GGUF=~/path/to/tool-capable-model.gguf \
 The model must support tool calling. The test is ignored by default so normal
 developer test runs stay fast. CI runs the deterministic
 `ci_e2e_loaded_model_can_request_and_process_a_cli_command` test in the
-dedicated `local-cli-e2e` job; this keeps the CI gate independent of model
+`Rust checks` jobs; this keeps the CI gate independent of model
 sampling and network-hosted weights. For CUDA with the default llama.cpp
 engine, add `--features llm-llamacpp-cuda` before `--test`.
 

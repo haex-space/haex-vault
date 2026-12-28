@@ -1,7 +1,6 @@
-//! The work a started transfer runs: the hooks for progress, pause and cancel, the local blocking part, deleting on a storage, the question about files leaving an encrypted folder, and the platform's way of removing.
+//! The work a started transfer runs: the hooks for progress, pause and cancel, deleting on a storage, the question about files leaving an encrypted folder, and the platform's way of removing.
 
-use super::local;
-use super::local::{Hooks, Job, Outcome, Removal, Totals, WaitNews, Waiting};
+use super::local::{Hooks, Outcome, Removal, WaitNews, Waiting};
 use super::pause::Pause;
 use super::remote::{Plan, WAITS};
 use super::{
@@ -9,6 +8,7 @@ use super::{
     PROGRESS_EVERY,
 };
 use crate::files::storage_source::StorageFiles;
+use crate::files::{FilesError, FilesErrorCode};
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::Instant;
 use tauri::ipc::Channel;
@@ -74,21 +74,6 @@ pub(super) fn confirm_leaving(
             Err(_) => return false,
         }
     }
-}
-
-/// The blocking part of a local job.
-pub(super) fn work_local(
-    job: &Job,
-    totals: &Totals,
-    removal: Removal,
-    cancel: &CancellationToken,
-    pause: &Pause,
-    channel: &Channel<TransferEvent>,
-    answered: &Receiver<(TransferAnswer, bool)>,
-) -> Outcome {
-    with_hooks(removal, cancel, pause, channel, answered, |hooks| {
-        local::run(job, totals, hooks)
-    })
 }
 
 /// Runs `work` with the hooks of a running transfer: progress at most every [`PROGRESS_EVERY`],
@@ -167,4 +152,9 @@ pub fn same_device(a: &std::path::Path, b: &std::path::Path) -> bool {
     {
         a.components().next() == b.components().next()
     }
+}
+
+/// The answer about an id no transfer has.
+pub(super) fn no_transfer() -> FilesError {
+    FilesError::new(FilesErrorCode::NotFound, "no such transfer")
 }

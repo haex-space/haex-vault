@@ -126,3 +126,34 @@ async fn a_name_chosen_before_the_end_is_still_the_name() {
     assert_eq!(session.asked, [""; 0]);
     assert_eq!(copy.files(), [("film (2).mp4".to_owned(), body())]);
 }
+
+/// A target that ignores case reports the first file under the name of the second.
+#[tokio::test(flavor = "multi_thread")]
+async fn what_an_earlier_session_wrote_or_left_out_is_still_known() {
+    let (fake, _) = source(&body(), Some("v1"), &[]);
+    for name in ["Bild", "CON", "bild"] {
+        fake.insert(BUCKET, &format!("ordner/{name}"), &body());
+    }
+    let copy = Fixture::new(fake, "/ordner");
+    copy.closed_at(2_400_000).await;
+    assert_eq!(copy.row().expect("a row").state.items_done, 2);
+    let folder = copy.target.path().join("ordner");
+    if !folder.join("bild").exists() {
+        std::fs::write(folder.join("bild"), "da").unwrap();
+    }
+
+    let session = copy.go_on().await;
+    assert_eq!(session.asked, [""; 0], "replacing would lose the first");
+    assert!(
+        matches!(session.outcome, Outcome::Failed(_)),
+        "CON was left out"
+    );
+    for name in ["Bild", "bild (2)"] {
+        assert!(
+            std::fs::read(folder.join(name)).unwrap() == body(),
+            "{name}"
+        );
+    }
+    assert!(!folder.join("CON").exists());
+    assert!(copy.row().is_none());
+}
