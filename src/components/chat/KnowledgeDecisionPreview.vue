@@ -194,6 +194,10 @@ function decisionText(decision: ShownDecision): string {
     <template v-else-if="toolName === 'brain_add_page'">
       <p class="font-medium break-words">{{ toolInput.title }}</p>
       <p>{{ t('chat.permission.knowledge.expert') }} {{ toolInput.expert }}</p>
+      <p>
+        {{ t('chat.permission.knowledge.pageKind') }}
+        {{ t(`chat.permission.knowledge.kind.${toolInput.kind ?? 'concept'}`) }}
+      </p>
     </template>
   </div>
 </template>
