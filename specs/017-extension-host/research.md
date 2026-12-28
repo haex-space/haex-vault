@@ -390,9 +390,9 @@ Spalte `current_bundle_id` mit Last-Writer-Wins (verletzt „höhere Fassung gew
   Erweiterung“-Speicher wie HV `protocol.rs:21-24, 498-560`), liest abseits des Executors, antwortet mit
   `Access-Control-Allow-Origin: *` (Module unter undurchsichtigem Ursprung) und fällt für SPA-Routen auf
   `index.html` zurück.
-- Abschottung über `sandbox="allow-scripts allow-pointer-lock"` (mit `allow="fullscreen" allowfullscreen`) ohne `allow-same-origin`: jeder Rahmen hat einen eigenen
+- Abschottung über `sandbox="allow-scripts allow-pointer-lock"` (mit `allow="fullscreen *" allowfullscreen`) ohne `allow-same-origin`: jeder Rahmen hat einen eigenen
   undurchsichtigen Ursprung, getrennt von haex-vault, von anderen Erweiterungen und von eigenen anderen Tabs.
-  Kein `allow-top-navigation`, `allow-popups`, `allow-forms`. `allow-pointer-lock` und `allow="fullscreen"` gelten für alle Erweiterungen (Mausblick und Vollbild für haex-doom): beide verlangen eine Nutzergeste im Rahmen, der Nutzer verlässt sie mit Esc, und keiner gibt dem Rahmen Zugriff auf haex-vault oder andere Erweiterungen. Folge: Browser-Speicher, Cookies, IndexedDB und
+  Kein `allow-top-navigation`, `allow-popups`, `allow-forms`. `allow-pointer-lock` und `allow="fullscreen *"` gelten für alle Erweiterungen (Mausblick und Vollbild für haex-doom): beide verlangen eine Nutzergeste im Rahmen, der Nutzer verlässt sie mit Esc, und keiner gibt dem Rahmen Zugriff auf haex-vault oder andere Erweiterungen. Das `*` ist nötig, weil der Rahmen einen undurchsichtigen Ursprung hat: ein bloßes `allow="fullscreen"` hätte nur dem Ursprung von `src` gegolten und Vollbild verweigert. Folge: Browser-Speicher, Cookies, IndexedDB und
   Service Worker gibt es im Rahmen nicht; das SDK ersetzt `localStorage` und Cookies schon durch Attrappen
   (`polyfills/localStorage.ts:15-28`), dauerhaft speichert FR-043.
 - CSP **als Antwort-Header** (Tauri und wry reichen Header auf allen Desktop-Plattformen durch,
