@@ -103,7 +103,8 @@ fn wire(entry: &crate::files::Entry, etag: String) -> WireEntry {
     }
 }
 
-/// One level of the folder `at`, at most `max` entries; only the shared file of a file share.
+/// One level of the folder `at`, [`FailCode::TooLarge`] above `max` entries; only the shared file of
+/// a file share.
 /// Entries carry no version tag; a stat names it.
 pub async fn list(at: &InStorage, max: usize) -> Result<Vec<WireEntry>, FailCode> {
     if max == 0 {
@@ -121,12 +122,20 @@ pub async fn list(at: &InStorage, max: usize) -> Result<Vec<WireEntry>, FailCode
         };
     }
     let entries = at.files.list(&at.path()).await.map_err(fail_of)?;
-    Ok(entries
+    let listed: Vec<WireEntry> = entries
         .iter()
         .filter(|entry| at.at.only.as_deref().is_none_or(|only| entry.name == only))
-        .take(max)
         .map(|entry| wire(entry, String::new()))
-        .collect())
+        .collect();
+    within(listed, max)
+}
+
+/// A listing is complete or an error (`ObjectStore::list_dir`): never cut off at `max`.
+pub(super) fn within(entries: Vec<WireEntry>, max: usize) -> Result<Vec<WireEntry>, FailCode> {
+    if entries.len() > max {
+        return Err(FailCode::TooLarge);
+    }
+    Ok(entries)
 }
 
 /// The state of the entry `at`, with its version tag.

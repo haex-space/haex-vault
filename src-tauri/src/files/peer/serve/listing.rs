@@ -7,7 +7,7 @@ use iroh::endpoint::SendStream;
 use tokio_util::sync::CancellationToken;
 
 use super::permit::{locate, permit};
-use super::{answer, check, ops, roots, target, Peer, ServeContext};
+use super::{answer, check, ops, roots, storage, target, Peer, ServeContext};
 use crate::files::peer::wire::{
     write_head, FailCode, Mode, Reply, Request, WireEntry, HEAD_LIMIT, MAX_LIST, STREAM_CANCELLED,
 };
@@ -27,9 +27,7 @@ pub(super) async fn entries(
     let max = max.min(MAX_LIST) as usize;
     if peer.mode == Mode::OwnDevice && cfg!(windows) && roots::parts(path)?.is_empty() {
         permit(ctx, peer, request, None).await?;
-        let mut drives = ops::drive_entries().await?;
-        drives.truncate(max);
-        return Ok(drives);
+        return storage::within(ops::drive_entries().await?, max);
     }
     let at = locate(ctx, peer, request, share, path).await?;
     let hide_own = check::hides_own(peer.mode, request.caller);

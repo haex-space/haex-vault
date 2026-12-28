@@ -3,6 +3,7 @@
 
 use std::sync::Arc;
 
+use super::super::storage::within;
 use super::{parts_of, PART_ROOM};
 use crate::files::peer::client::PeerLink;
 use crate::files::peer::store::{peer_access, PeerStore};
@@ -108,4 +109,18 @@ fn every_part_fits_into_a_head_and_keeps_the_order() {
         etag: String::new(),
     };
     assert_eq!(parts_of(vec![huge]), Err(FailCode::TooLarge));
+}
+
+#[test]
+fn a_listing_above_the_asked_count_is_an_error_not_a_cut() {
+    let entry = WireEntry {
+        name: "a".into(),
+        kind: WireKind::File,
+        size: 0,
+        modified_ms: None,
+        etag: String::new(),
+    };
+    let two = vec![entry.clone(), entry];
+    assert_eq!(within(two.clone(), 1).err(), Some(FailCode::TooLarge));
+    assert_eq!(within(two, 2).map(|entries| entries.len()), Ok(2));
 }
