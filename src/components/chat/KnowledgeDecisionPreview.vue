@@ -3,7 +3,8 @@
  * What the user is about to record in the knowledge base, inside the question before the call: the
  * two claims of a disagreement with their sources, the new decision and an earlier one it replaces;
  * or the source to rate or to copy; or the page to create. Says `ready` only once all of it is
- * shown, so nothing is approved unseen.
+ * shown, so nothing is approved unseen. `stillShown` reads a disagreement again before the answer
+ * is sent: another turn may have decided it while the question was open.
  */
 import { invoke } from '@tauri-apps/api/core'
 import {
@@ -26,6 +27,7 @@ const { t, d } = useI18n()
 const disagreement = ref<ShownDisagreement>()
 const source = ref<string>()
 const failed = ref(false)
+const changed = ref(false)
 
 const reasons = computed(() =>
   Array.isArray(props.toolInput.reasons)
@@ -51,17 +53,33 @@ async function load(): Promise<boolean> {
   return true
 }
 
-// One instance per question (the parent keys it), so what it loads cannot belong to another one.
-onMounted(async () => {
+async function show(): Promise<boolean> {
   emit('ready', false)
+  failed.value = false
   try {
     const loaded = await load()
     failed.value = !loaded
     emit('ready', loaded)
+    return loaded
   } catch {
+    disagreement.value = undefined
     failed.value = true
+    return false
   }
-})
+}
+
+// One instance per question (the parent keys it), so what it loads cannot belong to another one.
+onMounted(show)
+
+async function stillShown(): Promise<boolean> {
+  if (props.toolName !== 'brain_decide') return true
+  const before = JSON.stringify(disagreement.value)
+  if (!(await show())) return false
+  changed.value = JSON.stringify(disagreement.value) !== before
+  return !changed.value
+}
+
+defineExpose({ stillShown })
 
 function decisionText(decision: ShownDecision): string {
   return t(`chat.permission.knowledge.decision.${decision.kind}`, {
@@ -73,8 +91,16 @@ function decisionText(decision: ShownDecision): string {
 
 <template>
   <div class="space-y-3 text-sm" data-testid="knowledge-decision-preview">
-    <p v-if="failed" class="text-destructive">
-      {{ t('chat.permission.knowledge.unreadable') }}
+    <div v-if="failed" class="space-y-2">
+      <p class="text-destructive">
+        {{ t('chat.permission.knowledge.unreadable') }}
+      </p>
+      <UiButton size="sm" variant="outline" @click="show">
+        {{ t('chat.permission.knowledge.retry') }}
+      </UiButton>
+    </div>
+    <p v-else-if="changed" class="text-destructive" role="alert">
+      {{ t('chat.permission.knowledge.changed') }}
     </p>
 
     <template v-if="disagreement">

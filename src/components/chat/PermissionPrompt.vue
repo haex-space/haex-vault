@@ -38,6 +38,7 @@ const brainDecision = computed(() => {
 })
 /** Whether that preview shows all of it. */
 const previewReady = ref(false)
+const preview = useTemplateRef('preview')
 
 const wm = useWindowManagerStore()
 
@@ -95,6 +96,12 @@ const emit = defineEmits<{
   deny: [requestId: string]
   cancel: []
 }>()
+
+/** A decision is only allowed while what the question shows of it still holds. */
+async function allow(requestId: string) {
+  if (brainDecision.value && !(await preview.value?.stillShown())) return
+  emit('allow', requestId)
+}
 </script>
 
 <template>
@@ -134,6 +141,7 @@ const emit = defineEmits<{
         <ChatKnowledgeDecisionPreview
           v-else-if="brainDecision"
           :key="approval.requestId"
+          ref="preview"
           :tool-name="brainDecision"
           :tool-input="approval.toolInput as Record<string, unknown>"
           @ready="previewReady = $event"
@@ -188,7 +196,7 @@ const emit = defineEmits<{
             (memoryWrite && approval.memoryPage === undefined) ||
             (!!brainDecision && !previewReady)
           "
-          @click="emit('allow', approval.requestId)"
+          @click="allow(approval.requestId)"
         >
           {{ t('chat.permission.allow') }}
         </UiButton>
