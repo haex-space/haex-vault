@@ -113,8 +113,8 @@ aber zulassen. Die Sync-Regeln und der Umbau 027/029 sollen dasselbe Format nutz
   Freigabe DARF NICHT im Manifest stehen. Sonst sehen Erweiterungen nur ihre eigenen Daten. Für
   Agents gilt derselbe Dialog (Betreiber).
 - Q: Wie weit reicht eine Erlaubnis ohne „Erlaubnis merken“? → A: Für den laufenden Vorgang: eine
-  Erweiterung, bis sie beendet oder neu geladen wird; ein Agent bis zum Ende seiner Aufgabe (Turn im
-  Chat, MCP-Sitzung); höchstens bis zum Sperren der Vault (Betreiber).
+  Erweiterung, bis sie beendet oder neu geladen wird; ein Agent bis zum Ende seines Turns im
+  Chat, bei MCP nur für den einen Aufruf, geändert 2026-12-25); höchstens bis zum Sperren der Vault (Betreiber).
   **Geändert 2026-12-25**: Bei einem externen Agent (MCP) gilt die Antwort nur für diesen Aufruf
   (FR-031).
 - Q: Darf der Anbieter den Namen des verschlüsselten Ordners sehen? → A: Nein. Das Präfix ist
