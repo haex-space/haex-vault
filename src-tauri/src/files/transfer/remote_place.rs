@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 
 use super::{soon, Run, Stop};
-use crate::files::storage_source::{folder_prefix, path_of, StorageFiles};
+use crate::files::storage_source::{folder_prefix, StorageFiles};
 use crate::files::transfer::local::free_name;
 use crate::files::transfer::remote_plan::Side;
 use crate::files::transfer::ConflictChoice;
@@ -60,10 +60,6 @@ impl Run<'_, '_> {
             Place::Encrypted(rel) => self.encrypted_taken(rel),
             Place::Key(key) => {
                 let files = self.target_storage().expect("a key is on a storage");
-                // The name of an encrypted folder is taken too (spec 048).
-                if self.handle.block_on(files.named_encrypted(&path_of(key)))? {
-                    return Ok(true);
-                }
                 // A name that differs only in case is taken too (spec 050 research R9).
                 if files.access().location.is_tree() {
                     return self.retried(|| self.handle.block_on(files.key_taken(key, None)));
