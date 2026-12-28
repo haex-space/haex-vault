@@ -77,6 +77,12 @@ export const RIGHTS_SCHEMA = {
       description:
         'The rights group "Gedächtnis": what models in the profile reach of the shared memory of the agents. Absent is off. External agents never reach it.',
     },
+    desktop: {
+      type: 'string',
+      enum: ['off', 'look', 'operate'],
+      description:
+        'The rights group "Bildschirm und Eingabe": what an agent in the profile may do on this device: "look" sees the screen in every program, "operate" also uses pointer and keyboard and so reaches everything the user can do. Absent is off. Each session still asks the user.',
+    },
   },
   required: ['operate'],
 } as const

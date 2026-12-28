@@ -25,10 +25,7 @@ export function useFilesAllAccess(onGranted: () => void) {
   }
 
   onMounted(checkAsync)
-  useEventListener(document, 'visibilitychange', () => {
-    if (document.visibilityState === 'visible') void checkAsync()
-  })
-  useEventListener(window, 'focus', () => void checkAsync())
+  useAppReturn(() => void checkAsync())
 
   return { granted, requestAsync }
 }

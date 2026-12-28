@@ -178,6 +178,7 @@ async fn an_agent_has_the_rights_of_its_profile() {
         all_extensions: true,
         commands: true,
         memory: super::grants::MemoryLevel::Read,
+        desktop: super::grants::DesktopLevel::Operate,
         delegate: None,
         contacts: super::grants::ContactsRights::default(),
         files: super::grants::FilesRights::default(),

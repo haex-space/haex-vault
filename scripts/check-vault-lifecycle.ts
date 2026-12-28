@@ -205,6 +205,22 @@ function loadIndexPage(
   const navigations: string[] = []
   const events: string[] = []
   const colorScheme = { startSystem() {} }
+  // The real composable over the doubled page; `useEventListener` ends with the component.
+  const removers: (() => void)[] = []
+  const appReturn = runComposable(
+    composablePath('useAppReturn'),
+    () => ({
+      useEventListener: (
+        target: ReturnType<typeof fakeDom>['document'],
+        type: string,
+        listener: () => void,
+      ) => {
+        target.addEventListener(type, listener)
+        removers.push(() => target.removeEventListener(type, listener))
+      },
+    }),
+    { document: dom.document, window: dom.window },
+  ) as { useAppReturn: (onReturn: () => void) => void }
   const store = {
     instances: [] as unknown[],
     lastError: null as string | null,
@@ -250,11 +266,23 @@ function loadIndexPage(
         navigations.push(path)
         events.push(`navigate ${path}`)
       },
+      autoImports: { useAppReturn: appReturn.useAppReturn },
       window: dom.window,
       document: dom.document,
     },
   )
-  return { ...page, syncCount: () => synced, navigations, events, toasts }
+  const unmount = async () => {
+    for (const remove of removers) remove()
+    return await page.unmount()
+  }
+  return {
+    ...page,
+    unmount,
+    syncCount: () => synced,
+    navigations,
+    events,
+    toasts,
+  }
 }
 
 // Spec 042 (FR-009): the vault's language applies before its workspace (or the alias wizard the

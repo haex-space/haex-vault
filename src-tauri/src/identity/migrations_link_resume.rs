@@ -4,6 +4,23 @@
 //!
 //! Every table here is `_no_sync` (ADR 0018), so [`super::migrations::HAEX_TRIGGER_VERSION`] stays.
 
+use std::collections::BTreeMap;
+
+use haex_crdt::MigrationName;
+
+/// `0087_link_resume_servers`: the servers chosen for the join, as JSON, so a continuation after a
+/// restart uses them again. `NULL` in a record of an older version.
+const LINK_RESUME_SERVERS_0087: &str =
+    "ALTER TABLE link_join_resume_no_sync ADD COLUMN servers TEXT;";
+
+/// Adds the later migrations of the resume record to the vault's migration set `m`.
+pub(super) fn register(m: &mut BTreeMap<MigrationName, String>) {
+    m.insert(
+        MigrationName::from("0087_link_resume_servers"),
+        LINK_RESUME_SERVERS_0087.to_owned(),
+    );
+}
+
 /// The migration `0073_link_resume`; registered in [`super::migrations::haex_migration_source`].
 ///
 /// `link_join_resume_no_sync` holds at most one row, enforced by the unique index on a constant:

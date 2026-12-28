@@ -22,7 +22,31 @@ fn join_config() -> JoinConfig {
         relay_mode: RelayMode::Disabled,
         bind_addr: config().bind_addr,
         search_timeout: Duration::from_secs(1),
+        servers: None,
     }
+}
+
+#[test]
+fn a_restarted_join_binds_with_the_servers_it_was_started_with() {
+    let own = "https://relay.example".to_string();
+    let chosen = crate::sync::servers::ServerConfig::only(
+        vec!["wss://own.example".into()],
+        vec![own.clone()],
+    );
+
+    let restored = join_config().with_stored(Some(chosen));
+
+    assert_eq!(restored.nostr_relays, ["wss://own.example"]);
+    let relays = restored.relay_mode.relay_map().urls::<Vec<RelayUrl>>();
+    assert_eq!(relays, [own.parse::<RelayUrl>().expect("url")]);
+    assert_eq!(restored.bind_addr, join_config().bind_addr);
+
+    let old = join_config().with_stored(None);
+    assert_eq!(
+        old.relay_mode,
+        RelayMode::Disabled,
+        "an older record changes nothing"
+    );
 }
 
 /// The new device's own endpoint, as the join binds it.

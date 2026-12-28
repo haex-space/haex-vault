@@ -14,7 +14,7 @@ use haex_crdt::Database;
 use super::migrations_tests::{column_names, open, table_exists};
 use crate::identity::haex_migration_source;
 
-const RESUME_COLUMNS: [&str; 8] = [
+const RESUME_COLUMNS: [&str; 9] = [
     "link_id",
     "host_endpoint",
     "host_addr",
@@ -23,6 +23,7 @@ const RESUME_COLUMNS: [&str; 8] = [
     "done",
     "started_at",
     "refusals",
+    "servers",
 ];
 const PENDING_COLUMNS: [&str; 3] = ["peer_name", "plan_total", "plan_done"];
 
