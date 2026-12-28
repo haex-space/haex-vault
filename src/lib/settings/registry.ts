@@ -285,11 +285,18 @@ export const SETTINGS_LOCATIONS: readonly SettingsLocation[] = [
     group: 'agents',
     overviewRow: true,
     settingKeys: [
-      'settings.knowledge.sources.title',
       'settings.knowledge.revisions.title',
       'settings.knowledge.archiveAge.title',
-      'settings.knowledge.freshness.title',
     ],
+  }),
+  // Spec 130: the permitted sources and the validity per claim type, linked from that page.
+  subView('ai.knowledge.sources', 'ai/knowledge/sources', 'ai.knowledge', {
+    row: true,
+    settingKeys: ['settings.knowledge.sources.title'],
+  }),
+  subView('ai.knowledge.validity', 'ai/knowledge/validity', 'ai.knowledge', {
+    row: true,
+    settingKeys: ['settings.knowledge.freshness.title'],
   }),
   // Spec 038: storage connections (S3) and the storages on them. The forms and the removal are
   // reached from the list, never searched for.

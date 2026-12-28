@@ -281,7 +281,7 @@ test('the search finds locations by title, synonym and single setting (FR-023)',
   assert.deepEqual(alias?.trail, ['Allgemein', 'Grundeinstellung'])
 
   const sources = first('erlaubte quellen')
-  assert.equal(sources?.path, '/ai/knowledge')
+  assert.equal(sources?.path, '/ai/knowledge/sources')
   assert.deepEqual(sources?.trail, ['KI', 'Wissensbasis'])
 
   const search = first('huggingface suchen')

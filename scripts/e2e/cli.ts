@@ -32,7 +32,7 @@ import {
 } from './lib/report.ts'
 import type { RunFacts } from './lib/report.ts'
 import type { ScenarioResult } from './lib/scenario.ts'
-import { parseCliOptions, selectScenarios } from './lib/cli-options.ts'
+import { parseCliOptions, scenariosToRun } from './lib/cli-options.ts'
 import type { CliOptions } from './lib/cli-options.ts'
 import { checkAndroidPreflight } from './lib/platform/android-preflight.ts'
 import {
@@ -139,17 +139,10 @@ export async function runCli(
   const runDir = join(deps.artifactsRoot, runId)
   const skippedHere =
     options.platform === 'android' ? exclusionsFor('android') : new Map()
-  const selected = selectScenarios(known, options)
-  const expected =
-    options.scenarios === undefined
-      ? selected.filter((name) => !skippedHere.has(name))
-      : selected
-  // A run of nothing would be reported as passed: `--grep 'a|b'` looks for exactly that text.
-  if (expected.length === 0) {
-    deps.print(
-      `no scenario to run: ${selected.length === 0 ? 'the options select none' : `not on ${options.platform}: ${selected.join(', ')}`}`,
-    )
-    return 2
+  const { expected, nothing } = scenariosToRun(known, options, skippedHere)
+  if (nothing !== undefined) {
+    deps.print(nothing.message)
+    return nothing.status
   }
   mkdirSync(runDir, { recursive: true })
   const names = expected.filter((name) => !skippedHere.has(name))

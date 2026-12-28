@@ -43,14 +43,14 @@ Steps 4 and 5 also run when the run is interrupted or reaches its limit.
 
 ## Exit status
 
-| Status | Meaning                                                                                             |
-| ------ | --------------------------------------------------------------------------------------------------- |
-| 0      | No scenario failed. Skipped scenarios are listed with their reason and do not fail the run.         |
-| 1      | At least one scenario failed or timed out.                                                          |
-| 2      | The preflight failed (FR-001, FR-011), an option is wrong, or the options leave no scenario to run. |
-| 3      | The build failed.                                                                                   |
-| 130    | Interrupted (Ctrl-C). Everything the run started was stopped first.                                 |
-| 143    | Terminated (SIGTERM). Same.                                                                         |
+| Status | Meaning                                                                                                                                                        |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0      | No scenario failed. Skipped scenarios are listed with their reason and do not fail the run. An empty shard passes while the others run the selected scenarios. |
+| 1      | At least one scenario failed or timed out.                                                                                                                     |
+| 2      | The preflight failed (FR-001, FR-011), an option is wrong, or the options leave no scenario to run.                                                            |
+| 3      | The build failed.                                                                                                                                              |
+| 130    | Interrupted (Ctrl-C). Everything the run started was stopped first.                                                                                            |
+| 143    | Terminated (SIGTERM). Same.                                                                                                                                    |
 
 A run that hits `--run-timeout` stops the current scenario as a timed-out failure, skips the rest with
 the reason "run time limit", and exits 1.

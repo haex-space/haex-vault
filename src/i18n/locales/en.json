@@ -924,7 +924,7 @@
         },
         "interrupted-copies": {
           "name": "Interrupted copies",
-          "purpose": "Copies from other devices that were running when the vault was closed and can go on.",
+          "purpose": "Copies from other devices that were running when the vault was closed and can go on in the Files app. After 30 days HaexVault deletes them together with the half-copied files.",
           "reason": "Without these entries, half-copied files would be left behind; discard a copy in the Files app instead."
         },
         "device-settings": {
@@ -1245,8 +1245,18 @@
         },
         "knowledge": {
           "title": "Knowledge base",
-          "description": "Permitted sources, revisions and how long knowledge stays fresh",
-          "keywords": "knowledge base brain experts sources permitted allowed research fetch freshness validity claims archive revisions"
+          "description": "Limits, permitted sources and how long knowledge stays fresh",
+          "keywords": "knowledge base brain experts sources permitted allowed research fetch freshness validity claims archive revisions",
+          "sources": {
+            "title": "Permitted sources",
+            "description": "Which addresses the knowledge base may fetch from",
+            "keywords": "sources permitted allow address website research fetch"
+          },
+          "validity": {
+            "title": "Validity per claim type",
+            "description": "When a claim is checked again",
+            "keywords": "validity freshness claims claim type days expired"
+          }
         },
         "profiles": {
           "title": "Agent profiles",
@@ -4733,7 +4743,7 @@
         "filter": "Filter file shares",
         "allContacts": "All contacts",
         "noMatch": "No file share matches the filter.",
-        "empty": "No file shares yet. Share a folder or file with “Share …” in its context menu.",
+        "empty": "No file shares yet. Share a folder or file with “Share …” in its context menu. If a file is too large for a message, you can also share it with the contact right in the chat.",
         "thisDevice": "This device",
         "edit": "Edit",
         "noContacts": "Not shared with any contact yet",
