@@ -120,7 +120,7 @@ extension's settings and change the memory or the run time for this device.
 - A long call keeps one of the four places for as long as it runs; other calls wait or end as `busy`. The user sees the
   requested run time before confirming, and a value above the default is marked.
 - The vault file is copied to another device: the values of the old device do not apply there (ADR-0001).
-- The extension is removed: its values go with it. When it is removed with its data kept, they stay with the data.
+- The extension is removed: its values go with it, also when its data is kept.
 - A development version (developer mode) has no stored values: its request applies, capped by the ceiling.
 
 ## Requirements _(mandatory)_

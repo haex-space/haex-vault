@@ -18,12 +18,12 @@ No setup: no new dependency, module tree or tool.
 
 ## Phase 2: Foundational (blocks every story)
 
-- [ ] T001 Test `src-tauri/src/identity/migrations_backend_limits_tests.rs`: after `0082_backend_limits` the table
+- [ ] T001 Test `src-tauri/src/identity/migrations_backend_limits_tests.rs`: after the `backend_limits` migration the table
       `extension_backend_limits` exists with the columns and keys of data-model.md, is in the synced tables, a row for a
       missing extension or device is refused, deleting the extension or the device deletes its rows, and a row with the nil
       device can be written
-- [ ] T002 Add `src-tauri/src/identity/migrations_backend_limits.rs` with migration `0082_backend_limits` (check first that
-      0082 is still free on `origin/main`), register it in `src-tauri/src/identity/migrations.rs`, add the table to
+- [ ] T002 Add `src-tauri/src/identity/migrations_backend_limits.rs` with migration `NNNN_backend_limits` (the next number
+      free on `origin/main`), register it in `src-tauri/src/identity/migrations.rs`, add the table to
       `SYNCED_TABLES` where `extension_limits` is listed, and raise `HAEX_TRIGGER_VERSION` with a history line in
       `src-tauri/src/identity/trigger_version.rs`
 - [ ] T003 Test `src-tauri/src/extensions/backend/effective_tests.rs`: the ceiling for the totals of research R2 and for 0;
@@ -42,7 +42,9 @@ No setup: no new dependency, module tree or tool.
       nothing; reset of one field and of both; two devices of one vault keep different own values; an extension that is not
       installed is refused
 - [ ] T007 Add `src-tauri/src/extensions/registry/backend_limits.rs`, modelled on `registry/limits.rs`: `confirmed(q, ext)`,
-      `own(q, ext, device)`, `confirm_request(tx, ext, request)` (an empty request deletes the row), `set`, `reset`; a row that cannot be read counts as not set
+      `own(q, ext, device)`, `confirm_request(tx, ext, request)` (an empty request deletes the row), `set`, `reset`; a row that cannot be read counts as not set.
+      Delete the extension's rows in the statement list of `registry/remove.rs`, next to `extension_limits`, with data kept as
+      well (removing only marks the `extensions` row, so no cascade fires), with a test in `registry/remove_tests.rs`
 
 **Checkpoint**: the values can be stored and resolved; no call uses them yet.
 
@@ -64,8 +66,9 @@ No setup: no new dependency, module tree or tool.
 - [ ] T012 [US1] Tests in `src-tauri/src/extensions/registry/install_backend_tests.rs`: a first install stores the request as
       confirmed; an update that raises either value is refused with `backend_resources_not_confirmed` without `confirmed` and
       stores the new request with it; an update that asks the same or less passes and stores it; no request stores no row;
-      an update that drops the request deletes the stored row without a question; a request up to the defaults does not count
-      as raising
+      an update that drops the request deletes the stored row without a question; each value is compared with the confirmed
+      value of that field, with the default only where none was confirmed (with 5 s confirmed, an update asking 30 s raises);
+      an equal or lower value does not raise
 - [ ] T013 [US1] In `src-tauri/src/extensions/registry/install.rs` and `install_preview.rs`: the `raises` rule of research R5,
       the refusal in `install`, the write or deletion of the confirmed request in the registry write, and `InstallPreview.backend`
       (contracts/install-preview.md) filled by `preview_of`, by `dev::preview` and empty in `InstallPreview::refused`;

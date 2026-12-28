@@ -1,6 +1,6 @@
 # Data model: Limits of an extension's backend per device
 
-## Table `extension_backend_limits` (CRDT-synced, migration 0082)
+## Table `extension_backend_limits` (CRDT-synced, migration: the next free number)
 
 | Column | Type | Rule |
 | --- | --- | --- |
@@ -31,4 +31,5 @@ Extension SQL cannot reach it: it is a core table (ADR-0008).
 - Update whose manifest states no request (no `backend` block, or no `resources`): the confirmed request is deleted, so the
   default applies. No question, also when the default is above what was confirmed before.
 - User sets or resets a value: the row of this device is inserted, changed or deleted.
-- Removal: the rows go with the extension; with data kept they stay.
+- Removal: the rows are deleted, with data kept as well. Removing only marks the `extensions` row, so the cascade never
+  fires; `registry/remove.rs` deletes them in its statement list, next to `extension_limits`.
