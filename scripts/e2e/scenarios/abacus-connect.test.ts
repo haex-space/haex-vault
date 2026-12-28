@@ -199,7 +199,9 @@ scenario('abacus-connect', { timeoutMs: 240_000 }, async (ctx) => {
     assert.equal((await listRows())[0]?.hasCredentials, true, 'connected')
     unwrap(
       'sign_out_cli_delegate',
-      await instance.invoke('sign_out_cli_delegate', { vendor: 'abacusai' }),
+      await instance.invoke('sign_out_cli_delegate', {
+        providerId: rows[0]!.id,
+      }),
     )
     const signedOut = await listRows()
     assert.equal(signedOut.length, 1, 'the row stays')
@@ -209,7 +211,12 @@ scenario('abacus-connect', { timeoutMs: 240_000 }, async (ctx) => {
     unwrap(
       'connect_cli_delegate',
       await instance.invoke('connect_cli_delegate', {
-        args: { vendor: 'abacusai', name: 'Abacus AI', email: EMAIL },
+        args: {
+          vendor: 'abacusai',
+          name: 'Abacus AI',
+          email: EMAIL,
+          providerId: rows[0]!.id,
+        },
       }),
     )
     const again = await listRows()
