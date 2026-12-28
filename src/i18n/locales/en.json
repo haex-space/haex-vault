@@ -589,6 +589,8 @@
         "holder": "Held by:",
         "contentRemoved": "Content removed",
         "quoteRemoved": "Quote removed",
+        "retry": "Load again",
+        "changed": "Something changed since this was shown. Check it and allow again.",
         "pageKind": "Kind of page:",
         "kind": {
           "concept": "Concept",

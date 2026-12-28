@@ -589,6 +589,8 @@
         "holder": "Vertreten von:",
         "contentRemoved": "Inhalt entfernt",
         "quoteRemoved": "Zitat entfernt",
+        "retry": "Erneut laden",
+        "changed": "Seit der Anzeige hat sich etwas geändert. Prüfe den neuen Stand und bestätige noch einmal.",
         "pageKind": "Art der Seite:",
         "kind": {
           "concept": "Begriff",
