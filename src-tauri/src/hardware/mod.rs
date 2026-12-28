@@ -102,11 +102,42 @@ pub fn probe() -> HardwareInfo {
 /// a hard cap of 500 ms; any failure (missing binary, non-zero exit,
 /// unparseable output) returns `None` — VRAM is informational.
 fn probe_cuda_vram() -> Option<u64> {
+    // First line, first GPU. Value is in MiB per the format spec.
+    let mib: u64 = run_nvidia_smi("memory.total")?
+        .lines()
+        .next()?
+        .trim()
+        .parse()
+        .ok()?;
+    Some(mib * 1024 * 1024)
+}
+
+/// Best-effort names of NVIDIA adapters on CUDA builds. The same bounded native query used for
+/// VRAM is used so the About page never waits indefinitely for a missing or stuck driver.
+pub fn graphics_adapter_names() -> Vec<String> {
+    if Backend::from_features() != Backend::Cuda {
+        return Vec::new();
+    }
+
+    run_nvidia_smi("name")
+        .into_iter()
+        .flat_map(|output| {
+            output
+                .lines()
+                .map(str::trim)
+                .map(str::to_owned)
+                .collect::<Vec<_>>()
+        })
+        .filter(|name| !name.is_empty())
+        .collect()
+}
+
+fn run_nvidia_smi(query: &str) -> Option<String> {
     // Spawn nvidia-smi directly so the probe works on Windows and macOS
     // without requiring the GNU `timeout` executable. Enforce the same
     // deadline on every platform in Rust.
     let mut child = Command::new("nvidia-smi")
-        .arg("--query-gpu=memory.total")
+        .arg(format!("--query-gpu={query}"))
         .arg("--format=csv,noheader,nounits")
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -139,10 +170,7 @@ fn probe_cuda_vram() -> Option<u64> {
     let mut output = Vec::new();
     stdout.read_to_end(&mut output).ok()?;
 
-    let stdout = String::from_utf8(output).ok()?;
-    // First line, first GPU. Value is in MiB per the format spec.
-    let mib: u64 = stdout.lines().next()?.trim().parse().ok()?;
-    Some(mib * 1024 * 1024)
+    String::from_utf8(output).ok()
 }
 
 /// The wall-clock cap on the CUDA VRAM probe. Exported for tests.

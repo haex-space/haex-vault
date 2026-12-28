@@ -736,6 +736,24 @@
       "title": "Version",
       "unavailable": "Unavailable"
     },
+    "about": {
+      "deviceNameDescription": "This name appears to other network or Bluetooth devices.",
+      "groups": {
+        "application": "Application",
+        "hardware": "Hardware",
+        "operatingSystem": "Operating system"
+      },
+      "hardwareModel": "Hardware model",
+      "memory": "Memory",
+      "processor": "Processor",
+      "graphics": "Graphics",
+      "diskCapacity": "Disk capacity",
+      "operatingSystem": "Operating system",
+      "architecture": "Architecture",
+      "kernelVersion": "Kernel version",
+      "desktopEnvironment": "Desktop environment",
+      "windowSystem": "Window system"
+    },
     "background": {
       "label": "Workspace background",
       "description": "An image behind every workspace, on all devices of the vault.",
@@ -1158,13 +1176,18 @@
       "general": {
         "basic": {
           "title": "Basic settings",
-          "description": "Language, password, device and session.",
-          "keywords": "language Sprache German English device device name name session restore windows tabs",
+          "description": "Language, password and session.",
+          "keywords": "language Sprache German English session restore windows tabs",
           "password": {
             "title": "Change vault password",
             "description": "The password this device opens the vault with.",
             "keywords": "password passphrase vault unlock change"
           }
+        },
+        "about": {
+          "title": "About",
+          "description": "Device name, app version and system information.",
+          "keywords": "about version device hardware processor graphics operating system kernel"
         },
         "messages": {
           "title": "Messages",

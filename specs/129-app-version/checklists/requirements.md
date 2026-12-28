@@ -1,4 +1,4 @@
-# Specification Quality Checklist: App-Version anzeigen
+# Specification Quality Checklist: Über-Seite
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
 **Created**: 2026-12-27
@@ -31,4 +31,4 @@
 
 ## Notes
 
-- Version visibility is limited to reading the running app's version from Settings.
+- The expanded scope covers the About page, device name editing, app version, and available hardware and operating-system information on desktop and mobile.

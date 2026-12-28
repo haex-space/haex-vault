@@ -298,6 +298,7 @@ macro_rules! command_list_with {
         chat_conversation_read,
         chat_conversation_viewing,
         current_device_info,
+        device::commands::device_about_info,
         device::commands::device_suggested_name,
         update_device_alias,
         list_vault_devices,
