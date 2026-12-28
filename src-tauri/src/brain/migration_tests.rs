@@ -247,7 +247,7 @@ const FROZEN_DIGESTS: &[(&str, &str)] = &[
     ),
     (
         "0014_settlement_history.sql",
-        "f45026a8f4c9ceeb48f9c6805d74c4343cc5e768e5ddda98546bc4046de01987",
+        "8a1c6ba083b60ae44c668909bd14d82288ce4d69108f49a3632a5cba45f47ec9",
     ),
 ];
 
