@@ -1,5 +1,6 @@
 //! Text of spreadsheets, cell by cell as they are written. A dense grid between far-apart cells of
-//! a tiny file would take all memory, so only `xls`, whose reader offers nothing else, builds one.
+//! a tiny file would take all memory, so only `xls`, whose reader offers nothing else, builds one,
+//! and only after [`xls_bound`] has found its size.
 
 use std::io::Cursor;
 
@@ -88,6 +89,9 @@ fn cells(
 }
 
 fn xls(bytes: &[u8]) -> Option<String> {
+    if !xls_bound::bounded(bytes) {
+        return None;
+    }
     let mut workbook = calamine::Xls::new(Cursor::new(bytes)).ok()?;
     let mut out = String::new();
     for name in workbook.sheet_names() {
@@ -107,6 +111,9 @@ fn xls(bytes: &[u8]) -> Option<String> {
     }
     Some(out)
 }
+
+#[path = "office_xls.rs"]
+mod xls_bound;
 
 fn attribute(element: &BytesStart<'_>, name: &str) -> Option<String> {
     let found = element.try_get_attribute(name).ok()??;

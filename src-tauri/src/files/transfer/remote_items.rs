@@ -7,6 +7,7 @@ use std::sync::Mutex;
 
 use super::keep::Keeper;
 use super::{soon, Place, Run, Side, Stop};
+use crate::files::encrypted::format::is_folder_prefix;
 use crate::files::local::edit::check_copied_name;
 use crate::files::local::ops::io_error;
 use crate::files::transfer::entries::sync_folder;
@@ -87,7 +88,8 @@ impl Run<'_, '_> {
 
     /// Transfers `item`; whether a move took its source away.
     fn item(&mut self, item: &Item) -> Result<bool, Stop> {
-        if let Err(error) = check_names(item) {
+        let refused = check_names(item).and_then(|()| self.check_encrypted_names(&item.rel));
+        if let Err(error) = refused {
             self.refused.get_or_insert(error);
             if !item.folder {
                 self.skipped(item);
@@ -148,6 +150,27 @@ impl Run<'_, '_> {
             self.remove_source(item)?;
         }
         Ok(moves)
+    }
+
+    /// Refuses a place in an ordinary folder of a storage where an encrypted folder has one of
+    /// the names on the way (spec 048): what is written there would be hidden behind it.
+    fn check_encrypted_names(&self, rel: &[String]) -> Result<(), FilesError> {
+        let Side::Storage(files) = &self.job.to else {
+            return Ok(());
+        };
+        // An encrypted target takes the names itself; the objects of a whole encrypted folder
+        // (raw prefixes) are no names of the window.
+        if self.target.is_some() || rel.iter().any(|part| is_folder_prefix(part)) {
+            return Ok(());
+        }
+        let path = rel.iter().filter(|part| !part.is_empty()).fold(
+            self.job.target.trim_end_matches('/').to_owned(),
+            |path, part| format!("{path}/{part}"),
+        );
+        if self.handle.block_on(files.named_encrypted(&path))? {
+            return Err(FilesError::new(FilesErrorCode::Exists, "the name is taken"));
+        }
+        Ok(())
     }
 
     fn skipped(&mut self, item: &Item) {

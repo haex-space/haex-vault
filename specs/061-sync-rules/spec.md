@@ -355,6 +355,28 @@ löschen.
   ohne Kopieren als abgeglichen übernommen, verschiedener Inhalt wird als Konflikt behandelt
   (Konfliktkopie), nie stillschweigend überschrieben (FR-012a).
 
+### Bekannte Grenzen (Betreiber, 2026-12-25)
+
+Der Abgleich vergleicht Pfade Zeichen für Zeichen. Behandelt ein Ort zwei Schreibweisen als eine
+(Windows, macOS, Android-Gemeinschaftsspeicher) oder schreibt er Namen um, gilt heute (aus dem Code
+gelesen, nicht auf allen Systemen geprüft):
+
+- **Ordner, die sich nur in Groß-/Kleinschreibung unterscheiden** (`Fotos` und `fotos`): ein solches Ziel
+  führt sie zu einem zusammen. Eine gleichnamige Datei beider Ordner wird nicht überschrieben, sondern
+  steht bei jedem Lauf unter den Fehlern. Die Liste des Ziels kennt nur eine Schreibweise: einseitig
+  werden die Dateien der anderen als „gelöscht“ und „hinzugefügt“ gemeldet; beidseitig wird die
+  Schreibweise des Ziels auf die Quelle zurückgetragen (als Verschiebung, ohne bekannte Prüfsumme als
+  gespiegelte Löschung mit neuer Kopie).
+- **Umbenennung nur der Schreibweise in einer einseitigen Regel**: Kennt der Stand die Prüfsumme der
+  Datei, wird das Ziel mit umbenannt. Sonst (große Datei, Quelle in einem Speicher) scheitert die Kopie
+  unter dem neuen Namen am vorhandenen; im Modus „Spiegeln“ geht die alte Datei des Ziels in den
+  Papierkorb, und erst der nächste Lauf kopiert die neue, in den anderen Modi bleibt der alte Name.
+  Ein nur in der Schreibweise umbenannter Ordner behält am Ziel die alte Schreibweise und wird weiter
+  als „gelöscht“ und „hinzugefügt“ gemeldet.
+- **Unterschiedlich zusammengesetzte Umlaute (NFC/NFD)**: Liefert das Ziel einen Namen in der anderen
+  Form zurück, als er geschrieben wurde, gilt er als anderer Pfad, mit denselben Folgen wie bei den
+  beiden Fällen oben. Liegen an der Quelle beide Formen, scheitert am Ziel eine davon.
+
 ## Requirements _(mandatory)_
 
 ### Functional Requirements

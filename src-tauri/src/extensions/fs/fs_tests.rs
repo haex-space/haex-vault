@@ -20,6 +20,8 @@ use crate::files::test_support::ignores_case;
 mod access;
 #[path = "fs_dialogs_and_opening_tests.rs"]
 mod dialogs_and_opening;
+#[path = "fs_names_tests.rs"]
+mod names;
 #[path = "fs_saving_files_tests.rs"]
 mod saving_files;
 #[path = "fs_viewer_tests.rs"]

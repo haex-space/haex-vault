@@ -280,6 +280,9 @@ mod resume;
 mod upload;
 
 #[cfg(test)]
+#[path = "remote_encrypted_name_tests.rs"]
+mod encrypted_name_tests;
+#[cfg(test)]
 #[path = "remote_name_tests.rs"]
 mod name_tests;
 #[cfg(test)]

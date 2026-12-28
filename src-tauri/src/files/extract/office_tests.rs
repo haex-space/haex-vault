@@ -137,6 +137,97 @@ fn repeated_cells_of_an_ods_stop_at_the_text_limit() {
     assert!(text.starts_with("## A & B\n7\t7\t7"));
 }
 
+/// An xls of one sheet "Weit" with the records `cells`: a compound file whose second sector is the
+/// directory and whose eight sectors after it are the workbook stream.
+fn xls(cells: &[(u16, Vec<u8>)]) -> Vec<u8> {
+    let record = |kind: u16, data: &[u8]| {
+        let mut out = kind.to_le_bytes().to_vec();
+        out.extend((data.len() as u16).to_le_bytes());
+        out.extend(data);
+        out
+    };
+    let bof = record(0x0809, &[0, 6, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    let sheet_at = (bof.len() + 4 + 12 + 4) as u32;
+    let mut bound = sheet_at.to_le_bytes().to_vec();
+    bound.extend([0, 0, 4, 0]);
+    bound.extend(b"Weit");
+    let mut stream = [bof.clone(), record(0x0085, &bound), record(0x000A, &[])].concat();
+    stream.extend(&bof);
+    for (kind, data) in cells {
+        stream.extend(record(*kind, data));
+    }
+    stream.extend(record(0x000A, &[]));
+    stream.resize(4096, 0);
+
+    let mut header = vec![0u8; 512];
+    header[..8].copy_from_slice(b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1");
+    for (at, value) in [
+        (24, 0x0003_003E_u32),
+        (28, 0x0009_FFFE),
+        (32, 6),
+        (44, 1),
+        (48, 1),
+    ] {
+        header[at..at + 4].copy_from_slice(&value.to_le_bytes());
+    }
+    for (at, value) in [(56, 4096_u32), (60, 0xFFFF_FFFE), (68, 0xFFFF_FFFE)] {
+        header[at..at + 4].copy_from_slice(&value.to_le_bytes());
+    }
+    header[76..].fill(0xFF);
+    header[76..80].fill(0);
+    let mut fat = [0xFFFF_FFFD_u32, 0xFFFF_FFFE].to_vec();
+    fat.extend(3..10);
+    fat.push(0xFFFF_FFFE);
+    fat.resize(128, 0xFFFF_FFFF);
+    let mut directory = vec![0u8; 512];
+    for (index, (name, start, len)) in [
+        ("Root Entry", 0xFFFF_FFFE_u32, 0_u32),
+        ("Workbook", 2, 4096),
+    ]
+    .iter()
+    .enumerate()
+    {
+        let entry = &mut directory[index * 128..(index + 1) * 128];
+        for (at, unit) in name.encode_utf16().enumerate() {
+            entry[at * 2..at * 2 + 2].copy_from_slice(&unit.to_le_bytes());
+        }
+        entry[116..120].copy_from_slice(&start.to_le_bytes());
+        entry[120..124].copy_from_slice(&len.to_le_bytes());
+    }
+    let fat: Vec<u8> = fat.into_iter().flat_map(u32::to_le_bytes).collect();
+    [header, fat, directory, stream].concat()
+}
+
+fn number(row: u16, column: u16, value: f64) -> (u16, Vec<u8>) {
+    let mut data = [row, column, 0].map(u16::to_le_bytes).concat();
+    data.extend(value.to_le_bytes());
+    (0x0203, data)
+}
+
+#[test]
+fn an_old_spreadsheet_is_read() {
+    let bytes = xls(&[number(0, 0, 1.0), number(0, 1, 2.0)]);
+    assert_eq!(
+        text(from_bytes("x.xls", &bytes)).trim_end(),
+        "## Weit\n1\t2"
+    );
+}
+
+#[test]
+fn an_old_spreadsheet_whose_grid_would_not_fit_gets_a_note() {
+    let far = xls(&[number(0, 0, 1.0), number(u16::MAX, 255, 2.0)]);
+    // Dimensions that name more rows than any sheet has.
+    let mut dimensions = [0u32, u32::MAX].map(u32::to_le_bytes).concat();
+    dimensions.extend([0u16, 256, 0].map(u16::to_le_bytes).concat());
+    let named = xls(&[(0x0200, dimensions), number(0, 0, 1.0)]);
+    for bytes in [far, named] {
+        assert_eq!(
+            from_bytes("x.xls", &bytes),
+            Extracted::NoText(NOTE_UNREADABLE)
+        );
+    }
+}
+
 #[test]
 fn an_ods_cell_is_read_from_its_attributes_and_keeps_its_spaces() {
     let bytes = zipped(&[(

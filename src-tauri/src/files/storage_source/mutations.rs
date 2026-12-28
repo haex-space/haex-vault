@@ -16,10 +16,26 @@ impl StorageFiles {
     /// whose name differs only in case).
     pub(super) async fn taken(&self, path: &str) -> Result<bool, FilesError> {
         if self.access.location.is_tree() {
-            return self.tree_taken(path, None).await;
+            return Ok(self.named_encrypted(path).await? || self.tree_taken(path, None).await?);
         }
         match self.stat(path).await {
             Ok(_) => Ok(true),
+            Err(error) if error.code == FilesErrorCode::NotFound => Ok(false),
+            Err(error) => Err(error),
+        }
+    }
+}
+
+impl StorageFiles {
+    /// Whether an encrypted folder shows under `path` or a name on the way to it (spec 048): an
+    /// ordinary entry written there by its key would be hidden behind that folder.
+    pub(crate) async fn named_encrypted(&self, path: &str) -> Result<bool, FilesError> {
+        if self.scope().is_none() {
+            return Ok(false);
+        }
+        match route(self, path).await {
+            Ok(route) => Ok(matches!(route, Route::Encrypted(_))),
+            // A level of a server with real folders that is not there yet holds none.
             Err(error) if error.code == FilesErrorCode::NotFound => Ok(false),
             Err(error) => Err(error),
         }
@@ -132,7 +148,9 @@ impl StorageFiles {
             return Ok(entry);
         }
         if self.access.location.is_tree() {
-            if self.tree_taken(&target, Some(&entry.name)).await? {
+            if self.named_encrypted(&target).await?
+                || self.tree_taken(&target, Some(&entry.name)).await?
+            {
                 return Err(FilesError::new(FilesErrorCode::Exists, "the name is taken"));
             }
             return self.tree_rename(&entry, path, &target).await;
