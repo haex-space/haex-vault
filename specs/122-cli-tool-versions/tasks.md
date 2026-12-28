@@ -98,7 +98,7 @@ offers them.
       tests
 - [x] T025 [US1] Views and both locale files: nothing names Claude where the vendor varies; `scripts/check-provider-rows.ts`
 - [x] T026 E2E: an untested Codex version from the stand-in host
-- [ ] T027 Local CI; manual steps of quickstart.md for Codex and Abacus AI recorded as open
+- [x] T027 Local CI; manual steps of quickstart.md for Codex and Abacus AI recorded as open. Full local CI ran on 2026-12-28; two tests outside this feature (`two_vaults_tests`, `agent_browser_operate`) failed once and passed on their own rerun. Open: quickstart.md steps 7–8 with the real vendors
 
 ## Dependencies
 
