@@ -178,3 +178,17 @@ export function toPatch(before: Draft, draft: Draft): ContactPatch | null {
   }
   return changed ? patch : null
 }
+
+/** Whether leaving would lose input: what a save writes, or a label chosen for a value that is
+ * still empty (a save drops that row, so the patch does not name it). */
+export function isEdited(before: Draft, draft: Draft): boolean {
+  return (
+    toPatch(before, draft) !== null ||
+    draft.values.some(
+      (value) =>
+        !value.id &&
+        value.value.trim() === '' &&
+        value.label !== newValue(value.kind).label,
+    )
+  )
+}

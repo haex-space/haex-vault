@@ -16,7 +16,7 @@ import { toast } from 'vue-sonner'
 import type { ChatPeerAttachment } from '@bindings/ChatPeerAttachment'
 import type { SourceRef } from '@bindings/SourceRef'
 import type { PeerConversationEntry } from '~/composables/useConversations'
-import { appendTranscript, draftAfterSend } from '~/lib/chat/draft'
+import { appendTranscript, restoreAfterFailedSend } from '~/lib/chat/draft'
 import { HINT_AFTER_MS, showsNotYetAccepted } from '~/lib/chat/gate'
 import {
   COUNTER_FROM,
@@ -135,6 +135,8 @@ async function submit() {
   const text = draft.value
   const sent = files.value
   sending.value = true
+  // The field takes the next message while this one is on its way.
+  draft.value = ''
   const error = await props.send(
     id,
     text,
@@ -144,12 +146,15 @@ async function submit() {
   sending.value = false
   if (error !== null) toast.error(error)
   if (threadId.value !== id) return
-  // Text typed or dictated while the send ran is a new message: it stays in the field and gets
-  // its own key, so neither a success clears it nor a retry sends it under the old key.
-  const draftChanged = draft.value !== text
-  if (error === null) draft.value = draftAfterSend(draft.value, text)
-  if (error === null) files.value = []
-  if (error === null || draftChanged) idempotencyKey = crypto.randomUUID()
+  if (error === null) {
+    files.value = []
+    idempotencyKey = crypto.randomUUID()
+    return
+  }
+  // Text typed or dictated while the send ran is a new message: it gets its own key, so a retry
+  // does not send it under the old one.
+  if (draft.value) idempotencyKey = crypto.randomUUID()
+  draft.value = restoreAfterFailedSend(draft.value, text)
 }
 
 /** Dictation (072 FR-006, 076 FR-016): the text goes into the field and, with auto-send on, is sent

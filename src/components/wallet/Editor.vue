@@ -307,7 +307,12 @@ watch(saveError, (message) => {
     </div>
 
     <template v-else-if="!loadFailed">
-      <PasswordsEntryTabs v-model="activeTab" :tabs="TABS">
+      <!-- Nothing can be typed while a save runs: it would not be part of it. -->
+      <PasswordsEntryTabs
+        v-model="activeTab"
+        :tabs="TABS"
+        :inert="saving || undefined"
+      >
         <template #details>
           <WalletEditorDetails
             v-model="draft"

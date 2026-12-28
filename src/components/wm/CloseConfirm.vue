@@ -78,7 +78,11 @@ function describe(reason: ConfirmationReason): string {
           <UiButton
             v-for="choice in choices"
             :key="choice.id"
-            :variant="choice.id === 'keep' ? 'default' : 'outline'"
+            :variant="
+              choice.id === 'keep' || choice.id === 'save'
+                ? 'default'
+                : 'outline'
+            "
             :data-testid="`wm-close-choice-${choice.id}`"
             @click="choose(choice.id)"
           >

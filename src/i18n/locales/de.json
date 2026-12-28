@@ -5078,6 +5078,9 @@
     }
   },
   "contacts": {
+    "unsaved": {
+      "reason": "Ein Kontakt hat ungespeicherte Änderungen."
+    },
     "title": "Kontakte",
     "loading": "Kontakte werden geladen …",
     "empty": "Noch keine Kontakte.",

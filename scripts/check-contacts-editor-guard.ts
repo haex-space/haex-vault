@@ -14,7 +14,12 @@ type Move = {
   proceed: () => void
 }
 
-async function openEditorAsync() {
+type Guard = {
+  choices?: { id: string; select: () => void }[]
+  confirmAsync: () => Promise<void> | Promise<boolean>
+}
+
+async function openEditorAsync(contacts: Record<string, unknown> = {}) {
   let close: (() => unknown) | null = null
   let move: ((next: Move) => boolean) | null = null
   const editor = loadScriptSetup<{
@@ -41,8 +46,8 @@ async function openEditorAsync() {
       },
       autoImports: {
         useUnsavedLeave,
-        useContactsStore: () => ({}),
-        useContacts: () => ({}),
+        useContactsStore: () => ({ quietReloadAsync: async () => {} }),
+        useContacts: () => contacts,
         useContactLabels: () => ({ kindName: String }),
         useTemplateRef: () => ({ value: null }),
         useWmTab: () => ({
@@ -66,6 +71,12 @@ async function openEditorAsync() {
   return {
     editor,
     asksOnClose: () => Boolean((close as (() => unknown) | null)?.()),
+    /** Answers the close confirmation with `id`, as `CloseConfirm` and the close do. */
+    closeWith: (id: string) => {
+      const guard = (close as (() => unknown) | null)?.() as Guard
+      guard.choices?.find((choice) => choice.id === id)?.select()
+      return guard.confirmAsync()
+    },
     moveTo: (path: string, proceed: () => void = () => {}) =>
       (move as ((next: Move) => boolean) | null)?.({
         to: { path, query: {} },
@@ -96,5 +107,34 @@ test('typed input holds the move back until it is discarded', async () => {
   editor.discard()
   assert.equal(moved, true)
   assert.equal(asksOnClose(), false)
+  await editor.unmount()
+})
+
+test('a label chosen for a still empty value counts as input', async () => {
+  const { editor, asksOnClose } = await openEditorAsync()
+  editor.draft.value.values[0]!.label = 'custom:Emergency line'
+  assert.equal(asksOnClose(), true)
+  await editor.unmount()
+})
+
+test('closing offers to save and stays open when the save fails', async () => {
+  let writes = 0
+  let fail = true
+  const { editor, closeWith } = await openEditorAsync({
+    createAsync: async () => {
+      writes += 1
+      if (fail) throw new Error('refused')
+      return { id: 'saved' }
+    },
+  })
+  editor.draft.value.head.givenName = 'Ada'
+  assert.equal(await closeWith('discard'), true)
+  assert.equal(await closeWith('another'), false)
+  assert.equal(writes, 0)
+  assert.equal(await closeWith('save'), false)
+  fail = false
+  const both = await Promise.all([closeWith('save'), closeWith('save')])
+  assert.deepEqual(both, [true, true])
+  assert.equal(writes, 2)
   await editor.unmount()
 })

@@ -5078,6 +5078,9 @@
     }
   },
   "contacts": {
+    "unsaved": {
+      "reason": "A contact has unsaved changes."
+    },
     "title": "Contacts",
     "loading": "Loading contacts …",
     "empty": "No contacts yet.",

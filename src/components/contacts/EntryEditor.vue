@@ -15,6 +15,7 @@ import {
   draftOf,
   emptyDraft,
   HEAD_FIELDS,
+  isEdited,
   newValue,
   toInput,
   toPatch,
@@ -69,7 +70,7 @@ watch(id, loadAsync, { immediate: true })
 const dirty = computed(
   () =>
     before.value !== null &&
-    (toPatch(before.value, draft.value) !== null || targets.value.length > 0),
+    (isEdited(before.value, draft.value) || targets.value.length > 0),
 )
 const {
   askingToLeave,
@@ -80,6 +81,7 @@ const {
 } = useUnsavedLeave(tab, {
   reasonKey: 'contacts.unsaved.reason',
   dirty: () => dirty.value,
+  saveAsync: () => saveAsync(),
   // Only its own place keeps the editor and the draft.
   keepsEditor: (to) => to.path === `/entry/${id.value}/edit`,
 })
@@ -156,7 +158,17 @@ function toggleGroup(groupId: string, member: boolean) {
   draft.value.groups = [...groups]
 }
 
-async function saveAsync() {
+let running: Promise<boolean> | null = null
+
+/** One save at a time: closing while one runs waits for it instead of writing twice. */
+function saveAsync(): Promise<boolean> {
+  running ??= writeAsync().finally(() => {
+    running = null
+  })
+  return running
+}
+
+async function writeAsync() {
   saving.value = true
   try {
     if (isNew.value) {
@@ -231,7 +243,8 @@ function discard() {
       {{ t('contacts.missing') }}
     </p>
 
-    <template v-else>
+    <!-- Nothing can be typed while a save runs: it would not be part of it. -->
+    <div v-else class="flex flex-col gap-4" :inert="saving || undefined">
       <SettingsGroup :label="t('contacts.editor.name')">
         <li class="grid gap-2 px-4 py-3 sm:grid-cols-2">
           <UiInput
@@ -354,7 +367,7 @@ function discard() {
           </label>
         </li>
       </SettingsGroup>
-    </template>
+    </div>
 
     <PasswordsUnsavedDialog
       :open="askingToLeave"
