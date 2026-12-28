@@ -2,12 +2,12 @@
 
 ## Table `extension_backend_limits` (CRDT-synced, migration 0082)
 
-| Column | Type | Rule |
-| --- | --- | --- |
-| `extension_id` | text | FK `extensions(id)` ON DELETE CASCADE |
-| `vault_device_uuid` | text | FK `known_devices(vault_device_uuid)` ON DELETE CASCADE; the nil UUID is the confirmed request |
-| `wall_clock_ms` | integer, null | 1000 to 3600000; null: not set |
-| `memory_mib` | integer, null | 16 and up for an own value, at most the ceiling of the device it is set on; a confirmed request may be higher |
+| Column              | Type          | Rule                                                                                                          |
+| ------------------- | ------------- | ------------------------------------------------------------------------------------------------------------- |
+| `extension_id`      | text          | FK `extensions(id)` ON DELETE CASCADE                                                                         |
+| `vault_device_uuid` | text          | FK `known_devices(vault_device_uuid)` ON DELETE CASCADE; the nil UUID is the confirmed request                |
+| `wall_clock_ms`     | integer, null | 1000 to 3600000; null: not set                                                                                |
+| `memory_mib`        | integer, null | 16 and up for an own value, at most the ceiling of the device it is set on; a confirmed request may be higher |
 
 Primary key `(extension_id, vault_device_uuid)`. Added to `SYNCED_TABLES`; `HAEX_TRIGGER_VERSION` raised by one (a new CRDT-tracked
 table, as in versions 4 and 14 of its history).
@@ -16,12 +16,12 @@ Extension SQL cannot reach it: it is a core table (ADR-0008).
 
 ## Resolved values (not stored)
 
-| Value | Rule |
-| --- | --- |
-| run time | own value of this device, else confirmed request, else 60 s; 1 s to 1 h |
-| memory | min(own value, else confirmed request, else 64 MiB; ceiling) |
-| fuel | run time in seconds times 1e9 |
-| ceiling | `clamp(total memory / 8, 64 MiB, 4 GiB)`; 64 MiB when the total is unknown |
+| Value    | Rule                                                                       |
+| -------- | -------------------------------------------------------------------------- |
+| run time | own value of this device, else confirmed request, else 60 s; 1 s to 1 h    |
+| memory   | min(own value, else confirmed request, else 64 MiB; ceiling)               |
+| fuel     | run time in seconds times 1e9                                              |
+| ceiling  | `clamp(total memory / 8, 64 MiB, 4 GiB)`; 64 MiB when the total is unknown |
 
 ## State changes
 
