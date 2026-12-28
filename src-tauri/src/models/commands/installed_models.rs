@@ -1,6 +1,6 @@
 //! Importing a GGUF from the file dialog and listing and deleting the models installed on this device.
 
-use super::super::{import, paths};
+use super::super::{backup, import, paths};
 use super::{
     register_downloaded, staging_path, ImportModelArgs, InstalledModelPayload,
     RegisterDownloadedArgs,
@@ -200,5 +200,7 @@ pub async fn delete_installed_model(
         .map_err(|e| HaexError::Io {
             reason: format!("remove {}: {e}", canonical.absolute_path.display()),
         })?;
+    // A backup left behind would come back as the model at the next start.
+    backup::remove_backups(&canonical.absolute_path)?;
     Ok(())
 }

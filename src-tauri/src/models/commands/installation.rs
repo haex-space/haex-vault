@@ -1,7 +1,7 @@
 //! The shared download path behind the download commands and the registration of a finished file: staging, publishing, rollback and the vault row.
 
 use super::super::cancel::DownloadRegistry;
-use super::super::{download, hash, huggingface, paths};
+use super::super::{backup, download, hash, huggingface, paths};
 use super::{
     now_ms, DownloadFromHfArgs, InstalledModelPayload, ProgressEvent, EVENT_COMPLETE,
     EVENT_PROGRESS,
@@ -362,11 +362,7 @@ pub(super) async fn publish_staged_file(
     destination: &PathBuf,
 ) -> Result<Option<PathBuf>> {
     let backup = if tokio::fs::metadata(destination).await.is_ok() {
-        let filename = destination
-            .file_name()
-            .and_then(|name| name.to_str())
-            .unwrap_or("model.gguf");
-        let backup = destination.with_file_name(format!(".{filename}.{}.backup", Uuid::new_v4()));
+        let backup = backup::backup_path(destination);
         tokio::fs::rename(destination, &backup).await.map_err(|e| {
             HaexError::ModelRegistrationFailed {
                 reason: format!("backup {}: {e}", destination.display()),

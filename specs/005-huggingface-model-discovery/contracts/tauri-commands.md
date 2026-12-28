@@ -153,16 +153,19 @@ Verhalten:
    bei einem Resume nicht als Gesamtumfang verwendet werden. Die Datei wird
    nur bei exakt vollständigem Gesamtumfang veröffentlicht. Diese Header werden
    nicht als Modellmetadaten persistiert.
-4. `register_downloaded` macht Dateiveröffentlichung und
-   `models_store::upsert_model` failure-atomic: Vor einem Update legt es die
-   bisherige Datei und Metadaten in einem dauerhaft geschriebenen
-   Recovery-Journal mit Backup ab. Das Journal enthält die alten und neuen
-   SHA-/Source-Metadaten sowie den erwarteten Dateistatus. Erst nach
-   erfolgreichem `upsert_model` wird die neue Datei atomar an den kanonischen
-   Pfad publiziert; bei Fehlern oder Neustart stellt die Recovery entweder das
-   alte Paar oder das vollständig neue Paar her. Ein erfolgreich abgeschlossener
-   Vorgang entfernt Backup und Journal erst danach. So können weder neue Bytes
-   mit alter SHA noch alte Bytes mit neuer SHA bestehen bleiben.
+4. `register_downloaded` darf bei einem Update die bisherige Datei nie
+   verlieren: Es legt sie vor der Veröffentlichung als
+   `.<datei>.<uuid>.backup` daneben und löscht diese Sicherung erst, wenn die
+   Zeile mit der neuen SHA geschrieben ist; schlägt das Schreiben fehl, kommt
+   die alte Datei zurück. Nach einem Absturz sagen die Dateien allein nicht, ob
+   die Zeile geschrieben wurde (den Modellordner teilen sich mehrere Vaults,
+   beim Start ist keiner offen). Deshalb stellt der Start nur eine fehlende
+   Modelldatei aus der neuesten Sicherung wieder her und lässt sonst beide
+   liegen. Die Integritätsprüfung vor dem Laden entscheidet anhand der SHA der
+   Zeile: Passt die Datei, werden die Sicherungen gelöscht; passt eine
+   Sicherung, tauschen beide die Plätze. Läuft gerade ein Download oder Import
+   dieses Modells, bleibt alles unverändert. Das Löschen eines Modells löscht
+   auch seine Sicherungen.
 5. Nach erfolgreicher Transaktion wird genau eine gemeinsame `models`-Zeile
    mit Source-Metadaten sichtbar und `model-download-complete` emittiert.
 6. Fehler hinterlassen keinen installierten Eintrag. Bereits installierte
