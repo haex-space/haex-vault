@@ -206,11 +206,15 @@ pub(super) fn watch(
                     if (reports.paused)() {
                         continue;
                     }
-                    on_dialog(&event.params);
+                    let on_dialog = Arc::clone(on_dialog);
+                    let params = event.params.clone();
                     let (connection, session) = (Arc::clone(&connection), session.clone());
                     tokio::spawn(async move {
-                        if let Err(error) = page::dismiss_dialog(&connection, &session).await {
-                            log::debug!("agent browser: dismissing a dialog: {error}");
+                        match page::dismiss_dialog(&connection, &session).await {
+                            Ok(()) => on_dialog(&params),
+                            Err(error) => {
+                                log::debug!("agent browser: dismissing a dialog: {error}");
+                            }
                         }
                     });
                 }

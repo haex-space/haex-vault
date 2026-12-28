@@ -97,7 +97,13 @@ impl PasswordRights {
             .min();
         // Writing within chosen tags needs one of them for new entries (`grants::validate`).
         let default_tag = match (&tags, level) {
-            (Some(tags), PasswordLevel::ReadWrite) => default_tag.or_else(|| tags.first().cloned()),
+            (Some(tags), PasswordLevel::ReadWrite) => default_tag
+                .and_then(|default| {
+                    tags.iter()
+                        .find(|tag| fold(tag) == fold(&default))
+                        .cloned()
+                })
+                .or_else(|| tags.first().cloned()),
             _ => default_tag,
         };
         Some(Self {

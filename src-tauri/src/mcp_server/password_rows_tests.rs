@@ -54,3 +54,14 @@ fn rows_with_nothing_in_common_or_an_unreadable_row_give_nothing() {
         None
     );
 }
+
+#[test]
+fn the_default_tag_uses_the_spelling_in_the_intersection() {
+    let right = both(
+        row("A", "read_write", Some(r#"["A","Mail"]"#)),
+        row("MAIL", "read_write", Some(r#"["MAIL"]"#)),
+    )
+    .expect("a right");
+    assert_eq!(right.tags, Some(vec!["Mail".into()]));
+    assert_eq!(right.default_tag.as_deref(), Some("Mail"));
+}
