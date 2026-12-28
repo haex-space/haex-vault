@@ -82,7 +82,14 @@ async fn restore(db: &VaultDb, id: Uuid, prior: Option<Prior>) {
             None => delegate_credential::delete_account(db, VENDOR, id, prior.legacy).await?,
         }
         db.write(move |tx| {
-            storage::update_provider(tx, &prior.row)?;
+            // Restore only the connection fields this sign-in changed. A concurrent rename or
+            // enable/disable update must not be rolled back from the old snapshot.
+            let Some(mut current) = storage::get_provider(tx, id)? else {
+                return Ok(());
+            };
+            current.base_url = prior.row.base_url;
+            current.credentials = prior.row.credentials;
+            storage::update_provider(tx, &current)?;
             Ok(())
         })
         .await?;
