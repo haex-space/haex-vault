@@ -8,7 +8,7 @@
 
 **Input**: User description: "The validity per claim type gets its own view. The permitted sources get their own view too, an overview page with suggestions. No source is active by default, the user does that. Without an easier start everyone is overwhelmed, so ship suggestions that show what is meant and how it works."
 
-## User Scenarios & Testing *(mandatory)*
+## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - Two views of their own (Priority: P1)
 
@@ -49,7 +49,7 @@ A new user sees what a permitted source is and adds suggestions by topic.
 - The agent may also need the browser right of its profile; the view says so where it applies.
 - Sources are permitted for the whole vault and synchronised; the view says so.
 
-## Requirements *(mandatory)*
+## Requirements _(mandatory)_
 
 ### Functional Requirements
 
@@ -61,7 +61,7 @@ A new user sees what a permitted source is and adds suggestions by topic.
 - **FR-006**: No source MUST be permitted without an action of the user.
 - **FR-007**: The address pattern of each permitted source (haex-brain FR-113) MUST be shown. The vault MUST NOT match or refuse patterns by rules of its own.
 
-## Success Criteria *(mandatory)*
+## Success Criteria _(mandatory)_
 
 ### Measurable Outcomes
 
