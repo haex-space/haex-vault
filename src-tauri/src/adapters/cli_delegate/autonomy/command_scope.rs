@@ -246,6 +246,7 @@ impl Check<'_> {
                             return false;
                         };
                         return self.program_stays(&words[..=at], program)
+                            && rest[..flag].iter().all(|w| self.word(w))
                             && self.script(script, depth + 1)
                             && rest[flag + 2..].iter().all(|w| self.word(w));
                     }
@@ -273,12 +274,7 @@ impl Check<'_> {
                 // Code handed over as an argument can build any path while it runs.
                 "python" | "python3" | "node" | "deno" | "bun" | "perl" | "ruby" | "php"
                 | "lua"
-                    if rest.iter().any(|w| {
-                        matches!(
-                            w.as_str(),
-                            "-c" | "-e" | "-E" | "-r" | "-p" | "--eval" | "eval" | "-"
-                        )
-                    }) =>
+                    if rest.iter().any(|w| inline_code_flag(w)) =>
                 {
                     return false;
                 }
@@ -422,6 +418,16 @@ impl Check<'_> {
                 .is_some_and(|resolved| is_within_workspace(resolved, self.root))
         })
     }
+}
+
+/// Whether an interpreter argument can carry code inline, including attached short flags such as
+/// `-c'...'` and long options such as `--eval=...`.
+fn inline_code_flag(word: &str) -> bool {
+    matches!(word, "eval" | "-")
+        || word.starts_with("--eval")
+        || (word.starts_with('-')
+            && !word.starts_with("--")
+            && word[1..].contains(['c', 'e', 'E', 'p', 'r']))
 }
 
 /// `path` seen from `folder`. A `..` leaves the folder a link really points to, as the system
