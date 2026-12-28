@@ -64,6 +64,8 @@ scenario('file-shares', { timeoutMs: 600_000 }, async (ctx) => {
   laptopFiles.write('notiz.txt', 'vom Laptop')
   const phoneFiles = deviceFiles('haex-file-shares-phone-')
   ctx.onTeardown(() => phoneFiles.remove())
+  // A copy from another device does not make a missing target (spec 125 research R8).
+  phoneFiles.ensureFolder()
   ctx.step('files on the laptop')
 
   // §1: the laptop is another own device of the phone.
