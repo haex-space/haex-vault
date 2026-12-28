@@ -85,19 +85,19 @@ offers them.
 
 ## Stage 2: Codex and Abacus AI
 
-- [ ] T019 `cli_tools/update_source.rs`: `verifier` with the kinds `openpgp_manifest`, `github_release`, `sigstore_bundle`
+- [x] T019 `cli_tools/update_source.rs`: `verifier` with the kinds `openpgp_manifest`, `github_release`, `sigstore_bundle`
       and their validation; `catalog.json`, `scripts/cli-tools/lib/entry.ts`, `add-version.ts` and
       `check-cli-tools-catalog.ts` follow; tests
-- [ ] T020 `vendor_release.rs`: split by kind into files under 500 lines; read `latest_url` per kind; tests
-- [ ] T021 [US1] Codex: artifact from the release by tag and the checksum file, refused when they disagree; hosts and
+- [x] T020 `vendor_release.rs`: split by kind into files under 500 lines; read `latest_url` per kind; tests
+- [x] T021 [US1] Codex: artifact from the release by tag and the checksum file, refused when they disagree; hosts and
       `updates` in `catalog.json`; unpack limit of R12; tests (good, sum differs, digest differs, asset missing)
-- [ ] T022 [US1] Codex layout (FR-017): catalog field and check in `install.rs`; tests
-- [ ] T023 [US1] Abacus AI: add `sigstore-verify`, `cli_tools/sigstore_root.json`; an artifact proven by its bundle, checked
+- [x] T022 [US1] Codex layout (FR-017): catalog field and check in `install.rs`; tests
+- [x] T023 [US1] Abacus AI: add `sigstore-verify`, `cli_tools/sigstore_root.json`; an artifact proven by its bundle, checked
       after unpacking and before the start check; tests with a real bundle fixture (good, changed program, other version)
-- [ ] T024 [US2] Check the three approval gates and `providers/unverified.rs` against unlisted Codex and Abacus AI versions;
+- [x] T024 [US2] Check the three approval gates and `providers/unverified.rs` against unlisted Codex and Abacus AI versions;
       tests
-- [ ] T025 [US1] Views and both locale files: nothing names Claude where the vendor varies; `scripts/check-provider-rows.ts`
-- [ ] T026 E2E: an untested Codex version from the stand-in host
+- [x] T025 [US1] Views and both locale files: nothing names Claude where the vendor varies; `scripts/check-provider-rows.ts`
+- [x] T026 E2E: an untested Codex version from the stand-in host
 - [ ] T027 Local CI; manual steps of quickstart.md for Codex and Abacus AI recorded as open
 
 ## Dependencies

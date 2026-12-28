@@ -133,7 +133,10 @@ fn abacus_listing(versions: &[&str]) -> VendorDefinition {
         kind: ArtifactKind::TarGz,
         unpacked_size: Some(1),
         requires_avx2: false,
+        proof: None,
     };
+    // These versions are made up: the shipped minimum would refuse them.
+    vendor.updates = None;
     vendor.versions = versions
         .iter()
         .map(|version| CatalogVersion {

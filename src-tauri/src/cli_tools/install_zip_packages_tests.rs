@@ -7,7 +7,7 @@ async fn a_zip_package_is_unpacked_and_its_program_found_at_the_catalog_path() {
     let fixture = Fixture::new();
     let program = reports(VERSION);
     let archive = zipped(|w| {
-        add_zipped(w, "codex-package.json", 0o644, b"{}");
+        add_zipped(w, "codex-package.json", 0o644, br#"{"layoutVersion":1}"#);
         add_zipped(w, "bin/codex", 0o755, &program);
     });
     let (_server, url) = serve(archive.clone()).await;

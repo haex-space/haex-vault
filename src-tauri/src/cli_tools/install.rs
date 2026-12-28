@@ -29,9 +29,10 @@ use super::selection;
 use crate::models::download_check;
 
 mod artifact;
+mod layout;
 mod start_check;
 
-use artifact::{download_artifact, unpack, verify};
+use artifact::{download_artifact, unpack, verify, verify_program};
 #[cfg(all(test, unix))]
 use start_check::spawn_retrying_busy;
 use start_check::start_check;
@@ -282,7 +283,7 @@ where
         bytes_done: 0,
         bytes_total: 0,
     });
-    verify(&downloaded, &ctx.artifact).await?;
+    let (sha256, size) = verify(&downloaded, &ctx.artifact).await?;
     check_cancelled(cancel)?;
 
     progress(Progress {
@@ -291,6 +292,12 @@ where
         bytes_total: 0,
     });
     unpack(ctx, &downloaded, staging, &executable, cancel).await?;
+    if let Some(proof) = &ctx.artifact.proof {
+        verify_program(staging, &executable, proof).await?;
+    }
+    if let Some(expected) = &ctx.vendor.layout {
+        layout::check(staging, expected)?;
+    }
 
     let (walk_root, walk_executable) = (staging.to_path_buf(), executable.clone());
     let (executable_size, installed_files) =
@@ -310,8 +317,8 @@ where
         &ctx.vendor.vendor,
         &ctx.version,
         ctx.platform,
-        &ctx.artifact.sha256,
-        ctx.artifact.size,
+        &sha256,
+        size,
         executable_size,
         installed_files,
     );
