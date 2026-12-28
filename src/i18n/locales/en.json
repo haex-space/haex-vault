@@ -208,6 +208,8 @@
       "enter": "Enter"
     },
     "preferencesLoadFailed": "Some settings could not be read.",
+    "agentActionsFailed": "The agent cannot operate HaexVault.",
+    "agentActionsFailedHint": "Its tools could not be started. Please restart HaexVault.",
     "dock": {
       "label": "Dock",
       "saveFailed": "The dock could not be saved.",

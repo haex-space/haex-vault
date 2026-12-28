@@ -8,6 +8,14 @@ import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 /** How long the dialog stays away after its question ended by itself. */
 const PAUSE_MS = 600
 
+/** Whether each queue on the screen hears its questions. */
+const queues = new Set<Promise<boolean>>()
+
+/** Resolves with whether every question can reach the user, once all queues listen or failed to. */
+export async function consentQueuesReadyAsync() {
+  return (await Promise.all(queues)).every((listening) => listening)
+}
+
 export function useConsentQueue<T extends { requestId: string }>(
   event: string,
   onRequest?: (request: T) => void,
@@ -67,11 +75,14 @@ export function useConsentQueue<T extends { requestId: string }>(
     )
   })()
 
+  queues.add(ready)
+
   onBeforeUnmount(() => {
     unmounted = true
+    queues.delete(ready)
     clearTimeout(pause)
     for (const stop of unlisten) stop()
   })
 
-  return { current, remove, ready }
+  return { current, remove }
 }

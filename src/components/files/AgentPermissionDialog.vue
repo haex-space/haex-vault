@@ -26,7 +26,7 @@ const BUILTIN_AGENT = 'builtin'
 
 const { t } = useI18n()
 const { errString } = useErrorString()
-const { current, remove, ready } = useConsentQueue<FilesAgentPermissionRequest>(
+const { current, remove } = useConsentQueue<FilesAgentPermissionRequest>(
   'files-agent-permission-request',
 )
 const remember = ref(false)
@@ -38,12 +38,6 @@ watch(
     alsoCloud.value = false
   },
 )
-const emit = defineEmits<{
-  /** Whether the dialog hears the questions of an agent. */
-  ready: [listening: boolean]
-}>()
-
-void ready.then((listening) => emit('ready', listening))
 
 const contacts = computed(() => current.value?.kind === 'contacts')
 const external = computed(

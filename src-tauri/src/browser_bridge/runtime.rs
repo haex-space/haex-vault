@@ -351,6 +351,14 @@ impl BridgeCore {
                     None => false,
                 }
             };
+            if !ours {
+                // Nobody is there to tell. Should the client be back already, it is asked about
+                // anew, and neither this end nor a late answer may touch what is decided then.
+                if answer.is_err_and(|end| end != PromptEnd::NoWindow) {
+                    core.notify(Notice::PromptCancelled(prompt_id));
+                }
+                return;
+            }
             let control = match answer {
                 Ok(BridgeAnswer::Approval(answer)) => {
                     core.apply_approval(&identity, &declared, answer).await
@@ -361,17 +369,10 @@ impl BridgeCore {
                     if end != PromptEnd::NoWindow {
                         core.notify(Notice::PromptCancelled(prompt_id));
                     }
-                    // Nobody is there to tell; should the client be back already, it is asked
-                    // about anew and this end is none of its business.
-                    if !ours {
-                        return;
-                    }
                     Control::Denied
                 }
             };
-            if ours {
-                core.hub().asking.remove(&client_id);
-            }
+            core.hub().asking.remove(&client_id);
             core.broadcast(&client_id, control);
             core.notify(Notice::Changed);
         });

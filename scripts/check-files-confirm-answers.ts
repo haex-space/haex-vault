@@ -47,14 +47,17 @@ const request = {
   options: [],
 }
 
-/** The real queue of the confirmations, listening through the double of `imports`. */
-function consentQueue(imports: Record<string, unknown>) {
+/** The real queues of the confirmations, listening through the double of `imports`. */
+function consentQueues(imports: Record<string, unknown>) {
   return runComposable(
     composablePath('useConsentQueue'),
     (specifier) => imports[specifier],
     { computed, shallowRef, onBeforeUnmount: () => {} },
-  ).useConsentQueue
+  )
 }
+
+const consentQueue = (imports: Record<string, unknown>) =>
+  consentQueues(imports).useConsentQueue
 
 /** Loads a queue-based confirmation, puts one request in line and answers it with `answer`. */
 async function answerFails(
@@ -88,8 +91,8 @@ async function answerFails(
 
 test('a question leaves the queue when nobody waits for it any more', async () => {
   const { listeners, imports } = failing()
-  const { current, ready } = consentQueue(imports)('asked')
-  await ready
+  const { current } = consentQueue(imports)('asked')
+  await flush()
   listeners.asked!({ payload: request })
   listeners.asked!({ payload: { ...request, requestId: 'r2' } })
   assert.equal(current.value.requestId, 'r1', 'the oldest first')
@@ -105,7 +108,7 @@ test('a question leaves the queue when nobody waits for it any more', async () =
   assert.equal(current.value, undefined)
 })
 
-test('a queue says whether it hears the questions', async () => {
+test('the agent gets its actions only when every dialog hears its questions', async () => {
   const without = async (broken: string) => {
     const { listeners, imports } = failing()
     const real = imports['@tauri-apps/api/event'].listen
@@ -113,13 +116,19 @@ test('a queue says whether it hears the questions', async () => {
       if (event === broken) throw new Error('no listener')
       return real(event, listener)
     }
-    const listening = await consentQueue(imports)('asked').ready
-    return [listening, 'asked' in listeners]
+    const { useConsentQueue, consentQueuesReadyAsync } = consentQueues(imports)
+    useConsentQueue('first')
+    useConsentQueue('second')
+    return [await consentQueuesReadyAsync(), Object.keys(listeners).sort()]
   }
-  assert.deepEqual(await without('nothing'), [true, true])
-  assert.deepEqual(await without('asked'), [false, false])
+  const closed = 'consent-question-closed'
+  assert.deepEqual(await without('nothing'), [
+    true,
+    [closed, 'first', 'second'],
+  ])
+  assert.deepEqual(await without('second'), [false, [closed, 'first']])
   // It still hears the questions; one may stay until it is answered.
-  assert.deepEqual(await without('consent-question-closed'), [true, true])
+  assert.deepEqual(await without(closed), [true, ['first', 'second']])
 })
 
 test('a failed answer to a contact share confirmation is a toast', async () => {
