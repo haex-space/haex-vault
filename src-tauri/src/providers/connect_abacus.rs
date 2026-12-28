@@ -120,6 +120,30 @@ pub(super) async fn save_connection(
         SignInTarget::New { .. } => None,
     };
     let legacy = prior.as_ref().is_some_and(|prior| prior.legacy);
+    if let (SignInTarget::Existing(id), true) = (target, legacy) {
+        // Keep the old unscoped credential usable until its account-scoped replacement is durable.
+        // Saving the replacement first is safe because readers prefer an exact account match.
+        if let Err(error) = delegate_credential::save(
+            db,
+            VENDOR,
+            KIND_DEVICE_CODE,
+            device_code.expose(),
+            *id,
+            true,
+        )
+        .await
+        {
+            restore(db, *id, prior).await;
+            return Err(error);
+        }
+        return match write_delegate_provider(db, VENDOR, target, OWN_MARKER.to_vec()).await {
+            Ok(provider) => Ok(provider),
+            Err(error) => {
+                restore(db, *id, prior).await;
+                Err(error)
+            }
+        };
+    }
     // Commit the provider row first. VaultGate may drop this future when the vault closes, while
     // the password-manager write runs on a blocking thread and can still commit. Having the row
     // in place first ensures that such a late credential commit is never orphaned.

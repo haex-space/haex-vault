@@ -67,13 +67,15 @@ pub(crate) async fn sign_out_in(db: &VaultDb, id: Uuid, busy: impl FnOnce() -> b
     }
     // Asked while the row still has its marker.
     let legacy = delegate_credential::may_use_legacy(db, &vendor, id).await?;
+    if delegate_credential::lives_in_password_manager(&vendor) {
+        delegate_credential::delete_account(db, &vendor, id, legacy).await?;
+    }
+    // Keep the marker until password-manager deletion succeeds. A retry can then still identify
+    // and remove an unscoped legacy credential after a transient deletion failure.
     db.write(move |tx| {
         storage::clear_credentials(tx, id)?;
         Ok(())
     })
     .await?;
-    if delegate_credential::lives_in_password_manager(&vendor) {
-        delegate_credential::delete_account(db, &vendor, id, legacy).await?;
-    }
     Ok(())
 }
