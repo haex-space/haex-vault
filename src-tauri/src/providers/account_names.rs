@@ -13,7 +13,7 @@ use crate::storage::providers::{self as storage, Provider, ProviderKind};
 /// `name` without a number at its end: "Claude Code 2" is an account of "Claude Code".
 fn base_of(name: &str) -> &str {
     match name.rsplit_once(' ') {
-        Some((base, number)) if number.parse::<u32>().is_ok() => base,
+        Some((base, number)) if number.parse::<u128>().is_ok() => base,
         _ => name,
     }
 }
@@ -27,11 +27,23 @@ pub fn free_account_name(requested: &str, taken: &HashSet<String>) -> String {
     let highest = taken
         .iter()
         .filter(|name| base_of(name) == base)
-        .filter_map(|name| name.rsplit_once(' ')?.1.parse::<u32>().ok())
+        .filter_map(|name| name.rsplit_once(' ')?.1.parse::<u128>().ok())
         .max()
         .unwrap_or(1)
         .max(1);
-    format!("{base} {}", highest.saturating_add(1))
+    if let Some(next) = highest.checked_add(1) {
+        let name = format!("{base} {next}");
+        if !taken.contains(&name) {
+            return name;
+        }
+    }
+    // At u128::MAX, scan a bounded set of low numbers. There are more candidates than taken
+    // names, so at least one is free and the result cannot duplicate an existing account.
+    let through = taken.len() as u128 + 2;
+    (2..=through)
+        .map(|number| format!("{base} {number}"))
+        .find(|name| !taken.contains(name))
+        .unwrap_or_else(|| format!("{base} {}", taken.len() as u128 + 3))
 }
 
 /// The new names of the accounts that carry a name an older account of the same vendor has, which a

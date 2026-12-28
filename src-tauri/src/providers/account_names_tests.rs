@@ -44,6 +44,14 @@ fn a_gap_is_not_filled_while_a_higher_number_is_in_use() {
 }
 
 #[test]
+fn a_name_after_the_largest_u32_suffix_stays_unique() {
+    assert_eq!(
+        free_account_name("Work", &taken(&["Work", "Work 4294967295"])),
+        "Work 4294967296"
+    );
+}
+
+#[test]
 fn equal_names_after_a_sync_are_numbered_by_age_and_then_id() {
     let rows = [
         account(2, "claude", "Claude Code", 5),
