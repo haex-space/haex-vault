@@ -13,9 +13,9 @@ const DIALOG_CHARS: usize = 500;
 impl Session {
     /// Notes a dialog of a page that was dismissed, for the next result.
     pub(in super::super) fn note_dialog(&self, params: &Value) {
-        let text: String = params["message"]
-            .as_str()
-            .unwrap_or_default()
+        let text: String = self
+            .filled()
+            .scrub(params["message"].as_str().unwrap_or_default())
             .chars()
             .take(DIALOG_CHARS)
             .collect();

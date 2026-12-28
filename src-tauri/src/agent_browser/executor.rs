@@ -221,7 +221,6 @@ impl NativeExecutor for BrowserTools {
                 // Ends the call as a stop does, so nothing stays held or allowed.
                 ended.cancel();
                 session.disarm();
-                let _ = tokio::time::timeout(STOP_GRACE, &mut serving).await;
                 Err(too_long())
             }
         };

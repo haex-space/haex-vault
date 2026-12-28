@@ -152,7 +152,6 @@ impl Acting<'_> {
         let followed = match clicked {
             Ok(()) => {
                 // Following has its own limit per step, so a large download may take longer.
-                let _wait = self.session.waits.begin();
                 self.follow(tab, &frames, events, &target, &claim).await
             }
             Err(error) => Err(browser_error(error)),
@@ -170,6 +169,7 @@ impl Acting<'_> {
         target: &Target,
         claim: &Claim,
     ) -> Result<NativeReply, NativeError> {
+        let following = self.session.waits.begin();
         let mut tracker = Tracker::default();
         let (answer_to, mut answer) = oneshot::channel::<Result<(), NativeError>>();
         let mut answer_to = Some(answer_to);
@@ -267,6 +267,7 @@ impl Acting<'_> {
                 }
             }
         }
+        drop(following);
         let (path, size) = self.keep(&tracker).await?;
         if let Some(guid) = &tracker.guid {
             claim.claims.keep(claim.id, guid);
