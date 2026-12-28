@@ -4066,7 +4066,17 @@
         "dev_prefix_conflict": "A development version of this extension is loaded on this device; unload it first.",
         "forbidden_permission": "The manifest asks for access to encrypted folders. Only you give that access, when HaexVault asks you, never a manifest.",
         "backend_world_unsupported": "This extension's backend needs an interface version this version of HaexVault does not know. Update HaexVault.",
-        "backend_component_invalid": "This extension's backend is not a valid component of HaexVault's interface."
+        "backend_component_invalid": "This extension's backend is not a valid component of HaexVault's interface.",
+        "backend_resources_not_confirmed": "An update whose backend asks for more is installed only after you confirm it.",
+        "backend_resources_out_of_range": "This extension's backend asks for a run time HaexVault does not give (1 second to 1 hour)."
+      },
+      "backend": {
+        "title": "Resources per call",
+        "runTime": "Run time up to {s} s",
+        "memory": "Memory up to {mib} MiB",
+        "aboveDefault": "More than the default (60 s, 64 MiB).",
+        "throttled": "This device gives at most {mib} MiB.",
+        "confirmRaise": "I allow the update to use more than I confirmed before."
       },
       "title": "Install extension",
       "fileType": "Extension",

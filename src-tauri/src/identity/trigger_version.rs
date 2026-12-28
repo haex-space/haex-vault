@@ -108,4 +108,5 @@
 ///   value is signed over). Rebuild the triggers in existing vaults.
 /// - 56: `brain_0010_disagreements` to `brain_0013_disagreement_model_record` (haex-brain) added the
 ///   CRDT-tracked tables of disagreements, the user's positions and the outputs of models.
-pub const HAEX_TRIGGER_VERSION: i32 = 56;
+/// - 57: `0087_backend_limits` (spec 129) added the CRDT-tracked `extension_backend_limits` table.
+pub const HAEX_TRIGGER_VERSION: i32 = 57;

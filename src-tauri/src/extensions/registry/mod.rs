@@ -1,6 +1,7 @@
 //! The registry of installed extensions: installing, the effective bundle per extension, removing
 //! and the life cycle per device (research R11).
 
+pub mod backend_limits;
 pub mod blobs;
 mod declared_view;
 pub mod effective;

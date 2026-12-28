@@ -14,13 +14,14 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 use uuid::Uuid;
 
+use super::backend_limits;
 pub use super::declared_view::DeclaredPermissionView;
 use super::effective::{effective_bundle, live_bundles, retire, same_version_others};
-use super::install_source::InstallOrigin;
 use crate::error::{HaexError, Result};
-use crate::extensions::backend;
+use crate::extensions::backend::{self, effective::device_total_ram};
+use crate::extensions::bundle::manifest::BackendResources;
 use crate::extensions::bundle::store::{store_blobs, write_registry_rows, BundleIds};
-use crate::extensions::bundle::{limits, verify_bundle, BundleRejection, Manifest, VerifiedBundle};
+use crate::extensions::bundle::{limits, verify_bundle, Manifest, VerifiedBundle};
 use crate::extensions::ids::{extension_id, TablePrefix};
 use crate::extensions::permissions::manifest_map::DeclaredPermission;
 use crate::extensions::permissions::store::{self as permission_store, NewPermission};
@@ -65,81 +66,6 @@ pub struct ExistingInstall {
     pub is_downgrade: bool,
     /// Declarations without any remembered row yet; only these are put before the user.
     pub new_permissions: Vec<DeclaredPermissionView>,
-}
-
-/// What the install dialog shows before anything is written.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export, export_to = "../../src/types/bindings/")]
-pub struct InstallPreview {
-    /// The bundle passed every check of the format.
-    pub signature_valid: bool,
-    #[ts(optional)]
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub error: Option<BundleRejection>,
-    #[ts(optional)]
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub extension_id: Option<String>,
-    #[ts(optional)]
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub name: Option<String>,
-    #[ts(optional)]
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub display_name: Option<String>,
-    #[ts(optional)]
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub version: Option<String>,
-    #[ts(optional)]
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub description: Option<String>,
-    #[ts(optional)]
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub author: Option<String>,
-    /// Short form of the publisher key: the first and last four groups of four hex digits.
-    #[ts(optional)]
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub publisher_fingerprint: Option<String>,
-    pub declared: Vec<DeclaredPermissionView>,
-    /// Manifest categories haex-vault does not offer ("wird von haex-vault nicht unterstützt").
-    pub unsupported_categories: Vec<String>,
-    #[ts(optional)]
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub existing: Option<ExistingInstall>,
-    /// A live bundle of the same version with other content is in the vault; installing replaces
-    /// it and needs a confirmation.
-    pub replaces_same_version: bool,
-    /// Another installed extension has the same name but another publisher (US7-2).
-    pub same_name_other_publisher: bool,
-    /// The kinds of link it opens that haex-vault knows (spec 063 FR-014); no permission, so the
-    /// dialog only says it.
-    pub openers: Vec<String>,
-    /// The marketplace the bundle came from; absent for a file (spec 069 FR-011).
-    #[ts(optional)]
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub origin: Option<InstallOrigin>,
-}
-
-impl InstallPreview {
-    pub(crate) fn refused(error: BundleRejection) -> Self {
-        Self {
-            signature_valid: false,
-            error: Some(error),
-            extension_id: None,
-            name: None,
-            display_name: None,
-            version: None,
-            description: None,
-            author: None,
-            publisher_fingerprint: None,
-            declared: Vec::new(),
-            unsupported_categories: Vec::new(),
-            existing: None,
-            replaces_same_version: false,
-            same_name_other_publisher: false,
-            openers: Vec::new(),
-            origin: None,
-        }
-    }
 }
 
 /// The user's choice for one declared permission.
@@ -230,6 +156,26 @@ fn is_installed(q: &mut impl Query, id: Uuid) -> Result<bool> {
         > 0)
 }
 
+/// What the bundle's backend asks for; empty without a backend or a request.
+fn requested(manifest: &Manifest) -> BackendResources {
+    manifest
+        .backend
+        .as_ref()
+        .map(|b| b.resources)
+        .unwrap_or_default()
+}
+
+/// Whether `request` asks an installed extension for more than the user confirmed.
+fn raises_installed(q: &mut impl Query, id: Uuid, request: BackendResources) -> Result<bool> {
+    Ok(is_installed(q, id)? && backend_limits::raises(request, backend_limits::confirmed(q, id)?))
+}
+
+fn not_confirmed_resources() -> HaexError {
+    HaexError::ExtensionInstall {
+        reason: "backend_resources_not_confirmed".into(),
+    }
+}
+
 /// The preview of a verified bundle against the vault.
 pub fn preview_of(
     q: &mut impl Query,
@@ -260,6 +206,11 @@ pub fn preview_of(
         )?
         .unwrap_or(0)
         > 0;
+    let request = requested(manifest);
+    let mut backend = backend_limits::request_view(request, device_total_ram());
+    if let Some(view) = &mut backend {
+        view.raises = raises_installed(q, id, request)?;
+    }
     Ok(InstallPreview {
         signature_valid: true,
         error: None,
@@ -286,6 +237,7 @@ pub fn preview_of(
         same_name_other_publisher,
         openers: manifest.known_openers(),
         origin: None,
+        backend,
     })
 }
 
@@ -393,8 +345,8 @@ pub struct Installed {
 
 /// Installs a bundle from its bytes. Blocking: run it on a blocking thread.
 ///
-/// Verifies again, refuses a downgrade or the replacement of another bundle of the same version
-/// without `confirmed`, stores the BLOBs (each in its own write) and then, in one write, the
+/// Verifies again, refuses a downgrade, the replacement of another bundle of the same version or a
+/// backend request above the confirmed one without `confirmed`, stores the BLOBs (each in its own write) and then, in one write, the
 /// registry rows, the permissions, the retirement of the bundles it supersedes and the display
 /// name of the effective bundle.
 pub fn install(
@@ -421,12 +373,14 @@ pub fn install(
     }
     let new_bundle = BundleIds::of(&bundle, &manifest).bundle_id;
     let version = manifest.version.clone();
-    let (current, replaces) = db.read_blocking(move |q| {
+    let request = requested(&manifest);
+    let (current, replaces, raises) = db.read_blocking(move |q| {
         let replaces = !same_version_others(q, id, new_bundle, &version)?.is_empty();
         if !is_installed(q, id)? {
-            return Ok((None, replaces));
+            return Ok((None, replaces, false));
         }
-        Ok((effective_bundle(q, id)?, replaces))
+        let raises = raises_installed(q, id, request)?;
+        Ok((effective_bundle(q, id)?, replaces, raises))
     })?;
     let is_downgrade = current.is_some_and(|c| manifest.version < c.version);
     if is_downgrade && !confirmed {
@@ -436,6 +390,9 @@ pub fn install(
     }
     if replaces && !confirmed {
         return Err(not_confirmed_replacement());
+    }
+    if raises && !confirmed {
+        return Err(not_confirmed_resources());
     }
 
     store_blobs(db, &bundle)?;
@@ -452,7 +409,11 @@ pub fn install(
         if !superseded.is_empty() && !confirmed {
             return Err(not_confirmed_replacement().into());
         }
+        if !confirmed && raises_installed(tx, id, request)? {
+            return Err(not_confirmed_resources().into());
+        }
         let ids = write_registry_rows(tx, &bundle, &manifest, now_ms)?;
+        backend_limits::confirm_request(tx, ids.extension_id, request)?;
         apply_declarations(
             tx,
             ids.extension_id,
@@ -492,4 +453,4 @@ mod install_preview;
 #[cfg(test)]
 #[path = "install_tests.rs"]
 mod install_tests;
-pub use install_preview::install_preview;
+pub use install_preview::{install_preview, InstallPreview};

@@ -4,7 +4,7 @@
 
 ```text
 BackendRequestView { wallClockMs?: number, memoryMib?: number,   // the request
-                     effective: { wallClockMs: number, memoryMib: number },   // on this device
+                     effective: { wallClockMs: number, memoryMib: number },   // what the request gives on this device, without an own value
                      aboveDefault: bool,       // either value is above 60 s or 64 MiB
                      throttled: bool,          // memory is above this device's ceiling
                      raises: bool }            // an update asks for more than was confirmed

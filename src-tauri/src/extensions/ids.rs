@@ -29,6 +29,8 @@ pub const NS_PERM: Uuid = Uuid::from_u128(0x52070bbb_8251_459f_8289_2309ad641897
 pub const NS_LIM: Uuid = Uuid::from_u128(0x4301fbb4_1b61_4014_a904_401b47498c48);
 /// Namespace of `extension_device_status.id`. Never change.
 pub const NS_DEVST: Uuid = Uuid::from_u128(0x2577efb5_6122_41eb_bf81_8827fd63a8b7);
+/// Namespace of `extension_backend_limits.id`. Never change.
+pub const NS_BLIM: Uuid = Uuid::from_u128(0x56e8ec1c_7491_4ba4_bc66_d5d36bee916d);
 /// Namespace of `dev_extensions_no_sync.id`. Never change.
 pub const NS_DEV: Uuid = Uuid::from_u128(0x91a7ced9_243f_4af6_906e_bd047acc5b5d);
 /// Namespace of the vault id in an extension's area of a remote storage (spec 038, research R4).
@@ -215,6 +217,14 @@ pub fn limits_id(extension_id: Uuid) -> Uuid {
 pub fn device_status_id(extension_id: Uuid, vault_device_uuid: Uuid) -> Uuid {
     Uuid::new_v5(
         &NS_DEVST,
+        format!("{extension_id}:{vault_device_uuid}").as_bytes(),
+    )
+}
+
+/// `extension_backend_limits.id`: `UUIDv5(NS_BLIM, extension_id ":" vault_device_uuid)`.
+pub fn backend_limits_id(extension_id: Uuid, vault_device_uuid: Uuid) -> Uuid {
+    Uuid::new_v5(
+        &NS_BLIM,
         format!("{extension_id}:{vault_device_uuid}").as_bytes(),
     )
 }

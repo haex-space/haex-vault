@@ -4066,7 +4066,17 @@
         "dev_prefix_conflict": "Auf diesem Gerät ist eine Entwicklungsfassung dieser Erweiterung geladen; entlade sie zuerst.",
         "forbidden_permission": "Das Manifest verlangt Zugriff auf verschlüsselte Ordner. Diesen Zugriff gibst nur du, wenn HaexVault dich fragt, nie ein Manifest.",
         "backend_world_unsupported": "Das Backend dieser Erweiterung braucht eine Schnittstellenversion, die diese Version von HaexVault nicht kennt. Aktualisiere HaexVault.",
-        "backend_component_invalid": "Das Backend dieser Erweiterung ist keine gültige Komponente für die Schnittstelle von HaexVault."
+        "backend_component_invalid": "Das Backend dieser Erweiterung ist keine gültige Komponente für die Schnittstelle von HaexVault.",
+        "backend_resources_not_confirmed": "Ein Update, dessen Backend mehr verlangt, wird nur nach Bestätigung installiert.",
+        "backend_resources_out_of_range": "Das Backend dieser Erweiterung verlangt eine Laufzeit, die HaexVault nicht gibt (1 Sekunde bis 1 Stunde)."
+      },
+      "backend": {
+        "title": "Rechenleistung pro Aufruf",
+        "runTime": "Laufzeit bis zu {s} s",
+        "memory": "Arbeitsspeicher bis zu {mib} MiB",
+        "aboveDefault": "Mehr als der Standard (60 s, 64 MiB).",
+        "throttled": "Dieses Gerät gibt höchstens {mib} MiB.",
+        "confirmRaise": "Ich erlaube dem Update, mehr zu verbrauchen als bisher bestätigt."
       },
       "title": "Erweiterung installieren",
       "fileType": "Erweiterung",

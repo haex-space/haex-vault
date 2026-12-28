@@ -5,6 +5,7 @@
 pub mod caller;
 pub mod clock;
 pub mod dev_source;
+pub mod effective;
 pub mod error;
 #[cfg(test)]
 pub(crate) mod fixtures;
@@ -26,6 +27,9 @@ mod bounds_tests;
 mod bundle_roundtrip_tests;
 #[cfg(test)]
 mod close_tests;
+#[cfg(test)]
+#[path = "effective_call_tests.rs"]
+mod effective_call_tests;
 #[cfg(test)]
 mod host_call_asks_tests;
 #[cfg(test)]
@@ -49,11 +53,13 @@ use std::time::Instant;
 use serde_json::{json, Value};
 
 use self::clock::InvocationClock;
+use self::effective::{device_total_ram, resolve_bounds};
 use self::error::InvocationError;
 use self::host_call::SessionBridge;
 use self::limits::RunBounds;
 use crate::extensions::bridge::dispatch::CallContext;
 use crate::extensions::error::BridgeError;
+use crate::extensions::registry::backend_limits;
 
 /// Where the handler of `extension_backend_call` lives, for the contract test of the allowlist.
 pub const MODULE: &str = module_path!();
@@ -65,7 +71,29 @@ const MAX_OPERATION: usize = 128;
 /// the operation the frame names and answer its result. The frame session says whose backend; the
 /// parameters never do.
 pub fn call(ctx: &CallContext, params: &Value) -> Result<Value, BridgeError> {
-    call_with(ctx, params, &RunBounds::DEFAULT)
+    call_with(ctx, params, &bounds_of(ctx))
+}
+
+/// The bounds this call runs under: what the user set on this device and confirmed at install
+/// (spec 129); a development frame has the request of its project. A value that cannot be read is
+/// the default, and what else is wrong is for the call to report.
+pub(crate) fn bounds_of(ctx: &CallContext) -> RunBounds {
+    let (extension, device) = (ctx.session.extension_id, ctx.device);
+    let (own, confirmed) = if ctx.session.source.bundle().is_some() {
+        ctx.db
+            .read_blocking(move |q| {
+                Ok((
+                    backend_limits::own(q, extension, device)?,
+                    backend_limits::confirmed(q, extension)?,
+                ))
+            })
+            .unwrap_or_default()
+    } else {
+        let declared = dev_source::declared(ctx).ok();
+        let request = declared.map(|(_, decl)| decl.resources).unwrap_or_default();
+        (Default::default(), request)
+    };
+    resolve_bounds(own, confirmed, device_total_ram())
 }
 
 /// [`call`] with the bounds a test chooses: run, write what went wrong to the extension's log
