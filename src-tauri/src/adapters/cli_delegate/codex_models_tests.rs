@@ -95,7 +95,7 @@ async fn without_credentials_nothing_is_started() {
         dir.path().join("does-not-exist"),
         dir.path(),
     );
-    let error = list_models(runtime, Vec::new(), ChildRegistry::default())
+    let error = list_models(runtime, Vec::new(), ChildRegistry::default(), None)
         .await
         .unwrap_err();
     assert!(matches!(
@@ -140,7 +140,7 @@ async fn the_program_is_asked_page_by_page_and_the_pages_are_joined() {
         crate::cli_tools::runtime::DelegateRuntime::for_stub("codex", program, dir.path());
 
     let credentials = br#"{"auth":"stub"}"#.to_vec();
-    let models = list_models(runtime, credentials, ChildRegistry::default())
+    let models = list_models(runtime, credentials, ChildRegistry::default(), None)
         .await
         .expect("the stub answers");
 
@@ -159,7 +159,7 @@ async fn a_forced_vault_close_kills_the_model_list_program() {
     let runtime =
         crate::cli_tools::runtime::DelegateRuntime::for_stub("codex", program, dir.path());
     let children = ChildRegistry::default();
-    let refresh = tokio::spawn(list_models(runtime, b"{}".to_vec(), children.clone()));
+    let refresh = tokio::spawn(list_models(runtime, b"{}".to_vec(), children.clone(), None));
 
     for _ in 0..100 {
         if children.live() == 1 {

@@ -59,6 +59,7 @@ use serde::Serialize;
 use tauri::{AppHandle, State};
 use uuid::Uuid;
 
+use crate::adapters::cli_delegate::same_codex_account;
 use crate::adapters::{AdapterError, ProviderModel};
 use crate::cli_tools::runtime::DelegateTools;
 use crate::error::{HaexError, Result};
@@ -284,7 +285,15 @@ async fn do_refresh_with(
             };
             // A read that started at the old address or with the old key must not replace the
             // models the new connection has read (spec 121 FR-017).
-            if current.credentials != credentials || current.base_url != base_url {
+            // Codex may have refreshed its token while it listed the models; that is still the
+            // same account.
+            let same_key = current.credentials == credentials
+                || matches!(
+                    (&current.credentials, &credentials),
+                    (Some(now), Some(then)) if current.kind == ProviderKind::CliDelegate
+                        && same_codex_account(then, now)
+                );
+            if !same_key || current.base_url != base_url {
                 return Ok(false);
             }
             models_store::replace_provider_models(tx, provider_id, &rows)?;

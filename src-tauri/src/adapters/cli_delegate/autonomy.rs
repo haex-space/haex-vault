@@ -16,6 +16,8 @@ use crate::chat::tools::ApprovalDecision;
 use super::haex_mcp::SERVER_NAME;
 use super::DelegateVendor;
 
+mod command_scope;
+
 /// Per-request posture for a `cli_delegate` invocation (spec FR-001/FR-002). Carried on
 /// `ChatRequest`. As of spec 083 PR J3 it is a right of the agent profile of the model
 /// (`Rights::delegate`), which the chat reads when it sends; `#[default]` is `Standard`, the
@@ -266,11 +268,14 @@ fn category_denies(
         ) => claude_paths(tool_name, input).any(|path| !is_within_workspace(path, workspace_root)),
         (
             DenyCategory::WorkspaceEscape,
-            ApprovalRequestPayload::CodexCommandExecution { cwd, .. },
-        ) => cwd
-            .as_deref()
-            .map(|cwd| !is_within_workspace(cwd, workspace_root))
-            .unwrap_or(false),
+            ApprovalRequestPayload::CodexCommandExecution { command, cwd, .. },
+        ) => {
+            // The folder it starts in and the text of the command both have to stay inside.
+            let cwd = cwd.as_deref().map_or(workspace_root, Path::new);
+            cwd.to_str()
+                .is_none_or(|cwd| !is_within_workspace(cwd, workspace_root))
+                || !command_scope::stays_in_workspace(command, cwd, workspace_root, cfg!(windows))
+        }
         // FR-015: no path field on this payload at all — cannot evaluate,
         // fail closed rather than allow an unverifiable call through.
         (DenyCategory::WorkspaceEscape, ApprovalRequestPayload::CodexFileChange) => true,
