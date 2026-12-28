@@ -1245,8 +1245,18 @@
         },
         "knowledge": {
           "title": "Knowledge base",
-          "description": "Permitted sources, revisions and how long knowledge stays fresh",
-          "keywords": "knowledge base brain experts sources permitted allowed research fetch freshness validity claims archive revisions"
+          "description": "Limits, permitted sources and how long knowledge stays fresh",
+          "keywords": "knowledge base brain experts sources permitted allowed research fetch freshness validity claims archive revisions",
+          "sources": {
+            "title": "Permitted sources",
+            "description": "Which addresses the knowledge base may fetch from",
+            "keywords": "sources permitted allow address website research fetch"
+          },
+          "validity": {
+            "title": "Validity per claim type",
+            "description": "When a claim is checked again",
+            "keywords": "validity freshness claims claim type days expired"
+          }
         },
         "profiles": {
           "title": "Agent profiles",
