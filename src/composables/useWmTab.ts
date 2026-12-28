@@ -3,7 +3,11 @@ import type { useWindowManagerStore } from '~/stores/windowManager'
 import { requestConfirmation } from '~/composables/useWmCloseConfirm'
 import type { ActionHandler } from '~/lib/actions/handlers'
 import type { TabLocation } from '~/lib/wm/navigation'
-import type { CloseGuard, NavigationGuard } from '~/lib/wm/types'
+import type {
+  CloseGuard,
+  CloseGuardResult,
+  NavigationGuard,
+} from '~/lib/wm/types'
 import type { WmHeaderDescription } from '~/types/bindings/WmHeaderDescription'
 import type { WmHeaderEvent } from '~/types/bindings/WmHeaderEvent'
 
@@ -85,6 +89,12 @@ export function useWmTab(): WmTabApi {
   return inject(WM_TAB_KEY, INERT_WM_TAB)
 }
 
+/** Runs every confirmed guard; `false` when one needs its tab to stay open. */
+async function confirmGuardsAsync(results: CloseGuardResult[]) {
+  const done = await Promise.all(results.map((result) => result.confirmAsync()))
+  return !done.includes(false)
+}
+
 /**
  * Shared "ask, then close" step behind every user-initiated window close (title bar, window
  * overview) — never `closeSelf()`, which the contract defines as skipping guards on purpose
@@ -98,7 +108,7 @@ export async function requestCloseWindow(
   const results = wm.guardResultsFor(windowId)
   if (results.length > 0) {
     if (!(await requestConfirmation(results))) return false
-    await Promise.all(results.map((result) => result.confirmAsync()))
+    if (!(await confirmGuardsAsync(results))) return false
   }
   wm.closeWindow(windowId)
   return true
@@ -113,7 +123,7 @@ export async function requestCloseTab(
   const result = wm.guardResultForTab(tabId)
   if (result) {
     if (!(await requestConfirmation([result]))) return false
-    await result.confirmAsync()
+    if (!(await confirmGuardsAsync([result]))) return false
   }
   wm.closeTab(windowId, tabId)
   return true
@@ -144,7 +154,7 @@ export async function requestDeleteWorkspace(
   ]
   if (reasons.length > 0) {
     if (!(await requestConfirmation(reasons))) return false
-    await Promise.all(guardResults.map((result) => result.confirmAsync()))
+    if (!(await confirmGuardsAsync(guardResults))) return false
   }
   wm.deleteWorkspace(workspaceId)
   return true

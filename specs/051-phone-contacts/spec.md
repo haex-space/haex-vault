@@ -460,6 +460,9 @@ Empfänger beim Senden offline war.
   bei jeder Änderung, jedem Sync und jedem Abgleich unverändert erhalten bleiben und schreibgeschützt
   mit Bezeichnung und Wert angezeigt werden. Eigene Angaben (frei gewählte Bezeichnung und Text) MÜSSEN
   sich an jedem Kontakt anlegen lassen.
+- **FR-007b**: Der Editor eines Kontakts MUSS nachfragen (speichern, verwerfen, bleiben), bevor eine
+  ungespeicherte Eingabe beim Wechsel an eine andere Stelle oder zu einem anderen Kontakt oder beim
+  Schließen von Tab oder Fenster verloren ginge.
 
 **HaexVault-Adressen und Vault-Adressen**
 

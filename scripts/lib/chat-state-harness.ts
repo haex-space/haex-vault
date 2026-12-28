@@ -297,7 +297,7 @@ export function createChatState(
     if (modelImport !== undefined) return modelImport
     // Pure rules shared with the check scripts; they run as they are.
     const rules =
-      /^~\/lib\/chat\/(messageQueue|promptQueue|messageRow|toolNotice|scrollFollow|pastedAttachments)$/.exec(
+      /^~\/lib\/chat\/(messageQueue|promptQueue|messageRow|draft|toolNotice|scrollFollow|pastedAttachments)$/.exec(
         specifier,
       )
     if (rules)

@@ -76,8 +76,9 @@ export type CloseGuardResult = {
    * the close and runs its `select` first (an extension's question what to do with what it keeps
    * running, spec 110 FR-030). A guard without `choices` renders as before. */
   choices?: CloseChoice[]
-  /** Runs after the user confirms; resolves once the tab may close safely. */
-  confirmAsync: () => Promise<void>
+  /** Runs after the user confirms; resolves once the tab may close safely, or with `false` when it
+   * has to stay open (a save that failed). */
+  confirmAsync: () => Promise<void> | Promise<boolean>
 }
 
 /** One answer a close confirmation offers. `id` is the same across guards so one click answers all. */
