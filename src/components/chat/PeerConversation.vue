@@ -16,6 +16,7 @@ import { toast } from 'vue-sonner'
 import type { ChatPeerAttachment } from '@bindings/ChatPeerAttachment'
 import type { SourceRef } from '@bindings/SourceRef'
 import type { PeerConversationEntry } from '~/composables/useConversations'
+import { appendTranscript, draftAfterSend } from '~/lib/chat/draft'
 import { HINT_AFTER_MS, showsNotYetAccepted } from '~/lib/chat/gate'
 import {
   COUNTER_FROM,
@@ -146,16 +147,15 @@ async function submit() {
   // Text typed or dictated while the send ran is a new message: it stays in the field and gets
   // its own key, so neither a success clears it nor a retry sends it under the old key.
   const draftChanged = draft.value !== text
-  if (error === null && !draftChanged) draft.value = ''
+  if (error === null) draft.value = draftAfterSend(draft.value, text)
   if (error === null) files.value = []
   if (error === null || draftChanged) idempotencyKey = crypto.randomUUID()
 }
 
 /** Dictation (072 FR-006, 076 FR-016): the text goes into the field and, with auto-send on, is sent
- * like typed text, so the same limits apply. The field is keyed by conversation: switching ends a
- * running dictation, so its text cannot land in, or be sent to, the next conversation. */
+ * like typed text. The field is keyed by conversation: switching ends a running dictation. */
 function onTranscript(text: string, autoSend: boolean) {
-  draft.value = text
+  draft.value = appendTranscript(draft.value, text)
   if (autoSend) void submit()
 }
 

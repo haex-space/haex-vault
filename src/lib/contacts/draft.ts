@@ -92,6 +92,14 @@ export function draftOf(contact: StoredContact): Draft {
   }
 }
 
+export function cloneDraft(draft: Draft): Draft {
+  return {
+    head: { ...draft.head },
+    values: draft.values.map((value) => ({ ...value })),
+    groups: [...draft.groups],
+  }
+}
+
 /** A new value of a kind with its default label. */
 export function newValue(kind: string): DraftValue {
   const definition = kindOf(kind)

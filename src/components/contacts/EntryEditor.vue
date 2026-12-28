@@ -5,11 +5,13 @@
  * of values of every known kind, the groups, and for a new one the phones it goes to (FR-018c,
  * "only in haex-vault" unless chosen). Saving sends only what changed (`toPatch`), so values of kinds
  * this version does not know stay as they are; the backend checks every value and says what it
- * refuses. The own contact also shows its vault address, read-only (spec 060 FR-005).
+ * refuses. The own contact also shows its vault address, read-only (spec 060 FR-005). Leaving with
+ * unsaved input asks first (spec 051 FR-007b).
  */
 import { toast } from 'vue-sonner'
 import type { TargetInput } from '@bindings/TargetInput'
 import {
+  cloneDraft,
   draftOf,
   emptyDraft,
   HEAD_FIELDS,
@@ -28,6 +30,7 @@ const { t } = useI18n()
 const fieldLabels = useFieldLabels()
 const { errString } = useErrorString()
 const router = useTabRouter()
+const tab = useWmTab()
 const store = useContactsStore()
 const { getAsync, createAsync, updateAsync } = useContacts()
 const { kindName } = useContactLabels()
@@ -48,7 +51,7 @@ async function loadAsync() {
     draft.value = emptyDraft(group ? [group] : [])
     draft.value.values = [newValue('phone'), newValue('email')]
     targets.value = []
-    before.value = null
+    before.value = cloneDraft(draft.value)
     return
   }
   try {
@@ -57,10 +60,30 @@ async function loadAsync() {
     draft.value = draftOf(contact)
     missing.value = false
   } catch {
+    before.value = null
     missing.value = true
   }
 }
 watch(id, loadAsync, { immediate: true })
+
+const dirty = computed(
+  () =>
+    before.value !== null &&
+    (toPatch(before.value, draft.value) !== null || targets.value.length > 0),
+)
+const {
+  askingToLeave,
+  saveAndLeaveAsync,
+  discardAndLeave,
+  stay,
+  dispose: disposeGuard,
+} = useUnsavedLeave(tab, {
+  reasonKey: 'contacts.unsaved.reason',
+  dirty: () => dirty.value,
+  // Only its own place keeps the editor and the draft.
+  keepsEditor: (to) => to.path === `/entry/${id.value}/edit`,
+})
+onBeforeUnmount(disposeGuard)
 
 /** The kinds the menu offers: the own contact has no haex-vault addresses to type in, haex-vault knows its
  * own (spec 060 FR-005). */
@@ -142,15 +165,20 @@ async function saveAsync() {
         targets: targets.value,
       })
       await store.quietReloadAsync()
+      // Saved: nothing is left to ask about on the way out.
+      before.value = null
       await router.replace(`/entry/${contact.id}`)
     } else if (before.value) {
       const patch = toPatch(before.value, draft.value)
       if (patch) await updateAsync(id.value, patch)
       await store.quietReloadAsync()
+      before.value = null
       await router.replace(`/entry/${id.value}`)
     }
+    return true
   } catch (cause) {
     toast.error(errString(cause))
+    return false
   } finally {
     saving.value = false
   }
@@ -158,6 +186,14 @@ async function saveAsync() {
 
 function cancel() {
   void router.replace(isNew.value ? '/' : `/entry/${id.value}`)
+}
+
+/** Discarding puts the stored input back, so the move on is not held again. */
+function discard() {
+  discardAndLeave(() => {
+    draft.value = before.value ? cloneDraft(before.value) : emptyDraft()
+    targets.value = []
+  }, cancel)
 }
 </script>
 
@@ -319,5 +355,12 @@ function cancel() {
         </li>
       </SettingsGroup>
     </template>
+
+    <PasswordsUnsavedDialog
+      :open="askingToLeave"
+      @save="saveAndLeaveAsync(saveAsync)"
+      @discard="discard"
+      @stay="stay"
+    />
   </form>
 </template>

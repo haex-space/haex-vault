@@ -71,7 +71,6 @@ const saving = ref(false)
 const saveError = ref<string | null>(null)
 const refusedCodes = ref<Record<number, string>>({})
 const conflict = ref<'changed' | 'deleted' | null>(null)
-const askingToLeave = ref(false)
 
 const isNew = computed(() => props.itemId === null)
 const dirty = computed(() => isPassDirty(initial.value, draft.value))
@@ -114,20 +113,8 @@ async function loadAsync() {
 
 onMounted(loadAsync)
 
-const unregister = tab.registerCloseGuard(() =>
-  dirty.value
-    ? {
-        reasonKey: 'passwords.unsaved.reason',
-        confirmAsync: async () => {},
-      }
-    : null,
-)
-onBeforeUnmount(() => unregister())
-
 /** Set once a new pass is saved, so the move to its view is not held back. */
 let settled = false
-/** A navigation the guard below held back, run once the user has decided. */
-let pendingNavigation: (() => void) | null = null
 
 /** Whether a move of the tab keeps the editor: its own place (the other tab, the saved pass). */
 function keepsEditor(to: { path: string; query: Record<string, string> }) {
@@ -137,13 +124,13 @@ function keepsEditor(to: { path: string; query: Record<string, string> }) {
   )
 }
 
-const unregisterNavigation = tab.registerNavigationGuard(({ to, proceed }) => {
-  if (settled || !dirty.value || (to && keepsEditor(to))) return false
-  pendingNavigation = proceed
-  askingToLeave.value = true
-  return true
-})
-onBeforeUnmount(() => unregisterNavigation())
+const { askingToLeave, saveAndLeaveAsync, discardAndLeave, stay, dispose } =
+  useUnsavedLeave(tab, {
+    reasonKey: 'passwords.unsaved.reason',
+    dirty: () => !settled && dirty.value,
+    keepsEditor,
+  })
+onBeforeUnmount(dispose)
 
 function viewPath(id: string): string {
   return `/entry/${id}`
@@ -237,30 +224,10 @@ async function saveAsync(): Promise<boolean> {
   }
 }
 
-/** Takes the navigation the guard held back, if any. */
-function takePendingNavigation() {
-  const proceed = pendingNavigation
-  pendingNavigation = null
-  return proceed
-}
-
-async function saveAndLeaveAsync() {
-  askingToLeave.value = false
-  const proceed = takePendingNavigation()
-  if ((await saveAsync()) && proceed) proceed()
-}
-
-function discardAndLeave() {
-  askingToLeave.value = false
-  draft.value = clonePassDraft(initial.value)
-  const proceed = takePendingNavigation()
-  if (proceed) proceed()
-  else leave()
-}
-
-function stay() {
-  askingToLeave.value = false
-  pendingNavigation = null
+function discard() {
+  discardAndLeave(() => {
+    draft.value = clonePassDraft(initial.value)
+  }, leave)
 }
 
 /** The draft as a new pass, for a conflict. The codes go with their ids: the backend gives every
@@ -380,8 +347,8 @@ watch(saveError, (message) => {
       />
       <PasswordsUnsavedDialog
         :open="askingToLeave"
-        @save="saveAndLeaveAsync"
-        @discard="discardAndLeave"
+        @save="saveAndLeaveAsync(saveAsync)"
+        @discard="discard"
         @stay="stay"
       />
     </template>
