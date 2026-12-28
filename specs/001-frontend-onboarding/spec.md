@@ -152,7 +152,8 @@ The operator no longer wants a vault on this device: a test vault, a leftover fr
   - **Superseded by spec 043 (FR-002, FR-002a)**: the start page leads with creating a vault and
     offers linking (specs 024, 085) and opening a vault file, not this fixed order of three buttons.
 - **FR-002**: The landing page MUST display a "Zuletzt verwendet" list of all instances in `<AppLocalData>/instances/`, sorted by last-access descending.
-- **FR-003**: The landing page MUST render a version string sourced from `@tauri-apps/api/app::getVersion()`.
+- **FR-003**: Dropped 2026-12-25: the landing page shows no version string (never built, and no longer
+  wanted). The number stays unused.
 - **FR-004**: The landing page MUST work with an empty `instances/` directory (the list section MUST hide, not render an empty state that competes with the CTAs).
 
 **Anlegen (Create)**

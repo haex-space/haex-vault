@@ -61,6 +61,7 @@ pub(super) async fn resolve_local_model_metadata(
         }
     } else {
         verify_local_model_integrity(
+            app,
             state,
             model_id,
             &canonical.absolute_path,
@@ -121,6 +122,7 @@ pub(super) type LocalModelMetadata = (
 /// `repair_source` / `choose_other`).
 #[cfg(feature = "llm-llamacpp")]
 pub(super) async fn verify_local_model_integrity(
+    app: &AppHandle,
     state: &State<'_, AppState>,
     model_id: &str,
     absolute_path: &std::path::Path,
@@ -135,13 +137,22 @@ pub(super) async fn verify_local_model_integrity(
     };
 
     let path_owned = absolute_path.to_path_buf();
-    let hash_result =
-        tauri::async_runtime::spawn_blocking(move || crate::models::hash::sha256_file(&path_owned))
-            .await
-            .map_err(|e| HaexError::ModelIntegrityError {
-                model_id: model_id.to_string(),
-                reason: format!("hashing task join: {e}"),
-            })?;
+    let models_root = paths::models_root(app)?;
+    let expected_owned = expected.to_string();
+    let hash_result = tauri::async_runtime::spawn_blocking(move || {
+        // An interrupted update left a backup: the row says which of the two files is the model.
+        if let Err(error) =
+            crate::models::backup::settle(&models_root, &path_owned, &expected_owned)
+        {
+            log::warn!("models: the backup of a model could not be settled: {error}");
+        }
+        crate::models::hash::sha256_file(&path_owned)
+    })
+    .await
+    .map_err(|e| HaexError::ModelIntegrityError {
+        model_id: model_id.to_string(),
+        reason: format!("hashing task join: {e}"),
+    })?;
 
     let actual = hash_result.map_err(|e| HaexError::ModelIntegrityError {
         model_id: model_id.to_string(),
