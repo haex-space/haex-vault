@@ -1245,8 +1245,18 @@
         },
         "knowledge": {
           "title": "Wissensbasis",
-          "description": "Erlaubte Quellen, Überarbeitungen und wie lange Wissen frisch bleibt",
-          "keywords": "Wissensbasis Wissen Brain Experten Quellen erlaubt freigeben Recherche abrufen Frische Gültigkeit Aussagen Archiv Überarbeitungen"
+          "description": "Grenzen, erlaubte Quellen und wie lange Wissen frisch bleibt",
+          "keywords": "Wissensbasis Wissen Brain Experten Quellen erlaubt freigeben Recherche abrufen Frische Gültigkeit Aussagen Archiv Überarbeitungen",
+          "sources": {
+            "title": "Erlaubte Quellen",
+            "description": "Von welchen Adressen die Wissensbasis abrufen darf",
+            "keywords": "Quellen erlaubt freigeben Adresse Website Recherche abrufen"
+          },
+          "validity": {
+            "title": "Gültigkeit je Aussageart",
+            "description": "Wann eine Aussage erneut geprüft wird",
+            "keywords": "Gültigkeit Frische Aussagen Aussageart Tage abgelaufen"
+          }
         },
         "profiles": {
           "title": "Agentenprofile",
