@@ -1786,12 +1786,14 @@
       "purgeConfirmBody": "The data is deleted on all your devices. This cannot be undone.",
       "backendLimits": {
         "title": "Resources per call (this device)",
+        "loadFailed": "The backend limits could not be loaded.",
         "wallClockMs": "Run time in seconds",
         "memoryMib": "Memory in MiB",
         "throttled": "More is asked or set than this device gives: at most {mib} MiB."
       },
       "limits": {
         "reset": "Reset",
+        "retry": "Try again",
         "title": "Limits",
         "maxRows": "Rows per query",
         "maxConcurrent": "Requests at the same time",

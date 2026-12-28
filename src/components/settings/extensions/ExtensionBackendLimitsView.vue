@@ -22,19 +22,30 @@ const FIELDS: { key: BackendLimitField; unit: number }[] = [
 const view = ref<BackendLimitsView | null>(null)
 const draft = reactive<Partial<Record<BackendLimitField, string>>>({})
 const busy = ref(false)
+const loadFailed = ref(false)
+let loadGeneration = 0
 
 const shown = (key: BackendLimitField, unit: number) =>
   view.value ? String(view.value.effective[key] / unit) : ''
 
 async function loadAsync() {
+  const generation = ++loadGeneration
+  const extensionId = props.extensionId
+  view.value = null
+  loadFailed.value = false
   try {
-    view.value = await invoke<BackendLimitsView>(
+    const loaded = await invoke<BackendLimitsView>(
       'extension_backend_limits_get',
-      { extensionId: props.extensionId },
+      { extensionId },
     )
+    if (generation !== loadGeneration) return
+    view.value = loaded
   } catch (error) {
+    if (generation !== loadGeneration) return
+    loadFailed.value = true
     toast.error(errString(error))
   }
+  if (generation !== loadGeneration) return
   for (const { key, unit } of FIELDS) draft[key] = shown(key, unit)
 }
 
@@ -45,8 +56,11 @@ async function changeAsync(command: string, args: Record<string, unknown>) {
   } catch (error) {
     toast.error(errString(error))
   }
-  await loadAsync()
-  busy.value = false
+  try {
+    await loadAsync()
+  } finally {
+    busy.value = false
+  }
 }
 
 /** What is typed, in the stored unit; `NaN` for what is no whole number of it. */
@@ -88,10 +102,16 @@ async function commitAsync(key: BackendLimitField, unit: number) {
   })
 }
 
-onMounted(loadAsync)
+watch(() => props.extensionId, loadAsync, { immediate: true })
 </script>
 
 <template>
+  <div v-if="loadFailed" class="flex items-center gap-2">
+    <span>{{ t('settings.extensions.backendLimits.loadFailed') }}</span>
+    <UiButton variant="ghost" size="sm" @click="loadAsync">
+      {{ t('settings.extensions.limits.retry') }}
+    </UiButton>
+  </div>
   <SettingsGroup
     v-if="view?.hasBackend"
     :label="t('settings.extensions.backendLimits.title')"
