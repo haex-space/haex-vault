@@ -83,8 +83,5 @@ function commitFreshness(claimType: string) {
     <p class="px-1 text-xs text-muted-foreground">
       {{ t('settings.knowledge.freshness.hint') }}
     </p>
-    <p class="px-1 text-xs text-muted-foreground">
-      {{ t('settings.knowledge.freshness.hint') }}
-    </p>
   </section>
 </template>

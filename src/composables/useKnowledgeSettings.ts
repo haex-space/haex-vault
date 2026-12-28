@@ -40,12 +40,13 @@ export function useKnowledgeSettings(
   /** Refresh committed remote settings without replacing values the user is still editing. */
   async function refreshCommittedAsync() {
     if (!view.value) return reloadAsync()
-    const before = draftsFor(view.value)
-    const inProgress = Object.entries(drafts.value).filter(
-      ([field, draft]) => draft !== before[field],
-    )
     try {
       const next = await invoke<KnowledgeSettingsView>('brain_settings')
+      // Both read after the await: what was typed or saved while the settings loaded counts.
+      const before = draftsFor(view.value)
+      const inProgress = Object.entries(drafts.value).filter(
+        ([field, draft]) => draft !== before[field],
+      )
       show(next)
       for (const [field, draft] of inProgress) drafts.value[field] = draft
     } catch (error) {
