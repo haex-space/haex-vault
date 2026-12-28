@@ -19,13 +19,13 @@ bounds than the run. Resolving in each enforcer: five places that could disagree
 (`QueueBounds::DEFAULT`). Total memory comes from `hardware::total_ram_bytes()` once per process (`OnceLock`), not from
 `hardware::probe()`, which also asks `nvidia-smi` on CUDA builds; a total of 0 gives the default. 4 GiB is the size of a 32-bit WebAssembly memory, so no value above it could be used.
 
-| Device memory | Ceiling per call |
-| --- | --- |
-| 2 GiB | 256 MiB |
-| 4 GiB | 512 MiB |
-| 8 GiB | 1 GiB |
-| 16 GiB | 2 GiB |
-| 32 GiB and more | 4 GiB |
+| Device memory   | Ceiling per call |
+| --------------- | ---------------- |
+| 2 GiB           | 256 MiB          |
+| 4 GiB           | 512 MiB          |
+| 8 GiB           | 1 GiB            |
+| 16 GiB          | 2 GiB            |
+| 32 GiB and more | 4 GiB            |
 
 **Why the half.** The design of 2026-12-04 uses 50 % of the device's total memory for all backends together. With at most four
 calls at a time, a quarter of that per call keeps the sum at half. It is the total, not the free memory, because free memory
