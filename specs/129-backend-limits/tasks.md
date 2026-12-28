@@ -18,10 +18,10 @@ No setup: no new dependency, module tree or tool.
 
 ## Phase 2: Foundational (blocks every story)
 
-- [x] T001 Test `src-tauri/src/identity/migrations_backend_limits_tests.rs`: after `0087_backend_limits` the table
+- [x] T001 Test `src-tauri/src/identity/migrations_backend_limits_tests.rs`: after `0088_backend_limits` the table
       `extension_backend_limits` exists with the columns of data-model.md, is tracked by haex-crdt and has no UNIQUE
       constraint of its own (the rows and their foreign keys are tested in T006)
-- [x] T002 Add `src-tauri/src/identity/migrations_backend_limits.rs` with migration `0087_backend_limits`, register it in
+- [x] T002 Add `src-tauri/src/identity/migrations_backend_limits.rs` with migration `0088_backend_limits`, register it in
       `src-tauri/src/identity/migrations.rs`, raise `HAEX_TRIGGER_VERSION` with a history line in
       `src-tauri/src/identity/trigger_version.rs`, and delete the rows in `src-tauri/src/extensions/registry/remove.rs`
 - [x] T003 Test `src-tauri/src/extensions/backend/effective_tests.rs`: the ceiling for the totals of research R2 and for 0;

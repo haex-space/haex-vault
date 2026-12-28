@@ -1,6 +1,6 @@
 # Data model: Limits of an extension's backend per device
 
-## Table `extension_backend_limits` (CRDT-synced, migration 0087)
+## Table `extension_backend_limits` (CRDT-synced, migration 0088)
 
 | Column              | Type          | Rule                                                                                                          |
 | ------------------- | ------------- | ------------------------------------------------------------------------------------------------------------- |
