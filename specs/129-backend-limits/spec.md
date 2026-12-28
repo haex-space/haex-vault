@@ -25,7 +25,7 @@ background triggers (issue #1623).
 
 - **Request**: what the manifest says the backend would like for one call.
 - **Own value**: what the user set for one extension on one device.
-- **Ceiling**: the highest value one call may get on a device, whatever was requested or set.
+- **Ceiling**: the highest memory one call may get on a device, whatever was requested or set. Run time has none.
 - **Effective value**: what a call gets in the end.
 
 ## Clarifications
@@ -34,6 +34,10 @@ background triggers (issue #1623).
 
 - Q: Is computation a value of its own that the user sees or sets? → A: No. The computation a call may use grows with its
   effective run time; a computation value in the manifest has no effect.
+- Q: How long may one call run at most? → A: There is no fixed ceiling for the run time. The default is 60 seconds. An
+  extension that needs more says so in its manifest, the user confirms it at install and can change it per device. The
+  range of the setting ends at one hour, so that no value means "without limit". Long-running state, such as a game, is
+  not a backend call and stays in the extension's page.
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -72,9 +76,9 @@ them. On the phone it gets what the phone can spare, and the phone stays usable.
 
 **Acceptance Scenarios**:
 
-1. **Given** a request above the device's ceiling, **When** the backend is called, **Then** the call runs with the ceiling
+1. **Given** a memory request above the device's ceiling, **When** the backend is called, **Then** the call runs with the ceiling
    and is not refused.
-2. **Given** a request above the ceiling, **When** the user opens the install dialog or the extension's settings on that
+2. **Given** a memory request above the ceiling, **When** the user opens the install dialog or the extension's settings on that
    device, **Then** they see that the extension gets less than it requests, and how much.
 3. **Given** the most calls that may run at the same time, each using its full ceiling, **When** they run, **Then** together
    they use no more than half of the device's memory.
@@ -112,6 +116,9 @@ extension's settings and change the memory or the run time for this device.
   ceiling applies, and the stored value is kept.
 - A stored value cannot be read or is out of range: the default applies, never "unlimited".
 - A request is below the default: the extension gets the lower value it asked for.
+- A run time request above one hour: the bundle is refused at install, naming the value.
+- A long call keeps one of the four places for as long as it runs; other calls wait or end as `busy`. The user sees the
+  requested run time before confirming, and a value above the default is marked.
 - The vault file is copied to another device: the values of the old device do not apply there (ADR-0001).
 - The extension is removed: its values go with it. When it is removed with its data kept, they stay with the data.
 - A development version (developer mode) has no stored values: its request applies, capped by the ceiling.
@@ -135,7 +142,7 @@ extension's settings and change the memory or the run time for this device.
 - **FR-005**: The effective value of a call MUST be the user's own value on this device; without one the confirmed request;
   without one the default. It MUST NOT exceed the device's ceiling.
 - **FR-006**: A request or an own value above the ceiling MUST be reduced to the ceiling and MUST NOT refuse the call.
-- **FR-007**: The defaults MUST stay as in spec 110: 10 seconds of run time and 64 MiB of memory per call.
+- **FR-007**: The defaults MUST be 60 seconds of run time (spec 110 had 10) and 64 MiB of memory per call (unchanged).
 - **FR-008**: The effective values MUST be fixed when a call starts. A change applies to calls that start after it.
 - **FR-009**: A missing, unreadable or invalid stored value MUST lead to the default, never to a call without a limit.
 
@@ -144,8 +151,9 @@ extension's settings and change the memory or the run time for this device.
 - **FR-010**: The memory ceiling per call MUST be computed from the device's total memory, so that the most calls that may
   run at the same time use at most half of it together. It MUST NOT be lower than the default, and it is the default when
   the total cannot be determined.
-- **FR-011**: The ceiling for run time MUST be 60 seconds per call on every device.
-- **FR-012**: The ceilings MUST NOT be settable. The number of calls that run at the same time and the bounds of the queue
+- **FR-011**: The run time MUST have no device ceiling. Its allowed range is 1 second to 1 hour for a request and for an own
+  value. A request above the range MUST be refused when the bundle is installed.
+- **FR-012**: The memory ceiling MUST NOT be settable. The number of calls that run at the same time and the bounds of the queue
   MUST stay as in spec 110.
 
 **Computation**
@@ -181,7 +189,7 @@ extension's settings and change the memory or the run time for this device.
 - **SC-001**: A backend that needs 256 MiB and 30 seconds completes on a device with 16 GiB of memory after an install
   with no step beyond the confirmation.
 - **SC-002**: On every device, the most calls that may run at the same time, each at its ceiling, use at most half of the
-  device's total memory, except where the default itself is higher.
+  device's total memory, except where the default itself is higher. Run time has no such bound.
 - **SC-003**: A changed limit applies to the next call without a restart of the extension or of haex-vault.
 - **SC-004**: In a test that tries every way an extension has to call haex-vault, none changes a limit.
 - **SC-005**: Extensions that request nothing behave exactly as before this feature.
@@ -191,7 +199,7 @@ extension's settings and change the memory or the run time for this device.
 - The user is the operator of the vault; there is no second role that sets limits.
 - Extensions without a backend are not affected. The limits of their database and network calls (spec 017) stay
   vault-wide and are not changed here.
-- Four calls at a time, two of them per extension, are enough. If they are not, the number is a later change.
+- Four calls at a time, two of them per extension, are enough, also with long calls. If they are not, the number is a later change.
 - Time a call spends waiting for the user does not count, as in spec 110 (FR-028).
 - There are no users with stored data that would need a conversion.
 
@@ -199,5 +207,6 @@ extension's settings and change the memory or the run time for this device.
 
 - A device ceiling or pool the user can set.
 - A budget for background work over a time window, and background triggers themselves (issue #1623).
+- A backend that lives on between calls (a game, a server). It would be a different model than the stateless call.
 - Limits for model jobs, shells and other work a backend starts through haex-vault.
 - Changing the limits of one device from another device.
