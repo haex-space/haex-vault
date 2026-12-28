@@ -362,6 +362,7 @@ impl<E: BrainEnv + 'static> NativeExecutor for BrainActions<E> {
                 "the agent profile no longer permits this knowledge action",
             ));
         }
+        let may_record = profile_allows_scope(&rights, scope, true);
         let browser = if op.may_fetch() {
             rights.browser.clone()
         } else {
@@ -390,6 +391,7 @@ impl<E: BrainEnv + 'static> NativeExecutor for BrainActions<E> {
             let cached = ports_for(&slot, open)?;
             let base = cached.ports.env();
             let permit = GrantedPermit {
+                may_record,
                 permit: base.permit,
                 browser: browser.as_ref(),
             };

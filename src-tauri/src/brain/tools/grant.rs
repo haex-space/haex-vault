@@ -5,6 +5,9 @@
 //! grant. The check sits in front of the brain's `PermitPort`, so a source the profile does not give
 //! counts as not permitted: `ask` delivers an expired claim with its warning, `verify` and
 //! `propose` refuse, and nothing is fetched.
+//!
+//! A profile that only reads `knowledge.read` fetches nothing either: `ask` would record what it
+//! found, so it delivers an expired claim with its warning instead.
 
 use std::collections::BTreeSet;
 
@@ -39,12 +42,17 @@ pub fn granted(browser: Option<&BrowserRights>, locator: &str) -> bool {
 
 /// The brain's permit with the profile's grant in front of it.
 pub struct GrantedPermit<'a> {
+    /// Whether the profile may write in the scope of this call. A fetch records what it found, so
+    /// without it nothing is fetched, local files included (haex-brain FR-090).
+    pub may_record: bool,
     pub permit: &'a dyn PermitPort,
     pub browser: Option<&'a BrowserRights>,
 }
 
 impl PermitPort for GrantedPermit<'_> {
     fn is_permitted(&self, locator: &str) -> PortResult<bool> {
-        Ok(granted(self.browser, locator) && self.permit.is_permitted(locator)?)
+        Ok(self.may_record
+            && granted(self.browser, locator)
+            && self.permit.is_permitted(locator)?)
     }
 }
