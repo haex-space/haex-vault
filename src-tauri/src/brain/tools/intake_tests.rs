@@ -113,6 +113,17 @@ impl World {
         action: &str,
         input: Value,
     ) -> KbResult<Value> {
+        self.call_as(actor, model, true, action, input)
+    }
+
+    fn call_as(
+        &self,
+        actor: &Actor,
+        model: Option<&dyn ModelPort>,
+        reads: bool,
+        action: &str,
+        input: Value,
+    ) -> KbResult<Value> {
         let env = Env {
             permit: &self.permit,
             fetch: &self.fetch,
@@ -128,7 +139,7 @@ impl World {
         let op = parse_op(action, input)
             .expect("an action")
             .expect("valid input");
-        run(&self.db, &env, actor, model, op)
+        run(&self.db, &env, actor, model, reads, op)
     }
 
     fn run(&self, actor: &Actor, action: &str, input: Value) -> KbResult<Value> {
@@ -455,4 +466,24 @@ impl ProviderAdapter for Silent {
     async fn stream_chat(&self, _: ChatRequest) -> Result<AdapterStream, AdapterError> {
         unreachable!("no test here asks it")
     }
+}
+
+#[test]
+fn a_caller_that_may_not_read_is_not_shown_the_claim_it_supports() {
+    let world = World::new();
+    let value: Value = serde_json::from_str(MASS).expect("json");
+    let text = "Das Pendel hat die Masse m = 0,50 kg.";
+    let first = world.quoted("a.txt", text, json!({ "structured": value.clone() }));
+    let shown = world.run(&assistant(), PROPOSE, first).expect("a proposal");
+    assert!(shown["claim"].is_object(), "{shown}");
+
+    let second = world.quoted("b.txt", text, json!({ "structured": value }));
+    let withheld = world
+        .call_as(&assistant(), None, false, PROPOSE, second)
+        .expect("a proposal");
+    assert_eq!(
+        withheld["recorded"]["kind"], "attached_support",
+        "{withheld}"
+    );
+    assert_eq!(withheld["claim"], Value::Null);
 }

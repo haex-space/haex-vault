@@ -368,11 +368,13 @@ fn propose(
 }
 
 /// Runs `op` as `actor`. Blocks: it reads, fetches, asks `model` and writes through `db`.
+/// Without `reads` a proposal is answered without its claim, which can be one of others.
 pub fn run(
     db: &impl Transactions,
     env: &Env<'_>,
     actor: &Actor,
     model: Option<&dyn ModelPort>,
+    reads: bool,
     op: Op,
 ) -> KbResult<Value> {
     use brain_kb::{decide, full_copy, pages, proposals, ratings, read, recheck};
@@ -414,7 +416,7 @@ pub fn run(
         },
         Op::Propose(input) => {
             let (outcome, help) = propose(db, env, actor, model, &input)?;
-            let claim = match recorded_claim(&outcome.recorded) {
+            let claim = match recorded_claim(&outcome.recorded).filter(|_| reads) {
                 Some(id) => match Transactions::read(db, |r| read::where_from(r, env, actor, id)) {
                     Ok(claim) => Some(claim),
                     Err(error) => {
