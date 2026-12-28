@@ -192,7 +192,8 @@ extension's settings and change the memory or the run time for this device.
   device's total memory, except where the default itself is higher. Run time has no such bound.
 - **SC-003**: A changed limit applies to the next call without a restart of the extension or of haex-vault.
 - **SC-004**: In a test that tries every way an extension has to call haex-vault, none changes a limit.
-- **SC-005**: Extensions that request nothing behave exactly as before this feature.
+- **SC-005**: Extensions that request nothing behave as before this feature, except that the default run time, and with it
+  the computation a call may use, is that of FR-007.
 
 ## Assumptions
 

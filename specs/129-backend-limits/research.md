@@ -16,8 +16,8 @@ bounds than the run. Resolving in each enforcer: five places that could disagree
 ## R2. The memory ceiling
 
 **Decision.** `ceiling = clamp(total_ram / 2 / running_device, DEFAULT.memory, 4 GiB)` with `running_device = 4`
-(`QueueBounds::DEFAULT`). Total memory comes from `hardware::probe()` once per process (`OnceLock`); a total of 0 gives the
-default. 4 GiB is the size of a 32-bit WebAssembly memory, so no value above it could be used.
+(`QueueBounds::DEFAULT`). Total memory comes from `hardware::total_ram_bytes()` once per process (`OnceLock`), not from
+`hardware::probe()`, which also asks `nvidia-smi` on CUDA builds; a total of 0 gives the default. 4 GiB is the size of a 32-bit WebAssembly memory, so no value above it could be used.
 
 | Device memory | Ceiling per call |
 | --- | --- |

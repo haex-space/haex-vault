@@ -49,7 +49,6 @@ Produced by `speckit.reuse.plan` on 2026-12-28 from the code at `origin/main` (`
 
 ### Reused as it is
 
-- `hardware::probe()`, `HardwareInfo.total_ram_bytes` (`src-tauri/src/hardware/mod.rs:84`): the device's memory.
 - `QueueBounds::DEFAULT.running_device` (`backend/limits.rs`): the four in the ceiling formula.
 - `registry::install::apply_declarations`, `ExistingInstall`, the `confirmed` flag of `install` and of
   `ExtensionInstallArgs` (`registry/install.rs:61,400`): the one "the user confirmed the warnings shown" path.
@@ -60,6 +59,9 @@ Produced by `speckit.reuse.plan` on 2026-12-28 from the code at `origin/main` (`
 
 ### Extended
 
+- `hardware` (`src-tauri/src/hardware/mod.rs:81`): the memory read of `probe()` becomes `total_ram_bytes()`, which `probe()`
+  calls too. A backend call uses only this one, because `probe()` also runs `nvidia-smi` on CUDA builds (up to 500 ms).
+  Callers of `probe()` are unchanged.
 - `RunBounds` (`backend/limits.rs`): `DEFAULT.wall_clock` 10 s to 60 s; `fuel` becomes a function of the wall clock
   (`FUEL_PER_SECOND`). Callers: `backend/mod.rs::call` (the only non-test caller;
   `host_call.rs:40` is the test bridge and keeps `DEFAULT`). The tests that name `DEFAULT.wall_clock` or `.fuel` change with it.

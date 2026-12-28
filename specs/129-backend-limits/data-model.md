@@ -28,5 +28,7 @@ Extension SQL cannot reach it: it is a core table (ADR-0008).
 - Install, first: the request is written as the confirmed request (a row with the nil device) when the manifest has one.
 - Update with a request that does not raise: the confirmed request is replaced by the new one. With a request that raises: the
   same, after `confirmed`.
+- Update whose manifest states no request (no `backend` block, or no `resources`): the confirmed request is deleted, so the
+  default applies. No question, also when the default is above what was confirmed before.
 - User sets or resets a value: the row of this device is inserted, changed or deleted.
 - Removal: the rows go with the extension; with data kept they stay.

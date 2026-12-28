@@ -33,6 +33,7 @@ No setup: no new dependency, module tree or tool.
 - [ ] T004 Change `src-tauri/src/extensions/backend/limits.rs`: `DEFAULT.wall_clock` 60 s, add `FUEL_PER_SECOND = 1e9` with
       `DEFAULT.fuel` derived from it, update the header comment; adjust the tests under `src-tauri/src/extensions/backend/` that
       assume 10 s or a fuel of 1e10 so that they pass their own short bounds
+- [ ] T025 [P] In `src-tauri/src/hardware/mod.rs` draw `total_ram_bytes()` out of `probe()` and let `probe()` call it
 - [ ] T005 Add `src-tauri/src/extensions/backend/effective.rs`: the ranges (run time 1000 to 3600000 ms, memory from 16 MiB),
       `memory_ceiling(total_ram_bytes)` as in research R2, and a pure
       `resolve_bounds(own, confirmed, total_ram_bytes) -> RunBounds`; register it in `backend/mod.rs`
@@ -41,7 +42,7 @@ No setup: no new dependency, module tree or tool.
       nothing; reset of one field and of both; two devices of one vault keep different own values; an extension that is not
       installed is refused
 - [ ] T007 Add `src-tauri/src/extensions/registry/backend_limits.rs`, modelled on `registry/limits.rs`: `confirmed(q, ext)`,
-      `own(q, ext, device)`, `confirm_request(tx, ext, request)`, `set`, `reset`; a row that cannot be read counts as not set
+      `own(q, ext, device)`, `confirm_request(tx, ext, request)` (an empty request deletes the row), `set`, `reset`; a row that cannot be read counts as not set
 
 **Checkpoint**: the values can be stored and resolved; no call uses them yet.
 
@@ -53,7 +54,7 @@ No setup: no new dependency, module tree or tool.
       confirmed request a call gets memory above 64 MiB (`grow`) and, with short test values, the confirmed run time
       (`forever`); a development frame gets its manifest's request
 - [ ] T009 [US1] In `src-tauri/src/extensions/backend/mod.rs` `call`: resolve the bounds once at the start of the call from
-      `registry/backend_limits.rs` and `hardware::probe()` (total memory kept in a `OnceLock`), for a development frame from
+      `registry/backend_limits.rs` and `hardware::total_ram_bytes()` (kept in a `OnceLock`), for a development frame from
       the request of `dev_source::declared`; pass them to `call_with`. Calls that run keep their bounds
 - [ ] T010 [P] [US1] Test `src-tauri/src/extensions/backend/install_check_tests.rs`: a request below 1000 or above 3600000 ms
       is refused with `backend_resources_out_of_range` naming the key; the bounds themselves are accepted
@@ -62,10 +63,11 @@ No setup: no new dependency, module tree or tool.
       two existing backend kinds are translated in `src/`
 - [ ] T012 [US1] Tests in `src-tauri/src/extensions/registry/install_backend_tests.rs`: a first install stores the request as
       confirmed; an update that raises either value is refused with `backend_resources_not_confirmed` without `confirmed` and
-      stores the new request with it; an update that asks the same or less passes and stores it; no request stores no row and
-      a request up to the defaults does not count as raising
+      stores the new request with it; an update that asks the same or less passes and stores it; no request stores no row;
+      an update that drops the request deletes the stored row without a question; a request up to the defaults does not count
+      as raising
 - [ ] T013 [US1] In `src-tauri/src/extensions/registry/install.rs` and `install_preview.rs`: the `raises` rule of research R5,
-      the refusal in `install`, the write of the confirmed request in the registry write, and `InstallPreview.backend`
+      the refusal in `install`, the write or deletion of the confirmed request in the registry write, and `InstallPreview.backend`
       (contracts/install-preview.md) filled by `preview_of`, by `dev::preview` and empty in `InstallPreview::refused`;
       regenerate the bindings
 - [ ] T014 [US1] Add `src/components/extensions/BackendResources.vue` (seconds and MiB, a marker above the default), show it
