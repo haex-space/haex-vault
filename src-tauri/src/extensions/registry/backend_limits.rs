@@ -13,8 +13,10 @@ use crate::extensions::backend::effective::{
     memory_ceiling, resolve_bounds, MIB, MIN_MEMORY_MIB, WALL_CLOCK_MS,
 };
 use crate::extensions::backend::limits::RunBounds;
+use crate::extensions::backend::source::signed_manifest;
 use crate::extensions::bundle::manifest::BackendResources;
 use crate::extensions::ids::backend_limits_id;
+use crate::extensions::registry::effective::effective_bundle;
 use crate::identity::VAULT_SCOPE_UUID;
 use crate::storage::query::Query;
 use crate::vault_gate::VaultDb;
@@ -186,7 +188,7 @@ pub fn reset(
 }
 
 /// The two values as the settings and the install dialog show them.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "../../src/types/bindings/")]
 pub struct BackendValues {
@@ -262,6 +264,114 @@ pub fn request_view(request: BackendResources, total_ram_bytes: u64) -> Option<B
         above_default: raises(request, BackendResources::default()),
         throttled: request.memory_mib.is_some_and(|mib| mib > ceiling_mib),
         raises: false,
+    })
+}
+
+/// Values that may be unset: a request, or the user's own of a device.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../src/types/bindings/")]
+pub struct BackendOwnValues {
+    #[ts(optional, type = "number")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wall_clock_ms: Option<u64>,
+    #[ts(optional, type = "number")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub memory_mib: Option<u64>,
+}
+
+impl From<BackendResources> for BackendOwnValues {
+    fn from(values: BackendResources) -> Self {
+        Self {
+            wall_clock_ms: values.wall_clock_ms,
+            memory_mib: values.memory_mib,
+        }
+    }
+}
+
+impl From<BackendOwnValues> for BackendResources {
+    fn from(values: BackendOwnValues) -> Self {
+        Self {
+            wall_clock_ms: values.wall_clock_ms,
+            memory_mib: values.memory_mib,
+            fuel: None,
+        }
+    }
+}
+
+/// The smallest and the largest value the user may set here.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../src/types/bindings/")]
+pub struct BackendRange {
+    #[ts(type = "[number, number]")]
+    pub wall_clock_ms: [u64; 2],
+    #[ts(type = "[number, number]")]
+    pub memory_mib: [u64; 2],
+}
+
+/// What the settings show of an extension's backend on this device
+/// (contracts/backend-limits-commands.md). Without a backend the other fields are empty.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../src/types/bindings/")]
+pub struct BackendLimitsView {
+    pub has_backend: bool,
+    /// What the manifest asks, as confirmed.
+    pub request: BackendOwnValues,
+    pub own: BackendOwnValues,
+    pub effective: BackendValues,
+    pub range: BackendRange,
+    #[ts(type = "number")]
+    pub memory_ceiling_mib: u64,
+    /// The memory requested or set is above the ceiling.
+    pub throttled: bool,
+}
+
+/// The limits of an installed extension's backend on `device`.
+pub fn view(
+    db: &VaultDb,
+    extension_id: Uuid,
+    device: Uuid,
+    total_ram_bytes: u64,
+) -> Result<BackendLimitsView> {
+    db.read_blocking(move |q| {
+        let installed = q
+            .query_row(
+                "SELECT COUNT(*) FROM extensions WHERE id = ?1 AND state = 'installed'",
+                &[&extension_id.to_string()],
+                |r| r.get::<_, i64>(0),
+            )?
+            .unwrap_or(0)
+            > 0;
+        if !installed {
+            return Err(HaexError::ExtensionNotFound.into());
+        }
+        let manifest = match effective_bundle(q, extension_id)? {
+            Some(bundle) => signed_manifest(q, bundle.bundle_id)?,
+            None => None,
+        };
+        if !manifest.is_some_and(|(_, manifest)| manifest.backend.is_some()) {
+            return Ok(BackendLimitsView::default());
+        }
+        let request = confirmed(q, extension_id)?;
+        let own = own(q, extension_id, device)?;
+        let ceiling = memory_ceiling(total_ram_bytes) / MIB;
+        Ok(BackendLimitsView {
+            has_backend: true,
+            request: request.into(),
+            own: own.into(),
+            effective: values_of(resolve_bounds(own, request, total_ram_bytes)),
+            range: BackendRange {
+                wall_clock_ms: [*WALL_CLOCK_MS.start(), *WALL_CLOCK_MS.end()],
+                memory_mib: [MIN_MEMORY_MIB, ceiling],
+            },
+            memory_ceiling_mib: ceiling,
+            throttled: own
+                .memory_mib
+                .or(request.memory_mib)
+                .is_some_and(|mib| mib > ceiling),
+        })
     })
 }
 

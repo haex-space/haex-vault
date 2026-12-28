@@ -13,7 +13,6 @@ import type { ExtensionLimitsView } from '@bindings/ExtensionLimitsView'
 const props = defineProps<{ extensionId: string }>()
 const { t } = useI18n()
 const { errString } = useErrorString()
-const fieldLabels = useFieldLabels()
 
 type Field = keyof ExtensionLimits
 
@@ -79,9 +78,11 @@ onMounted(loadAsync)
 
 <template>
   <SettingsGroup :label="t('settings.extensions.limits.title')">
-    <SettingsRow
+    <SettingsExtensionsExtensionLimitRow
       v-for="key in FIELDS"
       :key="key"
+      v-model="draft[key]"
+      :name="key"
       :title="t(`settings.extensions.limits.${key}`)"
       :description="
         view
@@ -91,21 +92,8 @@ onMounted(loadAsync)
             })
           : undefined
       "
-      :label-for="`extension-limit-${key}`"
-    >
-      <SettingsField size="sm">
-        <UiInput
-          :id="`extension-limit-${key}`"
-          v-model="draft[key]"
-          type="number"
-          inputmode="numeric"
-          :labels="fieldLabels.input.value"
-          :disabled="busy || !stored"
-          :data-testid="`extension-limit-${key}`"
-          @blur="commitAsync(key)"
-          @keydown.enter.prevent="commitAsync(key)"
-        />
-      </SettingsField>
-    </SettingsRow>
+      :disabled="busy || !stored"
+      @commit="commitAsync(key)"
+    />
   </SettingsGroup>
 </template>

@@ -145,6 +145,9 @@ use device::commands::{current_device_info, list_vault_devices, update_device_al
 use extensions::agent_tools::commands::{
     extension_agent_frame_ready, extension_agent_tools_set, extension_mcp_send,
 };
+use extensions::commands::backend_limits::{
+    extension_backend_limits_get, extension_backend_limits_reset, extension_backend_limits_set,
+};
 use extensions::commands::background::{
     extension_background_activity_end, extension_background_activity_list,
 };

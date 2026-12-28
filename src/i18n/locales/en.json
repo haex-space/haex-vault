@@ -1728,7 +1728,14 @@
       "keptDataSizeUnknown": "Size unknown",
       "purgeConfirmTitle": "Delete the data of “{name}”?",
       "purgeConfirmBody": "The data is deleted on all your devices. This cannot be undone.",
+      "backendLimits": {
+        "title": "Resources per call (this device)",
+        "wallClockMs": "Run time in seconds",
+        "memoryMib": "Memory in MiB",
+        "throttled": "More is asked or set than this device gives: at most {mib} MiB."
+      },
       "limits": {
+        "reset": "Reset",
         "title": "Limits",
         "maxRows": "Rows per query",
         "maxConcurrent": "Requests at the same time",

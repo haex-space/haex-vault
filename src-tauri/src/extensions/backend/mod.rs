@@ -106,7 +106,8 @@ pub(crate) fn call_with(
     run_call(ctx, params, bounds).map_err(|error| {
         if loggable(&error) {
             let bridge = error.clone().into_bridge();
-            log_failure(ctx, error.class(), &bridge.message);
+            let reached = reached(&error, bounds);
+            log_failure(ctx, error.class(), &bridge.message, reached);
         }
         error.into_bridge()
     })
@@ -127,15 +128,39 @@ fn loggable(error: &InvocationError) -> bool {
 /// One entry in the extension's own log, through the same function the extension's own
 /// `extension_logging_write` uses: the class of what went wrong and a message that names nothing
 /// internal. A failed write is not an error of the invocation.
-pub(crate) fn log_failure(ctx: &CallContext, class: &str, message: &str) {
+pub(crate) fn log_failure(
+    ctx: &CallContext,
+    class: &str,
+    message: &str,
+    reached: Option<(&str, u64)>,
+) {
+    let mut metadata = json!({ "class": class });
+    if let Some((limit, value)) = reached {
+        metadata["limit"] = limit.into();
+        metadata["value"] = value.into();
+    }
     let _ = crate::extensions::logs::write(
         ctx,
         &json!({
             "level": "warn",
             "message": format!("backend: {message}"),
-            "metadata": { "class": class },
+            "metadata": metadata,
         }),
     );
+}
+
+/// The bound a failed call ran into, by the name the settings use, and its value (spec 129,
+/// FR-018).
+fn reached(error: &InvocationError, bounds: &RunBounds) -> Option<(&'static str, u64)> {
+    let wall_clock_ms = u64::try_from(bounds.wall_clock.as_millis()).unwrap_or(u64::MAX);
+    match error {
+        InvocationError::Timeout => Some(("wallClockMs", wall_clock_ms)),
+        InvocationError::OutOfCpu => Some(("fuel", bounds.fuel)),
+        InvocationError::OutOfMemory => {
+            Some(("memoryMib", bounds.memory_bytes as u64 / effective::MIB))
+        }
+        _ => None,
+    }
 }
 
 /// Cancels every backend call when the vault session ends (FR-027, research R14): the token is

@@ -1728,7 +1728,14 @@
       "keptDataSizeUnknown": "Größe unbekannt",
       "purgeConfirmTitle": "Daten von „{name}“ löschen?",
       "purgeConfirmBody": "Die Daten werden auf allen deinen Geräten gelöscht. Das lässt sich nicht rückgängig machen.",
+      "backendLimits": {
+        "title": "Rechenleistung pro Aufruf (dieses Gerät)",
+        "wallClockMs": "Laufzeit in Sekunden",
+        "memoryMib": "Arbeitsspeicher in MiB",
+        "throttled": "Verlangt oder eingestellt ist mehr, als dieses Gerät gibt: höchstens {mib} MiB."
+      },
       "limits": {
+        "reset": "Zurücksetzen",
         "title": "Grenzwerte",
         "maxRows": "Zeilen je Abfrage",
         "maxConcurrent": "Gleichzeitige Anfragen",

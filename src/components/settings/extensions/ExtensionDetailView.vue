@@ -114,6 +114,9 @@ function deviceTitle(device: DeviceState): string {
       <template v-if="extension.state === 'installed'">
         <SettingsExtensionsExtensionManageView :extension="extension" />
         <SettingsExtensionsExtensionLimitsView :extension-id="extension.id" />
+        <SettingsExtensionsExtensionBackendLimitsView
+          :extension-id="extension.id"
+        />
         <SettingsExtensionsExtensionPermissionsView
           :extension-id="extension.id"
         />

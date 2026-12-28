@@ -164,3 +164,111 @@ fn a_row_of_a_missing_extension_is_refused_and_a_removed_extension_leaves_none()
     remove(&vault, ext, false, 2).unwrap();
     assert_eq!(rows(&vault), 0);
 }
+
+mod of_a_backend {
+    use serde_json::json;
+
+    use super::*;
+    use crate::extensions::backend::effective::{memory_ceiling, MIB};
+    use crate::extensions::backend::test_support::{
+        bundle, bundle_at, setup_bundle, setup_without_backend, BACKEND,
+    };
+    use crate::extensions::backend::{call, fixtures};
+
+    const REQUESTING: &str = r#"{"component":"backend/backend.wasm","world":"haex:backend@0.1.0","resources":{"wallClockMs":120000,"memoryMiB":1048576}}"#;
+
+    #[test]
+    fn the_view_tells_request_own_and_effective_values_and_the_range() {
+        let s = setup_bundle(&bundle(&fixtures::echo(), Some(REQUESTING), "{}"));
+        set(
+            &s.vault,
+            s.extension,
+            s.ctx.device,
+            res(Some(5_000), None),
+            RAM,
+        )
+        .unwrap();
+        let view = view(&s.vault, s.extension, s.ctx.device, RAM).unwrap();
+        let ceiling = memory_ceiling(RAM) / MIB;
+        assert_eq!(
+            view,
+            BackendLimitsView {
+                has_backend: true,
+                request: res(Some(120_000), Some(1_048_576)).into(),
+                own: res(Some(5_000), None).into(),
+                effective: BackendValues {
+                    wall_clock_ms: 5_000,
+                    memory_mib: ceiling,
+                },
+                range: BackendRange {
+                    wall_clock_ms: [1_000, 3_600_000],
+                    memory_mib: [16, ceiling],
+                },
+                memory_ceiling_mib: ceiling,
+                throttled: true,
+            }
+        );
+    }
+
+    #[test]
+    fn an_extension_without_a_backend_has_an_empty_view_and_a_missing_one_none() {
+        let s = setup_without_backend();
+        assert_eq!(
+            view(&s.vault, s.extension, s.ctx.device, RAM).unwrap(),
+            BackendLimitsView::default()
+        );
+        assert!(matches!(
+            view(&s.vault, Uuid::from_u128(1), s.ctx.device, RAM),
+            Err(HaexError::ExtensionNotFound)
+        ));
+    }
+
+    #[test]
+    fn an_own_value_stays_through_an_update() {
+        let s = setup_bundle(&bundle(&fixtures::echo(), Some(BACKEND), "{}"));
+        set(
+            &s.vault,
+            s.extension,
+            s.ctx.device,
+            res(Some(5_000), None),
+            RAM,
+        )
+        .unwrap();
+        install(
+            &s.vault,
+            &bundle_at(&fixtures::counter(), "1.1.0"),
+            vec![],
+            false,
+            s.ctx.device,
+            2,
+        )
+        .unwrap();
+        assert_eq!(
+            stored(&s.vault, s.extension, s.ctx.device).1,
+            res(Some(5_000), None)
+        );
+    }
+
+    #[test]
+    fn neither_a_page_nor_a_backend_can_change_a_limit() {
+        let sql = r#"{"sql":"UPDATE extension_backend_limits SET wall_clock_ms = 3600000"}"#;
+        let s = setup_bundle(&bundle(
+            &fixtures::calls_host("extension_database_execute", sql),
+            Some(REQUESTING),
+            "{}",
+        ));
+        let _ = call(&s.ctx, &json!({"operation": "go"}));
+        for method in [
+            "extension_backend_limits_get",
+            "extension_backend_limits_set",
+            "extension_backend_limits_reset",
+        ] {
+            let refused = crate::extensions::bridge::dispatch::call(&s.ctx, method, &json!({}));
+            assert_eq!(refused.unwrap_err().code.as_u16(), 8000, "{method}");
+        }
+        assert_eq!(
+            stored(&s.vault, s.extension, s.ctx.device).0,
+            res(Some(120_000), Some(1_048_576))
+        );
+    }
+}
