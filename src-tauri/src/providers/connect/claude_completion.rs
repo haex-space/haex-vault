@@ -5,6 +5,7 @@ use super::{
     DelegateConnectState,
 };
 use crate::adapters::cli_delegate::connect_claude::TerminalOutcome;
+use crate::adapters::cli_delegate::DelegateVendor;
 use crate::state::AppState;
 use crate::vault_gate::VaultGate;
 use std::sync::Arc;
@@ -59,9 +60,6 @@ pub(in super::super) async fn watch_claude_auto_completion(
         match session.try_recv_terminal() {
             Some(TerminalOutcome::Token(token)) => {
                 session.runtime().confirm_run().await;
-                // Counted while the session is still in its slot; the caller ends it once the
-                // credential is written (a sign-out waits for that, see `is_connecting`).
-                connect_state.begin_claude_completion();
                 guard.take();
                 return ClaudeAutoCompleteOutcome::Completed(token.into_bytes());
             }
@@ -88,7 +86,7 @@ pub(in super::super) async fn watch_claude_auto_completion(
 /// superseded this one owns reporting its own result.
 pub(super) fn spawn_claude_auto_completion(
     app: AppHandle,
-    name: String,
+    sign_in: Uuid,
     session_id: Uuid,
     token_ready: Arc<Notify>,
 ) {
@@ -99,9 +97,15 @@ pub(super) fn spawn_claude_auto_completion(
         let outcome = watch_claude_auto_completion(&connect_state, session_id, token_ready).await;
         match outcome {
             ClaudeAutoCompleteOutcome::Completed(token) => {
+                let vendor = DelegateVendor::Claude;
+                // Cancelled in the meantime: the token is not written down.
+                let Some(target) = connect_state.begin_writing(vendor, sign_in) else {
+                    return;
+                };
                 let state = app.state::<AppState>();
-                let persisted = upsert_delegate_provider(&app, &state, "claude", name, token).await;
-                connect_state.end_claude_completion();
+                let persisted =
+                    upsert_delegate_provider(&app, &state, "claude", &target, token).await;
+                connect_state.finish(vendor, sign_in);
                 let progress = match persisted {
                     Ok(_provider) => DelegateConnectProgress {
                         vendor: "claude",
@@ -127,6 +131,7 @@ pub(super) fn spawn_claude_auto_completion(
                 emit_progress(&app, progress);
             }
             ClaudeAutoCompleteOutcome::Failed(message) => {
+                connect_state.finish(DelegateVendor::Claude, sign_in);
                 record_connect(&app, "connect_failed", "claude");
                 emit_progress(
                     &app,

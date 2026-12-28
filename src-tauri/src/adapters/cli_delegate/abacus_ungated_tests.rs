@@ -88,7 +88,8 @@ async fn ungated_is_not_held_by_the_approval_gate() {
     let program = fixture.stub(&ungated_body());
 
     let stream = spawn_abacus_invocation_with_coverage(
-        DelegateRuntime::for_stub("abacusai", &program, fixture.dir.path()),
+        DelegateRuntime::for_stub("abacusai", &program, fixture.dir.path())
+            .for_account(Some(ACCOUNT)),
         ungated("abacusai"),
         fixture.context(),
         "abacusai".to_string(),

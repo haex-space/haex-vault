@@ -17,17 +17,14 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, State};
-use tokio::sync::Mutex as AsyncMutex;
-use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
-use crate::adapters::cli_delegate::connect_claude::{
-    start_claude_connect, submit_claude_code, ClaudeConnectSession,
-};
+use crate::adapters::cli_delegate::connect_claude::{start_claude_connect, submit_claude_code};
 use crate::adapters::cli_delegate::connect_codex::run_device_auth;
 use crate::adapters::cli_delegate::DelegateVendor;
 use crate::error::{HaexError, Result};
 use crate::state::AppState;
+use crate::state_utils::active_database;
 use crate::vault_gate::VaultGate;
 
 use super::{map_adapter_error, ProviderPayload};
@@ -35,6 +32,7 @@ use super::{map_adapter_error, ProviderPayload};
 mod abacus_command;
 mod claude_completion;
 mod provider_row;
+mod state;
 
 use abacus_command::connect_abacus_command;
 use claude_completion::spawn_claude_auto_completion;
@@ -42,8 +40,8 @@ use claude_completion::spawn_claude_auto_completion;
 pub(super) use claude_completion::{watch_claude_auto_completion, ClaudeAutoCompleteOutcome};
 use provider_row::upsert_delegate_provider;
 
-use crate::locks::lock_or_recover;
 pub(super) use provider_row::write_delegate_provider;
+pub use state::{DelegateConnectState, SignInTarget};
 
 pub const DELEGATE_CONNECT_PROGRESS_EVENT: &str = "delegate-connect-progress";
 
@@ -78,117 +76,14 @@ fn emit_progress(app: &AppHandle, progress: DelegateConnectProgress) {
     }
 }
 
-/// Holds a paused Claude connect flow between `connect_cli_delegate`,
-/// `submit_cli_delegate_code`, and the background `watch_claude_auto_completion`
-/// task (contracts/tauri-commands.md). Only one flow can be pending at a
-/// time; starting a new `connect_cli_delegate(claude)` call implicitly
-/// abandons any previous unsubmitted flow — its PTY child is killed by
-/// `ClaudeConnectSession`'s `Drop`, and the old watcher notices via its
-/// session id no longer matching (`watch_claude_auto_completion`).
-///
-/// `pending_claude` is `pub(super)` (not private) so `connect_tests` can
-/// seed and inspect it directly with a `ClaudeConnectSession` test double,
-/// without a real PTY/`claude` process.
-#[derive(Default)]
-pub struct DelegateConnectState {
-    pub(super) pending_claude: AsyncMutex<Option<ClaudeConnectSession>>,
-    /// The sign-in of Abacus that is waiting for the person (spec 096): ended by
-    /// `cancel_cli_delegate_connect`, by a newer sign-in, or when it ends by itself.
-    pub(super) abacus: std::sync::Mutex<Option<AbacusCancellation>>,
-    /// Claude Code sign-ins that have their token and are writing it down: the session has left
-    /// `pending_claude`, the credential is not yet stored. A sign-out in that gap would clear what
-    /// the completion then restores, so the vendor still counts as connecting.
-    completing_claude: std::sync::atomic::AtomicUsize,
-}
-
-pub(super) struct AbacusCancellation {
-    pub(super) id: Uuid,
-    pub(super) token: CancellationToken,
-}
-
-impl DelegateConnectState {
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    /// The token of a new Abacus sign-in; one that was still waiting is ended.
-    pub(super) fn begin_abacus(&self) -> (Uuid, CancellationToken) {
-        let id = Uuid::new_v4();
-        let token = CancellationToken::new();
-        let mut slot = lock_or_recover(&self.abacus);
-        if let Some(previous) = slot.replace(AbacusCancellation {
-            id,
-            token: token.clone(),
-        }) {
-            previous.token.cancel();
-        }
-        (id, token)
-    }
-
-    /// Clears a completed sign-in only if it still owns the slot. A newer connect may have
-    /// replaced it while this command was returning from the vault gate.
-    pub(super) fn finish_abacus(&self, id: Uuid) {
-        let mut slot = lock_or_recover(&self.abacus);
-        if slot.as_ref().is_some_and(|active| active.id == id) {
-            slot.take();
-        }
-    }
-
-    /// Marks a Claude Code sign-in as writing its credential; call it while the session is still
-    /// in `pending_claude` and [`Self::end_claude_completion`] once the write has ended.
-    pub(super) fn begin_claude_completion(&self) {
-        self.completing_claude
-            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-    }
-
-    pub(super) fn end_claude_completion(&self) {
-        // Not `fetch_update`: the toolchain of CI renames it to `try_update`, and a compare-and-swap
-        // loop reads the same on every version. The count never goes below zero.
-        use std::sync::atomic::Ordering::SeqCst;
-        let mut now = self.completing_claude.load(SeqCst);
-        while now > 0 {
-            match self
-                .completing_claude
-                .compare_exchange_weak(now, now - 1, SeqCst, SeqCst)
-            {
-                Ok(_) => break,
-                Err(seen) => now = seen,
-            }
-        }
-    }
-
-    /// Whether a sign-in of `vendor` is waiting for the person or writing its credential. A Claude
-    /// Code sign-in that cannot be looked at because another call holds it counts as waiting.
-    pub(crate) fn is_connecting(&self, vendor: &str) -> bool {
-        match DelegateVendor::parse(vendor) {
-            Some(DelegateVendor::Abacus) => lock_or_recover(&self.abacus).is_some(),
-            Some(DelegateVendor::Claude) => {
-                self.completing_claude
-                    .load(std::sync::atomic::Ordering::SeqCst)
-                    > 0
-                    || self
-                        .pending_claude
-                        .try_lock()
-                        .map_or(true, |pending| pending.is_some())
-            }
-            _ => false,
-        }
-    }
-
-    /// Ends the sign-in of Abacus that is waiting, if any. Idempotent.
-    pub(super) fn cancel_abacus(&self) {
-        let mut slot = lock_or_recover(&self.abacus);
-        if let Some(active) = slot.take() {
-            active.token.cancel();
-        }
-    }
-}
-
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ConnectCliDelegateArgs {
     pub vendor: String,
     pub name: String,
+    /// The account to sign in; without it the sign-in is for a new one.
+    #[serde(default)]
+    pub provider_id: Option<Uuid>,
     /// The e-mail address of the Abacus account; required for `abacusai`, unused otherwise.
     #[serde(default)]
     pub email: Option<String>,
@@ -199,6 +94,7 @@ impl fmt::Debug for ConnectCliDelegateArgs {
         f.debug_struct("ConnectCliDelegateArgs")
             .field("vendor", &self.vendor)
             .field("name", &self.name)
+            .field("provider_id", &self.provider_id)
             .field("email", &self.email.as_ref().map(|_| "[redacted]"))
             .finish()
     }
@@ -231,9 +127,11 @@ pub async fn connect_cli_delegate(
     let vendor = DelegateVendor::parse(&args.vendor).ok_or_else(|| HaexError::InvalidInput {
         reason: format!("unknown cli_delegate vendor \"{}\"", args.vendor),
     })?;
+    let target = sign_in_target(&state, vendor, &args).await?;
 
     match vendor {
         DelegateVendor::Claude => {
+            let slot = connect_state.begin(vendor, target)?;
             // The vault's own installation; without one the flow ends here with the install action
             // (spec 094 FR-004), never with a copy from the host.
             let runtime = delegate_runtime(&app, &state, "claude")?;
@@ -260,7 +158,15 @@ pub async fn connect_cli_delegate(
             };
             let session_id = session.id();
             let token_ready = session.token_ready();
-            *connect_state.pending_claude.lock().await = Some(session);
+            {
+                let mut pending = connect_state.pending_claude.lock().await;
+                // Cancelled while the program was starting: the session is dropped with it.
+                if slot.cancel.is_cancelled() {
+                    return Err(cancelled(vendor));
+                }
+                *pending = Some(session);
+            }
+            let sign_in = slot.keep();
             emit_progress(
                 &app,
                 DelegateConnectProgress {
@@ -271,30 +177,36 @@ pub async fn connect_cli_delegate(
                     message: None,
                 },
             );
-            spawn_claude_auto_completion(app.clone(), args.name, session_id, token_ready);
+            spawn_claude_auto_completion(app.clone(), sign_in, session_id, token_ready);
             Ok(ConnectCliDelegateResult::AwaitingCode { vendor: "claude" })
         }
         DelegateVendor::Codex => {
+            let slot = connect_state.begin(vendor, target)?;
             let runtime = delegate_runtime(&app, &state, "codex")?;
             runtime
                 .record
                 .append("connect_started", &[("vendor", "codex")]);
             let app_for_prompt = app.clone();
-            let credentials = match gate
-                .run(run_device_auth(&runtime, &gate.children(), move |prompt| {
-                    emit_progress(
-                        &app_for_prompt,
-                        DelegateConnectProgress {
-                            vendor: "codex",
-                            status: "awaiting_browser",
-                            url: Some(prompt.url.clone()),
-                            code: Some(prompt.code.clone()),
-                            message: None,
-                        },
-                    );
-                }))
-                .await
-            {
+            let children = gate.children();
+            let sign_in = run_device_auth(&runtime, &children, move |prompt| {
+                emit_progress(
+                    &app_for_prompt,
+                    DelegateConnectProgress {
+                        vendor: "codex",
+                        status: "awaiting_browser",
+                        url: Some(prompt.url.clone()),
+                        code: Some(prompt.code.clone()),
+                        message: None,
+                    },
+                );
+            });
+            // Dropping the sign-in ends its program.
+            let signed_in = tokio::select! {
+                biased;
+                () = slot.cancel.cancelled() => return Err(cancelled(vendor)),
+                signed_in = gate.run(sign_in) => signed_in,
+            };
+            let credentials = match signed_in {
                 Ok(Ok(credentials)) => credentials,
                 Ok(Err(error)) => {
                     runtime
@@ -310,9 +222,11 @@ pub async fn connect_cli_delegate(
                 }
             };
 
+            let Some(target) = connect_state.begin_writing(vendor, slot.id) else {
+                return Err(cancelled(vendor));
+            };
             let provider =
-                match upsert_delegate_provider(&app, &state, "codex", args.name, credentials).await
-                {
+                match upsert_delegate_provider(&app, &state, "codex", &target, credentials).await {
                     Ok(provider) => provider,
                     Err(error) => {
                         runtime
@@ -339,20 +253,53 @@ pub async fn connect_cli_delegate(
             })
         }
         DelegateVendor::Abacus => {
-            connect_abacus_command(&app, &state, &gate, &connect_state, args).await
+            connect_abacus_command(&app, &state, &gate, &connect_state, target, args).await
         }
     }
 }
 
-/// Stops the sign-in of `vendor` that is waiting for the person (the dialog was closed). Idempotent;
-/// the flows of Claude Code and Codex end with their processes and need nothing.
+/// The account a sign-in is for, checked before anything starts.
+async fn sign_in_target(
+    state: &State<'_, AppState>,
+    vendor: DelegateVendor,
+    args: &ConnectCliDelegateArgs,
+) -> Result<SignInTarget> {
+    let Some(id) = args.provider_id else {
+        return Ok(SignInTarget::New {
+            name: args.name.clone(),
+        });
+    };
+    let db = active_database(state)?;
+    let account = db
+        .read(move |r| crate::storage::providers::get_provider(r, id))
+        .await?;
+    if account.is_some_and(|a| a.adapter.as_deref() == Some(vendor.as_str())) {
+        Ok(SignInTarget::Existing(id))
+    } else {
+        Err(HaexError::InvalidInput {
+            reason: format!("delegate.account_gone: {}", vendor.as_str()),
+        })
+    }
+}
+
+fn cancelled(vendor: DelegateVendor) -> HaexError {
+    HaexError::InvalidInput {
+        reason: format!("delegate.signin_cancelled: {}", vendor.as_str()),
+    }
+}
+
+/// Stops the sign-in of `vendor` that is waiting for the person (the dialog was closed). Idempotent.
 #[tauri::command]
 pub async fn cancel_cli_delegate_connect(
     connect_state: State<'_, DelegateConnectState>,
     vendor: String,
 ) -> Result<()> {
-    if DelegateVendor::parse(&vendor) == Some(DelegateVendor::Abacus) {
-        connect_state.cancel_abacus();
+    let Some(vendor) = DelegateVendor::parse(&vendor) else {
+        return Ok(());
+    };
+    if connect_state.cancel(vendor) && vendor == DelegateVendor::Claude {
+        // Dropping the session stops the program.
+        connect_state.pending_claude.lock().await.take();
     }
     Ok(())
 }
@@ -390,7 +337,6 @@ pub const CODE_REJECTED: &str = "cli_delegate.code_rejected";
 #[serde(rename_all = "camelCase")]
 pub struct SubmitCliDelegateCodeArgs {
     pub code: String,
-    pub name: String,
 }
 
 /// Completes a Claude connect flow started by `connect_cli_delegate`
@@ -405,21 +351,26 @@ pub async fn submit_cli_delegate_code(
     connect_state: State<'_, DelegateConnectState>,
     args: SubmitCliDelegateCodeArgs,
 ) -> Result<ProviderPayload> {
-    let mut guard = connect_state.pending_claude.lock().await;
-    let mut session = guard.take().ok_or_else(|| HaexError::InvalidInput {
+    let vendor = DelegateVendor::Claude;
+    let none = || HaexError::InvalidInput {
         reason: "no claude connect flow is currently awaiting a code".into(),
-    })?;
+    };
+    let mut guard = connect_state.pending_claude.lock().await;
+    let mut session = guard.take().ok_or_else(none)?;
+    let sign_in = connect_state.current(vendor).ok_or_else(none)?;
 
-    let token = match gate
-        .run(submit_claude_code(&mut session, &args.code))
-        .await?
-    {
+    let submitted = gate.run(submit_claude_code(&mut session, &args.code)).await;
+    if submitted.is_err() {
+        connect_state.finish(vendor, sign_in);
+    }
+    let token = match submitted? {
         Ok(token) => token,
         Err(error) => {
             // The flow ends with a failed submit: after a code that was not accepted the program
             // waits for Enter to start another sign-in, so this session cannot take the next
             // code. Dropping it stops the program; the user connects again for a new link.
             drop(session);
+            connect_state.finish(vendor, sign_in);
             return Err(match error {
                 crate::adapters::AdapterError::InvalidCredentials => HaexError::InvalidInput {
                     reason: format!("{CODE_REJECTED}: the sign-in code was not accepted"),
@@ -428,12 +379,14 @@ pub async fn submit_cli_delegate_code(
             });
         }
     };
-    // Counted before the session's slot is let go, so there is no moment a sign-out sees neither.
-    connect_state.begin_claude_completion();
+    // Marked before the session's slot is let go, so a cancel never lands in between.
+    let target = connect_state
+        .begin_writing(vendor, sign_in)
+        .ok_or_else(none)?;
     drop(guard);
 
-    let persisted = upsert_delegate_provider(&app, &state, "claude", args.name, token).await;
-    connect_state.end_claude_completion();
+    let persisted = upsert_delegate_provider(&app, &state, "claude", &target, token).await;
+    connect_state.finish(vendor, sign_in);
     let provider = match persisted {
         Ok(provider) => provider,
         Err(error) => {

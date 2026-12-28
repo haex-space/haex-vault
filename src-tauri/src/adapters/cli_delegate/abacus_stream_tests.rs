@@ -19,7 +19,8 @@ async fn the_user_line_is_written_and_text_and_the_result_become_the_chat_stream
         Vec::new(),
         runtime,
         Some(fixture.context()),
-    );
+    )
+    .for_provider(ACCOUNT);
 
     let mut stream = adapter.stream_chat(request("abacusai")).await.unwrap();
     let (text, done, error) = collect(&mut stream).await;

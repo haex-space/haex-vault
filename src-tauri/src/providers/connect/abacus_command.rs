@@ -2,8 +2,9 @@
 
 use super::{
     delegate_runtime, emit_progress, ConnectCliDelegateArgs, ConnectCliDelegateResult,
-    DelegateConnectProgress, DelegateConnectState,
+    DelegateConnectProgress, DelegateConnectState, SignInTarget,
 };
+use crate::adapters::cli_delegate::DelegateVendor;
 use crate::error::{HaexError, Result};
 use crate::state::AppState;
 use crate::state_utils::active_database;
@@ -16,6 +17,7 @@ pub(super) async fn connect_abacus_command(
     state: &State<'_, AppState>,
     gate: &State<'_, VaultGate>,
     connect_state: &State<'_, DelegateConnectState>,
+    target: SignInTarget,
     args: ConnectCliDelegateArgs,
 ) -> Result<ConnectCliDelegateResult> {
     let email = args
@@ -37,14 +39,15 @@ pub(super) async fn connect_abacus_command(
         None => super::super::abacus_signin::Client::new(),
     }
     .map_err(|e| super::super::connect_abacus::failure(&e))?;
-    let (connect_id, cancel) = connect_state.begin_abacus();
+    let slot = connect_state.begin(DelegateVendor::Abacus, target.clone())?;
+    let cancel = slot.cancel.clone();
     let app_for_prompt = app.clone();
     let result = gate
         .run(super::super::connect_abacus::connect(
             &client,
             &db,
             &runtime.record,
-            args.name,
+            &target,
             &email,
             &cancel,
             |prompt| {
@@ -61,7 +64,7 @@ pub(super) async fn connect_abacus_command(
             },
         ))
         .await;
-    connect_state.finish_abacus(connect_id);
+    drop(slot);
     let provider = match result {
         Ok(Ok(provider)) => provider,
         Ok(Err(error)) => {

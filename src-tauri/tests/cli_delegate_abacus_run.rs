@@ -17,7 +17,7 @@ use haex_lib::adapters::{
     AdapterError, ChatMessage, ChatRequest, ChatRole, ProviderAdapter, StreamChunk,
 };
 use haex_lib::cli_tools::runtime::DelegateRuntime;
-use haex_lib::providers::delegate_credential::{self, KIND_DEVICE_CODE, VAULT_SCOPE};
+use haex_lib::providers::delegate_credential::{self, KIND_DEVICE_CODE};
 
 use marketplace_fixture::vault;
 
@@ -67,12 +67,21 @@ fn request() -> ChatRequest {
     }
 }
 
+const ACCOUNT: uuid::Uuid = uuid::Uuid::from_u128(1);
+
 #[tokio::test]
 async fn a_request_runs_the_vaults_copy_and_streams_its_reply() {
     let vault = vault();
-    delegate_credential::save(&vault.db, "abacusai", KIND_DEVICE_CODE, CODE, VAULT_SCOPE)
-        .await
-        .expect("save the credential");
+    delegate_credential::save(
+        &vault.db,
+        "abacusai",
+        KIND_DEVICE_CODE,
+        CODE,
+        ACCOUNT,
+        false,
+    )
+    .await
+    .expect("save the credential");
     let dir = tempfile::tempdir().expect("tempdir");
     let program = vault_program(dir.path());
 
@@ -89,7 +98,8 @@ async fn a_request_runs_the_vaults_copy_and_streams_its_reply() {
             deny_rules: Vec::new(),
             tools: None,
         }),
-    );
+    )
+    .for_provider(ACCOUNT);
 
     let mut stream = adapter
         .stream_chat(request())

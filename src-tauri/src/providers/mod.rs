@@ -7,6 +7,7 @@
 
 pub mod abacus_signin;
 pub mod abacus_stand_in;
+pub(crate) mod account_names;
 mod add;
 
 mod adapters;
@@ -127,7 +128,8 @@ impl From<Provider> for ProviderPayload {
 #[tauri::command]
 pub async fn list_providers(state: State<'_, AppState>) -> Result<Vec<ProviderPayload>> {
     let db = active_database(&state)?;
-    let rows = db.read(move |r| storage::list_providers(r)).await?;
+    let mut rows = db.read(move |r| storage::list_providers(r)).await?;
+    account_names::resolve(&mut rows);
     Ok(rows.into_iter().map(Into::into).collect())
 }
 
@@ -387,9 +389,16 @@ fn format_haex_error(err: &HaexError) -> String {
 pub async fn delete_provider(
     state: State<'_, AppState>,
     chat: State<'_, crate::chat::session::ChatState>,
+    connect_state: State<'_, connect::DelegateConnectState>,
     id: Uuid,
 ) -> Result<()> {
     let db = active_database(&state)?;
+    // An account with a request or a sign-in under way stays until that has ended (spec 128).
+    if crate::cli_tools::uses::account_in_use(id) || connect_state.is_connecting(id) {
+        return Err(HaexError::InvalidInput {
+            reason: crate::cli_tools::install::InstallError::InUse.to_string(),
+        });
+    }
     let update_lock = chat.provider_connection_update_lock(id);
     let _update = update_lock.lock().await;
     state.gate().run(delete_provider_in(&db, id)).await??;
@@ -398,45 +407,42 @@ pub async fn delete_provider(
 }
 
 /// [`delete_provider`] on a vault at hand. A vendor whose credential is an entry of the password
-/// manager (spec 096) loses that entry with its last row, in every scope: disconnecting is
-/// vault-wide. Removing a duplicate row while another survives removes no credential. An entry
-/// that is already gone is fine.
+/// manager (spec 096) loses the entries of the removed account with its row, and with its last row
+/// every entry of the vendor. An entry that is already gone is fine.
 pub(crate) async fn delete_provider_in(db: &VaultDb, id: Uuid) -> Result<()> {
-    let (provider, emptied) = db
-        .write(move |tx| {
-            let provider = storage::get_provider(tx, id)?;
-            let emptied = match provider.as_ref() {
-                Some(provider) if provider.kind == ProviderKind::CliDelegate => provider
-                    .adapter
-                    .as_deref()
-                    .filter(|vendor| delegate_credential::lives_in_password_manager(vendor))
-                    .map(str::to_owned)
-                    .map(|vendor| {
-                        storage::cli_delegate_provider_ids(tx, &vendor)
-                            .map(|rows| (rows.len() == 1).then_some(vendor))
-                    })
-                    .transpose()?
-                    .flatten(),
-                _ => None,
-            };
-            Ok((provider, emptied))
-        })
-        .await?;
-    if let Some(vendor) = emptied {
+    let provider = db.read(move |r| storage::get_provider(r, id)).await?;
+    let Some(provider) = provider else {
+        return Ok(());
+    };
+    let vendor = provider
+        .adapter
+        .filter(|_| provider.kind == ProviderKind::CliDelegate)
+        .filter(|vendor| delegate_credential::lives_in_password_manager(vendor));
+    if let Some(vendor) = vendor {
         // Keep the provider row until cleanup succeeds. If deleting credentials fails partway,
         // retrying by provider id will still find the vendor and can finish the cleanup.
-        delegate_credential::delete(db, &vendor).await?;
+        let _lifecycle = vendor_lock::hold(&vendor).await;
+        let wanted = vendor.clone();
+        let last = db
+            .read(move |r| storage::cli_delegate_provider_ids(r, &wanted))
+            .await?
+            == [id];
+        if last {
+            delegate_credential::delete(db, &vendor).await?;
+        } else {
+            let legacy = delegate_credential::may_use_legacy(db, &vendor, id).await?;
+            delegate_credential::delete_account(db, &vendor, id, legacy).await?;
+        }
     }
-    if provider.is_some() {
-        // The models of a provider and everything that names one of them go with it (spec 121
-        // FR-019), whatever its kind; a model of a server that is added anew is read again.
-        db.write(move |tx| {
-            delete_cleanup::remove_provider(tx, id)?;
-            storage::delete_provider(tx, id)?;
-            Ok(())
-        })
-        .await?;
-    }
+    // The models of a provider and everything that names one of them go with it (spec 121
+    // FR-019), whatever its kind; a model of a server that is added anew is read again.
+    db.write(move |tx| {
+        account_names::store_resolved_names(tx)?;
+        delete_cleanup::remove_provider(tx, id)?;
+        storage::delete_provider(tx, id)?;
+        Ok(())
+    })
+    .await?;
     Ok(())
 }
 

@@ -60,6 +60,7 @@ pub(super) async fn start_check(
         containment: ctx.containment.clone(),
         record: ctx.record.clone(),
         lease: None,
+        account_use: None,
         // Asked for its version only; no run of a model.
         approvals_verified: false,
     };

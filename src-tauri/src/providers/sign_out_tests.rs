@@ -6,8 +6,8 @@ use std::sync::Arc;
 
 use uuid::Uuid;
 
-use super::connect::write_delegate_provider;
-use super::delegate_credential::{self, Read, KIND_DEVICE_CODE, VAULT_SCOPE};
+use super::connect::{write_delegate_provider, SignInTarget};
+use super::delegate_credential::{self, Read, KIND_DEVICE_CODE};
 use super::providers_tests::open_vault;
 use super::sign_out::sign_out_in;
 use super::vendor_lock;
@@ -42,7 +42,10 @@ fn model(provider: &Provider, name: &str) -> ModelRow {
 }
 
 async fn connect(db: &VaultDb, vendor: &str, credentials: &[u8]) -> Provider {
-    let provider = write_delegate_provider(db, vendor, "Name".into(), credentials.to_vec())
+    let target = SignInTarget::New {
+        name: "Name".into(),
+    };
+    let provider = write_delegate_provider(db, vendor, &target, credentials.to_vec())
         .await
         .expect("connect");
     let rows = vec![model(&provider, "model-a"), model(&provider, "model-b")];
@@ -73,7 +76,7 @@ async fn signing_out_clears_the_credentials_and_keeps_the_row_and_its_models() {
     let db = vault(dir.path());
     let provider = connect(&db, "claude", b"token").await;
 
-    sign_out_in(&db, "claude", || false)
+    sign_out_in(&db, provider.id, || false)
         .await
         .expect("sign out");
 
@@ -90,15 +93,19 @@ async fn signing_out_clears_the_credentials_and_keeps_the_row_and_its_models() {
 }
 
 #[tokio::test]
-async fn a_second_sign_out_and_a_vendor_that_was_never_connected_are_fine() {
+async fn a_second_sign_out_is_fine_and_an_unknown_account_is_refused() {
     let dir = tempfile::tempdir().expect("tmp dir");
     let db = vault(dir.path());
-    connect(&db, "codex", b"{}").await;
-    sign_out_in(&db, "codex", || false).await.expect("first");
-    sign_out_in(&db, "codex", || false).await.expect("second");
-    sign_out_in(&db, "claude", || false)
+    let provider = connect(&db, "codex", b"{}").await;
+    sign_out_in(&db, provider.id, || false)
         .await
-        .expect("never connected");
+        .expect("first");
+    sign_out_in(&db, provider.id, || false)
+        .await
+        .expect("second");
+
+    let unknown = sign_out_in(&db, Uuid::new_v4(), || false).await;
+    assert!(matches!(unknown, Err(HaexError::InvalidInput { .. })));
 }
 
 #[tokio::test]
@@ -106,11 +113,12 @@ async fn reconnecting_reuses_the_row_so_everything_keyed_to_it_stays() {
     let dir = tempfile::tempdir().expect("tmp dir");
     let db = vault(dir.path());
     let provider = connect(&db, "claude", b"old").await;
-    sign_out_in(&db, "claude", || false)
+    sign_out_in(&db, provider.id, || false)
         .await
         .expect("sign out");
 
-    let again = write_delegate_provider(&db, "claude", "Name".into(), b"new".to_vec())
+    let target = SignInTarget::Existing(provider.id);
+    let again = write_delegate_provider(&db, "claude", &target, b"new".to_vec())
         .await
         .expect("reconnect");
     assert_eq!(again.id, provider.id);
@@ -130,16 +138,17 @@ async fn abacus_loses_its_entry_of_the_password_manager_too() {
         "abacusai",
         KIND_DEVICE_CODE,
         "device-code",
-        VAULT_SCOPE,
+        provider.id,
+        false,
     )
     .await
     .expect("save");
 
-    sign_out_in(&db, "abacusai", || false)
+    sign_out_in(&db, provider.id, || false)
         .await
         .expect("sign out");
 
-    let read = delegate_credential::read(&db, "abacusai", VAULT_SCOPE)
+    let read = delegate_credential::read(&db, "abacusai", provider.id)
         .await
         .expect("read");
     assert!(matches!(read, Read::Missing), "the entry is gone");
@@ -152,31 +161,29 @@ async fn a_busy_vendor_is_refused_and_nothing_changes() {
     let db = vault(dir.path());
     let provider = connect(&db, "claude", b"token").await;
 
-    let refused = sign_out_in(&db, "claude", || true).await;
+    let refused = sign_out_in(&db, provider.id, || true).await;
     assert!(matches!(refused, Err(HaexError::InvalidInput { .. })));
     assert_eq!(
         row(&db, provider.id).credentials.as_deref(),
         Some(&b"token"[..])
     );
     assert_eq!(model_names(&db, provider.id).len(), 2);
-
-    let unknown = sign_out_in(&db, "nope", || false).await;
-    assert!(matches!(unknown, Err(HaexError::InvalidInput { .. })));
 }
 
 #[tokio::test]
-async fn signing_out_names_the_rows_it_signed_out() {
+async fn signing_out_one_account_leaves_the_other_signed_in() {
     let dir = tempfile::tempdir().expect("tmp dir");
     let db = vault(dir.path());
-    let provider = connect(&db, "claude", b"token").await;
+    let gone = connect(&db, "claude", b"token-a").await;
+    let kept = connect(&db, "claude", b"token-b").await;
 
-    let cleared = sign_out_in(&db, "claude", || false)
-        .await
-        .expect("sign out");
+    sign_out_in(&db, gone.id, || false).await.expect("sign out");
 
-    assert_eq!(cleared, vec![provider.id]);
-    assert!(row(&db, provider.id).is_signed_out());
-    assert!(!row(&db, provider.id).is_usable());
+    assert!(row(&db, gone.id).is_signed_out());
+    assert_eq!(
+        row(&db, kept.id).credentials.as_deref(),
+        Some(&b"token-b"[..])
+    );
 }
 
 #[tokio::test]
@@ -189,7 +196,7 @@ async fn a_sign_out_waits_for_a_connection_that_is_being_written() {
     let writing = vendor_lock::hold("codex").await;
     let waiting = {
         let db = db.clone();
-        tokio::spawn(async move { sign_out_in(&db, "codex", || false).await })
+        tokio::spawn(async move { sign_out_in(&db, provider.id, || false).await })
     };
     tokio::time::sleep(std::time::Duration::from_millis(200)).await;
     assert!(!waiting.is_finished(), "the sign-out waits");
@@ -201,7 +208,7 @@ async fn a_sign_out_waits_for_a_connection_that_is_being_written() {
 
     // Another vendor's lifecycle is a lock of its own.
     let _other = vendor_lock::hold("claude").await;
-    sign_out_in(&db, "codex", || false)
+    sign_out_in(&db, provider.id, || false)
         .await
         .expect("not held by the other vendor");
 }
@@ -217,7 +224,7 @@ async fn whether_a_request_runs_is_asked_once_the_lifecycle_is_held() {
     let waiting = {
         let (db, asked) = (db.clone(), Arc::clone(&asked));
         tokio::spawn(async move {
-            sign_out_in(&db, "claude", move || {
+            sign_out_in(&db, provider.id, move || {
                 asked.store(true, std::sync::atomic::Ordering::SeqCst);
                 false
             })

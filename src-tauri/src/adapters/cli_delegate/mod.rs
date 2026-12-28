@@ -18,6 +18,8 @@
 mod abacus;
 mod abacus_models;
 pub use abacus::approvals_verified as abacus_approvals_verified;
+#[cfg(all(test, unix))]
+mod accounts_tests;
 pub mod approval_bridge;
 #[cfg(test)]
 mod approval_bridge_tests;
@@ -329,12 +331,13 @@ impl ProviderAdapter for CliDelegateAdapter {
                 // Asked of the program itself (`model/list`), so the list is what the account
                 // offers now. Without the program in the vault there is no list: a refresh then
                 // fails and the cached one stays.
-                let runtime =
-                    self.runtime
-                        .resolve()
-                        .map_err(|error| AdapterError::Unavailable {
-                            reason: error.reason(),
-                        })?;
+                let runtime = self
+                    .runtime
+                    .resolve()
+                    .map(|runtime| runtime.for_account(self.provider_id))
+                    .map_err(|error| AdapterError::Unavailable {
+                        reason: error.reason(),
+                    })?;
                 codex_models::list_models(runtime, self.credentials.clone(), self.list_children())
                     .await
             }
@@ -342,12 +345,13 @@ impl ProviderAdapter for CliDelegateAdapter {
                 // Asked of the program itself (`get_model_catalog`, spec 096 plan D7), with the
                 // device code from the vault's password manager. Without the program or the
                 // credential there is no list: a refresh then fails and the cached one stays.
-                let runtime =
-                    self.runtime
-                        .resolve()
-                        .map_err(|error| AdapterError::Unavailable {
-                            reason: error.reason(),
-                        })?;
+                let runtime = self
+                    .runtime
+                    .resolve()
+                    .map(|runtime| runtime.for_account(self.provider_id))
+                    .map_err(|error| AdapterError::Unavailable {
+                        reason: error.reason(),
+                    })?;
                 let database = self
                     .chat_context
                     .as_ref()
@@ -365,6 +369,7 @@ impl ProviderAdapter for CliDelegateAdapter {
         let runtime = self
             .runtime
             .resolve()
+            .map(|runtime| runtime.for_account(self.provider_id))
             .map_err(|error| AdapterError::Unavailable {
                 reason: error.reason(),
             })?;

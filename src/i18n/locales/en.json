@@ -2883,6 +2883,8 @@
       "not_connected": "{name} is not connected on this device yet. Connect it in Settings. If you just connected it on another device, wait a moment for the sync.",
       "credential_refused": "{name} was refused by the service. Sign out and sign in again in the settings.",
       "approvals_unverified": "{name} is locked for now: it is not verified that every tool waits for your approval.",
+      "account_gone": "This {name} account has been removed in the meantime.",
+      "signin_running": "A sign-in for {name} is already running. Finish it first.",
       "signin_refused": "The sign-in was not accepted: {detail}",
       "signin_expired": "The code was not confirmed in time. Start the sign-in again.",
       "signin_network": "The sign-in service cannot be reached. Check the connection and try again.",

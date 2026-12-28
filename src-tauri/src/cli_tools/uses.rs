@@ -11,6 +11,8 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 
+use uuid::Uuid;
+
 use super::catalog::VendorDefinition;
 use super::installed;
 use super::platform::PlatformKey;
@@ -139,6 +141,45 @@ impl Drop for Lease {
             && prune(&self.vendor_dir, &self.vendor, self.host) > 0
         {
             self.notify();
+        }
+    }
+}
+
+fn accounts() -> std::sync::MutexGuard<'static, HashMap<Uuid, usize>> {
+    static ACCOUNTS: OnceLock<Mutex<HashMap<Uuid, usize>>> = OnceLock::new();
+    lock_or_recover(ACCOUNTS.get_or_init(Mutex::default))
+}
+
+/// Whether a run works for the account `id` right now (spec 128 research R4).
+pub fn account_in_use(id: Uuid) -> bool {
+    accounts().contains_key(&id)
+}
+
+/// One run's claim on the account it works for; sign out and removal of that account wait for it.
+pub struct AccountUse(Uuid);
+
+impl AccountUse {
+    pub fn take(id: Uuid) -> Self {
+        *accounts().entry(id).or_insert(0) += 1;
+        Self(id)
+    }
+}
+
+impl AccountUse {
+    /// The account claimed.
+    pub fn id(&self) -> Uuid {
+        self.0
+    }
+}
+
+impl Drop for AccountUse {
+    fn drop(&mut self) {
+        let mut accounts = accounts();
+        if let Some(count) = accounts.get_mut(&self.0) {
+            *count -= 1;
+            if *count == 0 {
+                accounts.remove(&self.0);
+            }
         }
     }
 }

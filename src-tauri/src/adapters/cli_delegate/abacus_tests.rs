@@ -27,7 +27,7 @@ use crate::cli_tools::installed::CONFIRMED_FILE;
 use crate::cli_tools::runtime::{DelegateRuntime, RunFolder};
 use crate::instances::vault_paths::VaultPaths;
 use crate::passwords::test_support::open_test_vault;
-use crate::providers::delegate_credential::{self, KIND_DEVICE_CODE, VAULT_SCOPE};
+use crate::providers::delegate_credential::{self, KIND_DEVICE_CODE};
 use crate::storage::preferences::{self, PrefScope};
 use crate::vault_gate::{VaultDb, VaultGate};
 
@@ -80,6 +80,8 @@ fn mcp_request(server: &str, endpoint: &str) -> String {
 
 // ---- the program as a stub ----
 
+const ACCOUNT: uuid::Uuid = uuid::Uuid::from_u128(1);
+
 struct Fixture {
     dir: TempDir,
     db: VaultDb,
@@ -90,7 +92,7 @@ impl Fixture {
     async fn new() -> Self {
         let (vault_dir, database) = open_test_vault();
         let db = VaultGate::new().vault_db(Arc::new(database)).unwrap();
-        delegate_credential::save(&db, "abacusai", KIND_DEVICE_CODE, CODE, VAULT_SCOPE)
+        delegate_credential::save(&db, "abacusai", KIND_DEVICE_CODE, CODE, ACCOUNT, false)
             .await
             .unwrap();
         Self {
@@ -127,6 +129,7 @@ impl Fixture {
             DelegateRuntime::for_stub("abacusai", program, self.dir.path()),
             Some(context),
         )
+        .for_provider(ACCOUNT)
     }
 
     fn context(&self) -> DelegateChatContext {

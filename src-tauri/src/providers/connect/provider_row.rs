@@ -1,6 +1,8 @@
-//! Writes the provider row of a connected delegate vendor: inserts a new one or updates the existing one.
+//! Writes the provider row of a connected account: a new one, or the credentials of the given one.
 
+use super::SignInTarget;
 use crate::error::{HaexError, Result};
+use crate::providers::account_names::free_account_name;
 use crate::state::AppState;
 use crate::state_utils::active_database;
 use crate::storage::providers::{self as storage, Provider, ProviderCapability, ProviderKind};
@@ -8,16 +10,14 @@ use crate::vault_gate::VaultDb;
 use tauri::{AppHandle, State};
 use uuid::Uuid;
 
-/// Inserts or, if a `cli_delegate` row already exists for `vendor`, updates
-/// its credentials in place (upsert semantics, contracts/tauri-commands.md —
-/// FR-014 reconnect is the same command pair, not a separate route). Refresh
-/// failures are logged, not surfaced — matches `add_provider`'s existing
-/// "insert always succeeds, refresh is best-effort" behavior.
+/// Writes the account `target` of `vendor` with `credentials`. Refresh failures are logged, not
+/// surfaced — matches `add_provider`'s existing "insert always succeeds, refresh is best-effort"
+/// behavior.
 pub(super) async fn upsert_delegate_provider(
     app: &AppHandle,
     state: &State<'_, AppState>,
     vendor: &str,
-    name: String,
+    target: &SignInTarget,
     credentials: Vec<u8>,
 ) -> Result<Provider> {
     let db = active_database(state)?;
@@ -25,7 +25,7 @@ pub(super) async fn upsert_delegate_provider(
     // The refresh below is not held, it re-reads the row and finds the credentials changed.
     let provider = {
         let _lifecycle = super::super::vendor_lock::hold(vendor).await;
-        write_delegate_provider(&db, vendor, name, credentials).await?
+        write_delegate_provider(&db, vendor, target, credentials).await?
     };
 
     // Fixed text only: the error may carry what the tool printed. A provider that is switched off
@@ -42,56 +42,55 @@ pub(super) async fn upsert_delegate_provider(
     Ok(provider)
 }
 
-/// Writes the `cli_delegate` row of `vendor`: a new one, or the credentials of the existing one.
+/// Writes the `cli_delegate` row of `target`: a new account, or the credentials of an existing one.
 /// The row names no program and no address: the tool is the vault's own installation (spec 094).
 pub(in super::super) async fn write_delegate_provider(
     db: &VaultDb,
     vendor: &str,
-    name: String,
+    target: &SignInTarget,
     credentials: Vec<u8>,
 ) -> Result<Provider> {
     let vendor_owned = vendor.to_string();
-    db.write(move |tx| {
-        // A vendor whose credential is in the password manager has one row per vault: rows that
-        // a sync of two devices left side by side are reduced to the one with the smallest id.
-        let existing =
-            if super::super::delegate_credential::lives_in_password_manager(&vendor_owned) {
-                storage::reduce_cli_delegate_duplicates(tx, &vendor_owned)?
-            } else {
-                storage::find_cli_delegate_provider(tx, &vendor_owned)?
+    let target = target.clone();
+    db.write(move |tx| match target {
+        SignInTarget::Existing(id) => {
+            let Some(mut provider) = storage::get_provider(tx, id)?.filter(|provider| {
+                provider.kind == ProviderKind::CliDelegate
+                    && provider.adapter.as_deref() == Some(vendor_owned.as_str())
+            }) else {
+                return Ok(None);
             };
-        match existing {
-            Some(id) => {
-                let mut provider =
-                    storage::get_provider(tx, id)?.ok_or_else(|| HaexError::CrdtInit {
-                        reason: "cli_delegate provider vanished during reconnect".into(),
-                    })?;
-                provider.base_url = None;
-                provider.credentials = Some(credentials);
-                storage::update_provider(tx, &provider)?;
-                Ok(Some(provider))
-            }
-            None => {
-                let provider = Provider {
-                    id: Uuid::new_v4(),
-                    kind: ProviderKind::CliDelegate,
-                    adapter: Some(vendor_owned.clone()),
-                    name,
-                    // The tool is the vault's own installation (spec 094): no binary name.
-                    base_url: None,
-                    credentials: Some(credentials),
-                    created_at: super::super::now_ms(),
-                    capability: ProviderCapability::Chat,
-                    enabled: true,
-                    display_name: None,
-                };
-                storage::insert_provider(tx, &provider)?;
-                Ok(Some(provider))
-            }
+            provider.base_url = None;
+            provider.credentials = Some(credentials);
+            storage::update_provider(tx, &provider)?;
+            Ok(Some(provider))
+        }
+        SignInTarget::New { name } => {
+            let taken = storage::list_providers(tx)?
+                .into_iter()
+                .filter(|p| p.adapter.as_deref() == Some(vendor_owned.as_str()))
+                .map(|p| p.name)
+                .collect();
+            let provider = Provider {
+                id: Uuid::new_v4(),
+                kind: ProviderKind::CliDelegate,
+                adapter: Some(vendor_owned.clone()),
+                name: free_account_name(&name, &taken),
+                // The tool is the vault's own installation (spec 094): no binary name.
+                base_url: None,
+                credentials: Some(credentials),
+                created_at: super::super::now_ms(),
+                capability: ProviderCapability::Chat,
+                enabled: true,
+                display_name: None,
+            };
+            storage::insert_provider(tx, &provider)?;
+            Ok(Some(provider))
         }
     })
     .await?
-    .ok_or_else(|| HaexError::CrdtInit {
-        reason: "cli_delegate provider vanished immediately after being written".into(),
+    // Removed while its sign-in ran: the sign-in fails and creates nothing.
+    .ok_or_else(|| HaexError::InvalidInput {
+        reason: format!("delegate.account_gone: {vendor}"),
     })
 }

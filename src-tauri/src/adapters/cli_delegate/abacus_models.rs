@@ -126,7 +126,7 @@ pub(super) async fn list_models(
     db: Option<&VaultDb>,
     children: ChildRegistry,
 ) -> Result<Vec<ProviderModel>, AdapterError> {
-    let credential = read_credential(db).await?;
+    let credential = read_credential(db, runtime.account()).await?;
     let run = runtime.run_folder().map_err(|error| AdapterError::Http {
         reason: format!("failed to create the run folder for abacusai: {error}"),
     })?;

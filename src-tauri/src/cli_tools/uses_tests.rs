@@ -194,3 +194,16 @@ fn confirming_a_version_that_is_gone_is_an_error_and_creates_nothing() {
     assert!(run.confirm().is_err());
     assert!(!dir.path().join("1.0.0").exists());
 }
+
+#[test]
+fn an_account_is_in_use_while_any_of_its_runs_lives() {
+    let account = uuid::Uuid::new_v4();
+    let first = super::AccountUse::take(account);
+    let second = super::AccountUse::take(account);
+    assert!(super::account_in_use(account));
+    assert!(!super::account_in_use(uuid::Uuid::new_v4()));
+    drop(first);
+    assert!(super::account_in_use(account));
+    drop(second);
+    assert!(!super::account_in_use(account));
+}

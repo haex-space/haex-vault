@@ -150,6 +150,9 @@ pub fn run_after_open(db: &Database) {
             "maintenance: could not move the memberships of the Abo-Agents to their providers: {e}"
         );
     }
+    if let Err(e) = db.write(crate::providers::account_names::store_resolved_names) {
+        log::warn!("maintenance: could not number the accounts that share a name: {e}");
+    }
     // `VACUUM` cannot run inside a transaction at all (module docs).
     #[allow(clippy::disallowed_methods)]
     match db.with_connection(|conn| Ok(run_pending_tasks(conn))) {

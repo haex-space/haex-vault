@@ -81,6 +81,8 @@ export interface RefreshProviderModelsResult {
 export interface ConnectCliDelegateArgs {
   vendor: DelegateVendor
   name: string
+  /** The account to sign in; without it the sign-in is for a new one (spec 128). */
+  providerId?: string
   /** The e-mail address of the account; `abacusai` signs in with it (spec 096). */
   email?: string
 }
@@ -98,7 +100,6 @@ export type ConnectCliDelegateResult =
 
 export interface SubmitCliDelegateCodeArgs {
   code: string
-  name: string
 }
 
 /** Progress during `connectCliDelegateAsync`/`submitCliDelegateCodeAsync`.
@@ -192,11 +193,9 @@ export function useProviders() {
     await invoke('remove_provider_model', { modelId })
   }
 
-  /** Signs a subscription vendor out: its credentials and cached models go, the row and program stay. */
-  async function signOutCliDelegateAsync(
-    vendor: DelegateVendor,
-  ): Promise<void> {
-    await invoke('sign_out_cli_delegate', { vendor })
+  /** Signs a subscription account out: its credentials and cached models go, the row and program stay. */
+  async function signOutCliDelegateAsync(providerId: string): Promise<void> {
+    await invoke('sign_out_cli_delegate', { providerId })
   }
 
   /** Re-fetches the given provider's model list and replaces its cache. */

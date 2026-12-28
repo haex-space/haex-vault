@@ -48,17 +48,12 @@ pub(super) async fn write_attachments(
 /// The credential of the account in the open vault `db`, or why there is none.
 pub(in super::super) async fn read_credential(
     db: Option<&VaultDb>,
+    account: Option<uuid::Uuid>,
 ) -> Result<delegate_credential::Credential, AdapterError> {
-    let Some(db) = db else {
+    let (Some(db), Some(account)) = (db, account) else {
         return Err(not_connected());
     };
-    match delegate_credential::read(
-        db,
-        DelegateVendor::Abacus.as_str(),
-        delegate_credential::scope_of(DelegateVendor::Abacus.as_str()),
-    )
-    .await
-    {
+    match delegate_credential::read(db, DelegateVendor::Abacus.as_str(), account).await {
         Ok(Read::Ready(credential)) if credential.kind() == KIND_DEVICE_CODE => Ok(credential),
         Ok(Read::Ready(_)) => Err(credential_refused()),
         Ok(Read::Missing) => Err(not_connected()),

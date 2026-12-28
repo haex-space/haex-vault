@@ -18,7 +18,7 @@ use super::installed::{self, Installation, Misfit, Resolution};
 use super::platform::PlatformKey;
 use super::rating::{rate, Rating};
 use super::record::Record;
-use super::uses::{ChangeNotifier, Lease};
+use super::uses::{AccountUse, ChangeNotifier, Lease};
 use crate::instances::vault_paths::VaultPaths;
 #[cfg(unix)]
 use crate::mcp_server::endpoint::MAX_SOCKET_PATH_BYTES;
@@ -179,6 +179,9 @@ pub struct DelegateRuntime {
     /// folder stays while any clone of the runtime lives. `None` for a stub and for the start
     /// check of an install, which run a program that is not an installed version.
     pub lease: Option<Arc<Lease>>,
+    /// The claim of this run on the account it works for (spec 128 research R4), set by
+    /// [`DelegateRuntime::for_account`].
+    pub account_use: Option<Arc<AccountUse>>,
     /// Whether the version is one whose approvals are shown to hold: a tested one (spec 122
     /// FR-010). Without it the tool starts only where nothing has to be asked.
     pub approvals_verified: bool,
@@ -216,6 +219,7 @@ impl DelegateRuntime {
             containment: Arc::new(EnvContainment),
             record: Record::new(paths.records_dir("stub")),
             lease: None,
+            account_use: None,
             approvals_verified: true,
         }
     }
@@ -250,12 +254,25 @@ impl DelegateRuntime {
                 PlatformKey::host(),
                 None,
             ))),
+            account_use: None,
             vendor: definition,
             home: paths.home("stub"),
             run_root: paths.run_root("stub"),
             containment: Arc::new(EnvContainment),
             record: Record::new(paths.records_dir("stub")),
         }
+    }
+
+    /// The runtime of a run that works for the account `id`: sign out and removal of that
+    /// account are refused while any clone of it lives.
+    pub fn for_account(mut self, id: Option<uuid::Uuid>) -> Self {
+        self.account_use = id.map(|id| Arc::new(AccountUse::take(id)));
+        self
+    }
+
+    /// The account this run works for.
+    pub fn account(&self) -> Option<uuid::Uuid> {
+        self.account_use.as_ref().map(|claim| claim.id())
     }
 
     /// A new folder for one run or connect flow.
@@ -418,6 +435,7 @@ impl DelegateTools {
                     containment: self.containment.clone(),
                     record: self.record(),
                     lease: Some(Arc::new(lease)),
+                    account_use: None,
                     approvals_verified: rating == Rating::Tested,
                 })
             }
