@@ -4,7 +4,9 @@ Transport: iroh 1.2, QUIC. Jede Anfrage ist ein eigener Bi-Stream. Rahmen: `u32 
 postcard(Nachricht)`, die Länge wird vor dem Anlegen des Puffers geprüft: vor `Accept` höchstens
 64 KiB, danach höchstens 4 MiB. Diese Grenzen sind eine Wahl dieses Plans für den Speicher je
 Verbindung (research R6), keine Vorgabe von iroh oder Nostr. Nach dem letzten Rahmen einer Richtung
-`finish()`. Höchstens 8 gleichzeitige Bi-Streams und ein `Pull` je Verbindung. Unbekannte
+`finish()`. Höchstens ein `Pull` gleichzeitig je Verbindung. Die Zahl gleichzeitiger Bi-Streams begrenzt
+der Endpunkt nicht eigens (Vorgabe von iroh, 100): er trägt auch die anderen Protokolle, und der
+Dateizugriff zwischen Geräten lässt 16 gleichzeitige Streams je Verbindung zu (Spec 056). Unbekannte
 Nachrichten oder zu große Rahmen schließen die Verbindung mit einem Fehlercode.
 
 ## ALPN `haex-sync/1`
