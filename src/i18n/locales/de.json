@@ -118,6 +118,10 @@
         "unreadable": "Die Datei lässt sich nicht lesen."
       }
     },
+    "page": {
+      "back": "Zurück",
+      "progress": "Schritt {step} von {total}"
+    },
     "firstOpen": {
       "loadFailed": {
         "title": "Etwas ist schiefgelaufen",

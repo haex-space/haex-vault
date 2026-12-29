@@ -5,13 +5,13 @@ export interface DeviceInfo {
   installationUuid: string
   vaultDeviceUuid: string
   /**
-   * `null` until this device is named: in the first-open drawer of the workspace (spec 104), or
+   * `null` until this device is named: in the first-open pages of the workspace (spec 104), or
    * up front when the device was linked to the vault.
    */
   alias: string | null
   /**
    * Raw OS hostname reported by `sysinfo`. `null` when the OS did not
-   * return one; the first-open drawer then falls back to
+   * return one; the first-open pages then fall back to
    * `$t('onboarding.firstOpen.device.defaultName')` as the initial input
    * value (spec 002 §FR-020 i18n boundary).
    */
@@ -22,7 +22,7 @@ export type { VaultDevice }
 
 /**
  * Current-device identity for the active vault. Powers the first-open
- * drawer's name prefill (spec 104) and the device settings.
+ * pages' name prefill (spec 104) and the device settings.
  */
 export function useDevice() {
   async function currentDeviceInfoAsync(): Promise<DeviceInfo> {
