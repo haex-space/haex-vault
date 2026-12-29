@@ -17,8 +17,7 @@ stays open. The method keeps its own check; the window's answer is not trusted b
 
 ## Event `extension-folder-ended` (host → window)
 
-`{ requestId, frame }` — sent on every end, also after an answer. The dialog closes; the window's part of that frame
-(`useExtensionFrame`) gives the keyboard back to its iframe.
+`{ requestId, frame }` — sent on every end, also after an answer. The dialog closes. When it was the shown one and no other folder dialog is open, the window's part of that frame (`useExtensionFrame`) gives the keyboard back to its iframe.
 
 ## Errors
 
@@ -28,5 +27,4 @@ stays open. The method keeps its own check; the window's answer is not trusted b
 | protected folder               | nothing; the person chooses another or cancels |
 | platform without folder choice | "not available", as today                      |
 
-haex-vault's own folders and encrypted folders are not listed. Folders above its own data (home, `/`) are listed, so
-that one can pass through them; taking one is refused as above.
+haex-vault's own folders and encrypted folders are not listed. Folders above its own data (home, `/`) are listed, so that one can pass through them; taking one for reading is refused. Saving checks path reach only, so a folder that merely contains a protected place can be taken.
