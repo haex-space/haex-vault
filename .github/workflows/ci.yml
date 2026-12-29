@@ -636,6 +636,14 @@ jobs:
           fi
           git diff --exit-code -- src/types/bindings
 
+      # Every test program links the whole app, so together they take some 90 GB and leave
+      # too little for Clippy, which needs none of them. Proc macros are `.so` files and stay.
+      - name: Remove test programs before Clippy
+        if: needs.changes.outputs.non_docs == 'true'
+        run: |
+          find src-tauri/target/debug/deps -maxdepth 1 -type f -executable ! -name '*.so' -delete
+          df -h /
+
       - name: Run Clippy
         if: needs.changes.outputs.non_docs == 'true'
         run: cargo clippy --manifest-path src-tauri/Cargo.toml ${{ matrix.flags }} --all-targets -- -D warnings
