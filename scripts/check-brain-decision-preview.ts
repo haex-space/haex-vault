@@ -55,6 +55,11 @@ test('the trusted claim is named by its letter and shown with its source', () =>
   assert.equal(shown.previous, null)
 })
 
+test('numbers carry the decimal mark of the language', () => {
+  const shown = shownDisagreement({ decision: 'hold_both' }, open, ',')
+  assert.equal(shown?.claims[1]?.statement?.text, 'Pendel, mass: 0,7 kg')
+})
+
 test('a correction shows the decision it replaces', () => {
   const shown = shownDisagreement(
     { decision: 'hold_both', reason: 'neu gemessen' },
