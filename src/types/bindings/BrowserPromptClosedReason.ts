@@ -3,4 +3,4 @@
 /**
  * Why a dialog closed without the user's answer, or that it was answered.
  */
-export type BrowserPromptClosedReason = "answered" | "timeout" | "cancelled";
+export type BrowserPromptClosedReason = "answered" | "cancelled";

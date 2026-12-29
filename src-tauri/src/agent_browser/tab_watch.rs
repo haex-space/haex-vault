@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex};
 use futures::future::BoxFuture;
 use serde_json::Value;
 use tokio::sync::mpsc::UnboundedReceiver;
+use tokio_util::sync::CancellationToken;
 
 use super::cdp::{fetch, page, runtime, target, Connection, Event};
 use super::filters::{self, LiveFilter, TrackerFilter};
@@ -78,6 +79,9 @@ pub(super) fn watch(
         // filters judge a request by (research R16).
         let mut pages = reports.initial_pages.clone();
         let mut child_watches = ChildWatches::default();
+        // Its end, also when this future is dropped, ends the decisions that still wait.
+        let watching = CancellationToken::new();
+        let _ended = watching.clone().drop_guard();
         while let Some(event) = events.recv().await {
             match event.method.as_str() {
                 "Fetch.requestPaused" => {
@@ -97,6 +101,7 @@ pub(super) fn watch(
                         (Arc::clone(&connection), session.clone(), Arc::clone(&guard));
                     let main = is_main.then(|| Arc::clone(&refused));
                     let any = Arc::clone(&refused);
+                    let ended = watching.clone();
                     let blocking =
                         reports
                             .filter
@@ -122,6 +127,7 @@ pub(super) fn watch(
                             main,
                             &any,
                             blocking,
+                            &ended,
                         )
                         .await;
                     });
@@ -252,6 +258,7 @@ impl Blocking {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn decide(
     connection: &Connection,
     session: &str,
@@ -260,6 +267,7 @@ async fn decide(
     main: Option<&Mutex<Option<&'static str>>>,
     any: &Mutex<Option<&'static str>>,
     blocking: Option<Blocking>,
+    ended: &CancellationToken,
 ) {
     let Some(request) = params["requestId"].as_str() else {
         return;
@@ -291,7 +299,16 @@ async fn decide(
         return;
     }
     let document = paused.document;
-    let code = match guard(paused).await {
+    let verdict = tokio::select! {
+        verdict = guard(paused) => verdict,
+        // The tab closed, its frame went or the user has it back: nobody waits for the question,
+        // and nothing leaves without its answer.
+        () = ended.cancelled() => {
+            let _ = fetch::block(connection, session, request).await;
+            return;
+        }
+    };
+    let code = match verdict {
         Verdict::Go => {
             let _ = fetch::go_on(connection, session, request).await;
             return;

@@ -1,7 +1,9 @@
 //! Decides which actions and tools an agent's rights cover, which it is offered and which tool call it may make.
 
 use super::super::memory_rights::{MemoryLevel, MEMORY_READ_SCOPE, MEMORY_WRITE_SCOPE};
-use super::{DataRights, OperateLevel, Rights, BROWSER_SCOPE, PASSWORD_SCOPES};
+use super::{
+    AccessLevel, DataRights, OperateLevel, PasswordLevel, Rights, BROWSER_SCOPE, PASSWORD_SCOPES,
+};
 use crate::chat::action_commands::GUARDRAILS_SCOPE;
 use crate::chat::tools::action_tool::{ActionEffect, ActionRunner, AgentActionDef};
 use crate::chat::tools::Tool;
@@ -61,14 +63,48 @@ pub(super) fn covers_scope(rights: &Rights, data: DataRights, def: &AgentActionD
     if def.scope == MEMORY_WRITE_SCOPE {
         return rights.memory == MemoryLevel::ReadWrite;
     }
+    // The screen: its group decides, and each session asks the user on top (spec 126).
+    if let Some(open) = rights.desktop.covers(&def.scope) {
+        return open;
+    }
     // Files and contacts: their executors check each call against the same rows.
     if let Some(open) = data.covers(&def.scope) {
         return open && def.runner == Some(ActionRunner::Native);
     }
-    match rights.operate.get(&def.scope) {
+    covers_operate(rights, &def.scope, def.effect)
+}
+
+fn covers_operate(rights: &Rights, scope: &str, effect: ActionEffect) -> bool {
+    match rights.operate.get(scope) {
         None => false,
-        Some(OperateLevel::Read) => def.effect == ActionEffect::Read,
+        Some(OperateLevel::Read) => effect == ActionEffect::Read,
         Some(OperateLevel::Write) => true,
+    }
+}
+
+/// Whether `rights` give everything in the area of `scope`, for the window's own commands: they run
+/// as the user and know neither tags nor groups, so a right with a limit gives nothing here (spec
+/// 126 `contracts/input-gate.md`).
+pub fn covers_whole_area(rights: &Rights, scope: &str, effect: ActionEffect) -> bool {
+    match scope {
+        // Reading takes no right to change anything, and it includes the secrets.
+        scope if PASSWORD_SCOPES.contains(&scope) => {
+            rights.passwords.as_ref().is_some_and(|passwords| {
+                passwords.tags.is_none()
+                    && (passwords.level == PasswordLevel::ReadWrite || effect == ActionEffect::Read)
+            })
+        }
+        "contacts.read" | "contacts.write" => {
+            let level = rights.contacts.all;
+            rights.contacts.groups.is_empty()
+                && (level == Some(AccessLevel::ReadWrite)
+                    || level == Some(AccessLevel::Read) && effect == ActionEffect::Read)
+        }
+        MEMORY_READ_SCOPE => !rights.memory.is_off() && effect == ActionEffect::Read,
+        MEMORY_WRITE_SCOPE => rights.memory == MemoryLevel::ReadWrite,
+        // Everything else has no right over a whole area: files name each storage, the browser each
+        // website, and the guardrails are never a right.
+        _ => scope != GUARDRAILS_SCOPE && covers_operate(rights, scope, effect),
     }
 }
 

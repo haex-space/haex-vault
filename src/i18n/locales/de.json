@@ -198,6 +198,44 @@
       "text": "HaexVault möchte deine anderen Geräte im selben Netzwerk finden und direkt mit ihnen sprechen. Ohne diese Erlaubnis funktioniert alles genauso, nur langsamer, weil die Daten über ein iroh-Relay laufen. Android fragt gleich nach „Geräten in der Nähe“ und ihrer Position; deine Position bestimmt HaexVault nicht.",
       "allow": "Erlauben",
       "later": "Später"
+    },
+    "groups": {
+      "needed": "Benötigt für „{setting}“",
+      "recommended": "Empfohlen",
+      "optional": "Optional",
+      "granted": "Erlaubt"
+    },
+    "allow": "Erlauben",
+    "allowInSettings": "In den Einstellungen erlauben",
+    "granted": "Erlaubt",
+    "readFailed": "Nicht jede Berechtigung konnte gelesen werden.",
+    "loading": "Berechtigungen werden geladen …",
+    "retry": "Erneut versuchen",
+    "items": {
+      "localNetwork": {
+        "name": "Lokales Netzwerk",
+        "reason": "Geräte im selben WLAN direkt verknüpfen und synchronisieren"
+      },
+      "notifications": {
+        "name": "Benachrichtigungen",
+        "reason": "Neue Nachrichten"
+      },
+      "camera": {
+        "name": "Kamera",
+        "reason": "QR-Codes und Pässe scannen"
+      },
+      "allFiles": {
+        "name": "Alle Dateien",
+        "reason": "Die Dateien dieses Geräts anzeigen und synchronisieren"
+      },
+      "microphone": {
+        "name": "Mikrofon",
+        "reason": "Spracheingabe und Sprachassistent"
+      },
+      "contacts": {
+        "name": "Kontakte",
+        "reason": "Adressbuch und das des Telefons gleich halten"
+      }
     }
   },
   "wm": {
@@ -208,6 +246,8 @@
       "enter": "Eingabe"
     },
     "preferencesLoadFailed": "Einige Einstellungen konnten nicht gelesen werden.",
+    "agentActionsFailed": "Der Agent kann HaexVault nicht bedienen.",
+    "agentActionsFailedHint": "Seine Werkzeuge ließen sich nicht starten. Bitte starte HaexVault neu.",
     "dock": {
       "label": "Dock",
       "saveFailed": "Das Dock konnte nicht gespeichert werden.",
@@ -507,6 +547,60 @@
       "allow": "Erlauben",
       "deny": "Ablehnen",
       "stopGenerating": "Generierung abbrechen",
+      "knowledge": {
+        "claim": "Aussage {letter}",
+        "why": "Warum sie sich widersprechen:",
+        "previous": "Bisherige Entscheidung",
+        "next": "Neue Entscheidung",
+        "rating": "Neue Einstufung:",
+        "expert": "Experte:",
+        "unreadable": "Was bestätigt werden soll, lässt sich nicht vollständig anzeigen. Lehne ab.",
+        "reason": {
+          "different_values": "Sie nennen verschiedene Werte.",
+          "opposite_statements": "Sie sagen das Gegenteil.",
+          "suggested": "Ein Sprachmodell hat den Widerspruch vermutet.",
+          "unclear": "Unklar."
+        },
+        "decision": {
+          "trust": "Aussage {letter} gilt.",
+          "hold_both": "Beide bleiben offen.",
+          "own_position": "Eigene Position: {position}",
+          "false_alarm": "Kein Widerspruch."
+        },
+        "level": {
+          "low": "niedrig",
+          "medium": "mittel",
+          "high": "hoch",
+          "unrated": "nicht eingestuft"
+        },
+        "negated": "Nicht:",
+        "order": {
+          "before": "war vor",
+          "after": "war nach"
+        },
+        "hedged": "Einschränkung:",
+        "hedge": {
+          "epistemic": "nicht sicher",
+          "reported": "nur berichtet",
+          "approximation": "ungefähr",
+          "generality": "nicht immer",
+          "bound": "Grenzwert"
+        },
+        "scope": "Gilt für:",
+        "qualifiers": "Zusätze:",
+        "holder": "Vertreten von:",
+        "contentRemoved": "Inhalt entfernt",
+        "quoteRemoved": "Zitat entfernt",
+        "retry": "Erneut laden",
+        "changed": "Seit der Anzeige hat sich etwas geändert. Prüfe den neuen Stand und bestätige noch einmal.",
+        "pageKind": "Art der Seite:",
+        "kind": {
+          "concept": "Begriff",
+          "frame": "Rahmen",
+          "definition": "Definition",
+          "overview": "Übersicht"
+        }
+      },
       "target": {
         "tab": "Tab",
         "window": "Fenster",
@@ -732,6 +826,28 @@
     }
   },
   "settings": {
+    "appVersion": {
+      "title": "Version",
+      "unavailable": "Nicht verfügbar"
+    },
+    "about": {
+      "deviceNameDescription": "Unter diesem Namen erscheint dieses Gerät auf deinen anderen Geräten.",
+      "groups": {
+        "application": "Anwendung",
+        "hardware": "Hardware",
+        "operatingSystem": "Betriebssystem"
+      },
+      "hardwareModel": "Hardwaremodell",
+      "memory": "Arbeitsspeicher",
+      "processor": "Prozessor",
+      "graphics": "Grafik",
+      "diskCapacity": "Festplattenkapazität",
+      "operatingSystem": "Betriebssystem",
+      "architecture": "Betriebssystemarchitektur",
+      "kernelVersion": "Kernel-Version",
+      "desktopEnvironment": "Desktopumgebung",
+      "windowSystem": "Fenstersystem"
+    },
     "background": {
       "label": "Workspace-Hintergrund",
       "description": "Ein Bild hinter allen Workspaces, auf allen Geräten der Vault.",
@@ -924,7 +1040,7 @@
         },
         "interrupted-copies": {
           "name": "Unterbrochene Kopien",
-          "purpose": "Kopien von anderen Geräten, die beim Schließen des Vaults noch liefen und sich fortsetzen lassen.",
+          "purpose": "Kopien von anderen Geräten, die beim Schließen des Vaults noch liefen und sich in der App Dateien fortsetzen lassen. Nach 30 Tagen löscht HaexVault sie samt den halb kopierten Dateien.",
           "reason": "Ohne diese Einträge blieben halb kopierte Dateien liegen; verwirf eine Kopie stattdessen in der App Dateien."
         },
         "device-settings": {
@@ -1154,13 +1270,18 @@
       "general": {
         "basic": {
           "title": "Grundeinstellung",
-          "description": "Sprache, Passwort, Gerät und Sitzung.",
-          "keywords": "Sprache Language Deutsch Englisch Gerät Gerätename Name Sitzung wiederherstellen Fenster Tabs",
+          "description": "Sprache, Passwort und Sitzung.",
+          "keywords": "Sprache Language Deutsch Englisch Sitzung wiederherstellen Fenster Tabs",
           "password": {
             "title": "Vaultpasswort ändern",
             "description": "Das Passwort, mit dem dieses Gerät die Vault öffnet.",
             "keywords": "Passwort Passphrase Kennwort Vault entsperren ändern"
           }
+        },
+        "about": {
+          "title": "Über",
+          "description": "Gerätename, App-Version und Systeminformationen.",
+          "keywords": "Über Version Gerät Hardware Prozessor Grafik Betriebssystem Kernel"
         },
         "messages": {
           "title": "Meldungen",
@@ -1186,6 +1307,14 @@
           "title": "Daten auf diesem Gerät",
           "description": "Was auf diesem Gerät bleibt, wie viel Platz es braucht und was du löschen darfst.",
           "keywords": "Speicher Speicherplatz Größe löschen Protokoll Log Logs Cache Zwischenspeicher Modelle Vorschaubilder temporäre Dateien lokale Daten Gerät freier Platz aufräumen"
+        },
+        "permissions": {
+          "title": "Berechtigungen",
+          "description": "Was das System HaexVault erlaubt",
+          "keywords": "berechtigung erlaubnis freigabe zugriff erlauben android",
+          "for": {
+            "title": "Berechtigungen"
+          }
         }
       },
       "ai": {
@@ -1245,8 +1374,18 @@
         },
         "knowledge": {
           "title": "Wissensbasis",
-          "description": "Erlaubte Quellen, Überarbeitungen und wie lange Wissen frisch bleibt",
-          "keywords": "Wissensbasis Wissen Brain Experten Quellen erlaubt freigeben Recherche abrufen Frische Gültigkeit Aussagen Archiv Überarbeitungen"
+          "description": "Grenzen, erlaubte Quellen und wie lange Wissen frisch bleibt",
+          "keywords": "Wissensbasis Wissen Brain Experten Quellen erlaubt freigeben Recherche abrufen Frische Gültigkeit Aussagen Archiv Überarbeitungen",
+          "sources": {
+            "title": "Erlaubte Quellen",
+            "description": "Von welchen Adressen die Wissensbasis abrufen darf",
+            "keywords": "Quellen erlaubt freigeben Adresse Website Recherche abrufen"
+          },
+          "validity": {
+            "title": "Gültigkeit je Aussageart",
+            "description": "Wann eine Aussage erneut geprüft wird",
+            "keywords": "Gültigkeit Frische Aussagen Aussageart Tage abgelaufen"
+          }
         },
         "profiles": {
           "title": "Agentenprofile",
@@ -1728,7 +1867,16 @@
       "keptDataSizeUnknown": "Größe unbekannt",
       "purgeConfirmTitle": "Daten von „{name}“ löschen?",
       "purgeConfirmBody": "Die Daten werden auf allen deinen Geräten gelöscht. Das lässt sich nicht rückgängig machen.",
+      "backendLimits": {
+        "title": "Rechenleistung pro Aufruf (dieses Gerät)",
+        "loadFailed": "Die Grenzen des Backends konnten nicht geladen werden.",
+        "wallClockMs": "Laufzeit in Sekunden",
+        "memoryMib": "Arbeitsspeicher in MiB",
+        "throttled": "Verlangt oder eingestellt ist mehr, als dieses Gerät gibt: höchstens {mib} MiB."
+      },
       "limits": {
+        "reset": "Zurücksetzen",
+        "retry": "Erneut versuchen",
         "title": "Grenzwerte",
         "maxRows": "Zeilen je Abfrage",
         "maxConcurrent": "Gleichzeitige Anfragen",
@@ -2909,6 +3057,7 @@
     "vaultAlreadyOpenElsewhere": "Diese Vault ist in einer anderen HaexVault-Instanz geöffnet.",
     "vaultAlreadyActive": "In diesem Fenster ist bereits eine Vault geöffnet.",
     "vaultClosed": "Die Vault wurde geschlossen.",
+    "agentHasInput": "Das kannst nur du entscheiden. Der Agent hat gerade die Maus.",
     "lockPoisoned": "Interner Fehler – bitte die App neu starten.",
     "publishedTestVault": "Diese veröffentlichte Test-Vault kann nicht synchronisieren, Geräte verknüpfen oder teilen.",
     "transactionTooLarge": "Die Änderung ist zu groß zum Speichern. Große Dateien gehören nicht in die Vault-Datenbank.",
@@ -3278,6 +3427,10 @@
       "memory": {
         "read": "Gedächtnis lesen",
         "write": "Gedächtnis schreiben"
+      },
+      "desktop": {
+        "look": "Bildschirm sehen",
+        "operate": "Maus und Tastatur bedienen"
       },
       "browser": "Webseiten im Agenten-Browser lesen und bedienen",
       "knowledge": {
@@ -4066,7 +4219,18 @@
         "dev_prefix_conflict": "Auf diesem Gerät ist eine Entwicklungsfassung dieser Erweiterung geladen; entlade sie zuerst.",
         "forbidden_permission": "Das Manifest verlangt Zugriff auf verschlüsselte Ordner. Diesen Zugriff gibst nur du, wenn HaexVault dich fragt, nie ein Manifest.",
         "backend_world_unsupported": "Das Backend dieser Erweiterung braucht eine Schnittstellenversion, die diese Version von HaexVault nicht kennt. Aktualisiere HaexVault.",
-        "backend_component_invalid": "Das Backend dieser Erweiterung ist keine gültige Komponente für die Schnittstelle von HaexVault."
+        "backend_component_invalid": "Das Backend dieser Erweiterung ist keine gültige Komponente für die Schnittstelle von HaexVault.",
+        "backend_resources_not_confirmed": "Ein Update, dessen Backend mehr verlangt, wird nur nach Bestätigung installiert.",
+        "backend_resources_out_of_range": "Das Backend dieser Erweiterung verlangt eine Laufzeit, die HaexVault nicht gibt (1 Sekunde bis 1 Stunde)."
+      },
+      "backend": {
+        "title": "Rechenleistung pro Aufruf",
+        "runTime": "Laufzeit bis zu {s} s",
+        "memory": "Arbeitsspeicher bis zu {mib} MiB",
+        "aboveDefault": "Mehr als der Standard (60 s, 64 MiB).",
+        "throttled": "Dieses Gerät gibt höchstens {mib} MiB.",
+        "raises": "Dieses Update verlangt mehr, als bisher bestätigt ist.",
+        "confirmRaise": "Ich erlaube dem Update, mehr zu verbrauchen als bisher bestätigt."
       },
       "title": "Erweiterung installieren",
       "fileType": "Erweiterung",
@@ -4716,7 +4880,7 @@
         "filter": "Dateifreigaben filtern",
         "allContacts": "Alle Kontakte",
         "noMatch": "Keine Dateifreigabe passt zum Filter.",
-        "empty": "Noch keine Dateifreigaben. Gib einen Ordner oder eine Datei über „Freigeben …“ im Kontextmenü frei.",
+        "empty": "Noch keine Dateifreigaben. Gib einen Ordner oder eine Datei über „Freigeben …“ im Kontextmenü frei. Ist eine Datei für eine Nachricht zu groß, kannst du sie auch direkt im Chat für den Kontakt freigeben.",
         "thisDevice": "Dieses Gerät",
         "edit": "Bearbeiten",
         "noContacts": "Für noch keinen Kontakt freigegeben",
@@ -5078,6 +5242,9 @@
     }
   },
   "contacts": {
+    "unsaved": {
+      "reason": "Ein Kontakt hat ungespeicherte Änderungen."
+    },
     "title": "Kontakte",
     "loading": "Kontakte werden geladen …",
     "empty": "Noch keine Kontakte.",

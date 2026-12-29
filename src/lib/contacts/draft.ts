@@ -92,6 +92,14 @@ export function draftOf(contact: StoredContact): Draft {
   }
 }
 
+export function cloneDraft(draft: Draft): Draft {
+  return {
+    head: { ...draft.head },
+    values: draft.values.map((value) => ({ ...value })),
+    groups: [...draft.groups],
+  }
+}
+
 /** A new value of a kind with its default label. */
 export function newValue(kind: string): DraftValue {
   const definition = kindOf(kind)
@@ -169,4 +177,18 @@ export function toPatch(before: Draft, draft: Draft): ContactPatch | null {
     changed = true
   }
   return changed ? patch : null
+}
+
+/** Whether leaving would lose input: what a save writes, or a label chosen for a value that is
+ * still empty (a save drops that row, so the patch does not name it). */
+export function isEdited(before: Draft, draft: Draft): boolean {
+  return (
+    toPatch(before, draft) !== null ||
+    draft.values.some(
+      (value) =>
+        !value.id &&
+        value.value.trim() === '' &&
+        value.label !== newValue(value.kind).label,
+    )
+  )
 }

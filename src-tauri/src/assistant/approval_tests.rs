@@ -162,6 +162,18 @@ fn a_destructive_step_says_that_it_is_final() {
 }
 
 #[test]
+fn a_decision_that_names_ids_needs_the_window_and_reads_none() {
+    let request = request(json!({
+        "toolName": "brain_decide", "toolSource": "action",
+        "toolInput": { "disagreementId": "0198a3c2", "decision": "hold_both" }
+    }));
+    assert!(request.wants_window());
+    let asked = question("de", &request, &ToolFacts::default());
+    assert!(asked.contains("antworte dort"), "{asked}");
+    assert!(!asked.contains("0198a3c2"), "{asked}");
+}
+
+#[test]
 fn a_write_to_the_agent_memory_needs_the_window() {
     for page in [Value::Null, json!({ "description": "", "body": "alt" })] {
         let request = request(json!({ "memoryPage": page }));

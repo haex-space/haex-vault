@@ -124,10 +124,13 @@ impl DeviceRoot {
 }
 
 /// Whether a part of `path` is the raw directory of an encrypted folder; the window never shows
-/// one, so such a path is not a path of the window.
+/// one, so such a path is not a path of the window. In any case: Windows and macOS open the
+/// directory under another spelling too.
 pub fn has_raw_part(path: &Path) -> bool {
     path.components().any(|component| match component {
-        Component::Normal(name) => name.to_str().is_some_and(is_folder_prefix),
+        Component::Normal(name) => name
+            .to_str()
+            .is_some_and(|name| is_folder_prefix(&name.to_ascii_lowercase())),
         _ => false,
     })
 }

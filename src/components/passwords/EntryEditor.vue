@@ -65,7 +65,6 @@ const saving = ref(false)
 const otpError = ref<string | null>(null)
 const saveError = ref<string | null>(null)
 const conflict = ref<'changed' | 'deleted' | null>(null)
-const askingToLeave = ref(false)
 
 const isNew = computed(() => props.itemId === null)
 const dirty = computed(() => isDirty(initial.value, draft.value))
@@ -132,24 +131,6 @@ onBeforeUnmount(() => {
   })
 })
 
-// Leaving the tab or window with unsaved changes is guarded by the window manager. The guard
-// stays registered while a draft is stashed; the next editor of this tab replaces it.
-const unregister = tab.registerCloseGuard(() =>
-  dirty.value || drafts.holds(tab.tabId)
-    ? {
-        reasonKey: 'passwords.unsaved.reason',
-        confirmAsync: async () => {},
-      }
-    : null,
-)
-// Registered after the stash above, so it sees the draft that was just kept.
-onBeforeUnmount(() => {
-  if (!drafts.holds(tab.tabId)) unregister()
-})
-
-/** A navigation the guard below held back, run once the user has decided. */
-let pendingNavigation: (() => void) | null = null
-
 /** Whether a move of the tab keeps the editor: its own place (the other tab, the saved entry) or
  * the generator, a detour whose draft comes back (see the stash above). */
 function keepsEditor(to: { path: string; query: Record<string, string> }) {
@@ -157,15 +138,18 @@ function keepsEditor(to: { path: string; query: Record<string, string> }) {
   return to.path === viewPath(editKey) && (isNew.value || 'edit' in to.query)
 }
 
-// Moving the tab elsewhere (another entry or folder, back, a header command) with unsaved changes
-// asks first, like leaving with the arrow does.
-const unregisterNavigation = tab.registerNavigationGuard(({ to, proceed }) => {
-  if (settled || !dirty.value || (to && keepsEditor(to))) return false
-  pendingNavigation = proceed
-  askingToLeave.value = true
-  return true
-})
-onBeforeUnmount(() => unregisterNavigation())
+// Leaving with unsaved changes asks first. The close guard stays registered while a draft is
+// stashed; the next editor of this tab replaces it. Registered after the stash above, so
+// `dispose` sees the draft that was just kept.
+const { askingToLeave, saveAndLeaveAsync, discardAndLeave, stay, dispose } =
+  useUnsavedLeave(tab, {
+    reasonKey: 'passwords.unsaved.reason',
+    // A saved or given-up draft is not asked about.
+    dirty: () => !settled && dirty.value,
+    keepsEditor,
+    heldElsewhere: () => drafts.holds(tab.tabId),
+  })
+onBeforeUnmount(dispose)
 
 function viewPath(id: string): string {
   return `/entry/${id}`
@@ -245,30 +229,10 @@ async function saveAsync(): Promise<boolean> {
   }
 }
 
-/** Takes the navigation the guard held back, if any. */
-function takePendingNavigation() {
-  const proceed = pendingNavigation
-  pendingNavigation = null
-  return proceed
-}
-
-async function saveAndLeaveAsync() {
-  askingToLeave.value = false
-  const proceed = takePendingNavigation()
-  if ((await saveAsync()) && proceed) proceed()
-}
-
-function discardAndLeave() {
-  askingToLeave.value = false
-  draft.value = cloneDraft(initial.value)
-  const proceed = takePendingNavigation()
-  if (proceed) proceed()
-  else leave()
-}
-
-function stay() {
-  askingToLeave.value = false
-  pendingNavigation = null
+function discard() {
+  discardAndLeave(() => {
+    draft.value = cloneDraft(initial.value)
+  }, leave)
 }
 
 /** The draft with the stored TOTP secret if the user did not touch it (every other value is in the
@@ -354,7 +318,12 @@ watch(saveError, (message) => {
     </div>
 
     <template v-else-if="!loadFailed">
-      <PasswordsEntryTabs v-model="activeTab" :tabs="TABS">
+      <!-- Nothing can be typed while a save runs: it would not be part of it. -->
+      <PasswordsEntryTabs
+        v-model="activeTab"
+        :tabs="TABS"
+        :inert="saving || undefined"
+      >
         <template #details>
           <PasswordsEditorDetails
             v-model="draft"
@@ -384,8 +353,8 @@ watch(saveError, (message) => {
       />
       <PasswordsUnsavedDialog
         :open="askingToLeave"
-        @save="saveAndLeaveAsync"
-        @discard="discardAndLeave"
+        @save="saveAndLeaveAsync(saveAsync)"
+        @discard="discard"
         @stay="stay"
       />
     </template>

@@ -141,6 +141,60 @@ fn a_busy_call_and_the_other_classes_that_end_a_call_are_logged() {
         &s.ctx,
         InvocationError::Busy.class(),
         "the backend is busy, try again",
+        None,
     );
     assert_eq!(classes(&s), ["busy"]);
+}
+
+/// The metadata of the newest entry in the extension's log.
+fn newest(s: &Setup) -> Value {
+    let entries = call(&s.ctx, "extension_logging_read", &json!({})).expect("the log reads");
+    let metadata = entries[0]["metadata"].as_str().expect("metadata");
+    serde_json::from_str(metadata).expect("json")
+}
+
+#[test]
+fn a_reached_bound_is_logged_with_its_name_and_value() {
+    let slow = setup(&fixtures::forever());
+    let bounds = RunBounds {
+        fuel: u64::MAX / 2,
+        ..short()
+    };
+    let _ = call_with(&slow.ctx, &go(), &bounds);
+    assert_eq!(
+        newest(&slow),
+        json!({"class": "timeout", "limit": "wallClockMs", "value": 200})
+    );
+
+    let large = setup(&fixtures::grow());
+    let bounds = RunBounds {
+        memory_bytes: 2 * 1024 * 1024,
+        ..RunBounds::DEFAULT
+    };
+    let _ = call_with(&large.ctx, &go(), &bounds);
+    assert_eq!(
+        newest(&large),
+        json!({"class": "out_of_memory", "limit": "memoryMib", "value": 2})
+    );
+}
+
+#[test]
+fn a_call_that_waited_out_its_run_time_in_the_queue_names_that_bound() {
+    let s = setup(&fixtures::echo());
+    let runtime = s.ctx.host.backends();
+    let never = std::sync::atomic::AtomicBool::new(false);
+    let later = std::time::Instant::now() + Duration::from_secs(30);
+    let _held: Vec<_> = (0..runtime.queue_bounds().running_per_extension)
+        .map(|_| {
+            runtime
+                .scheduler()
+                .acquire(s.ctx.session.extension_id, later, &never)
+                .expect("a free place")
+        })
+        .collect();
+    let _ = call_with(&s.ctx, &go(), &short());
+    assert_eq!(
+        newest(&s),
+        json!({"class": "busy", "limit": "wallClockMs", "value": 200})
+    );
 }

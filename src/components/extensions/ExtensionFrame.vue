@@ -30,12 +30,14 @@ const {
 <template>
   <div class="flex h-full min-h-0 flex-col">
     <div class="relative min-h-0 flex-1">
+      <!-- `*`: the sandboxed frame has an opaque origin, which a bare `allow="fullscreen"`
+           (meaning: the origin of `src`) never matches. -->
       <iframe
         v-if="src"
         ref="iframe"
         :src="src"
         sandbox="allow-scripts allow-pointer-lock"
-        allow="fullscreen"
+        allow="fullscreen *"
         allowfullscreen
         data-testid="extension-frame"
         :data-extension-id="extensionId"

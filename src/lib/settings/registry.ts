@@ -4,6 +4,7 @@
 // components in `components/wm/appRoutes.ts`.
 import { normalizePath, type TabHistory } from '../wm/navigation.ts'
 import { matchRoute } from '../wm/routeMatch.ts'
+import { PERMISSIONS } from '../permissions/registry.ts'
 
 export type SettingsCategoryId =
   | 'general'
@@ -16,6 +17,19 @@ export type SettingsCategoryId =
 
 /** Headings of an overview that groups its rows by task. */
 export type SettingsGroupId = 'chat' | 'speech' | 'agents'
+
+/** What this device has, as far as the settings differ by it. */
+export type DeviceFacts = {
+  /** Permissions the system lets a person grant (spec 127). */
+  systemPermissions?: boolean
+}
+
+export function offeredOn(
+  location: SettingsLocation,
+  facts: DeviceFacts,
+): boolean {
+  return !location.requires || facts[location.requires] === true
+}
 
 export type SettingsCategory = {
   id: SettingsCategoryId
@@ -42,6 +56,8 @@ export type SettingsLocation = {
    * header shows no description (operator decision 2026-09-26). */
   descriptionKey?: string
   overviewRow: boolean
+  /** What a device must have for the location to be offered; its route exists everywhere. */
+  requires?: keyof DeviceFacts
   /** Synonyms the settings search matches besides title and description (FR-023); only locations
    * without route params are searchable. */
   keywordsKey?: string
@@ -107,6 +123,7 @@ function subView(
     group?: SettingsGroupId
     overviewRow?: boolean
     row?: boolean
+    requires?: keyof DeviceFacts
     settingKeys?: readonly string[]
   } = {},
 ): SettingsLocation {
@@ -127,6 +144,7 @@ function subView(
       ? undefined
       : `settings.locations.${id}.keywords`,
     settingKeys: options.settingKeys,
+    requires: options.requires,
   }
 }
 
@@ -139,17 +157,35 @@ export const SETTINGS_LOCATIONS: readonly SettingsLocation[] = [
     overviewRow: true,
     settingKeys: [
       'settings.language.label',
-      'settings.alias.label',
       'settings.sessionRestore.title',
       'settings.screenCapture.title',
       'settings.diagnosticLog.title',
     ],
+  }),
+  subView('general.about', 'general/about', 'general', {
+    icon: 'lucide:info',
+    overviewRow: true,
+    settingKeys: ['settings.alias.label', 'settings.appVersion.title'],
   }),
   // Spec 117: every toast shown in this vault, to read again later.
   subView('general.messages', 'general/messages', 'general', {
     icon: 'lucide:message-square-warning',
     overviewRow: true,
   }),
+  // Spec 127: what the system lets HaexVault do, where it has such permissions.
+  subView('general.permissions', 'general/permissions', 'general', {
+    icon: 'lucide:shield-check',
+    overviewRow: true,
+    requires: 'systemPermissions',
+    settingKeys: PERMISSIONS.map((permission) => permission.nameKey),
+  }),
+  // The same page with one setting's permissions on top; a hint leads here.
+  subView(
+    'general.permissions.for',
+    'general/permissions/for/:feature',
+    'general.permissions',
+    { requires: 'systemPermissions' },
+  ),
   // Reached from its row in "Grundeinstellung"; an agent opens it with `wm.app.open` (FR-014).
   subView('general.basic.password', 'general/basic/password', 'general.basic', {
     icon: 'lucide:key-round',
@@ -285,11 +321,18 @@ export const SETTINGS_LOCATIONS: readonly SettingsLocation[] = [
     group: 'agents',
     overviewRow: true,
     settingKeys: [
-      'settings.knowledge.sources.title',
       'settings.knowledge.revisions.title',
       'settings.knowledge.archiveAge.title',
-      'settings.knowledge.freshness.title',
     ],
+  }),
+  // Spec 130: the permitted sources and the validity per claim type, linked from that page.
+  subView('ai.knowledge.sources', 'ai/knowledge/sources', 'ai.knowledge', {
+    row: true,
+    settingKeys: ['settings.knowledge.sources.title'],
+  }),
+  subView('ai.knowledge.validity', 'ai/knowledge/validity', 'ai.knowledge', {
+    row: true,
+    settingKeys: ['settings.knowledge.freshness.title'],
   }),
   // Spec 038: storage connections (S3) and the storages on them. The forms and the removal are
   // reached from the list, never searched for.
@@ -389,9 +432,13 @@ export function categoryOf(path: string): SettingsCategoryId | undefined {
 
 export function overviewRows(
   categoryId: SettingsCategoryId,
+  facts: DeviceFacts = {},
 ): SettingsLocation[] {
   return SETTINGS_LOCATIONS.filter(
-    (location) => location.category === categoryId && location.overviewRow,
+    (location) =>
+      location.category === categoryId &&
+      location.overviewRow &&
+      offeredOn(location, facts),
   )
 }
 
@@ -399,12 +446,13 @@ export function overviewRows(
  * `undefined` for rows without one. Rows of one group stay together at the group's first row. */
 export function overviewGroups(
   categoryId: SettingsCategoryId,
+  facts: DeviceFacts = {},
 ): { group: SettingsGroupId | undefined; rows: SettingsLocation[] }[] {
   const groups: {
     group: SettingsGroupId | undefined
     rows: SettingsLocation[]
   }[] = []
-  for (const row of overviewRows(categoryId)) {
+  for (const row of overviewRows(categoryId, facts)) {
     const existing = row.group && groups.find((g) => g.group === row.group)
     if (existing) existing.rows.push(row)
     else groups.push({ group: row.group, rows: [row] })

@@ -62,6 +62,9 @@ pub struct Limits {
     pub max_calls: usize,
     /// How long a further call waits for a free slot before `too_many_calls`.
     pub call_wait: Duration,
+    /// How long the page of an authorization may stay silent before nobody waits for the dialog. It
+    /// asks every second, a browser slows a page in the background to once a minute.
+    pub page_silence: Duration,
 }
 
 impl Default for Limits {
@@ -72,6 +75,7 @@ impl Default for Limits {
             initialize_deadline: Duration::from_secs(30),
             max_calls: 4,
             call_wait: Duration::from_secs(30),
+            page_silence: Duration::from_secs(3 * 60),
         }
     }
 }

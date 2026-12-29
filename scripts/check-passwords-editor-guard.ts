@@ -6,6 +6,7 @@ import type * as vue from 'vue'
 
 import * as draft from '../src/lib/passwords/draft.ts'
 import { createDraftStash } from '../src/lib/passwords/draftStash.ts'
+import { useUnsavedLeave } from '../src/composables/useUnsavedLeave.ts'
 import { loadScriptSetup } from './lib/script-setup-sandbox.ts'
 
 async function leaveEditorAsync(edit: boolean) {
@@ -29,6 +30,7 @@ async function leaveEditorAsync(edit: boolean) {
         },
       },
       autoImports: {
+        useUnsavedLeave,
         usePasswordsDraftsStore: () => stash,
         usePasswords: () => ({}),
         useWmTab: () => ({

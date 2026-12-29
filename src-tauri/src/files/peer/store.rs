@@ -341,17 +341,15 @@ impl ObjectStore for PeerStore {
         max: usize,
         deadline: Instant,
     ) -> Result<DirListing, StorageError> {
-        let op = Op::ListDir {
-            share: share_of(access),
-            path: path_of(prefix),
-            max: u32::try_from(max).unwrap_or(MAX_LIST).min(MAX_LIST),
+        let max = u32::try_from(max).unwrap_or(MAX_LIST).min(MAX_LIST);
+        let listed = async {
+            let link = self.links.link(&access.location.endpoint).await?;
+            link.list_entries(self.caller, share_of(access), path_of(prefix), max)
+                .await
         };
-        let (reply, _) = tokio::time::timeout_at(deadline, self.ask(access, op))
+        let entries = tokio::time::timeout_at(deadline, listed)
             .await
             .map_err(|_| StorageError::TimedOut)??;
-        let Reply::Entries(entries) = reply else {
-            return Err(unexpected());
-        };
         listing_of(prefix, &entries)
     }
 

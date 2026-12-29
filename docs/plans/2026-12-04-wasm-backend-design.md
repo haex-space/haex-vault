@@ -92,6 +92,11 @@ resources needs a new confirmation (ADR-0004).
 
 ## Resources
 
+> Spec 129 built the per-extension, per-device part: the manifest requests run time and memory, the user confirms it and
+> can change it per device, and the device computes a memory ceiling. It dropped the CPU request (computation follows the
+> run time, default 60 s), a settable device ceiling and a settable device pool. Parallel invocations and the background
+> budget are not built. The text below is the design as of 2026-12-04.
+
 The manifest's `backend.resources` states what the extension would like: wall clock per invocation,
 memory, CPU (fuel), parallel invocations, and a budget over a time window for background work (CPU
 seconds per hour). The permission dialog shows these next to the permissions and the user confirms

@@ -44,6 +44,22 @@ scenario('android-back-gesture', { needs: { phone: true } }, async (ctx) => {
     instance.exec<number>(
       `return Number(document.documentElement.dataset.backPresses ?? 0)`,
     )
+  // The CI emulator can stand still for seconds while it draws a page for the first time (seen:
+  // one frame of 8 s right here), and a key pressed then is lost, the second one too. So press
+  // only once ten frames in a row came without such a pause.
+  await instance.exec(
+    `return new Promise((resolve) => {
+       const until = Date.now() + 30000
+       let last = performance.now(), smooth = 0
+       const step = (now) => {
+         smooth = now - last < 500 ? smooth + 1 : 0
+         last = now
+         if (smooth >= 10 || Date.now() > until) resolve(true)
+         else requestAnimationFrame(step)
+       }
+       requestAnimationFrame(step)
+     })`,
+  )
   phone.back()
   let pressed = 1
   try {

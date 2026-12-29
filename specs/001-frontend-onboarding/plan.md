@@ -118,8 +118,7 @@ src/                                 # Nuxt frontend (SPA)
 │       ├── UnlockSheet.vue          # Passphrase entry for existing instance
 │       └── InstancesList.vue        # Zuletzt-verwendet list
 ├── composables/
-│   ├── useInstance.ts               # Bridge to Tauri commands + AppState
-│   └── useAppVersion.ts
+│   └── useInstance.ts               # Bridge to Tauri commands + AppState
 ├── stores/
 │   └── instances.ts                 # Pinia — instance list + active instance
 ├── i18n/

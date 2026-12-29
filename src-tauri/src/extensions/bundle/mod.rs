@@ -41,6 +41,8 @@ impl BundleRejection {
     pub const BACKEND_WORLD_UNSUPPORTED: &'static str = "backend_world_unsupported";
     /// The `backend` component is not a valid component of the interface (spec 110).
     pub const BACKEND_COMPONENT_INVALID: &'static str = "backend_component_invalid";
+    /// The `backend` asks for a run time haex-vault does not give (spec 129).
+    pub const BACKEND_RESOURCES_OUT_OF_RANGE: &'static str = "backend_resources_out_of_range";
 
     pub fn new(kind: haex_bundle::ErrorKind) -> Self {
         Self {
@@ -76,6 +78,17 @@ impl BundleRejection {
         Self {
             kind: Self::BACKEND_COMPONENT_INVALID.to_owned(),
             path: Some(component.to_owned()),
+            category: None,
+        }
+    }
+}
+
+impl BundleRejection {
+    /// The refusal of a `backend` request outside what haex-vault gives; `path` names the key.
+    pub fn backend_resources_out_of_range(key: &str) -> Self {
+        Self {
+            kind: Self::BACKEND_RESOURCES_OUT_OF_RANGE.to_owned(),
+            path: Some(key.to_owned()),
             category: None,
         }
     }

@@ -4,6 +4,7 @@ import { describeToolCall, type ResolveTarget } from '~/lib/actions/agentTools'
 import { ALL_ACTIONS } from '~/lib/actions/catalog'
 import { inputRows, originLabel } from '~/lib/chat/toolOrigin'
 import { isMemoryWrite } from '~/lib/agentMemory/pages'
+import { isBrainDecision } from '~/lib/brain/decisionPreview'
 import { useWindowManagerStore } from '~/stores/windowManager'
 
 const { t, locale } = useI18n()
@@ -27,6 +28,17 @@ const memoryWrite = computed(
     approval.value?.toolSource === 'action' &&
     isMemoryWrite(approval.value.toolName),
 )
+
+/** A decision about the knowledge base: its preview reads what the ids of the call name. */
+const brainDecision = computed(() => {
+  const shown = approval.value
+  return shown?.toolSource === 'action' && isBrainDecision(shown.toolName)
+    ? shown.toolName
+    : undefined
+})
+/** Whether that preview shows all of it. */
+const previewReady = ref(false)
+const preview = useTemplateRef('preview')
 
 const wm = useWindowManagerStore()
 
@@ -84,6 +96,12 @@ const emit = defineEmits<{
   deny: [requestId: string]
   cancel: []
 }>()
+
+/** A decision is only allowed while what the question shows of it still holds. */
+async function allow(requestId: string) {
+  if (brainDecision.value && !(await preview.value?.stillShown())) return
+  emit('allow', requestId)
+}
 </script>
 
 <template>
@@ -119,6 +137,14 @@ const emit = defineEmits<{
           :tool-input="approval.toolInput as Record<string, unknown>"
           :stored="approval.memoryPage ?? null"
           :model-name="approval.modelName ?? ''"
+        />
+        <ChatKnowledgeDecisionPreview
+          v-else-if="brainDecision"
+          :key="approval.requestId"
+          ref="preview"
+          :tool-name="brainDecision"
+          :tool-input="approval.toolInput as Record<string, unknown>"
+          @ready="previewReady = $event"
         />
         <dl v-else-if="description" class="space-y-1 text-sm">
           <div v-if="description.target" class="flex gap-2">
@@ -166,8 +192,11 @@ const emit = defineEmits<{
         </UiButton>
         <UiButton
           size="sm"
-          :disabled="memoryWrite && approval.memoryPage === undefined"
-          @click="emit('allow', approval.requestId)"
+          :disabled="
+            (memoryWrite && approval.memoryPage === undefined) ||
+            (!!brainDecision && !previewReady)
+          "
+          @click="allow(approval.requestId)"
         >
           {{ t('chat.permission.allow') }}
         </UiButton>

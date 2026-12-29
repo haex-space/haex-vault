@@ -55,6 +55,10 @@ export const useMcpAgentsStore = defineStore('mcpAgents', () => {
         calls.value = [...calls.value, event.payload]
         onQuestion('call')
       }),
+      // Also when the asking call was dropped before it could say so itself.
+      listen<string>('consent-question-closed', (event) =>
+        remove(event.payload),
+      ),
       listen<PromptClosed>('mcp-prompt-closed', (event) =>
         remove(event.payload.requestId),
       ),

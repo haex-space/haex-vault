@@ -1,11 +1,10 @@
 //! The confirmation before an agent creates, changes or deletes a sync rule (spec 061 FR-035,
 //! research R11): the rule goes to the window as `sync-rule-confirm-request` with its places,
 //! direction, delete mode and interval, and waits for `sync_rule_confirm_answer`. Every time,
-//! without "remember" and whatever the approval mode; no window, no answer in [`CONFIRM_TIMEOUT`]
-//! or a cancelled turn refuse it.
+//! without "remember" and whatever the approval mode; no window or a cancelled turn
+//! refuse it; until then it waits for the answer.
 
 use std::sync::Arc;
-use std::time::Duration;
 
 use serde::Serialize;
 use tauri::State;
@@ -18,9 +17,6 @@ use crate::prompt_park::PromptPark;
 
 /// Event the confirmation goes out on (contracts/tauri-commands.md).
 pub const EVENT_SYNC_RULE_CONFIRM: &str = "sync-rule-confirm-request";
-
-/// How long the confirmation waits for the user.
-pub const CONFIRM_TIMEOUT: Duration = Duration::from_secs(120);
 
 /// What the agent wants to do with the rule.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
@@ -74,24 +70,12 @@ impl Parked<bool> for SyncRuleConfirmRequest {
 pub type ConfirmEmitter = Arc<dyn Fn(&SyncRuleConfirmRequest) -> bool + Send + Sync>;
 
 /// Shared by the executor and the answer command; a Tauri managed state. Cheap to clone.
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub struct SyncRuleConfirm {
     park: PromptPark<SyncRuleConfirmRequest, bool>,
 }
 
-impl Default for SyncRuleConfirm {
-    fn default() -> Self {
-        Self::with_timeout(CONFIRM_TIMEOUT)
-    }
-}
-
 impl SyncRuleConfirm {
-    pub fn with_timeout(timeout: Duration) -> Self {
-        Self {
-            park: PromptPark::new(timeout),
-        }
-    }
-
     /// Set from `setup()`; the request goes out with the id it is parked under.
     pub fn set_emitter(&self, emitter: ConfirmEmitter) {
         self.park.set_emitter(Arc::new(

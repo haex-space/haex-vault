@@ -6,9 +6,8 @@
 
 > **Stand 2026-12-24**: Die Feature-Arbeit ist gebaut und abgehakt. Commands stehen heute in
 > `src-tauri/src/command_list.rs`, der Integritäts-Override heißt
-> `activate_local_model_with_integrity_override`. Offen: T055 (der Updatepfad schreibt das in
-> `data-model.md` verlangte Recovery-Journal nicht), die nicht nachgewiesenen Tests und
-> Prüfläufe sowie die manuellen Abnahmen.
+> `activate_local_model_with_integrity_override`. Offen: die nicht
+> nachgewiesenen Tests und Prüfläufe sowie die manuellen Abnahmen.
 
 ## Format: `[ID] [P?] [Story] Beschreibung`
 
@@ -142,7 +141,7 @@ Abnahme beginnt.
 
 - [ ] T053 [P] [US4] Tests für `check_huggingface_model_updates` mit unveränderter SHA, neuer SHA, direktem SHA-Pin ohne Update-Ref, Offline-/HTTP-Fehler und gelöschtem Repository ergänzen.
 - [x] T054 [US4] `check_huggingface_model_updates` in `src-tauri/src/models/commands.rs` implementieren und in `src-tauri/src/lib.rs` registrieren; nur gespeicherte öffentliche Refs prüfen, Status strukturiert liefern und lokale Dateien/Metadaten bei Fehlern unverändert lassen.
-- [ ] T055 [US4] Einen Update-Installationspfad für dieselbe Modell-ID ergänzen, der die neue SHA über den bestehenden atomaren Downloadpfad installiert und erst danach Datei, `hf_revision`, `file_sha256` und Status aktualisiert.
+- [x] T055 [US4] Einen Update-Installationspfad für dieselbe Modell-ID ergänzen, der die neue SHA über den bestehenden atomaren Downloadpfad installiert und erst danach Datei, `hf_revision`, `file_sha256` und Status aktualisiert.
 - [x] T056 [US4] `useHuggingFace()` und die gemeinsame Modellverwaltung um sichtbare Update-Badges, alte/neue SHA, Retry und eine ausdrückliche „Update installieren“-Aktion erweitern; direkte SHA-Pins ohne Ref als nicht automatisch prüfbar anzeigen.
 - [ ] T057 [P] [US4] Quickstart- und manuellen Abnahmetest für ein simuliertes Upstream-Update ergänzen: Benachrichtigung erscheint, altes Modell bleibt bis zur Bestätigung nutzbar, fehlgeschlagene Aktualisierung lässt den alten Stand intakt.
 - [ ] T058 [P] [US4] Integritäts-Fixtures für unveränderte, ausgetauschte, korrumpierte und fehlende lokale Dateien sowie fehlenden gespeicherten Hash ergänzen.

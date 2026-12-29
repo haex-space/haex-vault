@@ -2,6 +2,7 @@
 import type { BrowserRights } from "./BrowserRights";
 import type { ContactsRights } from "./ContactsRights";
 import type { DelegateRights } from "./DelegateRights";
+import type { DesktopLevel } from "./DesktopLevel";
 import type { FilesRights } from "./FilesRights";
 import type { MemoryLevel } from "./MemoryLevel";
 import type { OperateLevel } from "./OperateLevel";
@@ -43,4 +44,8 @@ files?: FilesRights,
  * What the agent reaches of the shared memory (spec 097); external agents never reach it
  * (FR-020, `registry::load_rights`).
  */
-memory?: MemoryLevel, };
+memory?: MemoryLevel,
+/**
+ * What the agent may do with the screen, the pointer and the keyboard (spec 126).
+ */
+desktop?: DesktopLevel, };

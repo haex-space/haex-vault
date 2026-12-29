@@ -153,7 +153,8 @@ impl Session {
     async fn allowed(&self, tab: &str, loaded: Option<String>, current: String) -> bool {
         for url in loaded.into_iter().chain(std::iter::once(current)) {
             let subject = self.tab_subject(tab);
-            if crate::chat::tools::agent_task::with_subject(subject, self.check(&url)).await
+            if crate::chat::tools::agent_task::with_subject(subject, self.check_for_user(&url))
+                .await
                 != Verdict::Go
             {
                 return false;

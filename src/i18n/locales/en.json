@@ -198,6 +198,44 @@
       "text": "HaexVault would like to find your other devices on the same network and talk to them directly. Without this permission everything still works, only slower, because the data goes through an iroh-Relay. Android will ask about “nearby devices” and their position; HaexVault does not determine your position.",
       "allow": "Allow",
       "later": "Not now"
+    },
+    "groups": {
+      "needed": "Needed for “{setting}”",
+      "recommended": "Recommended",
+      "optional": "Optional",
+      "granted": "Allowed"
+    },
+    "allow": "Allow",
+    "allowInSettings": "Allow in the settings",
+    "granted": "Allowed",
+    "readFailed": "Not every permission could be read.",
+    "loading": "Loading permissions …",
+    "retry": "Try again",
+    "items": {
+      "localNetwork": {
+        "name": "Local network",
+        "reason": "Link and sync directly with devices on the same Wi-Fi"
+      },
+      "notifications": {
+        "name": "Notifications",
+        "reason": "New messages"
+      },
+      "camera": {
+        "name": "Camera",
+        "reason": "Scan QR codes and passes"
+      },
+      "allFiles": {
+        "name": "All files",
+        "reason": "Show and sync the files of this device"
+      },
+      "microphone": {
+        "name": "Microphone",
+        "reason": "Voice input and the voice assistant"
+      },
+      "contacts": {
+        "name": "Contacts",
+        "reason": "Keep the address book and the phone's in step"
+      }
     }
   },
   "wm": {
@@ -208,6 +246,8 @@
       "enter": "Enter"
     },
     "preferencesLoadFailed": "Some settings could not be read.",
+    "agentActionsFailed": "The agent cannot operate HaexVault.",
+    "agentActionsFailedHint": "Its tools could not be started. Please restart HaexVault.",
     "dock": {
       "label": "Dock",
       "saveFailed": "The dock could not be saved.",
@@ -507,6 +547,60 @@
       "allow": "Allow",
       "deny": "Deny",
       "stopGenerating": "Stop generating",
+      "knowledge": {
+        "claim": "Claim {letter}",
+        "why": "Why they disagree:",
+        "previous": "Earlier decision",
+        "next": "New decision",
+        "rating": "New rating:",
+        "expert": "Expert:",
+        "unreadable": "What you are asked to approve cannot be shown in full. Deny it.",
+        "reason": {
+          "different_values": "They give different values.",
+          "opposite_statements": "They say the opposite.",
+          "suggested": "A language model suspects a contradiction.",
+          "unclear": "Unclear."
+        },
+        "decision": {
+          "trust": "Claim {letter} holds.",
+          "hold_both": "Both stay open.",
+          "own_position": "Your own position: {position}",
+          "false_alarm": "No contradiction."
+        },
+        "level": {
+          "low": "low",
+          "medium": "medium",
+          "high": "high",
+          "unrated": "unrated"
+        },
+        "negated": "Not:",
+        "order": {
+          "before": "was before",
+          "after": "was after"
+        },
+        "hedged": "Reservation:",
+        "hedge": {
+          "epistemic": "not certain",
+          "reported": "only reported",
+          "approximation": "approximately",
+          "generality": "not always",
+          "bound": "a limit"
+        },
+        "scope": "Holds for:",
+        "qualifiers": "Qualifiers:",
+        "holder": "Held by:",
+        "contentRemoved": "Content removed",
+        "quoteRemoved": "Quote removed",
+        "retry": "Load again",
+        "changed": "Something changed since this was shown. Check it and allow again.",
+        "pageKind": "Kind of page:",
+        "kind": {
+          "concept": "Concept",
+          "frame": "Frame",
+          "definition": "Definition",
+          "overview": "Overview"
+        }
+      },
       "target": {
         "tab": "Tab",
         "window": "Window",
@@ -732,6 +826,28 @@
     }
   },
   "settings": {
+    "appVersion": {
+      "title": "Version",
+      "unavailable": "Unavailable"
+    },
+    "about": {
+      "deviceNameDescription": "Your other devices show this device under this name.",
+      "groups": {
+        "application": "Application",
+        "hardware": "Hardware",
+        "operatingSystem": "Operating system"
+      },
+      "hardwareModel": "Hardware model",
+      "memory": "Memory",
+      "processor": "Processor",
+      "graphics": "Graphics",
+      "diskCapacity": "Disk capacity",
+      "operatingSystem": "Operating system",
+      "architecture": "Architecture",
+      "kernelVersion": "Kernel version",
+      "desktopEnvironment": "Desktop environment",
+      "windowSystem": "Window system"
+    },
     "background": {
       "label": "Workspace background",
       "description": "An image behind every workspace, on all devices of the vault.",
@@ -924,7 +1040,7 @@
         },
         "interrupted-copies": {
           "name": "Interrupted copies",
-          "purpose": "Copies from other devices that were running when the vault was closed and can go on.",
+          "purpose": "Copies from other devices that were running when the vault was closed and can go on in the Files app. After 30 days HaexVault deletes them together with the half-copied files.",
           "reason": "Without these entries, half-copied files would be left behind; discard a copy in the Files app instead."
         },
         "device-settings": {
@@ -1154,13 +1270,18 @@
       "general": {
         "basic": {
           "title": "Basic settings",
-          "description": "Language, password, device and session.",
-          "keywords": "language Sprache German English device device name name session restore windows tabs",
+          "description": "Language, password and session.",
+          "keywords": "language Sprache German English session restore windows tabs",
           "password": {
             "title": "Change vault password",
             "description": "The password this device opens the vault with.",
             "keywords": "password passphrase vault unlock change"
           }
+        },
+        "about": {
+          "title": "About",
+          "description": "Device name, app version and system information.",
+          "keywords": "about version device hardware processor graphics operating system kernel"
         },
         "messages": {
           "title": "Messages",
@@ -1186,6 +1307,14 @@
           "title": "Data on this device",
           "description": "What stays on this device, how much space it takes, and what you may delete.",
           "keywords": "storage disk space size delete log logs cache caches models thumbnails temporary files local data device free space clean up"
+        },
+        "permissions": {
+          "title": "Permissions",
+          "description": "What the system lets HaexVault do",
+          "keywords": "permission grant access allow android",
+          "for": {
+            "title": "Permissions"
+          }
         }
       },
       "ai": {
@@ -1245,8 +1374,18 @@
         },
         "knowledge": {
           "title": "Knowledge base",
-          "description": "Permitted sources, revisions and how long knowledge stays fresh",
-          "keywords": "knowledge base brain experts sources permitted allowed research fetch freshness validity claims archive revisions"
+          "description": "Limits, permitted sources and how long knowledge stays fresh",
+          "keywords": "knowledge base brain experts sources permitted allowed research fetch freshness validity claims archive revisions",
+          "sources": {
+            "title": "Permitted sources",
+            "description": "Which addresses the knowledge base may fetch from",
+            "keywords": "sources permitted allow address website research fetch"
+          },
+          "validity": {
+            "title": "Validity per claim type",
+            "description": "When a claim is checked again",
+            "keywords": "validity freshness claims claim type days expired"
+          }
         },
         "profiles": {
           "title": "Agent profiles",
@@ -1728,7 +1867,16 @@
       "keptDataSizeUnknown": "Size unknown",
       "purgeConfirmTitle": "Delete the data of “{name}”?",
       "purgeConfirmBody": "The data is deleted on all your devices. This cannot be undone.",
+      "backendLimits": {
+        "title": "Resources per call (this device)",
+        "loadFailed": "The backend limits could not be loaded.",
+        "wallClockMs": "Run time in seconds",
+        "memoryMib": "Memory in MiB",
+        "throttled": "More is asked or set than this device gives: at most {mib} MiB."
+      },
       "limits": {
+        "reset": "Reset",
+        "retry": "Try again",
         "title": "Limits",
         "maxRows": "Rows per query",
         "maxConcurrent": "Requests at the same time",
@@ -2909,6 +3057,7 @@
     "vaultAlreadyOpenElsewhere": "This vault is open in another HaexVault instance.",
     "vaultAlreadyActive": "A vault is already open in this window.",
     "vaultClosed": "The vault was closed.",
+    "agentHasInput": "Only you can decide this. The agent has the mouse right now.",
     "lockPoisoned": "Internal error – please restart the app.",
     "publishedTestVault": "This published test vault cannot sync, link devices, or share.",
     "transactionTooLarge": "The change is too large to save. Large files do not belong in the vault database.",
@@ -3278,6 +3427,10 @@
       "memory": {
         "read": "Read memory",
         "write": "Write memory"
+      },
+      "desktop": {
+        "look": "See the screen",
+        "operate": "Operate pointer and keyboard"
       },
       "browser": "Read and operate web pages in the agent browser",
       "knowledge": {
@@ -4066,7 +4219,18 @@
         "dev_prefix_conflict": "A development version of this extension is loaded on this device; unload it first.",
         "forbidden_permission": "The manifest asks for access to encrypted folders. Only you give that access, when HaexVault asks you, never a manifest.",
         "backend_world_unsupported": "This extension's backend needs an interface version this version of HaexVault does not know. Update HaexVault.",
-        "backend_component_invalid": "This extension's backend is not a valid component of HaexVault's interface."
+        "backend_component_invalid": "This extension's backend is not a valid component of HaexVault's interface.",
+        "backend_resources_not_confirmed": "An update whose backend asks for more is installed only after you confirm it.",
+        "backend_resources_out_of_range": "This extension's backend asks for a run time HaexVault does not give (1 second to 1 hour)."
+      },
+      "backend": {
+        "title": "Resources per call",
+        "runTime": "Run time up to {s} s",
+        "memory": "Memory up to {mib} MiB",
+        "aboveDefault": "More than the default (60 s, 64 MiB).",
+        "throttled": "This device gives at most {mib} MiB.",
+        "raises": "This update asks for more than you confirmed before.",
+        "confirmRaise": "I allow the update to use more than I confirmed before."
       },
       "title": "Install extension",
       "fileType": "Extension",
@@ -4716,7 +4880,7 @@
         "filter": "Filter file shares",
         "allContacts": "All contacts",
         "noMatch": "No file share matches the filter.",
-        "empty": "No file shares yet. Share a folder or file with “Share …” in its context menu.",
+        "empty": "No file shares yet. Share a folder or file with “Share …” in its context menu. If a file is too large for a message, you can also share it with the contact right in the chat.",
         "thisDevice": "This device",
         "edit": "Edit",
         "noContacts": "Not shared with any contact yet",
@@ -5078,6 +5242,9 @@
     }
   },
   "contacts": {
+    "unsaved": {
+      "reason": "A contact has unsaved changes."
+    },
     "title": "Contacts",
     "loading": "Loading contacts …",
     "empty": "No contacts yet.",

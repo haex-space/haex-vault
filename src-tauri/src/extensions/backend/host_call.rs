@@ -80,7 +80,7 @@ impl HostBridge for SessionBridge {
             Ok(value) => Ok(value.to_string()),
             Err(error) => {
                 if let Some(class) = refusal_class(&error) {
-                    super::log_failure(&self.ctx, class, "a host call was refused");
+                    super::log_failure(&self.ctx, class, "a host call was refused", None);
                 }
                 let prompt = error.code == ExtensionErrorCode::PermissionPromptRequired;
                 if !self.refused && (prompt || error.code == ExtensionErrorCode::PermissionDenied) {

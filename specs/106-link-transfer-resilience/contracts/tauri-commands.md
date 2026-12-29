@@ -113,6 +113,9 @@ string[]` lists the vault names with a `.paused` marker for the start page.
 
 ## New: `local_network_permission` and `local_network_request` (stage C2)
 
+> Replaced by `system_permissions_list`, `system_permission_request` and `system_permissions_open_settings` of
+> [spec 127](../../127-first-start-onboarding/contracts/tauri-commands.md).
+
 ```text
 local_network_permission() -> LocalNetwork
 local_network_request() -> LocalNetwork

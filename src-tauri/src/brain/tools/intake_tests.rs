@@ -1,7 +1,9 @@
 //! The actions about knowledge that disagrees, and an intake with a model, against a real vault
-//! (haex-brain T088).
+//! (haex-brain T088), and what a profile that only reads records (haex-brain FR-090).
 
 use std::sync::Arc;
+
+use async_trait::async_trait;
 
 use brain_core::actor::Actor;
 use brain_core::credibility::Rules;
@@ -14,11 +16,28 @@ use brain_core::settings::Settings;
 use brain_kb::{Env, KbError, KbResult};
 use brain_run::ports::ModelPort;
 use brain_run::ports_fakes::ScriptedModel;
+use futures::future::BoxFuture;
 use serde_json::{json, Value};
+use tokio_util::sync::CancellationToken;
 
 use super::{parse_op, run};
-use crate::brain::tools::{ADD_PAGE, DECIDE, DISAGREEMENTS, PROPOSE, VIEWPOINTS};
+use crate::adapters::types::{AdapterStream, ChatRequest};
+use crate::adapters::{AdapterError, ProviderAdapter, ProviderModel};
+use crate::agent_profiles::resolve::profile_rights;
+use crate::agent_profiles::{store, STANDARD_PROFILE_ID};
+use crate::brain::tools::{
+    BrainActions, BrainEnv, OpenVault, PortsKey, ADD_PAGE, ASK, DECIDE, DISAGREEMENTS,
+    KNOWLEDGE_READ_SCOPE, PROPOSE, VIEWPOINTS,
+};
+use crate::chat::session::ActiveSession;
+use crate::chat::tools::agent_task::{self, AgentTask};
+use crate::chat::tools::native_action::{NativeCall, NativeExecutor};
+use crate::chat::tools::permission::PermissionMode;
+use crate::error::HaexError;
+use crate::instances::vault_paths::VaultPaths;
+use crate::mcp_server::grants::OperateLevel;
 use crate::passwords::test_support::open_test_vault;
+use crate::storage::providers::ProviderKind;
 use crate::storage::query::Query;
 use crate::vault_gate::{VaultDb, VaultGate};
 
@@ -87,14 +106,8 @@ impl World {
         world
     }
 
-    fn call(
-        &self,
-        actor: &Actor,
-        model: Option<&dyn ModelPort>,
-        action: &str,
-        input: Value,
-    ) -> KbResult<Value> {
-        let env = Env {
+    fn env(&self) -> Env<'_> {
+        Env {
             permit: &self.permit,
             fetch: &self.fetch,
             pdf: &self.pdf,
@@ -105,11 +118,32 @@ impl World {
             freshness: &self.freshness,
             rules: &self.rules,
             device: &self.device,
-        };
+        }
+    }
+
+    fn call(
+        &self,
+        actor: &Actor,
+        model: Option<&dyn ModelPort>,
+        action: &str,
+        input: Value,
+    ) -> KbResult<Value> {
+        self.call_as(actor, model, true, action, input)
+    }
+
+    fn call_as(
+        &self,
+        actor: &Actor,
+        model: Option<&dyn ModelPort>,
+        reads: bool,
+        action: &str,
+        input: Value,
+    ) -> KbResult<Value> {
+        let env = self.env();
         let op = parse_op(action, input)
             .expect("an action")
             .expect("valid input");
-        run(&self.db, &env, actor, model, op)
+        run(&self.db, &env, actor, model, reads, op)
     }
 
     fn run(&self, actor: &Actor, action: &str, input: Value) -> KbResult<Value> {
@@ -209,6 +243,48 @@ fn a_disagreement_is_listed_until_the_user_settles_it() {
     );
     assert_eq!(settled["decision_reason"], "gewogen");
     assert!(world.open().is_empty());
+
+    // Listed again when asked for the settled ones, and corrected.
+    let list = json!({ "expert": "Physik", "settled": true });
+    let all = world
+        .run(&assistant(), DISAGREEMENTS, list.clone())
+        .expect("a list");
+    assert_eq!(
+        all["disagreements"][0]["decision_reason"], "gewogen",
+        "{all}"
+    );
+    let corrected = json!({
+        "disagreementId": found["id"],
+        "decision": "hold_both",
+        "reason": "neu gemessen",
+    });
+    world
+        .run(&Actor::User, DECIDE, corrected)
+        .expect("a correction");
+    let all = world
+        .run(&assistant(), DISAGREEMENTS, list)
+        .expect("a list");
+    assert_eq!(all["disagreements"][0]["decision_reason"], "neu gemessen");
+    assert_eq!(
+        all["disagreements"][0]["replaced"][0]["decision_reason"],
+        "gewogen"
+    );
+
+    // What the question before the next correction shows.
+    let id = found["id"]
+        .as_str()
+        .expect("an id")
+        .parse()
+        .expect("a uuid");
+    let id = brain_core::ids::DisagreementId::from_uuid(id);
+    let shown = crate::brain::preview::disagreement(&world.db, &world.env(), id)
+        .expect("read")
+        .expect("found");
+    assert_eq!(shown["decision_reason"], "neu gemessen");
+    assert!(
+        shown["claims"][0]["quotes"][0]["source"]["locator"].is_string(),
+        "{shown}"
+    );
 }
 
 #[test]
@@ -313,3 +389,7 @@ fn a_model_that_fails_or_misreads_leaves_the_text_as_written() {
         assert_eq!(world.fetch.calls(), ["a.txt"]);
     }
 }
+
+#[cfg(test)]
+#[path = "intake_rights_tests.rs"]
+mod rights;

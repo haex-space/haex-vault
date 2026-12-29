@@ -6,7 +6,8 @@
  * permissions hold in the whole vault, a shell permission only on this device; the dialog says so.
  * An update lists only the new permissions and warns before a downgrade; a bundle of a version the
  * vault already holds with other content replaces it only after a confirmation. Nothing is written
- * before "Installieren". A bundle or project haex-vault refuses says why in a toast, and the dialog
+ * before "Installieren". What the backend asks for is shown, and an update that asks for more needs
+ * a confirmation (spec 129). A bundle or project haex-vault refuses says why in a toast, and the dialog
  * closes.
  *
  * The permissions are grouped by kind, each group an accordion that starts closed (spec 017 FR-067);
@@ -96,12 +97,13 @@ const publisherDiffers = computed(
     marketplace.value.publisherFingerprint !==
       preview.value.publisherFingerprint,
 )
-/** A downgrade or the replacement of another bundle of the same version: the user confirms. */
+/** A downgrade, a replacement of the same version or a larger backend request: the user confirms. */
 const needsConfirmation = computed(
   () =>
     !props.dev &&
     (preview.value?.existing?.isDowngrade === true ||
-      preview.value?.replacesSameVersion === true),
+      preview.value?.replacesSameVersion === true ||
+      preview.value?.backend?.raises === true),
 )
 const blocked = computed(
   () => !usable.value || (needsConfirmation.value && !confirmed.value),
@@ -326,6 +328,17 @@ watch(open, (isOpen) => {
               {{ t('extensions.install.confirmReplace') }}
             </label>
           </div>
+
+          <ExtensionsBackendResources
+            v-if="preview.backend"
+            v-model:confirmed="confirmed"
+            :request="preview.backend"
+            :ask="
+              preview.backend.raises &&
+              !preview.existing?.isDowngrade &&
+              !preview.replacesSameVersion
+            "
+          />
 
           <section
             v-if="kindGroups.length > 0 || groups.tools.length > 0"

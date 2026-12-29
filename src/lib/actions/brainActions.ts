@@ -107,8 +107,17 @@ export const BRAIN_ACTIONS: readonly ActionDefinition[] = [
   {
     id: 'brain.disagreements',
     titleKey: 'actions.brain.disagreements',
-    description: `List the open disagreements of the knowledge base, oldest first: both claims in full with their sources, why they disagree and how certain that is. Show both sides; the user settles one with brain_decide. ${QUOTED}`,
-    input: { type: 'object', properties: { expert: EXPERT } },
+    description: `List the open disagreements of the knowledge base, oldest first: both claims in full with their sources, why they disagree and how certain that is. Show both sides; the user settles one with brain_decide. With settled also the decided ones, each with its decision and reason, to correct one that no longer holds. ${QUOTED}`,
+    input: {
+      type: 'object',
+      properties: {
+        expert: EXPERT,
+        settled: {
+          type: 'boolean',
+          description: 'Also list the settled disagreements.',
+        },
+      },
+    },
     result: { type: 'object' },
     scope: 'knowledge.read',
     effect: 'read',
@@ -266,13 +275,13 @@ export const BRAIN_ACTIONS: readonly ActionDefinition[] = [
     id: 'brain.decide',
     titleKey: 'actions.brain.decide',
     description:
-      'Record what the user decided about an open disagreement: trust one claim, hold both open, their own position, or a false alarm when the claims do not contradict each other. Only what the user said, never your own judgement. It cannot be decided again. The user approves every call.',
+      'Record what the user decided about a disagreement: trust one claim, hold both open, their own position, or a false alarm when the claims do not contradict each other. A settled one is corrected the same way, for example after new findings: the new decision holds and the earlier ones stay on record. Only what the user said, never your own judgement. The user approves every call.',
     input: {
       type: 'object',
       properties: {
         disagreementId: {
           type: 'string',
-          description: 'The id of the disagreement.',
+          description: 'The id of the disagreement, open or settled.',
         },
         decision: {
           type: 'string',

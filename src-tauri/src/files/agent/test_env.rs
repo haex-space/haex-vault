@@ -5,7 +5,6 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
 use async_trait::async_trait;
 use serde_json::Value;
@@ -172,7 +171,7 @@ fn window(
     PermissionPrompt,
     Arc<Mutex<Vec<FilesAgentPermissionRequest>>>,
 ) {
-    let prompt = PermissionPrompt::with_timeout(Duration::from_secs(5));
+    let prompt = PermissionPrompt::default();
     let asked = Arc::new(Mutex::new(Vec::new()));
     let (seen, answering) = (asked.clone(), prompt.clone());
     prompt.set_emitter(Arc::new(move |request: &FilesAgentPermissionRequest| {

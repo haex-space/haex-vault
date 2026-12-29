@@ -206,8 +206,9 @@ len‖fremde endpoint_id || len‖vault_pubkey)`. Geprüft wird: `endpoint_id` g
   `quic_did_auth` (geprüft), dort nur einseitig; hier gegenseitig, weil die Bindung
   `endpoint_id ↔ Geräteschlüssel` sonst nur an der Präsenzmeldung hinge.
 - **Nachrichten**: ein Bi-Stream je Anfrage, Rahmen `u32 BE Länge ‖ postcard`, die Länge wird vor
-  dem Anlegen des Puffers geprüft. Höchstens 8 gleichzeitige Streams und höchstens ein `Pull` je
-  Verbindung. Einzelheiten: [contracts/sync-protocol.md](./contracts/sync-protocol.md).
+  dem Anlegen des Puffers geprüft. Höchstens ein `Pull` gleichzeitig je
+  Verbindung; eine eigene Grenze für gleichzeitige Streams setzt der Endpunkt nicht, weil ihn auch
+  Protokolle mit mehr Streams nutzen. Einzelheiten: [contracts/sync-protocol.md](./contracts/sync-protocol.md).
 - **Größen** (Schutz vor Überlastung): vor `Accept` höchstens 64 KiB je Rahmen, nach dem Handshake
   höchstens 4 MiB. Diese Werte sind eine Wahl dieses Plans für den Speicher je Verbindung, keine
   Vorgabe von iroh oder Nostr; Sync-Daten gehen nie über Nostr. Eine Seite füllt einen Rahmen bis

@@ -232,3 +232,14 @@ fn a_pipe_in_place_of_the_component_is_refused_without_waiting() {
         .expect("the open does not wait for a writer");
     assert!(refused.is_err());
 }
+
+#[test]
+fn a_development_frame_gets_the_request_of_its_project() {
+    let s = setup(&fixtures::echo());
+    let block = r#"{"component":"backend/backend.wasm","world":"haex:backend@0.1.0","resources":{"wallClockMs":90000}}"#;
+    let draft = Draft::load(&s, Some(block));
+    assert_eq!(
+        crate::extensions::backend::bounds_of(&draft.ctx).wall_clock,
+        Duration::from_secs(90)
+    );
+}

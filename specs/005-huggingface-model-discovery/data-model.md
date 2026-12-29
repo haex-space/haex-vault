@@ -173,10 +173,11 @@ Persistenzregeln:
   `updateAvailable` werden nicht als neue lokale Modelldatei persistiert.
 - Ein Update verwendet dieselbe `models.id`; die alte Datei und SHA bleiben bis
   zum erfolgreichen atomaren Austausch gültig.
-- Der Updatepfad schreibt vor `upsert_model` ein Recovery-Journal mit Backup
-  und räumt es erst nach konsistenter Dateipublikation und Metadatenprüfung auf;
-  der Start bereinigt unvollständige Transaktionen durch Wiederherstellung des
-  alten oder Abschluss des vollständig neuen Datei-/Metadatenpaars.
+- Der Updatepfad hält die alte Datei als Sicherung, bis die neue Zeile
+  geschrieben ist. Nach einem Absturz stellt der Start eine fehlende
+  Modelldatei wieder her; liegen beide Dateien da, entscheidet die nächste
+  Integritätsprüfung anhand der SHA der Zeile (contracts/tauri-commands.md,
+  Punkt 4).
 - Ein lokaler Load liest die kanonische Datei und `file_sha256` in derselben
   Ladeoperation; der berechnete Hash wird nicht aus Dateigröße, mtime oder
   Dateiname abgeleitet.

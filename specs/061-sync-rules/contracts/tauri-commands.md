@@ -58,7 +58,7 @@ SyncRuleError      { code: 'overlap'|'invalidPlace'|'invalidInterval'|'invalidNa
 | --------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | `sync-rules-changed`        | `{ ruleId: string \| null }`                               | Statuswechsel, Lauf beendet, Regel angelegt/geändert/gelöscht (`null` = alles neu laden) |
 | `sync-rules-progress`       | `{ ruleId, itemsDone, itemsTotal, bytesDone, bytesTotal }` | höchstens alle 250 ms während eines Laufs                                                |
-| `sync-rule-confirm-request` | `SyncRuleConfirmRequest`                                   | ein Agent will eine Regel anlegen, ändern oder löschen; ohne Antwort in 120 s abgelehnt  |
+| `sync-rule-confirm-request` | `SyncRuleConfirmRequest`                                   | ein Agent will eine Regel anlegen, ändern oder löschen; mit dem Zug beendet              |
 
 Das Frontend legt die Sicht der Regel vor `invoke` an und bindet frühe Ereignisse über die `ruleId` (kein Verlass
 darauf, dass `invoke().await` vor dem ersten Ereignis zurückkehrt).

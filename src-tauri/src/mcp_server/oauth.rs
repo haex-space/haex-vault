@@ -194,7 +194,10 @@ pub enum Collected {
 struct Pending {
     request: AuthorizeRequest,
     decision: Option<(Decision, Option<Credential>)>,
-    since: Instant,
+    /// When its page last asked.
+    seen: Instant,
+    /// The user said yes and the agent is being stored: the page waits, however late it comes.
+    storing: bool,
 }
 
 struct CodeGrant {
@@ -287,7 +290,7 @@ impl OAuthState {
         let mut inner = self.inner();
         inner
             .pending
-            .retain(|_, pending| now.duration_since(pending.since) < PENDING_TTL);
+            .retain(|_, pending| pending.storing || now.duration_since(pending.seen) < PENDING_TTL);
         if inner.pending.len() >= MAX_PENDING {
             return Err(OAuthError::TooMany);
         }
@@ -296,25 +299,60 @@ impl OAuthState {
             Pending {
                 request,
                 decision: None,
-                since: now,
+                seen: now,
+                storing: false,
             },
         );
         Ok((id, client))
+    }
+
+    /// Takes authorization `id` for storing its agent; `false` when it is over: its page was silent
+    /// for `silence` or already got its refusal. From here only [`Self::settle`] ends it, so an
+    /// agent is never stored for a page that was refused.
+    pub fn claim(&self, id: &str, silence: Duration, now: Instant) -> bool {
+        let mut inner = self.inner();
+        let Some(pending) = inner.pending.get_mut(id) else {
+            return false;
+        };
+        pending.storing = pending.decision.is_none() && now.duration_since(pending.seen) < silence;
+        pending.storing
     }
 
     /// The user decided; a grant brings the new credential the code hands out.
     pub fn settle(&self, id: &str, decision: Decision, refresh: Option<Credential>) {
         if let Some(pending) = self.inner().pending.get_mut(id) {
             pending.decision = Some((decision, refresh));
+            // Stored or not: from here it expires like any other its page never collects.
+            pending.storing = false;
         }
     }
 
-    /// What the page of authorization `id` shows; a decided one is collected once.
-    pub fn collect(&self, id: &str, now: Instant) -> Result<Collected, OAuthError> {
+    /// Whether the page of authorization `id` stopped asking for `silence`: the browser closed it.
+    pub fn page_gone(&self, id: &str, silence: Duration, now: Instant) -> bool {
+        self.inner()
+            .pending
+            .get(id)
+            .is_none_or(|pending| now.duration_since(pending.seen) >= silence)
+    }
+
+    /// What the page of authorization `id` shows; a decided one is collected once. A page that was
+    /// silent for `silence` comes back too late: its authorization is over, not revived.
+    pub fn collect(
+        &self,
+        id: &str,
+        silence: Duration,
+        now: Instant,
+    ) -> Result<Collected, OAuthError> {
         let mut inner = self.inner();
-        match inner.pending.get(id) {
+        match inner.pending.get_mut(id) {
             None => return Ok(Collected::Unknown),
-            Some(pending) if pending.decision.is_none() => return Ok(Collected::Waiting),
+            Some(pending) if pending.decision.is_none() => {
+                if pending.storing || now.duration_since(pending.seen) < silence {
+                    pending.seen = now;
+                    return Ok(Collected::Waiting);
+                }
+                pending.decision = Some((Decision::Denied, None));
+            }
             Some(_) => {}
         }
         let Some(Pending {

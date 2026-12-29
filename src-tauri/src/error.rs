@@ -29,6 +29,8 @@ pub enum HaexError {
 
     #[error("The vault is closed")]
     VaultClosed,
+    #[error("An agent has pointer and keyboard; only the user can do this")] // spec 126 FR-016
+    AgentHasInput,
 
     /// A lock of vault state was poisoned (ADR 0033); the window asks to restart the app.
     #[error("Internal error: a lock of vault state was poisoned")]
@@ -469,9 +471,7 @@ pub enum HaexError {
 
     /// The kind is deleted only at the person's own risk (spec 112 FR-015) and the call did not
     /// carry their acknowledgement of the warning. Nothing was changed.
-    #[error(
-        "{kind_id} is deleted only at the person's own risk, after they acknowledge the warning"
-    )]
+    #[error("{kind_id} is deleted only after the person acknowledged the warning")]
     LocalDataNeedsAcknowledgement {
         #[serde(rename = "kindId")]
         kind_id: String,

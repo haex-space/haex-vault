@@ -4,8 +4,4 @@ import type { CallQuestion } from "./CallQuestion";
 /**
  * The payload of [`EVENT_CALL_REQUEST`].
  */
-export type CallPromptEvent = { requestId: string,
-/**
- * Unix milliseconds.
- */
-expiresAt: bigint, question: CallQuestion, };
+export type CallPromptEvent = { requestId: string, question: CallQuestion, };

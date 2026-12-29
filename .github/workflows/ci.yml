@@ -238,6 +238,10 @@ jobs:
         if: needs.changes.outputs.non_docs == 'true'
         run: corepack pnpm check:peers-lost
 
+      - name: Check the permissions list
+        if: needs.changes.outputs.non_docs == 'true'
+        run: corepack pnpm check:permissions
+
       - name: Check device-local data
         if: needs.changes.outputs.non_docs == 'true'
         run: corepack pnpm check:local-data
