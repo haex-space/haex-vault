@@ -3,7 +3,6 @@
 //! share comes into being; taking away runs without a question.
 
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
 use async_trait::async_trait;
 use serde_json::{json, Value};
@@ -57,7 +56,7 @@ impl Scene {
         let ben = Device::of(Member::genesis()).await;
         store_card(&ben, &anna).await;
         anna.write("Fotos/a.jpg", b"a");
-        let confirm = ShareConfirm::with_timeout(Duration::from_secs(5));
+        let confirm = ShareConfirm::default();
         let asked = Arc::new(Mutex::new(Vec::new()));
         let (seen, answering) = (Arc::clone(&asked), confirm.clone());
         confirm.set_emitter(Arc::new(move |request: &FileShareConfirmRequest| {

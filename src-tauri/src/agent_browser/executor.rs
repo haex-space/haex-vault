@@ -31,7 +31,7 @@ use super::frames::FrameAccess;
 use super::prompts::{BrowserPrompts, ClosedNotice};
 use super::read;
 use super::screenshot::{self, Screenshot};
-use super::session::Session;
+use super::session::{RunningCall, Session};
 use super::sessions::{BrowserSessions, NoSession};
 use super::sites::{check_document, may_operate, with_scheme, Verdict};
 use super::tab::TabError;
@@ -185,6 +185,7 @@ impl NativeExecutor for BrowserTools {
         if pauses && session.is_paused() {
             return Err(paused());
         }
+        let running = session.call_starts();
         let refresh_tab = if OPERATING.contains(&action_id) {
             input_value
                 .get("tab")
@@ -195,16 +196,19 @@ impl NativeExecutor for BrowserTools {
         };
         let ended = session.cancel.child_token();
         let forward = tokio_util::task::AbortOnDropHandle::new({
-            let (cancel, ended, session) = (cancel.clone(), ended.clone(), Arc::clone(&session));
+            let (cancel, ended) = (cancel.clone(), ended.clone());
+            let (session, id) = (Arc::clone(&session), running.id);
             tokio::spawn(async move {
                 tokio::select! {
-                    _ = cancel.cancelled() => ended.cancel(),
-                    _ = session.until_paused(), if pauses => ended.cancel(),
+                    _ = cancel.cancelled() => {}
+                    _ = session.until_paused(), if pauses => {}
                     _ = ended.cancelled() => {}
                 }
+                ended.cancel();
+                session.halt(id);
             })
         });
-        let serving = self.serve(&session, action_id, input_value, call, &ended);
+        let serving = self.serve(&session, &running, action_id, input_value, call, &ended);
         let budget = budget::worked_for(session.waits.clone(), budget::TOOL_LIMIT);
         tokio::pin!(serving, budget);
         let mut outcome = tokio::select! {
@@ -237,10 +241,15 @@ impl NativeExecutor for BrowserTools {
                 outcome = settled => outcome,
                 _ = session.cancel.cancelled() => Err(stopped()),
                 _ = session.until_paused(), if pauses => Err(paused()),
-                _ = &mut budget => Err(too_long()),
+                _ = &mut budget => { ended.cancel(); session.disarm(); Err(too_long()) },
             };
         }
         forward.abort();
+        // `forward` may not have run yet.
+        let stopped = cancel.is_cancelled() || (pauses && session.is_paused());
+        if !stopped && !ended.is_cancelled() {
+            running.finish();
+        }
         if let Ok(reply) = &mut outcome {
             steps::add_page_reports(&session, reply);
         }
@@ -275,6 +284,7 @@ impl BrowserTools {
     async fn serve(
         &self,
         session: &Arc<Session>,
+        running: &RunningCall,
         action_id: &str,
         input_value: Value,
         call: &NativeCall,
@@ -336,6 +346,7 @@ impl BrowserTools {
             self.connection().await?
         };
         let mut tabs = session.tabs_of(&connection).await;
+        running.operates(cancel)?;
         let access = FrameAccess {
             session,
             rights: &rights,

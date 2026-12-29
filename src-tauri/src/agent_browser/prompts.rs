@@ -5,8 +5,6 @@
 //! "Freigabe", [`need`]), before a tab a page opened becomes an agent tab, and when an agent asks
 //! the user to take over (FR-018), and before a download over 100 MB is kept (FR-031).
 
-use std::time::Duration;
-
 use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 use ts_rs::TS;
@@ -18,9 +16,6 @@ use crate::consent::{
     Asker, Consent, ConsentKind, Effect as ConsentEffect, Facts, Lasts, Missing, Parked, Yes,
 };
 use crate::prompt_park::{PromptEnd, PromptPark};
-
-/// How long a question waits for an answer.
-pub const PROMPT_TIMEOUT: Duration = Duration::from_secs(5 * 60);
 
 /// Event a question goes out on.
 pub const EVENT_PROMPT: &str = "agent-browser-prompt";
@@ -218,8 +213,6 @@ pub struct BrowserAnswer {
 #[ts(export, export_to = "../../src/types/bindings/")]
 pub struct BrowserPromptEvent {
     pub request_id: String,
-    /// Unix milliseconds.
-    pub expires_at: i64,
     pub question: BrowserQuestion,
 }
 
@@ -229,7 +222,6 @@ pub struct BrowserPromptEvent {
 #[ts(export, export_to = "../../src/types/bindings/")]
 pub enum BrowserPromptClosedReason {
     Answered,
-    Timeout,
     Cancelled,
 }
 
@@ -299,7 +291,7 @@ impl Parked<BrowserAnswer> for BrowserQuestion {
 pub type BrowserPrompts = PromptPark<BrowserQuestion, BrowserAnswer>;
 
 pub fn new_browser_prompts() -> BrowserPrompts {
-    PromptPark::new(PROMPT_TIMEOUT)
+    PromptPark::new()
 }
 
 /// Tells the window that a dialog closed.
@@ -318,7 +310,6 @@ pub async fn ask(
         .await;
     let reason = match &answer {
         Ok(_) => BrowserPromptClosedReason::Answered,
-        Err(PromptEnd::Expired) => BrowserPromptClosedReason::Timeout,
         Err(_) => BrowserPromptClosedReason::Cancelled,
     };
     if !request_id.is_empty() {

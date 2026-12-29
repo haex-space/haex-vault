@@ -208,6 +208,8 @@
       "enter": "Eingabe"
     },
     "preferencesLoadFailed": "Einige Einstellungen konnten nicht gelesen werden.",
+    "agentActionsFailed": "Der Agent kann HaexVault nicht bedienen.",
+    "agentActionsFailedHint": "Seine Werkzeuge ließen sich nicht starten. Bitte starte HaexVault neu.",
     "dock": {
       "label": "Dock",
       "saveFailed": "Das Dock konnte nicht gespeichert werden.",
@@ -924,7 +926,7 @@
         },
         "interrupted-copies": {
           "name": "Unterbrochene Kopien",
-          "purpose": "Kopien von anderen Geräten, die beim Schließen des Vaults noch liefen und sich fortsetzen lassen.",
+          "purpose": "Kopien von anderen Geräten, die beim Schließen des Vaults noch liefen und sich in der App Dateien fortsetzen lassen. Nach 30 Tagen löscht HaexVault sie samt den halb kopierten Dateien.",
           "reason": "Ohne diese Einträge blieben halb kopierte Dateien liegen; verwirf eine Kopie stattdessen in der App Dateien."
         },
         "device-settings": {
@@ -4716,7 +4718,7 @@
         "filter": "Dateifreigaben filtern",
         "allContacts": "Alle Kontakte",
         "noMatch": "Keine Dateifreigabe passt zum Filter.",
-        "empty": "Noch keine Dateifreigaben. Gib einen Ordner oder eine Datei über „Freigeben …“ im Kontextmenü frei.",
+        "empty": "Noch keine Dateifreigaben. Gib einen Ordner oder eine Datei über „Freigeben …“ im Kontextmenü frei. Ist eine Datei für eine Nachricht zu groß, kannst du sie auch direkt im Chat für den Kontakt freigeben.",
         "thisDevice": "Dieses Gerät",
         "edit": "Bearbeiten",
         "noContacts": "Für noch keinen Kontakt freigegeben",

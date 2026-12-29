@@ -131,8 +131,8 @@ abfragen (braucht für `tools/list` eine laufende Webview ohne Not).
   (ADR-0006). `run_command` ist `Risky` (Auto fragt, Plan lehnt ab; Spec FR-012).
   `passwords.secret.get` ist lesend (`Safe`) und `always_ask`: Es fragt in jeder Stufe, auch in
   Auto und Plan (Spec FR-019, FR-021); `Tool::always_ask` aus 018 macht genau das.
-- Rückfragen parken auf `src-tauri/src/prompt_park.rs` (Frist 5 Minuten, Abbruch über das Token
-  der Vault) und gehen als Ereignis `mcp-agent-call-request` an einen Dialog im Fenster. Ist das
+- Rückfragen parken auf `src-tauri/src/prompt_park.rs` (ohne Frist, Spec 126 FR-032; Abbruch
+  mit dem Aufruf, der Verbindung oder der Vault) und gehen als Ereignis `mcp-agent-call-request` an einen Dialog im Fenster. Ist das
   Fenster nicht im Vordergrund, zeigt `tauri-plugin-notification` einen Hinweis.
 - Für einen Delegate im Chat geht dieselbe Rückfrage in die Freigabe-Zeile des Chats
   (vorhandene Delegate-Freigaben aus 009), nicht in den Dialog.

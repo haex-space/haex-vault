@@ -6,6 +6,6 @@ import type { BridgeQuestion } from "./BridgeQuestion";
  */
 export type BridgePromptEvent = { promptId: string,
 /**
- * Unix milliseconds after which the question counts as declined.
+ * Unix milliseconds after which the client gives up; `None` when the question waits.
  */
-expiresAt: number, question: BridgeQuestion, };
+expiresAt: number | null, question: BridgeQuestion, };

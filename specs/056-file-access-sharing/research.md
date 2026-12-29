@@ -246,7 +246,7 @@ Ziel leer, Status `granted`/`denied`, ohne Zeile = nicht erteilt; nur der Nutzer
 (Einstellungen der Agent-Berechtigungen). Die Aktionen `files.shares.*` werden für Agents aufrufbar
 (eigener Scope `files.shares`); der Executor prüft die Berechtigung. Anlegen, Kontakt hinzufügen und
 Stufe erhöhen öffnen **immer** einen Bestätigungsdialog im Fenster (Quelle, Gerät, Kontakt, Stufe), ohne
-„merken“ und unabhängig von der Freigabestufe; ohne Fenster oder ohne Antwort in 120 s → abgelehnt.
+„merken“ und unabhängig von der Freigabestufe; ohne Fenster oder bei abgebrochenem Zug → abgelehnt.
 Entziehen, Herabstufen und Löschen laufen ohne Rückfrage. Den Kontakt nennt der Agent über seine
 Kontakte-Berechtigung (Spec 051, `AgentFileKind::Contacts`); der Dialog zeigt den aufgelösten Kontakt
 mit Namen.

@@ -209,7 +209,6 @@ impl Session {
         };
         let answer = match self.ask_for_page(&question).await {
             Ok(answer) => answer,
-            Err(PromptEnd::Expired) => return Verdict::Refuse("no_answer"),
             Err(_) => return Verdict::Refuse("stopped"),
         };
         let allowed = answer.decision == BrowserDecision::Allow;
@@ -259,7 +258,7 @@ impl Session {
         let mut question = question.clone();
         crate::agent_browser::executor::hide_filled(&self.filled(), &mut question);
         let _wait = self.waits.begin();
-        prompts::ask(&self.prompts, &self.closed, &question, &self.cancel).await
+        self.ask_unless_halted(&question).await
     }
 
     /// Whether a question a page set off is open.
@@ -295,6 +294,16 @@ impl Session {
 
     /// The verdict for a document at `url` of one of this session's tabs.
     pub async fn check(&self, url: &str) -> Verdict {
+        self.check_for(url, false).await
+    }
+
+    /// [`Self::check`] when the user gives a tab back: they wait for the question themselves, so
+    /// it does not depend on a call of the agent.
+    pub(in crate::agent_browser) async fn check_for_user(&self, url: &str) -> Verdict {
+        self.check_for(url, true).await
+    }
+
+    async fn check_for(&self, url: &str, user_waits: bool) -> Verdict {
         let first = self.verdict(url).await;
         let Verdict::Ask(_) = first else {
             return first;
@@ -320,10 +329,13 @@ impl Session {
             mapping: Vec::new(),
             grants_site: false,
         };
-        let answer = {
-            let _wait = self.waits.begin();
+        let wait = self.waits.begin();
+        let answer = if user_waits {
             prompts::ask(&self.prompts, &self.closed, &question, &self.cancel).await
+        } else {
+            self.ask_unless_halted(&question).await
         };
+        drop(wait);
         match answer {
             Ok(answer) if answer.decision == BrowserDecision::Allow => {
                 if answer.remember.is_some()
