@@ -26,6 +26,7 @@ use super::pending::{Hold, PendingOpens};
 use super::PeerError;
 use crate::extensions::background::{Activity, Changed};
 use crate::extensions::notifications::CLICKED;
+use crate::extensions::permissions::Decision;
 use crate::locks::lock_or_recover;
 use crate::sync::endpoint::SyncNode;
 use crate::sync::foreign_auth::{SeenGenerations, Verified};
@@ -68,6 +69,9 @@ pub struct PeerState {
     session: Mutex<Option<(Arc<PeerContext>, Weak<SyncNode>)>>,
     /// The highest device-list generation seen per foreign vault in this session.
     seen: SeenGenerations,
+    /// The extensions whose `peers` permission was last seen granted.
+    granted: Mutex<BTreeSet<Uuid>>,
+    pub(super) permission_check: Mutex<()>,
 }
 
 /// The running endpoint of the vault session and what channels need of this device.
@@ -99,6 +103,27 @@ impl PeerState {
 
     fn ready_frames(&self) -> MutexGuard<'_, HashMap<Uuid, BTreeSet<String>>> {
         lock_or_recover(&self.ready_frames)
+    }
+
+    pub(super) fn granted(&self) -> BTreeSet<Uuid> {
+        lock_or_recover(&self.granted).clone()
+    }
+
+    /// Notes what `peers` decides for `extension_id` now; whether that ends what it has open: a
+    /// denial, or no decision where a grant was before.
+    pub(super) fn lost_permission(&self, extension_id: Uuid, decision: Decision) -> bool {
+        let mut granted = lock_or_recover(&self.granted);
+        match decision {
+            Decision::Allow => {
+                granted.insert(extension_id);
+                false
+            }
+            Decision::Deny => {
+                granted.remove(&extension_id);
+                true
+            }
+            Decision::Prompt => granted.remove(&extension_id),
+        }
     }
 
     pub fn timing(&self) -> Timing {
@@ -370,6 +395,7 @@ impl PeerState {
         self.pending().clear();
         self.ready_frames().clear();
         self.seen.clear();
+        lock_or_recover(&self.granted).clear();
     }
 }
 

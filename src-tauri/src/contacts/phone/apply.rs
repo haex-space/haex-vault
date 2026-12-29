@@ -123,6 +123,7 @@ pub fn finish(
     loaded: &BTreeMap<String, Loaded>,
     found: &Deletions,
     data: &BTreeMap<i64, RawData>,
+    decisions: Option<&[super::PairDecision]>,
     now: &str,
 ) -> Result<RunSummary> {
     let mut batches = Batches::default();
@@ -214,11 +215,16 @@ pub fn finish(
             .map(Account::from)
             .collect();
         state::set_accounts(tx, device, &accounts).map_err(haex_crdt::Error::from)?;
+        let retry = decisions.filter(|_| {
+            planned
+                .iter()
+                .any(|item| item.merge && answers.failed.contains(&item.contact_id))
+        });
         let row = RunRow {
             state: ACTIVE.to_owned(),
             paused_reason: None,
             last_run_at: Some(now.to_owned()),
-            counts: serde_json::to_string(&counts).ok(),
+            counts: super::run::saved_counts(&counts, retry),
         };
         store::save_run_row(tx, device, &row).map_err(haex_crdt::Error::from)?;
         Ok(counts)

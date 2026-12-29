@@ -5550,6 +5550,7 @@
       "replacesOne": "Replaces: {value}",
       "replaceHint": "Replaces this vault's stored HaexVault addresses with those of this share.",
       "addresses": "Vault {npub} · {devices} devices, {relays} relays, of which new: {newDevices} devices, {newRelays} relays",
+      "addressesUpdated": "Vault {npub} · {devices} devices, {relays} relays. The details for reaching these devices are newer",
       "summary": "{added} to add, {updated} to update, {skipped} not taken",
       "accept": "Take over",
       "stale": "The contact changed since the preview. The preview is loaded again; please choose once more.",

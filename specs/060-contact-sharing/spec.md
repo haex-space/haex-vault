@@ -587,7 +587,11 @@ und ablehnen, und in jedem Fall prüfen, was der Agent zurückbekommt.
   ersetzen oder verkürzen, auch nicht durch eine neuere Karte derselben Vault. Neue Geräte und Relays
   einer gültig unterschriebenen Karte derselben Vault-Identität MUSS die Vorschau als eine Angabe
   „HaexVault-Adressen (bestätigt)“ mit den neuen Geräten und Relays zeigen: „Hinzufügen“ (vorgewählt) oder
-  „Nicht übernehmen“; „Aktualisieren“ gibt es für HaexVault-Adressen nicht. Die Wahl gilt für die
+  „Nicht übernehmen“; „Aktualisieren“ gibt es für HaexVault-Adressen nicht. Dieselbe Angabe MUSS die
+  Vorschau zeigen, wenn die Karte später ausgestellt ist als die gespeicherte und eine höhere
+  Listengeneration, eine andere Geräteliste oder für ein Gerät ein anderes iroh-Relay nennt. „Hinzufügen“
+  speichert sie neben den älteren Karten. Fehlt in ihr ein abgewähltes iroh-Relay, bleibt das bisherige
+  erhalten. Die Wahl gilt für die
   Adressen einer Karte als Ganzes, denn die unterschriebene Karte ist unteilbar. Ein Gerät oder Relay,
   das der Kontakt schon hat, MUSS HaexVault ohne Frage übergehen. Die bestätigte
   Vault-Identität eines vorhandenen Kontakts DARF eine Weitergabe nie ersetzen, auch nicht auf Wunsch des
