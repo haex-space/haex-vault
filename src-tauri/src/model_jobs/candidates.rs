@@ -35,7 +35,9 @@ pub(crate) struct Candidate {
 /// on and, for a subscription, signed in, whatever their source (spec 055 FR-031, spec 121 FR-013): a local one, one with an address, a
 /// connected subscription. A model the person hid is none of them (spec 121 FR-021).
 pub(crate) fn job_models(q: &mut impl Query) -> Result<Vec<JobModel>> {
-    let providers: HashMap<Uuid, Provider> = list_providers(q)?
+    let mut rows = list_providers(q)?;
+    crate::providers::account_names::resolve(&mut rows);
+    let providers: HashMap<Uuid, Provider> = rows
         .into_iter()
         .filter(|p| p.capability == ProviderCapability::Chat && p.is_usable())
         .map(|p| (p.id, p))
