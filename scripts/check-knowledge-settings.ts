@@ -1,11 +1,16 @@
 // Part of `pnpm check:settings` (haex-brain T069): what "KI → Wissensbasis" accepts as a typed
-// number of days or attempts, how it adds a permitted source (src/lib/settings/knowledge.ts), and
+// number of days or attempts, how it adds permitted sources (src/lib/settings/knowledge.ts), and
 // that no agent can change the settings.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { ALL_ACTIONS } from '../src/lib/actions/catalog.ts'
-import { addSource, parseCount } from '../src/lib/settings/knowledge.ts'
+import {
+  addSources,
+  parseCount,
+  reachPattern,
+  takesReach,
+} from '../src/lib/settings/knowledge.ts'
 
 test('a count is a whole number from 1 to the largest the backend keeps', () => {
   assert.equal(parseCount('3'), 3)
@@ -16,15 +21,50 @@ test('a count is a whole number from 1 to the largest the backend keeps', () => 
   }
 })
 
-test('a source is added once, trimmed, and a blank one is not added', () => {
+test('sources are added once, trimmed, and blank ones are not added', () => {
   const sources = ['https://example.org']
-  assert.deepEqual(addSource(sources, ' https://developer.mozilla.org '), [
-    'https://example.org',
-    'https://developer.mozilla.org',
-  ])
-  assert.equal(addSource(sources, 'https://example.org'), null)
-  assert.equal(addSource(sources, '   '), null)
+  assert.deepEqual(
+    addSources(sources, [' https://developer.mozilla.org ', sources[0]!]),
+    ['https://example.org', 'https://developer.mozilla.org'],
+  )
+  assert.equal(addSources(sources, ['https://example.org']), null)
+  assert.equal(addSources(sources, ['   ']), null)
   assert.deepEqual(sources, ['https://example.org'], 'the list is not changed')
+})
+
+test('the chosen reach is written as an address pattern', () => {
+  const page = 'https://example.org/docs/intro?v=2'
+  assert.equal(reachPattern(page, 'page', false), page)
+  assert.equal(
+    reachPattern(page, 'page', true),
+    'https://*.example.org/docs/intro?v=2',
+  )
+  assert.equal(
+    reachPattern(page, 'path', false),
+    'https://example.org/docs/intro/*',
+  )
+  assert.equal(
+    reachPattern('https://example.org:8443/docs/', 'path', false),
+    'https://example.org:8443/docs/*',
+  )
+  assert.equal(reachPattern(page, 'site', false), 'https://example.org/*')
+  assert.equal(reachPattern(page, 'site', true), 'https://*.example.org/*')
+  assert.equal(
+    reachPattern('https://example.org', 'path', false),
+    'https://example.org/*',
+  )
+})
+
+test('a typed wildcard and a local file are taken as typed', () => {
+  for (const typed of [
+    'https://*.example.org/a',
+    'https://example.org/docs/*',
+    'notes/a.txt',
+  ]) {
+    assert.equal(takesReach(typed), false, typed)
+    assert.equal(reachPattern(typed, 'site', true), typed)
+  }
+  assert.equal(takesReach('https://en.wikipedia.org/wiki/A*'), true)
 })
 
 test('changing the knowledge base is a guardrail no agent can call (FR-028)', () => {

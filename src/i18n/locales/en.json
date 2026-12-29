@@ -2577,7 +2577,35 @@
         "add": "Source address",
         "addButton": "Permit",
         "remove": "Remove {source}",
-        "hint": "The knowledge base fetches only from the addresses listed here: permitting a page permits neither its neighbours nor the pages below it. Applies to the whole vault, on every device."
+        "hint": "The knowledge base may fetch a permitted source to back claims with quotes. Permitting fetches nothing yet. “*.” before the name permits every subdomain, “/*” at the end everything below that path; without either, exactly that one address. Applies to the whole vault, on every device.",
+        "own": "Own address",
+        "preview": "This permits: {pattern}",
+        "reach": {
+          "label": "How much shall be permitted?",
+          "page": "This page",
+          "path": "This path and everything below",
+          "site": "The whole website"
+        },
+        "subdomains": "With subdomains",
+        "subdomainsHint": "Covers the subdomains, not the domain itself: *.example.org does not include example.org.",
+        "refusal": {
+          "blank": "The address is blank.",
+          "unreadable": "The address cannot be read.",
+          "misplaced_wildcard": "In the name of the website, * may only stand as “*.” at its start.",
+          "public_suffix": "This wildcard would permit websites of different owners."
+        },
+        "added": "Added",
+        "addSuggestion": "Permit {name}",
+        "addTopic": "All of this topic",
+        "addTopicNamed": "Permit all sources of {topic}",
+        "license": "License: {license}",
+        "licenseUnknown": "unknown",
+        "kinds": {
+          "reference_work": "Reference work",
+          "standards_body": "Standards body",
+          "official_documentation": "Official documentation",
+          "legal_publication": "Official legal texts"
+        }
       },
       "revisions": {
         "title": "Revision attempts",

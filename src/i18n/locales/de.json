@@ -2577,7 +2577,35 @@
         "add": "Adresse der Quelle",
         "addButton": "Erlauben",
         "remove": "{source} entfernen",
-        "hint": "Die Wissensbasis ruft nur die hier aufgeführten Adressen ab: Eine erlaubte Seite erlaubt weder ihre Nachbarn noch die Seiten darunter. Gilt für die ganze Vault, auf allen Geräten."
+        "hint": "Eine erlaubte Quelle darf die Wissensbasis abrufen, um Aussagen mit Zitaten zu belegen. Erlauben ruft noch nichts ab. „*.“ vor dem Namen erlaubt alle Subdomains, „/*“ am Ende alles unter diesem Pfad; ohne beides gilt genau die eine Adresse. Gilt für die ganze Vault, auf allen Geräten.",
+        "own": "Eigene Adresse",
+        "preview": "Erlaubt wird: {pattern}",
+        "reach": {
+          "label": "Wie viel soll erlaubt sein?",
+          "page": "Diese Seite",
+          "path": "Dieser Pfad und alles darunter",
+          "site": "Die ganze Website"
+        },
+        "subdomains": "Mit Subdomains",
+        "subdomainsHint": "Gilt für die Subdomains, nicht für die Domain selbst: *.example.org enthält example.org nicht.",
+        "refusal": {
+          "blank": "Die Adresse ist leer.",
+          "unreadable": "Die Adresse lässt sich nicht lesen.",
+          "misplaced_wildcard": "Im Namen der Website darf * nur als „*.“ am Anfang stehen.",
+          "public_suffix": "Dieser Platzhalter würde Websites verschiedener Betreiber erlauben."
+        },
+        "added": "Hinzugefügt",
+        "addSuggestion": "{name} erlauben",
+        "addTopic": "Alle aus diesem Thema",
+        "addTopicNamed": "Alle Quellen aus {topic} erlauben",
+        "license": "Lizenz: {license}",
+        "licenseUnknown": "unbekannt",
+        "kinds": {
+          "reference_work": "Nachschlagewerk",
+          "standards_body": "Standardisierung",
+          "official_documentation": "Offizielle Dokumentation",
+          "legal_publication": "Amtliche Gesetzestexte"
+        }
       },
       "revisions": {
         "title": "Überarbeitungen",
