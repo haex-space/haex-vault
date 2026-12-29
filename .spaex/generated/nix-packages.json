@@ -21,6 +21,7 @@
   "llvmPackages.libclang.lib",
   "nodejs_22",
   "openssl",
+  "pipewire",
   "pkg-config",
   "playwright-driver.browsers",
   "pnpm",
