@@ -291,6 +291,7 @@ async fn do_refresh_with(
                 || matches!(
                     (&current.credentials, &credentials),
                     (Some(now), Some(then)) if current.kind == ProviderKind::CliDelegate
+                        && current.adapter.as_deref() == Some("codex")
                         && same_codex_account(then, now)
                 );
             if !same_key || current.base_url != base_url {

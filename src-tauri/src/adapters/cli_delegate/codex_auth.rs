@@ -34,7 +34,7 @@ pub(crate) fn same_codex_account(before: &[u8], after: &[u8]) -> bool {
             .as_str()
             .map(str::to_owned)
     };
-    account(before).is_some_and(|id| account(after) == Some(id))
+    account(before).is_some_and(|id| !id.trim().is_empty() && account(after) == Some(id))
 }
 
 /// A run folder that holds the account's `auth.json`. Dropping it stores a changed file and then
@@ -86,6 +86,10 @@ impl AuthFolder {
         })
     }
 
+    pub(super) fn matches_account(&self, expected: &[u8]) -> bool {
+        self.written == expected || same_codex_account(expected, &self.written)
+    }
+
     pub(super) fn run(&self) -> &RunFolder {
         &self.run
     }
@@ -108,12 +112,18 @@ impl Drop for AuthFolder {
         let (id, written) = (store.provider_id, &self.written);
         // Only over what this run started with: a sign-in or another run that stored something
         // since then wins.
-        let stored = store
-            .database
-            .write_blocking(|tx| providers::replace_credentials(tx, id, written, &refreshed));
-        if stored.is_err() {
-            log::warn!("a refreshed delegate credential could not be stored");
+        // Retry transient write failures with the same compare-and-set. A competing
+        // sign-in always wins, including between attempts.
+        for _ in 0..3 {
+            if store
+                .database
+                .write_blocking(|tx| providers::replace_credentials(tx, id, written, &refreshed))
+                .is_ok()
+            {
+                return;
+            }
         }
+        log::warn!("a refreshed delegate credential could not be stored");
     }
 }
 

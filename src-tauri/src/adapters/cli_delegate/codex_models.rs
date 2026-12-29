@@ -119,7 +119,10 @@ pub(super) async fn list_models(
         reason: format!("failed to create the run folder for codex: {error}"),
     })?;
     // Reads a refreshed token back when it is dropped, however the question ends.
-    let auth = AuthFolder::create(run, credentials, store).await?;
+    let auth = AuthFolder::create(run, credentials.clone(), store).await?;
+    if !auth.matches_account(&credentials) {
+        return Err(AdapterError::InvalidCredentials);
+    }
 
     let mut command = build_command(&runtime, auth.run());
     configure_process_group(&mut command);

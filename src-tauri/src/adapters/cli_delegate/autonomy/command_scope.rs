@@ -282,6 +282,14 @@ impl Check<'_> {
             }
         }
         words.iter().enumerate().all(|(at, word)| {
+            if at > 0
+                && words[at - 1] == "-name"
+                && program.is_some_and(|i| program_name(&words[i]) == "find")
+                && !word.contains(['/', '\\'])
+            {
+                // A find name predicate matches basenames, not a path operand.
+                return true;
+            }
             if program == Some(at) {
                 self.program_stays(&words[..=at], program)
             } else {
@@ -317,7 +325,11 @@ impl Check<'_> {
         if !certain {
             self.folders.append(&mut self.left);
         }
-        if !self.path(target) {
+        if !self.path(target)
+            || !args
+                .iter()
+                .all(|arg| (self.windows && arg.eq_ignore_ascii_case("/d")) || self.word(arg))
+        {
             return false;
         }
         let next: Vec<PathBuf> = self
@@ -405,11 +417,8 @@ impl Check<'_> {
                 return false;
             }
         }
-        // A pattern such as `.*` or `.?` also matches `..`.
-        if path
-            .split('/')
-            .any(|part| part.starts_with('.') && part.contains(['*', '?', '[']))
-        {
+        // A shell may expand a pattern to a symlink outside the workspace.
+        if path.split('/').any(|part| part.contains(['*', '?', '['])) {
             return false;
         }
         self.folders.iter().all(|folder| {
