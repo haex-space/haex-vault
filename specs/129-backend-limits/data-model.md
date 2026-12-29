@@ -1,16 +1,18 @@
 # Data model: Limits of an extension's backend per device
 
-## Table `extension_backend_limits` (CRDT-synced, migration: the next free number)
+## Table `extension_backend_limits` (CRDT-synced, migration 0088)
 
 | Column              | Type          | Rule                                                                                                          |
 | ------------------- | ------------- | ------------------------------------------------------------------------------------------------------------- |
+| `id`                | text          | primary key, `UUIDv5(NS_BLIM, extension_id ":" vault_device_uuid)`                                            |
 | `extension_id`      | text          | FK `extensions(id)` ON DELETE CASCADE                                                                         |
 | `vault_device_uuid` | text          | FK `known_devices(vault_device_uuid)` ON DELETE CASCADE; the nil UUID is the confirmed request                |
 | `wall_clock_ms`     | integer, null | 1000 to 3600000; null: not set                                                                                |
 | `memory_mib`        | integer, null | 16 and up for an own value, at most the ceiling of the device it is set on; a confirmed request may be higher |
 
-Primary key `(extension_id, vault_device_uuid)`. Added to `SYNCED_TABLES`; `HAEX_TRIGGER_VERSION` raised by one (a new CRDT-tracked
-table, as in versions 4 and 14 of its history).
+haex-crdt opens a vault only when every synced table is keyed by one `NOT NULL` column that is no foreign key (spec 118),
+so the key is derived from the pair, as for `extension_device_status`: every device gives a row the same `id`.
+`HAEX_TRIGGER_VERSION` is raised by one (a new CRDT-tracked table).
 
 Extension SQL cannot reach it: it is a core table (ADR-0008).
 

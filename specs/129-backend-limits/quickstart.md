@@ -2,8 +2,9 @@
 
 Checks that need no real extension use the test components of spec 110 (`src-tauri/src/extensions/backend/fixtures.rs`).
 
-1. **Unit:** `cargo test --lib extensions::backend::effective` and `cargo test --lib extensions::registry::backend_limits`
-   cover the order of resolution, the ceiling table, the ranges and a limit that stops `forever` and `grow`.
+1. **Unit:** in `src-tauri/`, `cargo test --lib extensions::backend::effective`,
+   `cargo test --lib extensions::registry::backend_limits` and `cargo test --lib extensions::backend::bounds_tests` cover
+   the order of resolution, the ceiling table, the ranges, and the bounds that stop `forever` and `grow`.
 2. **Install:** install the `backend-echo` bundle of the vault-sdk with `"resources": { "wallClockMs": 120000, "memoryMiB": 256 }`
    added to its manifest. The dialog shows 120 seconds and 256 MiB, marked above the default. Install, call it, and change the
    run time in the extension's settings; the next call uses it.

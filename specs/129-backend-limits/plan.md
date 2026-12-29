@@ -18,7 +18,7 @@ the install dialog and confirmed there. An update that raises it asks again. The
 
 **Primary Dependencies**: existing only: `wasmtime` (spec 110), `sysinfo` through `hardware::total_ram_bytes`, `haex-crdt`, `ts-rs`
 
-**Storage**: one new CRDT-synced table `extension_backend_limits` (a new migration), keyed by extension and device (ADR-0001)
+**Storage**: one new CRDT-synced table `extension_backend_limits` (migration 0088), keyed by extension and device (ADR-0001)
 
 **Testing**: `cargo test` next to the modules (`*_tests.rs`, tests first and seen to fail), the fixtures of spec 110
 (`forever`, `grow`, `echo`) for limits that really stop a component
@@ -94,8 +94,8 @@ Produced by `speckit.reuse.plan` on 2026-12-28 from the code at `origin/main` (`
   `registry/limits.rs` (191 lines). A second table, so a second file; not folded into `limits.rs`, whose struct and bounds are
   the SQL limits.
 - `commands/backend_limits.rs`: `extension_backend_limits_get`, `_set`, `_reset`, registered in `invoke_handler.rs`.
-- `identity/migrations_backend_limits.rs` and its test file: migration `NNNN_backend_limits` (next free number), the table, the entry in
-  `SYNCED_TABLES`, a bump of `HAEX_TRIGGER_VERSION`.
+- `identity/migrations_backend_limits.rs` and its test file: migration `0088_backend_limits`, the table and a bump of
+  `HAEX_TRIGGER_VERSION`.
 - `src/components/extensions/BackendResources.vue` and `src/components/settings/extensions/ExtensionBackendLimitsView.vue`.
 
 ## UI Building Blocks

@@ -75,13 +75,20 @@ impl Backend {
     }
 }
 
+/// The device's total memory, 0 when the system does not say.
+pub fn total_ram_bytes() -> u64 {
+    let mut sys = System::new();
+    sys.refresh_memory();
+    sys.total_memory()
+}
+
 /// Probes the host. Blocking: reads `/proc` via sysinfo and, on CUDA
 /// hosts, spawns `nvidia-smi` and polls it for up to
 /// [`CUDA_PROBE_TIMEOUT`]. Call [`probe_async`] from `async` code.
 pub fn probe() -> HardwareInfo {
     let mut sys = System::new();
     sys.refresh_memory();
-    let total_ram_bytes = sys.total_memory();
+    let total_ram_bytes = total_ram_bytes();
     let available_ram_bytes = sys.available_memory();
 
     let backend = Backend::from_features();

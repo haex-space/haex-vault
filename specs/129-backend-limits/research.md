@@ -47,7 +47,7 @@ about the same time. Keeping the rate keeps that measurement valid for every run
 ## R4. Where the values live
 
 **Decision.** One CRDT-synced table `extension_backend_limits(extension_id, vault_device_uuid, wall_clock_ms, memory_mib)`,
-primary key `(extension_id, vault_device_uuid)`, both columns nullable. A row with a real device is the user's own value for
+keyed by an `id` derived from extension and device (haex-crdt wants one key column that is no foreign key), both values nullable. A row with a real device is the user's own value for
 that device. The row with the nil device (ADR-0001's sentinel) is the request the user confirmed, valid vault-wide.
 
 **Why.** It follows ADR-0001 as the earlier per-device tables do, needs no second table, and a copied vault file carries no

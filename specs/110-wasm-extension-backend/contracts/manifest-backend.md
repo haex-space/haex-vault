@@ -48,9 +48,10 @@ The error's `path` is the manifest's, as for every manifest rule of the format; 
 
 ## Resource request
 
-Recorded by being in the stored manifest. In phase 1 it changes no limit (FR-015); a later phase shows it in the
-permission dialog and applies the value the user confirmed. A request above what the host would ever allow is not an
-error now: it is stored and the constants apply.
+The permission dialog shows the request, and confirming the install makes it take effect for every own device; an update
+that asks for more is confirmed again, and the user can set other values per device (spec 129). `wallClockMs` lies
+between 1000 and 3600000, otherwise haex-vault refuses the bundle with `backend_resources_out_of_range` and the key.
+`memoryMiB` is capped by each device's ceiling. `fuel` is accepted and has no effect: computation follows the run time.
 
 ## Compatibility
 

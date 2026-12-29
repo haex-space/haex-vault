@@ -386,6 +386,7 @@ pub fn haex_migration_source() -> Arc<StaticMigrationSource> {
     );
     super::migrations_large_files::register(&mut m);
     super::migrations_link_resume::register(&mut m);
+    super::migrations_backend_limits::register(&mut m);
     migrations_crdt09::register(&mut m);
     // haex-brain T066: the brain's numbered schema files, named `brain_*` so they follow every
     // vault migration in brain's order.

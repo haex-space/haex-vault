@@ -1,12 +1,14 @@
 //! The bounds of a backend invocation (spec 110, research R5).
 //!
-//! Two small structs, each with a `DEFAULT`. Phase 1 has no stored or per-device value: the
-//! user's value per extension arrives in phase 2 as fields of `ExtensionLimits`
-//! (`registry/limits.rs`) and `sql::exec::Limits`, and a `RunBounds` is then built from them,
-//! capped by the device ceiling and the pool. Every function that enforces a bound takes the
-//! struct, so a test passes short ones.
+//! Two small structs, each with a `DEFAULT`. The bounds of a call of an installed extension are
+//! built from the request it was confirmed with and the user's value on this device
+//! ([`super::effective`], spec 129). Every function that enforces a bound takes the struct, so a
+//! test passes short ones.
 
 use std::time::Duration;
+
+/// CPU one second of run time is worth; a compute loop meets both ends at about the same time.
+pub const FUEL_PER_SECOND: u64 = 1_000_000_000;
 
 /// What one invocation may use.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -34,9 +36,9 @@ pub struct RunBounds {
 
 impl RunBounds {
     pub const DEFAULT: Self = Self {
-        wall_clock: Duration::from_secs(10),
+        wall_clock: Duration::from_secs(60),
         memory_bytes: 64 * 1024 * 1024,
-        fuel: 10_000_000_000,
+        fuel: 60 * FUEL_PER_SECOND,
         host_call_fuel: 10_000,
         max_payload: 4 * 1024 * 1024,
         max_result: 4 * 1024 * 1024,
