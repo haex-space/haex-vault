@@ -111,6 +111,9 @@ install_package() {
 
 # --- Repository methods --------------------------------------------------------------------------
 
+# RHEL and its rebuilds; Fedora leaves the macro empty.
+is_rhel() { [ -n "$(rpm -E '%{?rhel}')" ]; }
+
 # What a desktop installation of the distribution has and its container image lacks, and nothing the
 # package itself needs: that has to come from the package's own dependencies.
 prepare_system() {
@@ -121,7 +124,10 @@ prepare_system() {
       # No terminal for debconf's questions; packages take their defaults.
       echo 'debconf debconf/frontend select Noninteractive' | debconf-set-selections
       ;;
-    dnf) dnf install -y sudo ;;
+    dnf)
+      dnf install -y sudo || return
+      if is_rhel; then dnf install -y /usr/bin/script; fi
+      ;;
     zypper) zypper --non-interactive install sudo ;;
     pacman)
       # An installed Arch has a pacman keyring with a local signing key, the image ships without one.
@@ -132,15 +138,15 @@ prepare_system() {
 
 # Runs a file of page commands, stopping at the first that fails. The answers come through standard
 # input: "y" where the default is no or a question has no default, an empty line (the default) for
-# pacman, which asks for a number when several packages provide a dependency. zypper refuses answers
-# that do not come from a terminal, so it gets one, with an answer every second until the commands end
+# pacman, which asks for a number when several packages provide a dependency. zypper, and dnf 4 (RHEL)
+# when it imports a signing key, refuse answers that do not come from a terminal, so they get one, with an answer every second until the commands end
 # (`script` does not stop while its input goes on, and does not pass the commands' status on).
 run_commands() { # <file>
   local answer=y
   [ "$method" = pacman ] && answer=""
   echo "+ $(basename "$1"):"
   sed 's/^/    /' "$1"
-  if [ "$method" = zypper ]; then
+  if [ "$method" = zypper ] || { [ "$method" = dnf ] && is_rhel; }; then
     local result
     result=$(mktemp -u)
     TERM=dumb script -qc "stty -echo; bash -e -o pipefail '$1'; echo \$? > '$result'" /dev/null \
@@ -171,7 +177,7 @@ require_version() { # <version> <after what>
 install_previous() {
   case "$method" in
     apt) apt-get install -y --allow-downgrades "haex-vault=$previous" ;;
-    dnf) dnf install -y --allow-downgrade "haex-vault-$previous" ;;
+    dnf) dnf downgrade -y "haex-vault-$previous" ;;
     zypper) zypper --non-interactive install --oldpackage "haex-vault=$previous" ;;
     pacman)
       # The database names only the newest package; the earlier files stay beside it.
