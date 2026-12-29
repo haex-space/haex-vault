@@ -39,7 +39,7 @@
     "check:templates": "node scripts/check-vue-templates.ts && node --test scripts/check-i18n-keys.ts",
     "check:android-versions": "node --test scripts/check-android-versions.ts",
     "check:release-workflows": "node --test scripts/check-release-*.ts",
-    "check:worktrees": "node --test scripts/check-worktrees.ts",
+    "check:worktrees": "node --test scripts/check-worktrees.ts scripts/check-build-lock.ts",
     "worktrees": "node scripts/worktrees.ts",
     "check:e2e-exclusions": "node --test scripts/check-e2e-exclusions.ts",
     "setup:git-hooks": "bash scripts/setup-git-hooks.sh",

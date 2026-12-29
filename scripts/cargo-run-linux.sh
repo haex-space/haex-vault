@@ -25,4 +25,14 @@ for libraries in "$dir/sherpa-onnx-prebuilt/sherpa-onnx-v$version-linux-"*/lib; 
   fi
 done
 
+# `pnpm worktrees cargo` holds the build lock until the first program starts. An integration test that
+# starts the app itself gets a copy made now: a later build elsewhere replaces the one in the target.
+if [[ -n ${HAEX_BUILD_DONE:-} ]]; then
+  if [[ ! -e $HAEX_BUILD_DONE ]]; then
+    if [[ -x $dir/haex ]]; then cp --reflink=auto "$dir/haex" "$HAEX_TEST_APP_DIR/haex"; fi
+    : >"$HAEX_BUILD_DONE"
+  fi
+  if [[ -x $HAEX_TEST_APP_DIR/haex ]]; then export HAEX_TEST_APP="$HAEX_TEST_APP_DIR/haex"; fi
+fi
+
 exec "$@"

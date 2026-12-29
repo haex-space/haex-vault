@@ -43,6 +43,7 @@ import {
 import type { AndroidPreflight } from './lib/platform/android-preflight.ts'
 import { PACKAGE } from './lib/platform/android-app.ts'
 import { scenarioEnvWithNeutralBaseline } from './lib/scenario-baseline.ts'
+import { stageSharedBuild, type Staged } from './lib/shared-build.ts'
 import { exclusionsFor } from './platform-exclusions.ts'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -314,6 +315,7 @@ export async function runCli(
   }
   deps.signals.on('SIGINT', onInt)
   deps.signals.on('SIGTERM', onTerm)
+  let staged: Staged | undefined
   try {
     // 2. Leftovers of a killed run.
     const swept = await deps.sweepOrphans()
@@ -325,14 +327,19 @@ export async function runCli(
 
     // 3. Build.
     const toBuild = linuxApplication ?? application
-    if (toBuild.source === 'built') {
-      try {
-        await deps.build(toBuild, runDir, marker)
-      } catch (error) {
-        deps.print((error as Error).message)
-        await deps.stopRun(marker)
-        return finish({ outcome: 'build-failed', application, expected: [] })
-      }
+    try {
+      staged = await stageSharedBuild({
+        repoRoot: deps.repoRoot,
+        env,
+        app: toBuild,
+        runDir,
+        marker,
+        build: () => deps.build(toBuild, runDir, marker),
+      })
+    } catch (error) {
+      deps.print((error as Error).message)
+      await deps.stopRun(marker)
+      return finish({ outcome: 'build-failed', application, expected: [] })
     }
 
     // 4. Scenarios.
@@ -348,14 +355,15 @@ export async function runCli(
         signal: controller.signal,
         env: {
           E2E_RUN_DIR: runDir,
-          E2E_APP: application.path,
+          E2E_APP: linuxApplication ? application.path : staged.appPath,
           E2E_CLOSE_BEHAVIOR: application.closeBehavior,
           E2E_TOOLS: JSON.stringify(
             options.platform === 'android' ? linuxFound : preflight.found,
           ),
           ...(linuxApplication === null
             ? {}
-            : { E2E_LINUX_APP: linuxApplication.path }),
+            : { E2E_LINUX_APP: staged.appPath }),
+          ...staged.env,
           E2E_SCENARIO_TIMEOUT_MS: String(options.scenarioTimeoutSec * 1000),
           E2E_TIME_SCALE: String(options.timeScale),
           E2E_KEEP: options.keep ? '1' : '0',
@@ -379,6 +387,7 @@ export async function runCli(
       expected,
     })
   } finally {
+    staged?.dispose()
     deps.signals.off('SIGINT', onInt)
     deps.signals.off('SIGTERM', onTerm)
   }

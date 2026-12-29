@@ -3,9 +3,21 @@
 // `--remove` it removes them and their local branches. It runs `git fetch --prune origin` first and
 // needs `gh`; a worktree it cannot inspect is kept with the reason, the others are still listed.
 // `pnpm worktrees cargo <cargo arguments>` runs cargo in the Nix devShell on the target all reviews
-// share, without incremental builds. Why: scripts/lib/worktrees.ts.
-import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, readdirSync, readlinkSync, realpathSync } from 'node:fs'
+// share, without incremental builds. Why: scripts/lib/worktrees.ts. It waits its turn for the build
+// lock and gives it up when the tests start (scripts/lib/buildLock.ts).
+import { execFileSync, spawn } from 'node:child_process'
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readlinkSync,
+  realpathSync,
+  rmSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import { acquireBuildLock, refreshPathCrates } from './lib/buildLock.ts'
 
 import {
   cargoEnvironment,
@@ -164,23 +176,48 @@ function prune(remove: boolean): void {
   if (failed) process.exitCode = 1
 }
 
-function cargo(args: string[]): never {
+/** Cargo commands that compile nothing, so they need no lock. */
+const UNLOCKED = new Set(['fmt', 'metadata', 'tree', '--version', 'help'])
+
+async function cargo(args: string[]): Promise<void> {
   const commonDir = run('git', [
     'rev-parse',
     '--path-format=absolute',
     '--git-common-dir',
   ]).trim()
   const env = cargoEnvironment(process.env, commonDir)
-  const result = spawnSync('nix', ['develop', '--command', 'cargo', ...args], {
+  const root = run('git', ['rev-parse', '--show-toplevel']).trim()
+  const scratch = mkdtempSync(join(tmpdir(), 'haex-cargo-'))
+  const lock = UNLOCKED.has(args[0] ?? '')
+    ? null
+    : await acquireBuildLock(`${root}: cargo ${args.join(' ')}`)
+  if (lock) refreshPathCrates(root)
+  // The runner (scripts/cargo-run-linux.sh) creates this file when the first program starts: cargo
+  // has finished compiling then.
+  env.HAEX_BUILD_DONE = join(scratch, 'built')
+  env.HAEX_TEST_APP_DIR = scratch
+  let released: Promise<void> | undefined
+  const release = () => (released ??= lock?.release())
+  const watch = setInterval(() => {
+    if (existsSync(join(scratch, 'built'))) void release()
+  }, 500)
+  const child = spawn('nix', ['develop', '--command', 'cargo', ...args], {
     env,
     stdio: 'inherit',
   })
-  process.exit(result.status ?? 1)
+  const status = await new Promise<number>((done) => {
+    child.once('error', () => done(127))
+    child.once('close', (code) => done(code ?? 1))
+  })
+  clearInterval(watch)
+  await release()
+  rmSync(scratch, { recursive: true, force: true })
+  process.exitCode = status
 }
 
 const [command, ...rest] = process.argv.slice(2)
 if (command === 'prune') prune(rest.includes('--remove'))
-else if (command === 'cargo') cargo(rest)
+else if (command === 'cargo') await cargo(rest)
 else {
   console.error(
     'usage: worktrees.ts prune [--remove] (fetches origin first) | cargo <cargo arguments>',
