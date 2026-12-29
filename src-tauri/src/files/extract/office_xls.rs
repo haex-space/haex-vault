@@ -228,7 +228,7 @@ fn grids_fit(stream: &[u8]) -> bool {
     let mut globals = Records::new(stream);
     let mut total = 0u64;
     // One BoundSheet8 record per sheet, with the place of its substream.
-    while let Some((kind, sheet)) = globals.next() {
+    for (kind, sheet) in globals.by_ref() {
         if kind != 0x0085 {
             continue;
         }
