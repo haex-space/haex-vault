@@ -28,14 +28,14 @@ by a haex-vault modal, asked for the way extension confirm dialogs are.
 
 ## Constitution Check
 
-| Principle | Result |
-|-----------|--------|
-| I No secrets | none involved |
-| II No local paths in config | none |
-| III Paths do not cross devices | remembered folder is `_no_sync` |
-| VI Instruction changes reviewed | `DESIGN.md` gains lines; a person reviews and merges that pull request |
-| VII Local work without relay | unaffected |
-| Workflow: topic branch and PR, Conventional Commits | followed |
+| Principle                                           | Result                                                                 |
+| --------------------------------------------------- | ---------------------------------------------------------------------- |
+| I No secrets                                        | none involved                                                          |
+| II No local paths in config                         | none                                                                   |
+| III Paths do not cross devices                      | remembered folder is `_no_sync`                                        |
+| VI Instruction changes reviewed                     | `DESIGN.md` gains lines; a person reviews and merges that pull request |
+| VII Local work without relay                        | unaffected                                                             |
+| Workflow: topic branch and PR, Conventional Commits | followed                                                               |
 
 Re-checked after design: no violation.
 

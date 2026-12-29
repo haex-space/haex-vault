@@ -29,7 +29,7 @@ The reason to start here: an extension that is played or operated by controller 
 - Q: How is a prompt kept from being answered by accident? → A: A and B act only after the prompt has been visible for half a second; the directions act at once.
 - Q: Where does the folder dialog start when the extension names no folder? → A: In the folder last taken for this extension on this device; the first time in the overview of places and drives.
 
-## User Scenarios & Testing *(mandatory)*
+## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - Choose a folder for an extension by controller (Priority: P1)
 
@@ -100,7 +100,7 @@ Nobody turns controller mode on in the settings. With the first button press it 
 - The extension runs in its own window: the dialog appears in the window the person is looking at.
 - A controller that the system does not report in the standard layout: in this part it does not operate haex-vault.
 
-## Requirements *(mandatory)*
+## Requirements _(mandatory)_
 
 ### Functional Requirements
 
@@ -134,7 +134,7 @@ Nobody turns controller mode on in the settings. With the first button press it 
 
 - **FR-018**: A connected controller MUST NOT make haex-vault slow or unresponsive, whether it is used or idle.
 
-## Success Criteria *(mandatory)*
+## Success Criteria _(mandatory)_
 
 ### Measurable Outcomes
 

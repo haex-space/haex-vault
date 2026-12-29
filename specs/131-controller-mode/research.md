@@ -13,7 +13,8 @@ With the installed haex-arcade extension in its sandboxed, cross-origin frame, t
 haex-vault's document held the focus, and also while the frame was `inert`, `visibility: hidden` or `display: none`.
 
 **Consequences**:
-- haex-vault can read the controller in its own document whenever it wants to; no focus handling is needed to *receive*
+
+- haex-vault can read the controller in its own document whenever it wants to; no focus handling is needed to _receive_
   input, and FR-005 (the extension has input again) holds for the controller without doing anything.
 - FR-004 (nothing behind a dialog reacts) cannot be reached from outside the frame.
 
