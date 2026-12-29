@@ -13,11 +13,14 @@ use crate::adapters::cli_delegate::autonomy::AutonomyMode;
 use crate::adapters::cli_delegate::DelegateChatContext;
 use crate::adapters::{AdapterError, AdapterStream, ChatRequest, ProviderAdapter, ProviderModel};
 use crate::cli_tools::runtime::DelegateTools;
-use crate::vault_gate::ChildRegistry;
+use crate::vault_gate::{ChildRegistry, VaultDb};
 
 /// The tools of the vault that is open when a job asks; looked up per job, because the source of
 /// adapters outlives a vault session (spec 094).
 pub(crate) type ToolsOfOpenVault = Arc<dyn Fn() -> Option<DelegateTools> + Send + Sync>;
+
+/// The database of the vault that is open when a job asks.
+pub(crate) type DatabaseOfOpenVault = Arc<dyn Fn() -> Option<VaultDb> + Send + Sync>;
 
 /// What an agent that runs a job gets from haex-vault: no chat to approve in, no vault to read deny rules
 /// from, and its processes registered with the vault so that closing it ends them.

@@ -17,6 +17,7 @@ use crate::model_capabilities::{ModelCapabilities, ReasoningControl, ReasoningOp
 use crate::vault_gate::ChildRegistry;
 
 use super::codex::{build_command, build_request, read_line, write_message, Line};
+use super::codex_auth::{AuthFolder, CredentialStore};
 use super::process::{configure_process_group, map_spawn_error, ChildLifecycle};
 use super::DelegateVendor;
 
@@ -112,20 +113,18 @@ pub(super) async fn list_models(
     runtime: DelegateRuntime,
     credentials: Vec<u8>,
     children: ChildRegistry,
+    store: Option<CredentialStore>,
 ) -> Result<Vec<ProviderModel>, AdapterError> {
-    if credentials.is_empty() {
-        return Err(AdapterError::InvalidCredentials);
-    }
     let run = runtime.run_folder().map_err(|error| AdapterError::Http {
         reason: format!("failed to create the run folder for codex: {error}"),
     })?;
-    tokio::fs::write(run.path().join("auth.json"), &credentials)
-        .await
-        .map_err(|error| AdapterError::Http {
-            reason: format!("failed to write codex auth.json: {error}"),
-        })?;
+    // Reads a refreshed token back when it is dropped, however the question ends.
+    let auth = AuthFolder::create(run, credentials.clone(), store).await?;
+    if !auth.matches_account(&credentials) {
+        return Err(AdapterError::InvalidCredentials);
+    }
 
-    let mut command = build_command(&runtime, &run);
+    let mut command = build_command(&runtime, auth.run());
     configure_process_group(&mut command);
     let mut child = ChildLifecycle::spawn(&mut command, &children)
         .map_err(|error| map_spawn_error(DelegateVendor::Codex, error))?;

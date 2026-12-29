@@ -254,6 +254,12 @@ it, and confirm the underlying process actually terminates.
 - **FR-015**: If an enabled deny rule cannot be evaluated against a particular approval callback
   because the backend does not expose enough detail in that callback, the system MUST treat it as
   denied rather than allow it through unverified.
+- **FR-015a**: While `workspace_escape` is enabled, a Codex command approval MUST be denied unless
+  the command's working folder and its text can be shown to stay inside the workspace: paths outside
+  it, `~`, `..` that leaves it, variables or substitutions, inline code of another interpreter and
+  text that cannot be parsed are denied, in POSIX and Windows forms. Paths inside stay allowed. This
+  is a heuristic over the text, not a sandbox: a program of the workspace can still reach outside
+  once it runs.
 
 ### Key Entities
 

@@ -275,6 +275,20 @@ pub fn update_credentials(
     )
 }
 
+/// Replaces a provider's credentials only while they are still `expected` (a delegate's refreshed
+/// token); returns the number of rows changed.
+pub fn replace_credentials(
+    tx: &mut CrdtTransaction<'_>,
+    id: Uuid,
+    expected: &[u8],
+    credentials: &[u8],
+) -> haex_crdt::Result<usize> {
+    tx.execute(
+        "UPDATE providers SET credentials = ?1 WHERE id = ?2 AND credentials = ?3",
+        params![credentials, id.to_string(), expected],
+    )
+}
+
 /// Removes a provider's stored credentials; the row, its id and everything else stay.
 pub fn clear_credentials(tx: &mut CrdtTransaction<'_>, id: Uuid) -> haex_crdt::Result<usize> {
     tx.execute(

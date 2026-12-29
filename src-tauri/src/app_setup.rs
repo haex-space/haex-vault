@@ -135,6 +135,12 @@ pub(crate) fn setup(app: &mut tauri::App) -> std::result::Result<(), Box<dyn std
                 let state = handle.state::<AppState>();
                 cli_tools::tools_of_open_vault(&handle, &state).ok()
             }));
+        let handle = app.handle().clone();
+        app.state::<AppState>()
+            .extensions()
+            .set_model_database(std::sync::Arc::new(move || {
+                crate::state_utils::active_database(&handle.state::<AppState>()).ok()
+            }));
     }
     // Spec 055 FR-033: a job on a locally installed model borrows the chat's model place.
     #[cfg(feature = "llm-llamacpp")]
