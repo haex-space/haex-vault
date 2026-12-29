@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-19
 
-**Status**: Draft
+**Status**: Done
 
 **Input**: User description (operator, 2026-12-19): "auf fedora kann ich haex-vault nicht installieren: haex: error
 while loading shared libraries: libsherpa-onnx-c-api.so … ich möchte gerne alle installationsmethoden für jede

@@ -87,7 +87,7 @@ Matched against haex-vault `main` at `c0a78abaf` plus PR #1462, `haexhub/ansible
 | APK signature check                                                                | `.github/workflows/android-release.yml` "Check the signatures"                               |
 | "No VC++ runtime DLL" check                                                        | `.github/workflows/desktop-release.yml`                                                      |
 | Repository signing key `92B16ADF…D4EA`                                             | `haexhub/ansible` `secrets/haex.space.yml`                                                   |
-| Release asset mirror of the website                                                | `haex-space` `server/utils/release-storage.ts`, `server/api/webhooks/github-release.post.ts` |
+| Release asset mirror of the website                                                | `haex-space`, removed later (tasks.md T035) |
 
 ### Extended
 
