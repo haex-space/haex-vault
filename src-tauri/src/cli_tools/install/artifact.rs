@@ -20,7 +20,12 @@ where
     F: FnMut(Progress) + Send,
 {
     let total = ctx.artifact.size;
+    let limit = byte_limit(&ctx.artifact);
+    let too_long = CancellationToken::new();
     let report = |p: download::DownloadProgress| {
+        if p.bytes_downloaded > limit {
+            too_long.cancel();
+        }
         progress(Progress {
             phase: Phase::Downloading,
             bytes_done: p.bytes_downloaded,
@@ -46,8 +51,15 @@ where
     };
     let outcome = tokio::select! {
         () = cancel.cancelled() => None,
+        () = too_long.cancelled() => None,
         result = transfer => Some(result),
     };
+    // A transfer can end in the same step that passed the limit.
+    if too_long.is_cancelled() {
+        download::discard_partial(destination).await;
+        let _ = tokio::fs::remove_file(destination).await;
+        return Err(InstallError::IntegrityMismatch);
+    }
     match outcome {
         None => {
             download::discard_partial(destination).await;
@@ -55,6 +67,18 @@ where
         }
         Some(Ok(_)) => Ok(()),
         Some(Err(error)) => Err(classify_download_error(&error)),
+    }
+}
+
+/// How many bytes a download may have before it is stopped, so that a host that never ends an
+/// answer cannot fill the disk before the check. A listed download has exactly its listed size;
+/// a signed one (`proof`) is not listed and may have twice the newest listed size.
+fn byte_limit(artifact: &Artifact) -> u64 {
+    const UNKNOWN_SIZE_LIMIT: u64 = 1 << 30;
+    match (&artifact.proof, artifact.size) {
+        (None, size) => size,
+        (Some(_), 0) => UNKNOWN_SIZE_LIMIT,
+        (Some(_), size) => size.saturating_mul(2),
     }
 }
 
