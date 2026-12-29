@@ -2,7 +2,6 @@
   "bundle": {
     "linux": {
       "deb": {
-        "depends": ["libasound2t64 | libasound2"],
         "files": {
           "/usr/lib/HaexVault/libsherpa-onnx-c-api.so": "target/x86_64-unknown-linux-gnu/release/libsherpa-onnx-c-api.so",
           "/usr/lib/HaexVault/libonnxruntime.so": "target/x86_64-unknown-linux-gnu/release/libonnxruntime.so"
