@@ -28,6 +28,7 @@ pub mod compute;
 pub mod consent;
 pub mod contacts;
 pub mod deep_link;
+pub mod desktop;
 pub mod device;
 pub mod diagnostic_log;
 pub mod error;

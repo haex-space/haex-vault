@@ -15,17 +15,19 @@ otherwise                                      → refused: agent_has_input
 
 - `ALWAYS`: what the window sends by itself (watching, loading lists of open areas, saving the window layout, status), stop and
   pause of the desktop session, and `close_instance`.
-- `BY_RIGHT`: commands of an area with a right, named with the scope of the action catalog (`files.write`, `chat.write`,
-  `passwords.read`, …). `covers_scope` decides, and the right must hold without limits: a window command runs as the user and
-  reaches everything in its area. That alone is not enough: for the password manager `covers_scope` only asks whether
-  there is a right at all, so each entry also says whether its command reads or writes, and one that writes needs the
-  level that writes. A profile that may read only the entries of one tag, or one folder, or one group of
-  contacts, therefore gets that area refused and covered, and uses the tools, which check each entry.
+- `BY_RIGHT`: commands of an area with a right, named with the scope of the action catalog (`chat.write`, `contacts.read`, …)
+  and whether the command reads or writes. `covers_whole_area` (`src-tauri/src/mcp_server/grants/coverage.rs`) decides, and
+  the right must hold without limits: a window command runs as the user and reaches everything in its area. A profile that
+  may read only the entries of one tag or one group of contacts therefore gets that area refused and covered, and uses the
+  tools, which check each entry.
+  - **Files** never open: a profile names each storage and folder, none of its rights means all of them.
+  - **Passwords** open with "read" for everything there is to see, showing and copying a password included, and with "read and
+    change" for changes, each only without a limit to tags (operator, 2026-12-27). With such a limit the agent uses the tools.
 - `set_pref`: `ALWAYS` for keys the window writes by itself, `BY_RIGHT` for keys with a scope, else refused.
 - `extension_bridge_call` is in `ALWAYS`: extensions work in the background and must not break. Their own permissions hold as ever,
   a new permission is a consent question, and the area of an extension the profile lacks is covered.
-- Never on either part: every command that answers a consent question, every change of a protected setting, unlocking,
-  passphrase, revealing or copying a secret.
+- Never on either part: every command that answers a consent question, every change of a protected setting, unlocking
+  and the passphrase.
 
 ## When it opens
 
