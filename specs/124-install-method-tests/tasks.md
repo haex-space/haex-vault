@@ -216,10 +216,9 @@ run sync-cask.yml -R haex-space/homebrew-vault` with `HOMEBREW_TAP_DISPATCH_TOKE
       what a failure in each part means, and what to do after a failure in `published` (a fix release),
       research R7
 - [x] T034 [US4] Run quickstart R2 (throwaway PR without the ALSA dependency, expect "Ubuntu 24.04, deb" to fail
-      naming `libasound.so.2`), then close the PR and delete its branch
-      - Done 2026-12-29 (run https://github.com/haex-space/haex-vault/actions/runs/52528468478, attempt 2, PR 1661):
-        the deb jobs on Ubuntu 24.04 and Debian 13 failed with `libasound.so.2 => not found`; rpm, AppImage and
-        Windows passed. The two dmg jobs got no hosted macOS runner and were cancelled, which R2 does not depend on
+      naming `libasound.so.2`), then close the PR and delete its branch - Done 2026-12-29 (run https://github.com/haex-space/haex-vault/actions/runs/52528468478, attempt 2, PR 1661):
+      the deb jobs on Ubuntu 24.04 and Debian 13 failed with `libasound.so.2 => not found`; rpm, AppImage and
+      Windows passed. The two dmg jobs got no hosted macOS runner and were cancelled, which R2 does not depend on
 
 **Checkpoint**: a release reaches users only through the gate.
 
@@ -250,13 +249,11 @@ run sync-cask.yml -R haex-space/homebrew-vault` with `HOMEBREW_TAP_DISPATCH_TOKE
 ## Phase 8: Polish & Cross-Cutting
 
 - [x] T038 Run quickstart L1-L3 and R1 on the first release after PR F and G, and record the run's address in this
-      file
-      - R1: release v3.3.1, https://github.com/haex-space/haex-vault/actions/runs/52090799211, green in attempt 4:
-        download, candidate and published tests passed and the release became Latest (2026-12-28). L1 and L2 ran as
-        the download and published jobs of that run (same probe scripts), not again by hand; `apt.haex.space/pubkey.gpg`
-        has the fingerprint the page shows
-      - L3, 2026-12-29: `check-install-methods.py` passes and fails for a method without systems; the apt, dnf,
-        zypper, pacman and Homebrew commands on https://haex.space/de/install equal those of v3.3.1
+      file - R1: release v3.3.1, https://github.com/haex-space/haex-vault/actions/runs/52090799211, green in attempt 4:
+      download, candidate and published tests passed and the release became Latest (2026-12-28). L1 and L2 ran as
+      the download and published jobs of that run (same probe scripts), not again by hand; `apt.haex.space/pubkey.gpg`
+      has the fingerprint the page shows - L3, 2026-12-29: `check-install-methods.py` passes and fails for a method without systems; the apt, dnf,
+      zypper, pacman and Homebrew commands on https://haex.space/de/install equal those of v3.3.1
 - [ ] T039 [P] Quickstart M1 on real machines (Fedora workstation, Ubuntu desktop, Windows 11, Apple Silicon Mac,
       Android phone), noting the time to a running app (SC-002)
 - [x] T040 [P] Set spec.md `Status` to Done once T038 passed; update `research.md` R4/R5 with what the first runs
