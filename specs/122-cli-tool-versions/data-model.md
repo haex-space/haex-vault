@@ -14,7 +14,7 @@
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
 | `openpgp_manifest` | `manifest_url` (signature at the same address plus `.sig`), `release_key`, `release_key_fingerprint`                           |
 | `github_release`   | `release_url`, `checksums_url` (both with `{version}`), `tag_prefix`, `assets` (platform key to asset name)                    |
-| `sigstore_bundle`  | `identity` (with `{version}`), `issuer`, `assets` (platform key to asset name), `bundle` (platform key to file in the archive) |
+| `sigstore_bundle`  | `identity` (with `{version}`), `issuer`, `assets` (platform key to asset name), `bundle` (archive file path template with `{platform}`) |
 
 A package vendor may also name `layout`: `{ file, field, value }` that an unpacked package must hold (FR-017).
 
