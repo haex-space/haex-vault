@@ -57,6 +57,7 @@ fn artifact(url: &str, body: &[u8], kind: ArtifactKind, unpacked: Option<u64>) -
         kind,
         unpacked_size: unpacked,
         requires_avx2: false,
+        proof: None,
     }
 }
 

@@ -80,10 +80,13 @@ scenario('cli-tools-untested', { timeoutMs: 300_000 }, async (ctx) => {
             minimum: TESTED,
             blocked: [],
             latest_url: `${base}/latest`,
-            manifest_url: `${base}/{version}/manifest.json`,
             download_url: `${base}/{version}/{platform}/{executable}`,
-            release_key: fixture('key.asc').toString(),
-            release_key_fingerprint: fixture('key.fpr').toString().trim(),
+            verifier: {
+              kind: 'openpgp_manifest',
+              manifest_url: `${base}/{version}/manifest.json`,
+              release_key: fixture('key.asc').toString(),
+              release_key_fingerprint: fixture('key.fpr').toString().trim(),
+            },
           },
           versions: [
             {

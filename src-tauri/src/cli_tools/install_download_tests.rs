@@ -67,7 +67,7 @@ async fn a_package_is_unpacked_and_its_program_found_at_the_catalog_path() {
     let fixture = Fixture::new();
     let program = reports(VERSION);
     let archive = tar_gz(|b| {
-        add(b, "codex-package.json", 0o644, b"{}");
+        add(b, "codex-package.json", 0o644, br#"{"layoutVersion":1}"#);
         add(b, "bin/codex", 0o755, &program);
     });
     let (_server, url) = serve(archive.clone()).await;
@@ -204,4 +204,30 @@ async fn a_body_that_is_cut_off_leaves_no_half_version_and_no_partial_file() {
         "{:?}",
         fixture.entries("claude")
     );
+}
+
+#[tokio::test]
+async fn a_package_of_an_unknown_layout_is_refused_before_it_is_published() {
+    let dir = tempfile::TempDir::new().unwrap();
+    std::fs::write(
+        dir.path().join("codex-package.json"),
+        r#"{"layoutVersion":2}"#,
+    )
+    .unwrap();
+    let expected = crate::cli_tools::catalog::Catalog::shipped()
+        .vendor("codex")
+        .unwrap()
+        .layout
+        .clone()
+        .expect("codex names its layout");
+    assert!(matches!(
+        super::super::layout::check(dir.path(), &expected),
+        Err(InstallError::UnpackRefused { .. })
+    ));
+    std::fs::write(
+        dir.path().join("codex-package.json"),
+        r#"{"layoutVersion":1}"#,
+    )
+    .unwrap();
+    assert_eq!(super::super::layout::check(dir.path(), &expected), Ok(()));
 }

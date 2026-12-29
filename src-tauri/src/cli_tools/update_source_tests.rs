@@ -2,7 +2,7 @@
 
 use semver::Version;
 
-use super::Blocked;
+use super::{Blocked, Verifier};
 use crate::cli_tools::catalog::{Catalog, VendorDefinition};
 
 fn claude() -> VendorDefinition {
@@ -17,10 +17,10 @@ fn version(text: &str) -> Version {
 fn claude_ships_with_its_pinned_key_and_addresses() {
     let claude = claude();
     let updates = claude.updates.as_ref().expect("claude can be updated");
-    updates.release_key().expect("the pinned key parses");
+    assert!(matches!(updates.verifier, Verifier::OpenpgpManifest { .. }));
     assert_eq!(updates.validate(&claude, false), Ok(()));
     assert_eq!(
-        updates.download_url("2.1.400", "win32-x64", "claude.exe"),
+        updates.download_url("2.1.400", "win32-x64", "claude.exe", "claude.exe"),
         "https://downloads.claude.ai/claude-code-releases/2.1.400/win32-x64/claude.exe"
     );
 }
@@ -58,6 +58,23 @@ fn an_address_off_the_hosts_a_blocked_tested_version_and_another_key_are_refused
     assert!(blocked.validate(&claude, false).is_err());
 
     let mut other_key = good;
-    other_key.release_key_fingerprint = "0".repeat(40);
+    let Verifier::OpenpgpManifest {
+        release_key_fingerprint,
+        ..
+    } = &mut other_key.verifier
+    else {
+        panic!("claude is checked by a signed manifest");
+    };
+    *release_key_fingerprint = "0".repeat(40);
     assert!(other_key.validate(&claude, false).is_err());
+}
+
+#[test]
+fn codex_and_abacus_ship_with_their_way_of_checking() {
+    for (vendor, host) in [("codex", "github.com"), ("abacusai", "static.abacus.ai")] {
+        let definition = Catalog::shipped().vendor(vendor).unwrap().clone();
+        let updates = definition.updates.as_ref().expect("can be updated");
+        assert_eq!(updates.validate(&definition, false), Ok(()), "{vendor}");
+        assert!(updates.download_url.contains(host), "{vendor}");
+    }
 }

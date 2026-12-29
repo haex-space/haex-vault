@@ -118,6 +118,7 @@ impl Vault {
                 kind: ArtifactKind::File,
                 unpacked_size: None,
                 requires_avx2: false,
+                proof: None,
             },
             platform: PlatformKey::host().expect("a platform with a catalog entry"),
             vendor_dir: self.vendor_dir(),

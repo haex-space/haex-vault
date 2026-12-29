@@ -1,6 +1,6 @@
 //! Getting the package into staging: the download, the reading of its failures, the integrity check and the unpacking.
 
-use super::super::catalog::{Artifact, ArtifactKind};
+use super::super::catalog::{Artifact, ArtifactKind, BundleProof};
 use super::super::unpack::{place_file, unpack_tar_gz, unpack_zip, UnpackError};
 use super::super::vendor_release;
 use super::{io_error, InstallContext, InstallError, Phase, Progress};
@@ -86,23 +86,44 @@ pub(super) fn classify_download_error(error: &HaexError) -> InstallError {
     }
 }
 
-pub(super) async fn verify(downloaded: &Path, artifact: &Artifact) -> Result<(), InstallError> {
-    let (path, size) = (downloaded.to_path_buf(), artifact.size);
-    let (sum, size_matches) = tokio::task::spawn_blocking(move || {
+/// Checks the download and returns its SHA-256 and size. A download whose sum is not known
+/// before is checked after unpacking instead ([`verify_program`]).
+pub(super) async fn verify(
+    downloaded: &Path,
+    artifact: &Artifact,
+) -> Result<(String, u64), InstallError> {
+    let path = downloaded.to_path_buf();
+    let (sum, size) = tokio::task::spawn_blocking(move || {
         let sum = hash::sha256_file(&path)?;
-        Ok::<_, HaexError>((
-            sum,
-            fs::metadata(&path).is_ok_and(|meta| meta.len() == size),
-        ))
+        Ok::<_, HaexError>((sum, fs::metadata(&path).map(|meta| meta.len())?))
     })
     .await
     .map_err(|e| io_error("hash the download", e))?
     .map_err(|e| io_error("hash the download", e))?;
-    if sum == artifact.sha256 && size_matches {
-        Ok(())
+    if artifact.proof.is_some() || (sum == artifact.sha256 && size == artifact.size) {
+        Ok((sum, size))
     } else {
         Err(InstallError::IntegrityMismatch)
     }
+}
+
+/// Checks the unpacked program against its bundle, before anything of it runs.
+pub(super) async fn verify_program(
+    staging: &Path,
+    executable: &Path,
+    proof: &BundleProof,
+) -> Result<(), InstallError> {
+    let (folder, program, proof) = (
+        staging.to_path_buf(),
+        executable.to_path_buf(),
+        proof.clone(),
+    );
+    tokio::task::spawn_blocking(move || {
+        let digest = hash::sha256_file(&program).map_err(|_| InstallError::SignatureInvalid)?;
+        vendor_release::verify_bundle(&folder, &digest, &proof)
+    })
+    .await
+    .map_err(|e| io_error("check the signature", e))?
 }
 
 pub(super) async fn unpack(

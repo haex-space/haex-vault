@@ -16,3 +16,8 @@
    answered; then "Go back" is gone and the old version folder is removed.
 5. Repeat the update, choose "Use the newest tested version": the tested version answers.
 6. Offline, "Check for updates": a toast; the view keeps the earlier answer.
+
+## Manual, Codex and Abacus AI (stage 2)
+
+7. Codex and Abacus AI: repeat steps 1 to 5 with the real vendor and an account.
+8. Abacus AI: the update of a real untested version installs, which shows the bundle of the vendor's archive verifies.

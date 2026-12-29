@@ -67,6 +67,18 @@ pub struct VendorDefinition {
     /// install.
     #[serde(default)]
     pub updates: Option<UpdateSource>,
+    /// What a package of this vendor must say about its layout (spec 122 FR-017).
+    #[serde(default)]
+    pub layout: Option<Layout>,
+}
+
+/// A field of a file in the package and the number it must hold.
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Layout {
+    pub file: String,
+    pub field: String,
+    pub value: u64,
 }
 
 /// A variable set on the tool.
@@ -102,6 +114,19 @@ pub struct Artifact {
     /// (spec 096 D3: a vendor whose only other build for the platform is not offered).
     #[serde(default)]
     pub requires_avx2: bool,
+    /// Set for a download whose size and hash are not known before: its program is checked
+    /// against the bundle inside it (spec 122 research R10). Never part of a catalog.
+    #[serde(skip)]
+    pub proof: Option<BundleProof>,
+}
+
+/// What the program of an unpacked archive must be signed by.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BundleProof {
+    /// The bundle's file in the archive.
+    pub bundle: String,
+    pub identity: String,
+    pub issuer: String,
 }
 
 /// How a download becomes an installation.
@@ -330,12 +355,15 @@ impl Artifact {
 /// HTTP (an e2e run).
 pub(super) fn check_url(address: &str, hosts: &[String], loopback: bool) -> Result<(), String> {
     let url = url::Url::parse(address).map_err(|_| "url is not a URL".to_string())?;
+    if !url.username().is_empty() || url.password().is_some() {
+        return Err("download URL contains credentials".to_string());
+    }
     let host = url.host_str().unwrap_or_default();
     let local = loopback && url.scheme() == "http" && matches!(host, "127.0.0.1" | "localhost");
     if local {
         return Ok(());
     }
-    if url.scheme() != "https" {
+    if url.scheme() != "https" || url.port().is_some() {
         return Err("url is not https".to_string());
     }
     if !hosts.iter().any(|allowed| allowed == host) {
