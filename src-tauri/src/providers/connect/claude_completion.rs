@@ -89,6 +89,7 @@ pub(super) fn spawn_claude_auto_completion(
     sign_in: Uuid,
     session_id: Uuid,
     token_ready: Arc<Notify>,
+    provider_id: Option<Uuid>,
 ) {
     // A closing gate refuses the watcher; the flow is over with the vault then.
     let gate = app.state::<VaultGate>().inner().clone();
@@ -107,7 +108,8 @@ pub(super) fn spawn_claude_auto_completion(
                     upsert_delegate_provider(&app, &state, "claude", &target, token).await;
                 connect_state.finish(vendor, sign_in);
                 let progress = match persisted {
-                    Ok(_provider) => DelegateConnectProgress {
+                    Ok(provider) => DelegateConnectProgress {
+                        provider_id: Some(provider.id),
                         vendor: "claude",
                         status: "success",
                         url: None,
@@ -115,6 +117,7 @@ pub(super) fn spawn_claude_auto_completion(
                         message: None,
                     },
                     Err(error) => DelegateConnectProgress {
+                        provider_id,
                         vendor: "claude",
                         status: "error",
                         url: None,
@@ -136,6 +139,7 @@ pub(super) fn spawn_claude_auto_completion(
                 emit_progress(
                     &app,
                     DelegateConnectProgress {
+                        provider_id,
                         vendor: "claude",
                         status: "error",
                         url: None,

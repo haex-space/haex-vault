@@ -229,11 +229,43 @@ pub async fn save(
 
 /// The credential of `account`: its newest entry with a secret and a kind.
 pub async fn read(db: &VaultDb, vendor: &str, account: Uuid) -> Result<Read> {
-    let legacy = may_use_legacy(db, vendor, account).await?;
+    let vendor = vendor.to_owned();
+    let (legacy, entries) = db
+        .read(move |q| {
+            let rows = providers::list_providers(q)?;
+            let mut unmarked = rows.iter().filter(|row| {
+                row.kind == ProviderKind::CliDelegate
+                    && row.adapter.as_deref() == Some(vendor.as_str())
+                    && row.credentials.as_deref().is_some_and(<[u8]>::is_empty)
+            });
+            let legacy =
+                unmarked.next().is_some_and(|row| row.id == account) && unmarked.next().is_none();
+            let tag = ids::fold(&tag_of(&vendor));
+            let mut found = Vec::new();
+            if let Headers::Items(headers) = PasswordsService::headers_in(
+                q,
+                &CALLER,
+                &grants(),
+                crate::passwords::kind::Kinds::Logins,
+            )? {
+                for header in headers
+                    .into_iter()
+                    .filter(|h| h.tags.iter().any(|t| ids::fold(&t.name) == tag))
+                {
+                    found.push(PasswordsService::read_secret_item_in(
+                        q,
+                        &CALLER,
+                        &grants(),
+                        &header.id,
+                    )?);
+                }
+            }
+            found.sort_by(|a, b| (&b.updated_at, &b.id).cmp(&(&a.updated_at, &a.id)));
+            Ok((legacy, found))
+        })
+        .await?;
     let account = account.to_string();
-    let passwords = PasswordsService::new(db.clone());
-    Ok(entries(&passwords, vendor)
-        .await?
+    Ok(entries
         .into_iter()
         .filter(|item| belongs(item, &account, legacy))
         .find_map(|item| {

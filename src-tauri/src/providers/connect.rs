@@ -48,6 +48,8 @@ pub const DELEGATE_CONNECT_PROGRESS_EVENT: &str = "delegate-connect-progress";
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct DelegateConnectProgress {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) provider_id: Option<Uuid>,
     pub(super) vendor: &'static str,
     pub(super) status: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -170,6 +172,7 @@ pub async fn connect_cli_delegate(
             emit_progress(
                 &app,
                 DelegateConnectProgress {
+                    provider_id: args.provider_id,
                     vendor: "claude",
                     status: "awaiting_code",
                     url: Some(url),
@@ -177,7 +180,13 @@ pub async fn connect_cli_delegate(
                     message: None,
                 },
             );
-            spawn_claude_auto_completion(app.clone(), sign_in, session_id, token_ready);
+            spawn_claude_auto_completion(
+                app.clone(),
+                sign_in,
+                session_id,
+                token_ready,
+                args.provider_id,
+            );
             Ok(ConnectCliDelegateResult::AwaitingCode { vendor: "claude" })
         }
         DelegateVendor::Codex => {
@@ -192,6 +201,7 @@ pub async fn connect_cli_delegate(
                 emit_progress(
                     &app_for_prompt,
                     DelegateConnectProgress {
+                        provider_id: args.provider_id,
                         vendor: "codex",
                         status: "awaiting_browser",
                         url: Some(prompt.url.clone()),
@@ -241,6 +251,7 @@ pub async fn connect_cli_delegate(
             emit_progress(
                 &app,
                 DelegateConnectProgress {
+                    provider_id: Some(provider.id),
                     vendor: "codex",
                     status: "success",
                     url: None,
@@ -297,9 +308,14 @@ pub async fn cancel_cli_delegate_connect(
     let Some(vendor) = DelegateVendor::parse(&vendor) else {
         return Ok(());
     };
-    if connect_state.cancel(vendor) && vendor == DelegateVendor::Claude {
-        // Dropping the session stops the program.
-        connect_state.pending_claude.lock().await.take();
+    if vendor == DelegateVendor::Claude {
+        // The session and its running slot change ownership under the same lock.
+        let mut pending = connect_state.pending_claude.lock().await;
+        if connect_state.cancel(vendor) {
+            pending.take();
+        }
+    } else {
+        connect_state.cancel(vendor);
     }
     Ok(())
 }
@@ -357,9 +373,14 @@ pub async fn submit_cli_delegate_code(
     };
     let mut guard = connect_state.pending_claude.lock().await;
     let mut session = guard.take().ok_or_else(none)?;
-    let sign_in = connect_state.current(vendor).ok_or_else(none)?;
+    let (sign_in, cancel) = connect_state.submission(vendor).ok_or_else(none)?;
+    drop(guard);
 
-    let submitted = gate.run(submit_claude_code(&mut session, &args.code)).await;
+    let submitted = tokio::select! {
+        biased;
+        () = cancel.cancelled() => return Err(cancelled(vendor)),
+        result = gate.run(submit_claude_code(&mut session, &args.code)) => result,
+    };
     if submitted.is_err() {
         connect_state.finish(vendor, sign_in);
     }
@@ -379,12 +400,10 @@ pub async fn submit_cli_delegate_code(
             });
         }
     };
-    // Marked before the session's slot is let go, so a cancel never lands in between.
+    // Only this sign-in may claim its target after the wait.
     let target = connect_state
         .begin_writing(vendor, sign_in)
         .ok_or_else(none)?;
-    drop(guard);
-
     let persisted = upsert_delegate_provider(&app, &state, "claude", &target, token).await;
     connect_state.finish(vendor, sign_in);
     let provider = match persisted {
@@ -398,6 +417,7 @@ pub async fn submit_cli_delegate_code(
     emit_progress(
         &app,
         DelegateConnectProgress {
+            provider_id: Some(provider.id),
             vendor: "claude",
             status: "success",
             url: None,

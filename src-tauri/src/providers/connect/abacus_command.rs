@@ -54,6 +54,7 @@ pub(super) async fn connect_abacus_command(
                 emit_progress(
                     &app_for_prompt,
                     DelegateConnectProgress {
+                        provider_id: args.provider_id,
                         vendor: "abacusai",
                         status: "awaiting_browser",
                         url: Some(prompt.uri.clone()),
@@ -71,6 +72,7 @@ pub(super) async fn connect_abacus_command(
             emit_progress(
                 app,
                 DelegateConnectProgress {
+                    provider_id: args.provider_id,
                     vendor: "abacusai",
                     status: "error",
                     url: None,
@@ -95,6 +97,7 @@ pub(super) async fn connect_abacus_command(
     emit_progress(
         app,
         DelegateConnectProgress {
+            provider_id: Some(provider.id),
             vendor: "abacusai",
             status: "success",
             url: None,

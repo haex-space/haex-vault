@@ -38,7 +38,7 @@ fn a_second_sign_in_of_a_vendor_is_refused_until_the_first_is_cancelled() {
     let second = state.begin(vendor, new_account("b")).expect("second");
     drop(first);
     assert_eq!(
-        state.current(vendor),
+        state.submission(vendor).map(|(id, _)| id),
         Some(second.id),
         "the ended sign-in leaves the newer one"
     );
@@ -73,6 +73,7 @@ fn connect_debug_outputs_redact_email_and_user_code() {
         email: Some("person@example.invalid".into()),
     };
     let progress = DelegateConnectProgress {
+        provider_id: None,
         vendor: "abacusai",
         status: "awaiting_browser",
         url: Some("https://signin.example.invalid/device".into()),

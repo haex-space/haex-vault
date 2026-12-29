@@ -106,11 +106,10 @@ impl DelegateConnectState {
         })
     }
 
-    /// The id of the open sign-in of `vendor`, if there is one.
-    pub(in super::super) fn current(&self, vendor: DelegateVendor) -> Option<Uuid> {
+    pub(super) fn submission(&self, vendor: DelegateVendor) -> Option<(Uuid, CancellationToken)> {
         lock_or_recover(&self.running)
             .get(vendor.as_str())
-            .map(|running| running.id)
+            .map(|r| (r.id, r.cancel.clone()))
     }
 
     /// Marks the sign-in `id` as writing its credential and returns its target; `None` when it was
