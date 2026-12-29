@@ -102,7 +102,8 @@ async fn delete_entries(db: &VaultDb, only_vault_scope: bool) {
     }
 }
 
-/// The older sign-in: the other rows go, the oldest takes the new sign-in.
+/// The older sign-in. Claude Code and Codex: the oldest row takes it, the others stay. Abacus: the
+/// row with the smallest id survives, the others are deleted.
 async fn older_sign_in(db: &VaultDb, vendor: &str, secret: &str) {
     let wanted = vendor.to_owned();
     let marker: Vec<u8> = if vendor == ABACUS {
@@ -111,14 +112,24 @@ async fn older_sign_in(db: &VaultDb, vendor: &str, secret: &str) {
         secret.into()
     };
     db.write(move |tx| {
-        let ids = storage::cli_delegate_provider_ids(tx, &wanted)?;
-        for &other in &ids[1..] {
-            storage::move_provider_references(tx, other, ids[0])?;
-            storage::delete_provider(tx, other)?;
-        }
+        let target = if wanted == ABACUS {
+            let ids = storage::cli_delegate_provider_ids(tx, &wanted)?;
+            for &other in &ids[1..] {
+                storage::move_provider_references(tx, other, ids[0])?;
+                storage::delete_provider(tx, other)?;
+            }
+            Some(ids[0])
+        } else {
+            // The older version's lookup: the vendor's row with the earliest creation time.
+            storage::list_providers(tx)?
+                .into_iter()
+                .filter(|row| row.adapter.as_deref() == Some(wanted.as_str()))
+                .min_by_key(|row| row.created_at)
+                .map(|row| row.id)
+        };
         tx.execute(
             "UPDATE providers SET credentials = ?1 WHERE id = ?2",
-            params![marker, ids[0].to_string()],
+            params![marker, target.expect("a row").to_string()],
         )?;
         Ok(())
     })
@@ -145,25 +156,51 @@ async fn older_sign_in(db: &VaultDb, vendor: &str, secret: &str) {
 }
 
 #[tokio::test]
-async fn an_older_sign_in_is_read_by_the_kept_row() {
-    for vendor in ["claude", "codex", ABACUS] {
+async fn an_older_abacus_sign_in_is_read_by_the_kept_row() {
+    let (_dir, db) = vault();
+    let [first, _] = two_accounts(&db, ABACUS).await;
+
+    older_sign_in(&db, ABACUS, "from-the-older-device").await;
+
+    assert_eq!(rows(&db).await.len(), 1);
+    assert_eq!(
+        code_of(&db, first).await.as_deref(),
+        Some("from-the-older-device")
+    );
+}
+
+#[tokio::test]
+async fn an_older_claude_or_codex_sign_in_overwrites_the_oldest_account_only() {
+    for vendor in ["claude", "codex"] {
         let (_dir, db) = vault();
-        let [first, _] = two_accounts(&db, vendor).await;
+        let [smallest_id, oldest] = two_accounts(&db, vendor).await;
+        // The oldest account is not the one with the smallest id.
+        db.write(move |tx| {
+            for (id, created_at) in [(smallest_id, 20_i64), (oldest, 10)] {
+                tx.execute(
+                    "UPDATE providers SET created_at = ?1 WHERE id = ?2",
+                    params![created_at, id.to_string()],
+                )?;
+            }
+            Ok(())
+        })
+        .await
+        .expect("creation times");
+        let untouched = credential_of_row(&db, smallest_id).await;
 
         older_sign_in(&db, vendor, "from-the-older-device").await;
 
-        assert_eq!(rows(&db).await.len(), 1, "{vendor}");
-        if vendor == ABACUS {
-            assert_eq!(
-                code_of(&db, first).await.as_deref(),
-                Some("from-the-older-device")
-            );
-        } else {
-            assert_eq!(
-                credential_of_row(&db, first).await.as_deref(),
-                Some(&b"from-the-older-device"[..])
-            );
-        }
+        assert_eq!(rows(&db).await.len(), 2, "{vendor}");
+        assert_eq!(
+            credential_of_row(&db, oldest).await.as_deref(),
+            Some(&b"from-the-older-device"[..]),
+            "{vendor}"
+        );
+        assert_eq!(
+            credential_of_row(&db, smallest_id).await,
+            untouched,
+            "{vendor}"
+        );
     }
 }
 

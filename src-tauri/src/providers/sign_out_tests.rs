@@ -2,6 +2,8 @@
 //! its id, its models and the program stay; a reconnect reuses the row; a busy vendor is refused.
 //! What names the models stays too; `delete_cleanup_tests` covers those tables.
 
+use crate::passwords::model::{ItemInput, KeyValueInput};
+use crate::passwords::service::PasswordsService;
 use std::sync::Arc;
 
 use uuid::Uuid;
@@ -281,16 +283,27 @@ async fn a_sign_out_that_cannot_delete_an_entry_from_before_can_be_repeated() {
     let dir = tempfile::tempdir().expect("tmp dir");
     let db = vault(dir.path());
     let provider = connect(&db, "abacusai", b"").await;
-    delegate_credential::save(
-        &db,
-        "abacusai",
-        KIND_DEVICE_CODE,
-        "device-code",
-        provider.id,
-        true,
-    )
-    .await
-    .expect("save");
+    // As the version before spec 128 wrote it: no account field.
+    let pair = |key: &str, value: &str| KeyValueInput {
+        key: key.to_owned(),
+        value: Some(value.to_owned()),
+    };
+    PasswordsService::new(db.clone())
+        .create_owned_item(
+            &delegate_credential::CALLER,
+            ItemInput {
+                title: Some("Delegate: Abacus AI".to_owned()),
+                password: Some("device-code".to_owned()),
+                tags: vec![delegate_credential::tag_of("abacusai")],
+                key_values: vec![
+                    pair("kind", KIND_DEVICE_CODE),
+                    pair("device", delegate_credential::VAULT_SCOPE),
+                ],
+                ..ItemInput::default()
+            },
+        )
+        .await
+        .expect("entry");
     db.write(|tx| {
         tx.execute(
             "CREATE TRIGGER refuse_delete BEFORE DELETE ON haex_passwords_item_details \

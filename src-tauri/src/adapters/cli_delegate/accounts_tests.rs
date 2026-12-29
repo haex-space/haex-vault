@@ -5,9 +5,12 @@
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
+use async_trait::async_trait;
 use uuid::Uuid;
 
+use super::haex_mcp::{HaexAccess, HaexServer};
 use super::{codex_models, CliDelegateAdapter, DelegateChatContext, DelegateVendor};
 use crate::adapters::{ChatMessage, ChatRequest, ChatRole, ProviderAdapter};
 use crate::cli_tools::runtime::DelegateRuntime;
@@ -22,6 +25,23 @@ fn stub(dir: &Path, account: usize, record: &str) -> (PathBuf, PathBuf) {
     (program, seen)
 }
 
+/// Records the profile subjects asked for; it hands out no server.
+#[derive(Default)]
+pub(super) struct Subjects(pub(super) Mutex<Vec<String>>);
+
+#[async_trait]
+impl HaexAccess for Subjects {
+    async fn server_for(
+        &self,
+        _vendor: DelegateVendor,
+        _thread: Option<Uuid>,
+        model: &str,
+    ) -> Result<HaexServer, String> {
+        self.0.lock().expect("subjects").push(model.to_owned());
+        Err("recorded only".to_owned())
+    }
+}
+
 async fn chat_run(
     vendor: DelegateVendor,
     dir: &Path,
@@ -29,6 +49,8 @@ async fn chat_run(
     account: usize,
     sign_in: &str,
 ) {
+    let subjects = Arc::new(Subjects::default());
+    let id = Uuid::from_u128(account as u128 + 1);
     let adapter = CliDelegateAdapter::new(
         vendor,
         sign_in.as_bytes().to_vec(),
@@ -38,12 +60,12 @@ async fn chat_run(
             pending_tool_approvals: Default::default(),
             emit: std::sync::Arc::new(|_: &str, _| {}),
             database: None,
-            haex: None,
+            haex: Some(subjects.clone()),
             deny_rules: Vec::new(),
             tools: None,
         }),
     )
-    .for_provider(Uuid::from_u128(account as u128 + 1));
+    .for_provider(id);
     let request = ChatRequest {
         sampling: Default::default(),
         model_id: format!("{}-delegate", vendor.as_str()),
@@ -66,6 +88,11 @@ async fn chat_run(
     if let Ok(mut stream) = adapter.stream_chat(request).await {
         while stream.next().await.is_some() {}
     }
+    assert_eq!(
+        *subjects.0.lock().expect("subjects"),
+        [format!("{id}:{}-delegate", vendor.as_str())],
+        "the run resolves its own account's profile"
+    );
 }
 
 #[tokio::test]
