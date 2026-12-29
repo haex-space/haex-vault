@@ -47,6 +47,10 @@ test('the chosen reach is written as an address pattern', () => {
     reachPattern('https://example.org:8443/docs/', 'path', false),
     'https://example.org:8443/docs/*',
   )
+  assert.equal(
+    reachPattern('https://example.org/docs//', 'path', false),
+    'https://example.org/docs//*',
+  )
   assert.equal(reachPattern(page, 'site', false), 'https://example.org/*')
   assert.equal(reachPattern(page, 'site', true), 'https://*.example.org/*')
   assert.equal(

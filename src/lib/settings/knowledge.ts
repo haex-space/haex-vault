@@ -58,6 +58,6 @@ export function reachPattern(
   }
   const origin = `${url.protocol}//${subdomains ? '*.' : ''}${url.host}`
   if (reach === 'page') return `${origin}${url.pathname}${url.search}`
-  if (reach === 'path') return `${origin}${url.pathname.replace(/\/+$/, '')}/*`
+  if (reach === 'path') return `${origin}${url.pathname.replace(/\/$/, '')}/*`
   return `${origin}/*`
 }

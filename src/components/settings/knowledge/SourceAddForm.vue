@@ -48,7 +48,9 @@ async function addAsync() {
     toast.error(errString(error))
     return
   }
-  if ((await props.add(address)) && draft.value === typed) {
+  // Clear the form only if neither the address nor the reach changed while saving.
+  const added = await props.add(address)
+  if (added && draft.value === typed && pattern.value === address) {
     draft.value = ''
     reach.value = 'page'
     subdomains.value = false
