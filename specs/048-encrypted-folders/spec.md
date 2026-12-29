@@ -113,8 +113,10 @@ aber zulassen. Die Sync-Regeln und der Umbau 027/029 sollen dasselbe Format nutz
   Freigabe DARF NICHT im Manifest stehen. Sonst sehen Erweiterungen nur ihre eigenen Daten. Für
   Agents gilt derselbe Dialog (Betreiber).
 - Q: Wie weit reicht eine Erlaubnis ohne „Erlaubnis merken“? → A: Für den laufenden Vorgang: eine
-  Erweiterung, bis sie beendet oder neu geladen wird; ein Agent bis zum Ende seiner Aufgabe (Turn im
-  Chat, MCP-Sitzung); höchstens bis zum Sperren der Vault (Betreiber).
+  Erweiterung, bis sie beendet oder neu geladen wird; ein Agent bis zum Ende seines Turns im
+  Chat, bei MCP nur für den einen Aufruf, geändert 2026-12-25); höchstens bis zum Sperren der Vault (Betreiber).
+  **Geändert 2026-12-25**: Bei einem externen Agent (MCP) gilt die Antwort nur für diesen Aufruf
+  (FR-031).
 - Q: Darf der Anbieter den Namen des verschlüsselten Ordners sehen? → A: Nein. Das Präfix ist
   zufällig, der Name steht verschlüsselt im Kopf; Umbenennen ändert nur den Kopf (Betreiber).
 - Q: Dürfen Agents mit Freigabe Inhalte an Cloud-Modelle geben? → A: Ja, aber die Frage nennt Modell
@@ -386,6 +388,10 @@ Dateizugriff auf das Verzeichnis versuchen lassen, die rohen Dateien zu lesen.
   die entschlüsselten Namen der verschlüsselten Ordner und die gewöhnlichen Ordner und Dateien im
   selben Elternordner und lehnt einen doppelten Namen ab. Legen zwei Geräte gleichzeitig denselben
   Namen an, erscheinen beide, einer als Konfliktkopie.
+  Auch ein gewöhnlicher Eintrag bekommt den Namen eines verschlüsselten Ordners derselben Ebene nicht:
+  Anlegen, Umbenennen, Hochladen, Kopieren und Verschieben (auch zwischen Speichern und durch
+  Sync-Regeln) lehnen ihn mit „Name vergeben“ ab, statt unverschlüsselt und verdeckt daneben zu
+  speichern. Bei einem Ordner mit mehreren Einträgen bleiben nur die betroffenen an der Quelle.
 - **Gewöhnlicher Name, der wie ein verschlüsselter Ordner aussieht** (26 Zeichen Base32 und
   `.hxef`): HaexVault legt einen solchen gewöhnlichen Ordner oder eine solche Datei nicht an und meldet
   einen ungültigen Namen, damit er nicht als beschädigter verschlüsselter Ordner erscheint.
@@ -549,8 +555,9 @@ Dateizugriff auf das Verzeichnis versuchen lassen, die rohen Dateien zu lesen.
 - **FR-031**: Fehlt die Freigabe, MUSS HaexVault den Nutzer fragen (Lesen erlauben, Lesen und Schreiben
   erlauben, Ablehnen) mit einem Haken „Erlaubnis merken“, ab Werk nicht gesetzt. Nur mit Haken MUSS
   HaexVault die Antwort speichern. Ohne Haken gilt sie nur für den laufenden Vorgang: bei einer
-  Erweiterung, bis sie beendet oder neu geladen wird, bei einem Agent bis zum Ende seiner Aufgabe
-  (ein Turn im Chat, eine Sitzung über MCP), in jedem Fall höchstens bis zum Sperren der Vault.
+  Erweiterung, bis sie beendet oder neu geladen wird, beim eingebauten Agent bis zum Ende seines
+  Turns im Chat, bei einem externen Agent über MCP nur für diesen Aufruf (er hat keine Aufgabe, deren
+  Ende HaexVault sieht), in jedem Fall höchstens bis zum Sperren der Vault.
 - **FR-032**: Ohne Freigabe DARF ein Agent aus dem Ordner nichts erfahren außer dass es ihn gibt und
   dass er verschlüsselt ist, unter einer neutralen Bezeichnung, mit der er nach der Freigabe fragen
   kann; den Namen nennt HaexVault nur dem Nutzer in der Frage. Er erfährt keinen Namen, keine Einträge, keine Anzahl, keine Suchtreffer, keine Objekte beim Anbieter,
