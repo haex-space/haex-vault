@@ -106,7 +106,10 @@ impl DelegateConnectState {
         })
     }
 
-    pub(super) fn submission(&self, vendor: DelegateVendor) -> Option<(Uuid, CancellationToken)> {
+    pub(in super::super) fn submission(
+        &self,
+        vendor: DelegateVendor,
+    ) -> Option<(Uuid, CancellationToken)> {
         lock_or_recover(&self.running)
             .get(vendor.as_str())
             .map(|r| (r.id, r.cancel.clone()))
