@@ -56,6 +56,28 @@ step() { # <what> <command...>
   tail -n 5 "$work/step.log"
 }
 
+# The start with `--mcp-agent` ends before any window exists, so the app is also started as a user
+# does. It must still run after 30 s, with a new WebKit process for its window.
+check_window() { # <what is under test> <command...>
+  local name="$1" before new pid
+  shift
+  before=$(pgrep -f com.apple.WebKit.WebContent || true)
+  "$@" > "$work/app.log" 2>&1 < /dev/null &
+  pid=$!
+  sleep 30
+  if ! kill -0 "$pid" 2> /dev/null; then
+    cat "$work/app.log"
+    fail "$name ended within 30 s on $macos"
+  fi
+  new=$(pgrep -f com.apple.WebKit.WebContent | grep -vxF "$before" || true)
+  kill "$pid"
+  wait "$pid" 2> /dev/null || true
+  if [ -z "$new" ]; then
+    cat "$work/app.log"
+    fail "$name runs on $macos, but no WebKit web process does"
+  fi
+}
+
 check_app() { # <app> <what is under test>
   local app="$1" name="$2" executable version program status output
   executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")
@@ -94,7 +116,8 @@ check_app() { # <app> <what is under test>
     || fail "$name did not start on $macos (exit $status): $(head -n 3 <<< "$output")"
   [[ $status -eq 1 ]] \
     || fail "$name exited with status $status after the expected startup diagnostic"
-  echo "OK: $name installs and starts on $macos$([ "$rosetta" = true ] && echo ' under Rosetta 2')"
+  check_window "$name" "${start[@]}"
+  echo "OK: $name installs, starts and opens its window on $macos$([ "$rosetta" = true ] && echo ' under Rosetta 2')"
 }
 
 # --- Disk image --------------------------------------------------------------------------------------

@@ -7,7 +7,10 @@ observed (the constitution's "tests carry diagnostics" rule). Exit 0 only on suc
 
 ## The start check (research R4)
 
-Desktop: `haex --mcp-agent` with no further argument, standard input closed, at most 60 s. Passed when the output
+Desktop, two steps. After the first, the app is started without arguments and must still run after 30 s,
+with the web view process that draws its window (WebKit on Linux and macOS, WebView2 on Windows).
+
+First: `haex --mcp-agent` with no further argument, standard input closed, at most 60 s. Passed when the output
 contains `missing the agent's slug` (printed by `src-tauri/src/mcp_server/helper.rs`). Any other output or a timeout
 fails and prints exit code and output.
 
