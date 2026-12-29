@@ -5745,7 +5745,7 @@
       "hint": "Eine gesperrte Website öffnet der Agent nie. Eine Website in der Liste geht der Einstellung oben vor. Über http ohne Verschlüsselung kann der Agent nur lesen.",
       "hintAsk": "Websites in der Liste öffnen ohne Rückfrage oder nie, alle anderen fragen vor dem Öffnen. Eine neue Website hier ist gesperrt; ihre Stufe ändert sich in der Zeile.",
       "forgetFill": "Anmeldung vergessen",
-      "fillRememberedHint": "Für diese Website trägt HaexVault denselben Eintrag ohne Rückfrage ein. Bei einem anderen Eintrag fragt HaexVault. Vergessen fragt beim nächsten Mal wieder.",
+      "fillRememberedHint": "Für diese Website trägt HaexVault Anmeldedaten ohne Rückfrage ein. Vergessen fragt beim nächsten Mal wieder.",
       "requestRule": "Anfragen an {site}",
       "requestHint": "Anfragen der Seiten an diese Website, ohne Rückfrage.",
       "request": {
@@ -5946,7 +5946,7 @@
       "pathPlaceholder": "Pfad zum Programm, leer = suchen",
       "pathHint": "Wird beim nächsten Start verwendet. Browser aus Flatpak oder Snap lassen sich nicht steuern.",
       "pathReset": "Wieder suchen",
-      "profileProblem": "Das gespeicherte Profil ließ sich nicht öffnen; der Browser startete mit einem neuen Profil. Beim sauberen Beenden kann es das gespeicherte Profil samt Anmeldungen ersetzen. Bleibt der Fehler, entferne das Profil.",
+      "profileProblem": "Das gespeicherte Profil ließ sich nicht lesen; der Browser startete ohne Anmeldungen.",
       "profile": "Profil",
       "profileHint": "Anmeldungen auf Websites liegen verschlüsselt auf diesem Gerät.",
       "profileOther": "Weitere Daten",

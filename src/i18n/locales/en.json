@@ -5745,7 +5745,7 @@
       "hint": "The agent never opens a blocked website. A website in the list wins over the setting above. Over unencrypted http the agent can only read.",
       "hintAsk": "Websites in the list open without a question or never; every other one asks before it opens. A website added here is blocked; change its level in its row.",
       "forgetFill": "Forget login",
-      "fillRememberedHint": "HaexVault fills the same entry on this website without asking. It asks before using another entry. Forgetting asks again next time.",
+      "fillRememberedHint": "HaexVault fills logins on this website without asking. Forgetting asks again next time.",
       "requestRule": "Requests to {site}",
       "requestHint": "Requests the pages send to this website, without asking.",
       "request": {
@@ -5946,7 +5946,7 @@
       "pathPlaceholder": "Path to the program, empty = search",
       "pathHint": "Used at the next start. Browsers from Flatpak or Snap cannot be steered.",
       "pathReset": "Search again",
-      "profileProblem": "The saved profile could not be opened; the browser started with a new profile. A clean browser exit can replace the saved profile and its logins. If this keeps happening, remove the profile.",
+      "profileProblem": "The saved profile could not be read; the browser started without logins.",
       "profile": "Profile",
       "profileHint": "Logins on websites are stored encrypted on this device.",
       "profileOther": "Other data",
