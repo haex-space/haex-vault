@@ -305,6 +305,17 @@ where
             .await
             .map_err(|e| io_error("list installed files", e))??;
 
+    // A bundle covers only the executable. Do not publish or load unsigned
+    // sibling files supplied by the archive alongside that program.
+    if let Some(proof) = &ctx.artifact.proof {
+        if installed_files.len() != 2
+            || installed_files
+                .iter()
+                .any(|file| file.path != proof.bundle && staging.join(&file.path) != executable)
+        {
+            return Err(InstallError::SignatureInvalid);
+        }
+    }
     start_check(ctx, &executable, cancel).await?;
     check_cancelled(cancel)?;
 

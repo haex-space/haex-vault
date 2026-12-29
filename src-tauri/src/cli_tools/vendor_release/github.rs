@@ -66,7 +66,7 @@ pub(super) async fn artifact(
     let client = client(vendor)?;
     let body = fetch(&client, &at_version(release_url, version)).await?;
     let release: Release = serde_json::from_slice(&body).map_err(|_| InstallError::BadAnswer)?;
-    if release.tag_name != format!("{tag_prefix}{version}") {
+    if release.draft || release.prerelease || release.tag_name != format!("{tag_prefix}{version}") {
         return Err(InstallError::BadAnswer);
     }
     let asset = release
@@ -84,7 +84,11 @@ pub(super) async fn artifact(
     let (Some(stated), Some(listed)) = (stated, listed_sum(&sums, name)) else {
         return Err(InstallError::IntegrityMismatch);
     };
-    if stated != listed {
+    if stated != listed
+        || listed.len() != 64
+        || !listed.bytes().all(|b| b.is_ascii_hexdigit())
+        || asset.size == 0
+    {
         return Err(InstallError::IntegrityMismatch);
     }
 

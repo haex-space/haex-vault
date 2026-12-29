@@ -355,12 +355,15 @@ impl Artifact {
 /// HTTP (an e2e run).
 pub(super) fn check_url(address: &str, hosts: &[String], loopback: bool) -> Result<(), String> {
     let url = url::Url::parse(address).map_err(|_| "url is not a URL".to_string())?;
+    if !url.username().is_empty() || url.password().is_some() {
+        return Err("download URL contains credentials".to_string());
+    }
     let host = url.host_str().unwrap_or_default();
     let local = loopback && url.scheme() == "http" && matches!(host, "127.0.0.1" | "localhost");
     if local {
         return Ok(());
     }
-    if url.scheme() != "https" {
+    if url.scheme() != "https" || url.port().is_some() {
         return Err("url is not https".to_string());
     }
     if !hosts.iter().any(|allowed| allowed == host) {
