@@ -71,6 +71,7 @@ pub struct PeerState {
     seen: SeenGenerations,
     /// The extensions whose `peers` permission was last seen granted.
     granted: Mutex<BTreeSet<Uuid>>,
+    pub(super) permission_check: Mutex<()>,
 }
 
 /// The running endpoint of the vault session and what channels need of this device.

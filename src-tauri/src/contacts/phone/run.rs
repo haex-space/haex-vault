@@ -36,6 +36,24 @@ struct Carried {
     decisions: Option<Vec<PairDecision>>,
 }
 
+pub(super) fn saved_counts(
+    counts: &super::Counts,
+    retry: Option<&[PairDecision]>,
+) -> Option<String> {
+    // Preserve the first-run matching context until failed merges have a link.
+    #[derive(serde::Serialize)]
+    struct Retry<'a> {
+        #[serde(flatten)]
+        counts: &'a Counts,
+        decisions: &'a [super::PairDecision],
+    }
+    match retry {
+        Some(decisions) => serde_json::to_string(&Retry { counts, decisions }),
+        None => serde_json::to_string(counts),
+    }
+    .ok()
+}
+
 /// How a run was started.
 #[derive(Debug, Clone, Copy)]
 pub enum Mode<'a> {
@@ -152,7 +170,7 @@ pub fn run(
     let carried = row
         .counts
         .as_deref()
-        .filter(|_| row.state == PAUSED)
+        .filter(|_| row.state == PAUSED || row.state == ACTIVE)
         .and_then(|json| serde_json::from_str::<Carried>(json).ok())
         .and_then(|carried| carried.decisions);
     let decisions = match mode {
@@ -429,7 +447,7 @@ fn sync(
         .filter_map(|job| plan_job(job, gathered, &data, &loaded))
         .collect();
     super::apply::finish(
-        db, book, device, gathered, planned, &creates, &loaded, &found, &data, now,
+        db, book, device, gathered, planned, &creates, &loaded, &found, &data, decisions, now,
     )
 }
 

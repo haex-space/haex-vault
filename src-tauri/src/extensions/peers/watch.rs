@@ -146,17 +146,10 @@ async fn grounded(contacts: &ContactsService, remote: &Verified) -> Option<bool>
     })
 }
 
-async fn recheck_permissions(db: &VaultDb, host: &ExtensionHost, device: Uuid) {
-    let stored = db
-        .read(|q| extensions_with(q, PermissionKind::Peers).map_err(Into::into))
-        .await;
-    for extension_id in concerned(host, stored) {
-        let grants = db
-            .read(move |q| {
-                candidates(q, extension_id, PermissionKind::Peers, device).map_err(Into::into)
-            })
-            .await;
-        judge(host, extension_id, device, grants);
+async fn recheck_permissions(db: &VaultDb, host: &Arc<ExtensionHost>, device: Uuid) {
+    let (db, host) = (db.clone(), Arc::clone(host));
+    if let Err(error) = tokio::task::spawn_blocking(move || end_revoked(&db, &host, device)).await {
+        log::warn!("peers: permission check failed: {error}");
     }
 }
 
@@ -164,6 +157,8 @@ async fn recheck_permissions(db: &VaultDb, host: &ExtensionHost, device: Uuid) {
 /// has no change report, and a call made right after a removal must already find the channels
 /// gone.
 pub fn end_revoked(db: &VaultDb, host: &ExtensionHost, device: Uuid) {
+    // Keep an older watcher snapshot from overtaking a completed permission change.
+    let _check = crate::locks::lock_or_recover(&host.peers.permission_check);
     let stored =
         db.read_blocking(|q| extensions_with(q, PermissionKind::Peers).map_err(Into::into));
     for extension_id in concerned(host, stored) {
