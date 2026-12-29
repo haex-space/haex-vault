@@ -97,3 +97,49 @@ async fn an_errored_result_ends_the_stream_with_the_model_error() {
     assert!(done.is_none());
     assert!(matches!(error, Some(StreamError::Model(message)) if message == "out of credits"));
 }
+
+/// Spec 128 SC-001 and SC-003 for Abacus AI: chat requests of two accounts, one after the other and
+/// at the same time, each with its own device code; an account from before needs no new sign-in.
+#[tokio::test]
+async fn two_accounts_chat_with_their_own_device_code() {
+    const OTHER: uuid::Uuid = uuid::Uuid::from_u128(2);
+    let fixture = Fixture::new().await;
+    delegate_credential::save(
+        &fixture.db,
+        "abacusai",
+        KIND_DEVICE_CODE,
+        "code-of-the-other",
+        OTHER,
+        false,
+    )
+    .await
+    .unwrap();
+    let codes = fixture.path("codes");
+    let program = fixture.stub(&format!(
+        "echo \"$CODELLM_DEVICE_CODE\" >> '{}'\n{}",
+        codes.display(),
+        happy_body()
+    ));
+    let run = |account| {
+        let adapter = fixture
+            .adapter(&program, fixture.context())
+            .for_provider(account);
+        async move {
+            let mut stream = adapter.stream_chat(request("abacusai")).await.unwrap();
+            while stream.next().await.is_some() {}
+        }
+    };
+
+    run(ACCOUNT).await;
+    assert_eq!(fs::read_to_string(&codes).unwrap(), format!("{CODE}\n"));
+    run(OTHER).await;
+    assert_eq!(
+        fs::read_to_string(&codes).unwrap(),
+        format!("{CODE}\ncode-of-the-other\n")
+    );
+    tokio::join!(run(ACCOUNT), run(OTHER));
+
+    let seen = fs::read_to_string(&codes).unwrap();
+    let count = |code: &str| seen.lines().filter(|line| *line == code).count();
+    assert_eq!((count(CODE), count("code-of-the-other")), (2, 2), "{seen}");
+}

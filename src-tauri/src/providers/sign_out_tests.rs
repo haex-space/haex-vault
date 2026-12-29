@@ -238,3 +238,76 @@ async fn whether_a_request_runs_is_asked_once_the_lifecycle_is_held() {
     assert!(asked.load(std::sync::atomic::Ordering::SeqCst));
     assert_eq!(row(&db, provider.id).credentials, None);
 }
+
+/// Spec 128 SC-002: signing out or removing one account leaves the other, for every vendor.
+#[tokio::test]
+async fn one_account_goes_and_the_other_stays_usable_for_every_vendor() {
+    for vendor in ["claude", "codex", "abacusai"] {
+        let dir = tempfile::tempdir().expect("tmp dir");
+        let db = vault(dir.path());
+        let mut ids = Vec::new();
+        for code in ["first", "second", "third"] {
+            let provider = connect(&db, vendor, code.as_bytes()).await;
+            if vendor == "abacusai" {
+                delegate_credential::save(&db, vendor, KIND_DEVICE_CODE, code, provider.id, false)
+                    .await
+                    .expect("save");
+            }
+            ids.push(provider.id);
+        }
+
+        sign_out_in(&db, ids[0], || false).await.expect("sign out");
+        super::delete_provider_in(&db, ids[1])
+            .await
+            .expect("removed");
+
+        assert!(row(&db, ids[0]).is_signed_out(), "{vendor}");
+        assert_eq!(
+            row(&db, ids[2]).credentials.as_deref(),
+            Some(&b"third"[..]),
+            "{vendor}"
+        );
+        if vendor == "abacusai" {
+            let kept = delegate_credential::read(&db, vendor, ids[2])
+                .await
+                .expect("read");
+            assert!(matches!(kept, Read::Ready(c) if c.secret() == "third"));
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_sign_out_that_cannot_delete_an_entry_from_before_can_be_repeated() {
+    let dir = tempfile::tempdir().expect("tmp dir");
+    let db = vault(dir.path());
+    let provider = connect(&db, "abacusai", b"").await;
+    delegate_credential::save(
+        &db,
+        "abacusai",
+        KIND_DEVICE_CODE,
+        "device-code",
+        provider.id,
+        true,
+    )
+    .await
+    .expect("save");
+    db.write(|tx| {
+        tx.execute(
+            "CREATE TRIGGER refuse_delete BEFORE DELETE ON haex_passwords_item_details \
+             BEGIN SELECT RAISE(ABORT, 'refused'); END",
+            haex_crdt::rusqlite::params![],
+        )?;
+        Ok(())
+    })
+    .await
+    .expect("trigger");
+
+    sign_out_in(&db, provider.id, || false)
+        .await
+        .expect_err("the entry cannot be deleted");
+
+    assert!(
+        !row(&db, provider.id).is_signed_out(),
+        "so it can be repeated"
+    );
+}
