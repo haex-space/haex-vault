@@ -355,6 +355,26 @@ löschen.
   ohne Kopieren als abgeglichen übernommen, verschiedener Inhalt wird als Konflikt behandelt
   (Konfliktkopie), nie stillschweigend überschrieben (FR-012a).
 
+### Bekannte Grenzen (Betreiber, 2026-12-25)
+
+Der Abgleich vergleicht Pfade Zeichen für Zeichen. Behandelt ein Ort zwei Schreibweisen als eine
+(Windows, macOS, Android-Gemeinschaftsspeicher) oder schreibt er Namen um, gilt heute (aus dem Code
+gelesen, nicht auf allen Systemen geprüft):
+
+- **Ordner, die sich nur in Groß-/Kleinschreibung unterscheiden** (`Fotos` und `fotos`): ein solches Ziel
+  führt sie zu einem zusammen. Eine gleichnamige Datei beider Ordner wird nicht überschrieben, sondern
+  steht bei jedem Lauf unter den Fehlern.
+- **Umbenennung nur der Schreibweise**. Eine Verschiebung setzt eine bekannte Prüfsumme, genau
+  einen passenden Kandidaten und ein seit dem letzten Lauf unverändertes Ziel voraus. Sonst plant
+  der Abgleich die neue Kopie getrennt vom alten Pfad. Das gilt auch für Dateien unter einem
+  umbenannten Ordner und bei beidseitigem Abgleich. „Spiegeln“ plant die Löschung des alten Pfads,
+  „Behalten“ lässt ihn stehen und „Nachfragen“ wartet auf eine Entscheidung. Die Kopie kann am
+  noch vorhandenen Namen scheitern. Ein geplanter Schritt ist keine Meldung über einen Erfolg.
+- **Unterschiedlich zusammengesetzte Umlaute (NFC/NFD)**. Die Pfade gelten als verschieden.
+  Liefert das Ziel die eine Form und findet die Datei auch unter der anderen, kann der Schutz
+  vor dem Löschen die gespiegelte Löschung mit einem Fehler ablehnen. Der Vergleich der
+  Kleinbuchstaben vereinheitlicht die Unicode-Formen nicht.
+
 ## Requirements _(mandatory)_
 
 ### Functional Requirements

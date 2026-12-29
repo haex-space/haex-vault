@@ -2,9 +2,34 @@
 
 use super::super::marker::Signal;
 use super::Session;
+use crate::locks::lock_or_recover;
+use serde_json::{json, Value};
 use std::sync::atomic::Ordering;
 
+/// How many dismissed dialogs one result reports, and how much of each text.
+const DIALOGS: usize = 5;
+const DIALOG_CHARS: usize = 500;
+
 impl Session {
+    /// Notes a dialog of a page that was dismissed, for the next result.
+    pub(in super::super) fn note_dialog(&self, params: &Value) {
+        let text: String = self
+            .filled()
+            .scrub(params["message"].as_str().unwrap_or_default())
+            .chars()
+            .take(DIALOG_CHARS)
+            .collect();
+        let mut dialogs = lock_or_recover(&self.dialogs);
+        if dialogs.len() < DIALOGS {
+            dialogs.push(json!({ "type": params["type"], "message": text, "dismissed": true }));
+        }
+    }
+
+    /// The dialogs dismissed since the last result.
+    pub(in super::super) fn take_dialogs(&self) -> Vec<Value> {
+        std::mem::take(&mut *lock_or_recover(&self.dialogs))
+    }
+
     /// Notes a tab a page opened that closed itself (an advertisement the filters blocked).
     pub(in super::super) fn popup_closed(&self) {
         self.popups_closed.fetch_add(1, Ordering::Relaxed);

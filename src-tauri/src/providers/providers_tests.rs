@@ -250,7 +250,7 @@ async fn a_failed_refresh_keeps_the_stored_capabilities() {
 
 mod delegate_rows {
     use super::*;
-    use crate::providers::delegate_credential::{self, Read, KIND_DEVICE_CODE, VAULT_SCOPE};
+    use crate::providers::delegate_credential::{self, Read, KIND_DEVICE_CODE};
     use crate::providers::delete_provider_in;
     use crate::storage::providers::{self as providers_store, ProviderCapability};
     use crate::vault_gate::VaultDb;
@@ -290,7 +290,7 @@ mod delegate_rows {
 
     async fn has_entry(db: &VaultDb) -> bool {
         matches!(
-            delegate_credential::read(db, "abacusai", VAULT_SCOPE)
+            delegate_credential::read(db, "abacusai", Uuid::parse_str(FIRST).unwrap())
                 .await
                 .expect("read"),
             Read::Ready(_)
@@ -303,7 +303,8 @@ mod delegate_rows {
             "abacusai",
             KIND_DEVICE_CODE,
             "a-device-code",
-            VAULT_SCOPE,
+            Uuid::parse_str(FIRST).unwrap(),
+            false,
         )
         .await
         .expect("save");
@@ -322,13 +323,13 @@ mod delegate_rows {
     }
 
     #[tokio::test]
-    async fn deleting_a_duplicate_row_keeps_the_entry() {
+    async fn deleting_another_account_keeps_the_entry() {
         let (_dir, db) = vault_with(vec![row(FIRST, "abacusai"), row(SECOND, "abacusai")]);
         store_entry(&db).await;
 
         delete_provider_in(&db, Uuid::parse_str(SECOND).unwrap())
             .await
-            .expect("delete the duplicate");
+            .expect("delete the other account");
         assert!(has_entry(&db).await, "a row survives, so does the entry");
 
         delete_provider_in(&db, Uuid::parse_str(FIRST).unwrap())

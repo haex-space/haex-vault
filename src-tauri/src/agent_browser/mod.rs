@@ -7,6 +7,7 @@
 //! [`IDLE_LIMIT`] without a lease, when the vault closes, or when the user closes its window.
 
 pub mod act;
+mod budget;
 pub mod calls;
 pub mod cdp;
 pub mod challenge;
@@ -50,6 +51,7 @@ pub mod tab;
 mod tab_watch;
 mod takeover;
 pub mod view;
+mod worker_watch;
 
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -114,6 +116,8 @@ struct Shared {
     filter_watch: Mutex<Option<Arc<filter_watch::FilterWatch>>>,
     /// Which `browser.download` call follows which download.
     downloads: Arc<downloads::Claims>,
+    /// The guard of the shared and service workers; `None` in tests without the browser tools.
+    workers: Mutex<Option<tab::Guard>>,
 }
 
 /// The agent browser of this app. Cheap to clone; every clone is the same browser.
@@ -234,6 +238,12 @@ impl AgentBrowser {
         *lock_or_recover(&self.shared.filter_watch) = Some(Arc::new(watch));
     }
 
+    /// Sets what checks the requests of shared and service workers; called once when the browser
+    /// tools are built.
+    fn set_worker_guard(&self, guard: tab::Guard) {
+        *lock_or_recover(&self.shared.workers) = Some(guard);
+    }
+
     fn filter_watch(&self) -> Option<Arc<filter_watch::FilterWatch>> {
         lock_or_recover(&self.shared.filter_watch).clone()
     }
@@ -244,6 +254,10 @@ impl AgentBrowser {
             let Some(shared) = shared.upgrade() else {
                 return false;
             };
+            let workers = lock_or_recover(&shared.workers).clone();
+            if workers.is_some_and(|guard| worker_watch::take(connection, attached, guard)) {
+                return true;
+            }
             let claim = lock_or_recover(&shared.claim).clone();
             let taken = claim.is_some_and(|claim| claim(connection, attached));
             let watch = lock_or_recover(&shared.filter_watch).clone();
@@ -280,6 +294,8 @@ async fn save(workdir: &Workdir, store: &ProfileStore) -> Result<()> {
 }
 
 #[cfg(test)]
+mod budget_tests;
+#[cfg(test)]
 mod choices_tests;
 #[cfg(test)]
 mod cookies_tests;
@@ -291,6 +307,8 @@ mod dns_tests;
 mod downloads_tests;
 #[cfg(test)]
 mod entry_fill_tests;
+#[cfg(test)]
+mod fill_memory_tests;
 #[cfg(test)]
 mod filter_lists_tests;
 #[cfg(test)]
@@ -305,6 +323,8 @@ mod locate_tests;
 mod new_login_tests;
 #[cfg(test)]
 mod new_tab_tests;
+#[cfg(test)]
+mod page_guard_tests;
 #[cfg(test)]
 mod personal_tests;
 #[cfg(test)]

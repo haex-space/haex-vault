@@ -11,6 +11,7 @@ pub mod browser;
 pub mod drag;
 pub mod fetch;
 pub mod input;
+pub mod network;
 pub mod page;
 pub mod runtime;
 pub mod target;
@@ -263,4 +264,4 @@ fn write_loop(mut to_browser: impl Write, queue: &std_mpsc::Receiver<Vec<u8>>, s
 }
 
 #[cfg(test)]
-mod mod_tests;
+pub(super) mod mod_tests;

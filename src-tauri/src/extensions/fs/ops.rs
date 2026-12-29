@@ -15,6 +15,7 @@ use super::{authorize, authorize_entry, Access, Reach};
 use crate::extensions::bridge::dispatch::CallContext;
 use crate::extensions::error::{BridgeError, ExtensionErrorCode};
 use crate::files::encrypted::format::is_folder_prefix;
+use crate::files::local::edit::check_name;
 use crate::files::picked;
 use crate::remote_storage::fold_name;
 
@@ -93,6 +94,23 @@ pub fn read_file(ctx: &CallContext, params: &Value) -> Result<Value, BridgeError
     Ok(json!(base64::engine::general_purpose::STANDARD.encode(data)))
 }
 
+/// Refuses what a call would create under a name that does not work on every system
+/// ([`check_name`]): `path` and the folders above it that are not there yet. What exists keeps
+/// its name.
+fn check_new_names(path: &Path) -> Result<(), BridgeError> {
+    let missing = path
+        .ancestors()
+        .take_while(|part| std::fs::symlink_metadata(part).is_err());
+    for part in missing {
+        let name = part
+            .file_name()
+            .and_then(|name| name.to_str())
+            .ok_or_else(|| invalid("the name is not text"))?;
+        check_name(name).map_err(|error| invalid(&error.message))?;
+    }
+    Ok(())
+}
+
 /// `{path, data}` with base64 contents.
 pub fn write_file(ctx: &CallContext, params: &Value) -> Result<Value, BridgeError> {
     let raw = path_param(params, "path")?;
@@ -101,6 +119,9 @@ pub fn write_file(ctx: &CallContext, params: &Value) -> Result<Value, BridgeErro
         Some(_) => None,
         None => Some(authorize(ctx, raw, Access::Write, Reach::Path)?),
     };
+    if let Some(path) = &path {
+        check_new_names(path)?;
+    }
     let data = params
         .get("data")
         .and_then(Value::as_str)
@@ -143,6 +164,7 @@ pub fn read_dir(ctx: &CallContext, params: &Value) -> Result<Value, BridgeError>
 /// `{path}`: creates the folder and the missing folders above it.
 pub fn mkdir(ctx: &CallContext, params: &Value) -> Result<Value, BridgeError> {
     let path = authorize(ctx, path_param(params, "path")?, Access::Write, Reach::Path)?;
+    check_new_names(&path)?;
     std::fs::create_dir_all(&path).map_err(|e| failed("mkdir", e))?;
     Ok(Value::Null)
 }
@@ -209,6 +231,7 @@ pub fn stat(ctx: &CallContext, params: &Value) -> Result<Value, BridgeError> {
 pub fn rename(ctx: &CallContext, params: &Value) -> Result<Value, BridgeError> {
     let from = authorize_entry(ctx, path_param(params, "from")?, Access::Write, Reach::Tree)?;
     let to = authorize_entry(ctx, path_param(params, "to")?, Access::Write, Reach::Tree)?;
+    check_new_names(&to)?;
     std::fs::rename(&from, &to).map_err(|e| failed("rename", e))?;
     Ok(Value::Null)
 }
@@ -252,28 +275,30 @@ fn not_just_written(copied: &[PathBuf], target: &Path) -> std::io::Result<()> {
 /// the tree is left out: its target was never checked and may be one of haex-vault's own places. For
 /// the same reason nothing is written through a link that already lies below `to`. It fails rather
 /// than overwrite what it `copied` itself: two names of the source may be one at the target.
-fn copy_tree(from: &Path, to: &Path, copied: &mut CopiedFiles) -> std::io::Result<()> {
-    if !std::fs::metadata(from)?.is_dir() {
-        std::fs::copy(from, to)?;
+fn copy_tree(from: &Path, to: &Path, copied: &mut CopiedFiles) -> Result<(), BridgeError> {
+    let io = |error| failed("copy", error);
+    if !std::fs::metadata(from).map_err(io)?.is_dir() {
+        std::fs::copy(from, to).map_err(io)?;
         return Ok(());
     }
-    std::fs::create_dir_all(to)?;
-    for entry in std::fs::read_dir(from)? {
-        let entry = entry?;
-        let kind = entry.file_type()?;
+    std::fs::create_dir_all(to).map_err(io)?;
+    for entry in std::fs::read_dir(from).map_err(io)? {
+        let entry = entry.map_err(io)?;
+        let kind = entry.file_type().map_err(io)?;
         if kind.is_symlink() {
             continue;
         }
         let target = to.join(entry.file_name());
-        not_a_link(&target)?;
+        not_a_link(&target).map_err(io)?;
+        check_new_names(&target)?;
         if kind.is_dir() {
             copy_tree(&entry.path(), &target, copied)?;
         } else {
             let same_name = copied
                 .entry(fold_name(&target.to_string_lossy()))
                 .or_default();
-            not_just_written(same_name, &target)?;
-            std::fs::copy(entry.path(), &target)?;
+            not_just_written(same_name, &target).map_err(io)?;
+            std::fs::copy(entry.path(), &target).map_err(io)?;
             same_name.push(target);
         }
     }
@@ -287,7 +312,8 @@ pub fn copy(ctx: &CallContext, params: &Value) -> Result<Value, BridgeError> {
     if to.starts_with(&from) {
         return Err(invalid("cannot copy a folder into itself"));
     }
-    copy_tree(&from, &to, &mut CopiedFiles::new()).map_err(|e| failed("copy", e))?;
+    check_new_names(&to)?;
+    copy_tree(&from, &to, &mut CopiedFiles::new())?;
     Ok(Value::Null)
 }
 

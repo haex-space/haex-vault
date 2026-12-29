@@ -20,7 +20,7 @@ use serde_json::Value;
 use tokio::sync::mpsc::UnboundedReceiver;
 use tokio::task::JoinHandle;
 
-use super::cdp::{fetch, page, runtime, target, Connection, Event};
+use super::cdp::{fetch, network, page, runtime, target, Connection, Event};
 use super::consent;
 use super::error::{BrowserError, Result};
 use super::filters::LiveFilter;
@@ -75,6 +75,10 @@ pub type IsPaused = Arc<dyn Fn() -> bool + Send + Sync>;
 /// Hears of a request the tracker filters blocked, by the address it went to.
 pub type OnBlocked = Arc<dyn Fn(&str) + Send + Sync>;
 
+/// Hears of a dialog of the page that was dismissed, by the parameters of
+/// `Page.javascriptDialogOpening`.
+pub type OnDialog = Arc<dyn Fn(&Value) + Send + Sync>;
+
 /// What a tab shows and reports to its session: the marker's texts and state, what the marker
 /// reports, the targets whose new tabs belong to the session, and the tracker filters (research
 /// R16) with where their blocks are reported.
@@ -89,6 +93,7 @@ pub struct TabHooks {
     /// Hears of a page of the tab's own frame the filters blocked: a tab a page opened for an
     /// advertisement closes itself then.
     pub on_document_blocked: Option<OnBlocked>,
+    pub on_dialog: OnDialog,
     /// Whether the optional cookies of consent banners are declined (FR-065, FR-066).
     pub consent: bool,
 }
@@ -181,6 +186,7 @@ impl Tab {
                 initial_pages: Default::default(),
                 on_blocked: hooks.on_blocked,
                 on_document_blocked: hooks.on_document_blocked,
+                on_dialog: Some(hooks.on_dialog),
                 consent,
                 frame_sessions: Arc::clone(&frame_sessions),
                 skip: None,
@@ -192,8 +198,15 @@ impl Tab {
             // this tab has its own request interception in place.
             on_target(&target);
             target::attach_frames(connection, &session).await?;
+            // A waiting page goes on with the bypass already sent, so its first request has it.
+            let bypass = network::bypass_service_workers(connection, &session);
             if waiting {
-                runtime::run_if_waiting(connection, &session).await?;
+                let (bypassed, resumed) =
+                    tokio::join!(bypass, runtime::run_if_waiting(connection, &session));
+                bypassed?;
+                resumed?;
+            } else {
+                bypass.await?;
             }
             // The browser holds these until the page that is loading has committed; the marker
             // then also shows in the document already there.

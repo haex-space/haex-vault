@@ -179,9 +179,10 @@ impl BrowserEnv for Env {
         &self,
         _caller: &Caller,
         site: &Site,
+        entry: &str,
         _profile_id: Option<&str>,
     ) -> Result<(), String> {
-        remember_fill(&mut self.rights.lock().unwrap(), site);
+        remember_fill(&mut self.rights.lock().unwrap(), site, entry);
         Ok(())
     }
 

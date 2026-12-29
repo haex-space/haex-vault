@@ -55,6 +55,7 @@ fn every_group() -> Rights {
             .into_iter()
             .collect(),
             all: Some(SiteLevel::Read),
+            fill_entries: Default::default(),
         }),
         passwords: Some(PasswordRights {
             level: PasswordLevel::Read,

@@ -110,6 +110,30 @@ async fn each_instance_has_its_own_profile() {
     );
 }
 
+/// A profile that could not be read, or not unpacked, must survive the end of that run.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_run_that_could_not_use_the_profile_does_not_overwrite_it() {
+    let (_vault, db) = vault();
+    give_key(&db, 1);
+    let data = tempfile::tempdir().unwrap();
+    let dir = dir(data.path(), "anna");
+    store(&dir, &db).save(MARKER).await.unwrap();
+
+    let (_other, other_db) = vault();
+    give_key(&other_db, 1);
+    let failing = store(&dir, &other_db);
+    assert!(failing.load().await.is_err(), "another vault's key");
+    let before = all_bytes(&dir);
+    failing.save(b"the empty profile").await.unwrap();
+    assert_eq!(all_bytes(&dir), before);
+
+    let unpacking = store(&dir, &db);
+    assert_eq!(unpacking.load().await.unwrap().as_deref(), Some(MARKER));
+    unpacking.keep_stored();
+    unpacking.save(b"the empty profile").await.unwrap();
+    assert_eq!(unpacking.load().await.unwrap().as_deref(), Some(MARKER));
+}
+
 /// Spec 084 (T033): clearing the profile leaves the database and the other subfolders of the vault
 /// folder alone.
 #[test]

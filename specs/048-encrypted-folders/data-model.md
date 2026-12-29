@@ -108,13 +108,13 @@ PRIMARY KEY (`storage_id`, `folder_id`, `sidecar`); INDEX (`storage_id`, `folder
 
 ## Nur im Arbeitsspeicher
 
-| Entität                           | Inhalt                                                  | Lebensdauer                                          |
-| --------------------------------- | ------------------------------------------------------- | ---------------------------------------------------- |
-| Geöffneter verschlüsselter Ordner | `FK`, `K_meta`, `K_wrap`, Baum der Einträge             | bis zum Sperren der Vault                            |
-| Gehaltene Freigabe (Agent)        | Agent, Ordner, Stufe, Reichweite, Turn oder MCP-Sitzung | Ende des Turns oder der Sitzung, höchstens Sperren   |
-| Gehaltene Freigabe (Erweiterung)  | Erweiterung, Ordner, Stufe                              | Entladen oder Neuladen des Frames, höchstens Sperren |
-| Vorschaubilder                    | JPEG-Bytes, Schlüssel wie 044                           | LRU, 64 MB, bis zum Sperren                          |
-| Blockfenster einer offenen Datei  | bis zu zwei Fenster à 8 MiB                             | solange die Freigabe-URL gilt                        |
+| Entität                           | Inhalt                                                 | Lebensdauer                                          |
+| --------------------------------- | ------------------------------------------------------ | ---------------------------------------------------- |
+| Geöffneter verschlüsselter Ordner | `FK`, `K_meta`, `K_wrap`, Baum der Einträge            | bis zum Sperren der Vault                            |
+| Gehaltene Freigabe (Agent)        | Agent, Ordner, Stufe, Reichweite, Turn oder MCP-Aufruf | Ende des Turns oder des Aufrufs, höchstens Sperren   |
+| Gehaltene Freigabe (Erweiterung)  | Erweiterung, Ordner, Stufe                             | Entladen oder Neuladen des Frames, höchstens Sperren |
+| Vorschaubilder                    | JPEG-Bytes, Schlüssel wie 044                          | LRU, 64 MB, bis zum Sperren                          |
+| Blockfenster einer offenen Datei  | bis zu zwei Fenster à 8 MiB                            | solange die Freigabe-URL gilt                        |
 
 ## Auf dem Gerät, außerhalb der Datenbank
 

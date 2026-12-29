@@ -29,30 +29,38 @@ impl PasswordsService {
         grants: &[Grant],
         kinds: Kinds,
     ) -> Result<Headers> {
-        let view = authorize_list(caller, grants)?;
         let caller = caller.clone();
+        let grants = grants.to_vec();
         self.db()
-            .read(move |q| {
-                Ok(match view {
-                    ListView::Agent => Headers::Agent(items::agent_headers(q, kinds)?),
-                    ListView::Items(scope) => {
-                        let mut headers = items::headers_in_scope_of(q, &scope, &caller, kinds)?;
-                        // Spec 036, FR-047: a caller from outside never sees a placeholder in a
-                        // list; the field is empty (the single-entry read resolves it).
-                        if !matches!(caller, Caller::User) {
-                            for header in &mut headers {
-                                for field in [&mut header.username, &mut header.url] {
-                                    if field.as_deref().is_some_and(contains_reference) {
-                                        *field = None;
-                                    }
-                                }
+            .read(move |q| Ok(Self::headers_in(q, &caller, &grants, kinds)?))
+            .await
+    }
+
+    pub(crate) fn headers_in(
+        q: &mut impl Query,
+        caller: &Caller,
+        grants: &[Grant],
+        kinds: Kinds,
+    ) -> Result<Headers> {
+        let view = authorize_list(caller, grants)?;
+        Ok(match view {
+            ListView::Agent => Headers::Agent(items::agent_headers(q, kinds)?),
+            ListView::Items(scope) => {
+                let mut headers = items::headers_in_scope_of(q, &scope, caller, kinds)?;
+                // Spec 036, FR-047: a caller from outside never sees a placeholder in a
+                // list; the field is empty (the single-entry read resolves it).
+                if !matches!(caller, Caller::User) {
+                    for header in &mut headers {
+                        for field in [&mut header.username, &mut header.url] {
+                            if field.as_deref().is_some_and(contains_reference) {
+                                *field = None;
                             }
                         }
-                        Headers::Items(headers)
                     }
-                })
-            })
-            .await
+                }
+                Headers::Items(headers)
+            }
+        })
     }
 }
 

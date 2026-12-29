@@ -6,13 +6,16 @@
 //!
 //! - `operate`: one row per profile-managed scope, keyed by the scope.
 //! - `browser` (spec 065): a switch row with an empty key, a row `user-browser` and one row per
-//!   website; a website whose credential fill is remembered carries the tags `["fill"]`; a rule
+//!   website; a website whose credential fill is remembered carries the tags `["fill", "entry:<id>"]`
+//!   (`["fill"]` alone from before the entry was stored; an older build reads a tag list it does
+//!   not know as not remembered and asks); a rule
 //!   for the requests a page sends to a website is a row `request:<website>` at `allow` or `deny`
 //!   (an older build cannot read the key as a website and skips it); the level for every other
 //!   website is a row `*` at `read` or `operate` (FR-043; no row is none, and an older build skips
 //!   it too).
 //! - `passwords`: one row keyed by the tag new entries get (empty for none); its tags are a JSON
-//!   array of tag names, none for every entry.
+//!   array of tag names, none for every entry. Several rows (two devices chose at once) give what
+//!   they have in common; the next save leaves one.
 //! - `extension`: one row per extension, keyed by its id, and the row `*` for "Alle Erweiterungen".
 //! - `commands`: one row with an empty key when it is on.
 //! - `delegate` (spec 083 FR-030): a row `autonomy` at `standard`, `ungated` or `gated_permissive`
@@ -78,8 +81,10 @@ const USER_BROWSER: &str = "user-browser";
 const ALL_SITES: &str = "*";
 /// The start of the key of a rule for page requests (FR-044).
 const REQUEST_PREFIX: &str = "request:";
-/// The scope tags of a website whose credential fill is remembered.
-const FILL_TAGS: &str = r#"["fill"]"#;
+/// The scope tag of a website whose credential fill is remembered.
+const FILL_TAG: &str = "fill";
+/// The start of the scope tag with the entry that fill used.
+const FILL_ENTRY_PREFIX: &str = "entry:";
 
 /// One rights row, without its ids.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -156,6 +161,7 @@ pub fn rights_of(rows: impl IntoIterator<Item = GrantRow>) -> Rights {
     let mut rights = Rights::default();
     let mut browser = Vec::new();
     let mut delegate = Vec::new();
+    let mut passwords = Vec::new();
     for row in rows {
         match row.group.as_str() {
             // Only the scopes this build knows count: a key it does not know (a newer build's, or one
@@ -169,7 +175,7 @@ pub fn rights_of(rows: impl IntoIterator<Item = GrantRow>) -> Rights {
             GROUP_DELEGATE => delegate.push(row),
             GROUP_CONTACTS => contacts_entry(&mut rights.contacts, row),
             GROUP_FILES => files_entry(&mut rights.files, row),
-            GROUP_PASSWORDS => rights.passwords = passwords_of(&row),
+            GROUP_PASSWORDS => passwords.push(row),
             GROUP_EXTENSION if row.level == ON => {
                 if row.key == ALL_EXTENSIONS {
                     rights.all_extensions = true;
@@ -188,7 +194,18 @@ pub fn rights_of(rows: impl IntoIterator<Item = GrantRow>) -> Rights {
     }
     rights.browser = browser_of(&browser);
     rights.delegate = delegate_of(&delegate);
+    rights.passwords = narrowest_passwords(passwords);
     rights
+}
+
+/// The group `passwords`. It is keyed by the default tag, so two devices can leave two rows: what
+/// all of them give applies, and a row this build cannot read gives nothing.
+fn narrowest_passwords(mut rows: Vec<GrantRow>) -> Option<PasswordRights> {
+    // The same result on every device, whatever order its database returns.
+    rows.sort_by(|a, b| (&a.key, &a.level, &a.tags).cmp(&(&b.key, &b.level, &b.tags)));
+    let mut rows = rows.iter();
+    let first = passwords_of(rows.next()?)?;
+    rows.try_fold(first, |all, row| all.intersect(passwords_of(row)?))
 }
 
 fn contact_rows(contacts: &ContactsRights) -> Vec<GrantRow> {
@@ -311,7 +328,9 @@ fn browser_rows(browser: &BrowserRights) -> Vec<GrantRow> {
         rows.push(GrantRow::new(GROUP_BROWSER, ALL_SITES, level.as_str()));
     }
     rows.extend(browser.sites.iter().map(|(site, grant)| {
-        let tags = grant.fill_remembered.then(|| FILL_TAGS.to_owned());
+        let tags = grant
+            .fill_remembered
+            .then(|| fill_tags(browser.fill_entries.get(site)));
         GrantRow::new(GROUP_BROWSER, site.to_string(), grant.level.as_str()).tagged(tags)
     }));
     rows.extend(browser.requests.iter().map(|(site, rule)| {
@@ -322,6 +341,16 @@ fn browser_rows(browser: &BrowserRights) -> Vec<GrantRow> {
         )
     }));
     rows
+}
+
+/// The tags of a website whose fill is remembered, with the entry it used.
+fn fill_tags(entry: Option<&String>) -> String {
+    match entry {
+        Some(entry) => {
+            serde_json::json!([FILL_TAG, format!("{FILL_ENTRY_PREFIX}{entry}")]).to_string()
+        }
+        None => serde_json::json!([FILL_TAG]).to_string(),
+    }
 }
 
 /// The group `browser`; off without the row that turns it on.
@@ -358,7 +387,19 @@ fn browser_of(rows: &[GrantRow]) -> Option<BrowserRights> {
         if (browser.sites.get(&site)).is_some_and(|grant| !grant.level.opens()) {
             continue;
         }
-        let fill_remembered = level == SiteLevel::Operate && row.tags.as_deref() == Some(FILL_TAGS);
+        let tags: Vec<String> = row
+            .tags
+            .as_deref()
+            .and_then(|tags| serde_json::from_str(tags).ok())
+            .unwrap_or_default();
+        let fill_remembered = level == SiteLevel::Operate && tags.iter().any(|tag| tag == FILL_TAG);
+        if let Some(entry) = tags
+            .iter()
+            .find_map(|tag| tag.strip_prefix(FILL_ENTRY_PREFIX))
+            .filter(|_| fill_remembered)
+        {
+            browser.fill_entries.insert(site.clone(), entry.to_owned());
+        }
         browser.sites.insert(
             site,
             SiteGrant {

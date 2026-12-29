@@ -11,8 +11,9 @@ stored with the running sign-in and both ends read it from there; `submit_cli_de
 - The row of a new account is inserted only when the credential has arrived, so a failed sign-in leaves nothing (FR-003).
 - If the given account was removed while the sign-in ran, the sign-in fails. It does not create a new account.
 - One sign-in per vendor at a time. A second one is refused with `delegate.signin_running: <vendor>`. Today a second Claude or
-  Abacus sign-in replaces the first. `cancel_cli_delegate_connect` therefore ends the sign-in of all three vendors, and closing
-  the dialog or leaving the view calls it.
+  Abacus sign-in replaces the first. `cancel_cli_delegate_connect` therefore ends the sign-in of all three vendors. The view
+  keeps an open Claude Code or Codex sign-in and offers to show its dialog again, as today, so closing that dialog does not
+  cancel; the Abacus dialog cancels, as today.
 
 **Rejected**: creating the row first and filling it later (a crash or a closed vault leaves an empty account, and it syncs).
 

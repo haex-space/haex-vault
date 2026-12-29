@@ -10,14 +10,14 @@ use super::Connection;
 use crate::agent_browser::error::BrowserError;
 
 /// The browser's ends: where it reads haex-vault's commands and where it writes.
-pub(super) struct FakeBrowser {
+pub(in crate::agent_browser) struct FakeBrowser {
     commands: BufReader<PipeReader>,
     out: PipeWriter,
 }
 
 impl FakeBrowser {
     /// The next command haex-vault sent.
-    pub(super) fn command(&mut self) -> Value {
+    pub(in crate::agent_browser) fn command(&mut self) -> Value {
         let mut bytes = Vec::new();
         self.commands.read_until(0, &mut bytes).expect("read");
         assert_eq!(bytes.pop(), Some(0), "every message ends with NUL");
@@ -25,21 +25,21 @@ impl FakeBrowser {
     }
 
     /// The next command, or `None` when haex-vault closed its end.
-    pub(super) fn try_command(&mut self) -> Option<Value> {
+    pub(in crate::agent_browser) fn try_command(&mut self) -> Option<Value> {
         let mut bytes = Vec::new();
         self.commands.read_until(0, &mut bytes).ok()?;
         bytes.pop()?;
         serde_json::from_slice(&bytes).ok()
     }
 
-    pub(super) fn send(&mut self, message: Value) {
+    pub(in crate::agent_browser) fn send(&mut self, message: Value) {
         let mut bytes = serde_json::to_vec(&message).unwrap();
         bytes.push(0);
         self.out.write_all(&bytes).expect("write");
     }
 }
 
-pub(super) fn connected() -> (Connection, FakeBrowser) {
+pub(in crate::agent_browser) fn connected() -> (Connection, FakeBrowser) {
     let (to_haex_read, to_haex_write) = std::io::pipe().expect("pipe");
     let (to_browser_read, to_browser_write) = std::io::pipe().expect("pipe");
     let connection = Connection::new(to_haex_read, to_browser_write);

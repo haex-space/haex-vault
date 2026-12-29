@@ -67,6 +67,7 @@ pub(super) async fn request(
             .take_over(BrowserPause::Request { reason }, Front::Tab(tab.clone()))
             .await;
     }
+    let _wait = session.waits.begin();
     session.until_returned().await;
     Ok(json!({ "tab": tab, "returned": true }).into())
 }

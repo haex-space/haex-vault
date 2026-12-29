@@ -7,25 +7,25 @@
 
 ## Stage A: the account in the core (`feat/128-a-account-core`)
 
-- [ ] T001 [US2] `src-tauri/src/providers/account_names.rs` with tests: the name of a new account, and the pure function that
+- [x] T001 [US2] `src-tauri/src/providers/account_names.rs` with tests: the name of a new account, and the pure function that
       resolves equal names (R5). Cases: gap after a removal, equal `created_at`, a person's own name ending in a number.
-- [ ] T002 [US1] `connect.rs`: move `DelegateConnectState` into `connect/state.rs` (500-line limit). One open sign-in per vendor
+- [x] T002 [US1] `connect.rs`: move `DelegateConnectState` into `connect/state.rs` (500-line limit). One open sign-in per vendor
       with session id and target; a second is refused; `is_connecting` for a provider and for a vendor.
 - [ ] T003 [US1] `cancel_cli_delegate_connect` ends Claude (drop the session) and Codex (cancel the process) as well. Test: after
       a cancel a new sign-in of the same vendor starts, and the program of the old one is gone.
-- [ ] T004 [US1] `connect/provider_row.rs`: write to the target. Tests: a new account leaves the first row byte for byte
+- [x] T004 [US1] `connect/provider_row.rs`: write to the target. Tests: a new account leaves the first row byte for byte
       unchanged; a removed target fails and creates nothing; a target of another vendor is refused.
-- [ ] T005 [US1] `connect.rs`, `connect/claude_completion.rs`, `connect/abacus_command.rs`, `connect_abacus.rs`: take the target from
+- [x] T005 [US1] `connect.rs`, `connect/claude_completion.rs`, `connect/abacus_command.rs`, `connect_abacus.rs`: take the target from
       the open sign-in; `providerId` in arguments and progress event; `submit_cli_delegate_code` without a name.
-- [ ] T006 [US1] `delegate_credential.rs`: field `account`; read, save and delete per account (R2). Tests: entry from before; `own` row
+- [x] T006 [US1] `delegate_credential.rs`: field `account`; read, save and delete per account (R2). Tests: entry from before; `own` row
       without its entry; two rows with an empty marker (neither uses it); an older device's newer entry wins for its row only.
-- [ ] T007 [US1] `abacus/run_files.rs`, `abacus/spawn.rs`, `abacus_models.rs`: read the credential of the adapter's `provider_id`; error
+- [x] T007 [US1] `abacus/run_files.rs`, `abacus/spawn.rs`, `abacus_models.rs`: read the credential of the adapter's `provider_id`; error
       detail with the id (R7).
-- [ ] T008 [US3] `cli_tools/uses.rs`, `runtime.rs`: the lease carries the account; query per account and per vendor (R4).
+- [x] T008 [US3] `cli_tools/uses.rs`, `runtime.rs`: the lease carries the account; query per account and per vendor (R4).
 - [ ] T009 [US3] `sign_out.rs`: one provider id. `mod.rs`: `delete_provider_in` deletes the entries of that account and is refused while
       the account is in use. Tests with two accounts for all three vendors (SC-002).
-- [ ] T010 [US2] `list_providers` returns resolved names; they are stored in `storage/maintenance.rs` at open and before a removal.
-- [ ] T011 [US4] Delete `find_cli_delegate_provider`, `reduce_cli_delegate_duplicates` and the tests that demand one row. Check by grep
+- [x] T010 [US2] `list_providers` returns resolved names; they are stored in `storage/maintenance.rs` at open and before a removal.
+- [x] T011 [US4] Delete `find_cli_delegate_provider`, `reduce_cli_delegate_duplicates` and the tests that demand one row. Check by grep
       that no lookup by vendor is left except those that mean all accounts.
 - [ ] T012 [US4] Tests that replay the writes of the older version (sign in, sign out, remove) on a vault with two accounts, as in the
       table of `data-model.md`.
@@ -33,7 +33,7 @@
       for all three vendors. Also check that the session of each run resolves the profile of its own account.
 - [ ] T013a [US4] Upgrade test for SC-003: rows and entries as the present version writes them, one account per vendor; a request
       of each vendor gets its sign-in without a new one.
-- [ ] T014 Frontend kept working: `useProviders.ts`, `useDelegateVendor.ts`, `settingsActionHandlers.ts` pass the id of the account they
+- [x] T014 Frontend kept working: `useProviders.ts`, `useDelegateVendor.ts`, `settingsActionHandlers.ts` pass the id of the account they
       show; regenerate the bindings; existing e2e `abacus-connect` and `provider-views` stay green.
 
 ## Stage B: the settings (`feat/128-b-accounts-ui`)

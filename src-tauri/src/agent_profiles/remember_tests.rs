@@ -112,7 +112,9 @@ async fn a_remembered_fill_and_request_rule_follow_the_profile_and_go_with_its_e
             );
             true
         })?;
-        change_browser(tx, device, a, |browser| remember_fill(browser, &filled))?;
+        change_browser(tx, device, a, |browser| {
+            remember_fill(browser, &filled, "entry-1")
+        })?;
         change_browser(tx, device, a, |browser| {
             browser.requests.insert(requested, RequestRule::Allow);
             true

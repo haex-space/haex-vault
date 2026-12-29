@@ -431,6 +431,8 @@ export function registerSettingsActionHandlers(wm: WmStore): void {
     const result = await providers.connectCliDelegateAsync({
       vendor: input.vendor as DelegateVendor,
       name: String(input.name),
+      providerId:
+        typeof input.providerId === 'string' ? input.providerId : undefined,
       email: typeof input.email === 'string' ? input.email : undefined,
     })
     return { status: result.status }
@@ -450,7 +452,6 @@ export function registerSettingsActionHandlers(wm: WmStore): void {
   on('settings.delegate.submitCode', async ({ input }) => {
     await providers.submitCliDelegateCodeAsync({
       code: String(input.code),
-      name: String(input.name),
     })
     return done
   })

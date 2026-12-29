@@ -23,6 +23,7 @@ use std::sync::{Arc, Mutex, Weak};
 use tokio::sync::{Notify, OnceCell};
 use tokio_util::sync::CancellationToken;
 
+use super::budget::UserWaits;
 use super::cdp::Connection;
 use super::executor::BrowserEnv;
 use super::prompts::{BrowserPrompts, ClosedNotice};
@@ -86,9 +87,11 @@ pub struct Session {
     shown: Mutex<Shown>,
     /// Submit grants and their first new tab, when the action opens one.
     armed: Mutex<grants::SubmitGrants>,
-    /// Questions a page set off that are open now (submitting, a new tab); an action waits for
-    /// them before it reports.
-    questions: AtomicUsize,
+    /// Open questions and other waits that are not the page's: they do not count to a tool's time
+    /// limit, and an action waits for the open questions before it reports.
+    pub(super) waits: UserWaits,
+    /// Dialogs of pages that were dismissed since the last result.
+    dialogs: Mutex<Vec<serde_json::Value>>,
     /// The call that operates the pages, and whether it was cancelled.
     page_call: Mutex<halt::PageCall>,
     /// Popup targets claimed from the browser but not yet adopted or closed.
@@ -181,7 +184,8 @@ impl Session {
             popups_closed: AtomicU32::new(0),
             consent: AtomicU8::new(0),
             armed: Mutex::default(),
-            questions: AtomicUsize::new(0),
+            waits: UserWaits::default(),
+            dialogs: Mutex::default(),
             page_call: Mutex::default(),
             pending_opened_tabs: AtomicUsize::new(0),
             opened_tabs_changed: Notify::new(),

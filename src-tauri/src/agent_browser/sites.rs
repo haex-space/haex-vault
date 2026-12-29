@@ -198,8 +198,8 @@ pub fn may_operate(
 /// "Für diese Website merken" of a fill (FR-021): only a website the agent may operate keeps a
 /// fill (data-model.md). One it operates through the level for all websites (FR-043) becomes an
 /// exception of its own at operating, so the remembered fill stays whatever `all` becomes later.
-/// Whether `rights` changed.
-pub fn remember_fill(rights: &mut BrowserRights, site: &Site) -> bool {
+/// The fill is remembered for `entry`, the one that was filled. Whether `rights` changed.
+pub fn remember_fill(rights: &mut BrowserRights, site: &Site, entry: &str) -> bool {
     if !may_operate(site.as_str(), &rights.sites, rights.all, &BTreeSet::new()) {
         return false;
     }
@@ -209,5 +209,13 @@ pub fn remember_fill(rights: &mut BrowserRights, site: &Site) -> bool {
     });
     let changed = !grant.fill_remembered;
     grant.fill_remembered = true;
-    changed
+    let previous = rights.fill_entries.insert(site.clone(), entry.to_owned());
+    changed || previous.as_deref() != Some(entry)
+}
+
+/// Whether the login of `entry` may be filled on `site` without asking (FR-021): the fill is
+/// remembered for exactly this entry.
+pub fn fill_remembered_for(rights: &BrowserRights, site: &Site, entry: &str) -> bool {
+    rights.sites.get(site).is_some_and(|g| g.fill_remembered)
+        && rights.fill_entries.get(site).is_some_and(|id| id == entry)
 }

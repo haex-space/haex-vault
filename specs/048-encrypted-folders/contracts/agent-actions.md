@@ -34,8 +34,8 @@ Jede Aktion, die in einen verschlüsselten Ordner ohne passende Freigabe führt,
 | Reichweite | nur mit Haken und Cloud-Modell sichtbar: „auch für Cloud-Modelle“ |
 
 - Lokal: `ProviderKind::Local`. Cloud: `ApiKey`, `CliDelegate`, externe Agents.
-- Ohne Haken gilt die Antwort bis zum Ende des Turns (eingebauter Agent) oder der MCP-Sitzung (externe
-  Agents), höchstens bis zum Sperren der Vault.
+- Ohne Haken gilt die Antwort bis zum Ende des Turns (eingebauter Agent); bei externen Agents (MCP)
+  nur für diesen einen Aufruf. In jedem Fall höchstens bis zum Sperren der Vault.
 - Eine gespeicherte Freigabe „nur lokal“ gilt nicht, wenn der Turn ein Cloud-Modell nutzt; dann fragt
   haex-vault neu.
 - Antwortet niemand in 60 Sekunden oder ist kein Fenster offen: abgelehnt für diesen Aufruf, nichts
