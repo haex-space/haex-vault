@@ -118,6 +118,10 @@
         "unreadable": "The file cannot be read."
       }
     },
+    "page": {
+      "back": "Back",
+      "progress": "Step {step} of {total}"
+    },
     "firstOpen": {
       "loadFailed": {
         "title": "Something went wrong",

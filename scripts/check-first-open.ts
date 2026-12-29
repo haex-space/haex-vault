@@ -34,14 +34,21 @@ test('a device that has a name asks nothing, whatever else is missing', () => {
   )
 })
 
-test('the device name cannot be skipped, the drawer cannot be dismissed', () => {
-  const sheet = readFileSync(
-    'src/components/onboarding/FirstOpenSheet.vue',
-    'utf8',
-  )
-  assert.match(sheet, /:dismissible="false"/)
-  assert.match(sheet, /data-testid="first-open-contact-skip"/)
-  assert.doesNotMatch(sheet, /first-open-device-skip/)
+const pagesSource = () =>
+  readFileSync('src/components/onboarding/FirstOpenPages.vue', 'utf8')
+
+test('the device name cannot be skipped, the pages cannot be left', () => {
+  const pages = pagesSource()
+  assert.match(pages, /data-testid="first-open-contact-skip"/)
+  // The one second way belongs to the contact page; the device page has its main button only.
+  assert.match(pages, /<template v-if="step === 'contact'" #second>/)
+  assert.doesNotMatch(pages, /first-open-device-skip|UiDrawerModal|@back=/)
+})
+
+test('the workspace takes no input while a page lies over it', () => {
+  const workspace = readFileSync('src/pages/workspace/[instance].vue', 'utf8')
+  assert.match(workspace, /v-model:covering="firstOpenCovers"/)
+  assert.match(workspace, /:inert="firstOpenCovers \|\| undefined"/)
 })
 
 test('the wizard of spec 002 is gone: no route, no middleware, no wizard steps', () => {
@@ -56,10 +63,7 @@ test('the wizard of spec 002 is gone: no route, no middleware, no wizard steps',
 })
 
 test('a first open whose device information cannot be read says why only in its toast', () => {
-  const sheet = readFileSync(
-    'src/components/onboarding/FirstOpenSheet.vue',
-    'utf8',
-  )
-  assert.match(sheet, /toast\.error\(`\$\{t\('errors\.deviceInfoFailed'\)\}/)
-  assert.doesNotMatch(sheet, /loadFailed\.description/)
+  const pages = pagesSource()
+  assert.match(pages, /toast\.error\(`\$\{t\('errors\.deviceInfoFailed'\)\}/)
+  assert.doesNotMatch(pages, /loadFailed\.description/)
 })
