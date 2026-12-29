@@ -44,7 +44,7 @@ pub(super) fn saved_counts(
     #[derive(serde::Serialize)]
     struct Retry<'a> {
         #[serde(flatten)]
-        counts: &'a Counts,
+        counts: &'a super::Counts,
         decisions: &'a [super::PairDecision],
     }
     match retry {
