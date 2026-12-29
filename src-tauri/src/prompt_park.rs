@@ -133,8 +133,13 @@ impl<Q: Parked<A> + 'static, A: Send + 'static> PromptPark<Q, A> {
             id: &id,
         };
         on_id(&id);
-        let _open = self.enter(&id, question);
+        let open = self.enter(&id, question);
         if emitter(&id, question) {
+            // Cancellation can emit a close before the window receives this request.
+            // Repeat only the notice, without changing the registered decision.
+            if open.is_some() && !self.pending().contains_key(&id) {
+                self.inner.register.notify_closed(&id);
+            }
             tokio::select! {
                 biased;
                 _ = cancel.cancelled() => Err(PromptEnd::Cancelled),

@@ -205,6 +205,10 @@ impl ConsentRegister {
         if !closed {
             return;
         }
+        self.notify_closed(id);
+    }
+
+    pub(crate) fn notify_closed(&self, id: &str) {
         // Outside the locks: it runs code of the window.
         let notice = lock_or_recover(&self.0.closed).clone();
         if let Some(notice) = notice {
