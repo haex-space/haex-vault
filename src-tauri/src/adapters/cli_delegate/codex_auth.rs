@@ -11,6 +11,9 @@ use crate::cli_tools::runtime::RunFolder;
 use crate::storage::providers;
 use crate::vault_gate::VaultDb;
 
+#[path = "codex_recovery.rs"]
+mod recovery;
+
 const AUTH_FILE: &str = "auth.json";
 
 /// The provider row a run's credential comes from and goes back to.
@@ -74,6 +77,14 @@ impl AuthFolder {
         if credentials.is_empty() {
             return Err(AdapterError::InvalidCredentials);
         }
+        let credentials = match &store {
+            Some(store) => recovery::recover(run.home(), store, credentials)
+                .await
+                .map_err(|()| AdapterError::Http {
+                    reason: "failed to restore the refreshed codex credential".into(),
+                })?,
+            None => credentials,
+        };
         tokio::fs::write(run.path().join(AUTH_FILE), &credentials)
             .await
             .map_err(|error| AdapterError::Http {
@@ -123,7 +134,9 @@ impl Drop for AuthFolder {
                 return;
             }
         }
-        log::warn!("a refreshed delegate credential could not be stored");
+        if recovery::save(self.run.home(), id, written, &refreshed).is_err() {
+            log::error!("a refreshed delegate credential could not be stored or recovered");
+        }
     }
 }
 
