@@ -88,7 +88,7 @@ async fn two_codex_accounts_run_with_their_own_auth_file() {
     // The stub ends at once, so the listing fails; what it was given is the point.
     let list = |program: &Path, auth: &str| {
         let runtime = DelegateRuntime::for_stub("codex", program, dir.path());
-        codex_models::list_models(runtime, auth.as_bytes().to_vec(), Default::default())
+        codex_models::list_models(runtime, auth.as_bytes().to_vec(), Default::default(), None)
     };
 
     let _ = list(&program_a, "auth-a").await;
