@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Runtime, State};
 use uuid::Uuid;
 
+use super::about::DeviceAboutInfo;
 use crate::error::{HaexError, Result};
 use crate::hardware::hostname;
 use crate::identity::{read_or_mint_installation_uuid, VAULT_SCOPE_UUID};
@@ -21,6 +22,17 @@ use crate::storage::query::Query;
 use crate::sync::device_view::{self, VaultDevice};
 use crate::sync::registry::SyncRegistry;
 use crate::vault_gate::VaultDb;
+
+/// Returns the platform and hardware values used by the Settings → About view.
+///
+/// Hardware discovery can touch system interfaces, so it runs on Tauri's blocking pool rather
+/// than on an async executor thread. A pool shutdown leaves the view with an empty optional set.
+#[tauri::command]
+pub async fn device_about_info(app: AppHandle) -> DeviceAboutInfo {
+    tauri::async_runtime::spawn_blocking(move || DeviceAboutInfo::current(&app))
+        .await
+        .unwrap_or_default()
+}
 
 /// Frontend view of the active device's identity + OS hostname.
 ///

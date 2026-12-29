@@ -52,12 +52,12 @@ scenario('settings-categories', {}, async (ctx) => {
   )
   assert.deepEqual(withoutIcon, [], 'category icons missing without network')
   assert.deepEqual(sidebar.current, ['settings-category-general'])
-  // Spec 042: "Allgemein" is an overview of "Grundeinstellung" and "Erscheinungsbild".
+  // Spec 042: "Allgemein" groups its basic, About and appearance settings.
   await instance.waitForDisplayed('settings-row-general.basic')
+  await instance.waitForDisplayed('settings-row-general.about')
   await instance.waitForDisplayed('settings-row-general.appearance')
   await instance.click('settings-row-general.basic')
   await waitForLocation(instance, 'general.basic')
-  await instance.waitForDisplayed('settings-alias')
   await instance.waitForDisplayed('session-restore-switch')
   ctx.step('S1 first category')
 
@@ -98,8 +98,8 @@ scenario('settings-categories', {}, async (ctx) => {
   // S3: every setting from before the spec, as (clicks from the settings, hook that shows it).
   const reach: Array<[string[], string, string | null]> = [
     [
-      ['settings-category-general', 'settings-row-general.basic'],
-      'general.basic',
+      ['settings-category-general', 'settings-row-general.about'],
+      'general.about',
       'settings-alias',
     ],
     [

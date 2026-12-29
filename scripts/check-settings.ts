@@ -277,8 +277,8 @@ test('the search finds locations by title, synonym and single setting (FR-023)',
 
   const alias = first('geratename')
   assert.equal(alias?.label, 'Gerätename')
-  assert.equal(alias?.path, '/general/basic')
-  assert.deepEqual(alias?.trail, ['Allgemein', 'Grundeinstellung'])
+  assert.equal(alias?.path, '/general/about')
+  assert.deepEqual(alias?.trail, ['Allgemein', 'Über'])
 
   const sources = first('erlaubte quellen')
   assert.equal(sources?.path, '/ai/knowledge/sources')

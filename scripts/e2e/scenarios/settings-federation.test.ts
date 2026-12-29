@@ -27,8 +27,8 @@ scenario('settings-federation', {}, async (ctx) => {
   const instance = await ctx.startInstance()
   await createAndUnlock(instance, { name: 'e2e-settings-federation' })
   await openSettings(instance)
-  await instance.click('settings-row-general.basic')
-  await waitForLocation(instance, 'general.basic')
+  await instance.click('settings-row-general.about')
+  await waitForLocation(instance, 'general.about')
 
   const renamed = 'E2E Föderation'
   await clearAlias(instance)

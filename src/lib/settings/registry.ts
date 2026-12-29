@@ -157,11 +157,15 @@ export const SETTINGS_LOCATIONS: readonly SettingsLocation[] = [
     overviewRow: true,
     settingKeys: [
       'settings.language.label',
-      'settings.alias.label',
       'settings.sessionRestore.title',
       'settings.screenCapture.title',
       'settings.diagnosticLog.title',
     ],
+  }),
+  subView('general.about', 'general/about', 'general', {
+    icon: 'lucide:info',
+    overviewRow: true,
+    settingKeys: ['settings.alias.label', 'settings.appVersion.title'],
   }),
   // Spec 117: every toast shown in this vault, to read again later.
   subView('general.messages', 'general/messages', 'general', {

@@ -824,6 +824,28 @@
     }
   },
   "settings": {
+    "appVersion": {
+      "title": "Version",
+      "unavailable": "Nicht verfügbar"
+    },
+    "about": {
+      "deviceNameDescription": "Unter diesem Namen erscheint dieses Gerät auf deinen anderen Geräten.",
+      "groups": {
+        "application": "Anwendung",
+        "hardware": "Hardware",
+        "operatingSystem": "Betriebssystem"
+      },
+      "hardwareModel": "Hardwaremodell",
+      "memory": "Arbeitsspeicher",
+      "processor": "Prozessor",
+      "graphics": "Grafik",
+      "diskCapacity": "Festplattenkapazität",
+      "operatingSystem": "Betriebssystem",
+      "architecture": "Betriebssystemarchitektur",
+      "kernelVersion": "Kernel-Version",
+      "desktopEnvironment": "Desktopumgebung",
+      "windowSystem": "Fenstersystem"
+    },
     "background": {
       "label": "Workspace-Hintergrund",
       "description": "Ein Bild hinter allen Workspaces, auf allen Geräten der Vault.",
@@ -1246,13 +1268,18 @@
       "general": {
         "basic": {
           "title": "Grundeinstellung",
-          "description": "Sprache, Passwort, Gerät und Sitzung.",
-          "keywords": "Sprache Language Deutsch Englisch Gerät Gerätename Name Sitzung wiederherstellen Fenster Tabs",
+          "description": "Sprache, Passwort und Sitzung.",
+          "keywords": "Sprache Language Deutsch Englisch Sitzung wiederherstellen Fenster Tabs",
           "password": {
             "title": "Vaultpasswort ändern",
             "description": "Das Passwort, mit dem dieses Gerät die Vault öffnet.",
             "keywords": "Passwort Passphrase Kennwort Vault entsperren ändern"
           }
+        },
+        "about": {
+          "title": "Über",
+          "description": "Gerätename, App-Version und Systeminformationen.",
+          "keywords": "Über Version Gerät Hardware Prozessor Grafik Betriebssystem Kernel"
         },
         "messages": {
           "title": "Meldungen",
