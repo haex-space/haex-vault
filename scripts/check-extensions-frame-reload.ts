@@ -62,6 +62,15 @@ function frameWithBackend() {
       detectPlatform: () => 'linux',
       embeddedShortcuts: () => [],
     },
+    '~/composables/useControllerDialog': {
+      controllerDialogOpen: vue.ref(false),
+    },
+    '~/composables/useFrameConfirmDialog': {
+      useFrameConfirmDialog: () => ({
+        dialog: vue.ref(null),
+        listenDialog: () => [],
+      }),
+    },
     '~/composables/useStorageRequests': { useFrameStorageDialog: () => ({}) },
     '~/lib/wm/navigation': { formatLocation: () => '/' },
     '~/composables/useErrorString': {

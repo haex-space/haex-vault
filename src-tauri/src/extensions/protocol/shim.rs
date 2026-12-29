@@ -148,12 +148,58 @@ pub const SHIM: &str = r#"(() => {
     && typeof s.id === 'string' && typeof s.code === 'string' && typeof s.ctrl === 'boolean'
     && typeof s.alt === 'boolean' && typeof s.shift === 'boolean' && typeof s.meta === 'boolean');
 
+  // While haex-vault operates one of its dialogs by controller, the extension must not react to the
+  // same presses (spec 131 FR-004). Only code in the frame can do that: a frame reads the pads
+  // whether or not it has the focus. The pads stay connected and are handed out as copies, so a pad
+  // object kept from before tells nothing either. After the dialog they stay at rest until every
+  // button is up, so the press that answered it never arrives.
+  const readPads = typeof navigator.getGamepads === 'function'
+    ? navigator.getGamepads.bind(navigator) : null;
+  let padsHeld = false;
+  let padsDraining = false;
+  const atRest = () => {
+    if (padsDraining && !Array.from(readPads())
+      .some((pad) => pad && pad.buttons.some((b) => b.pressed))) padsDraining = false;
+    return padsHeld || padsDraining;
+  };
+  const copyPad = (pad, rest) => pad && {
+    id: pad.id,
+    index: pad.index,
+    mapping: pad.mapping,
+    connected: pad.connected,
+    timestamp: pad.timestamp,
+    vibrationActuator: pad.vibrationActuator,
+    axes: Array.from(pad.axes, (value) => (rest ? 0 : value)),
+    buttons: Array.from(pad.buttons, (b) => (rest
+      ? { pressed: false, touched: false, value: 0 }
+      : { pressed: b.pressed, touched: b.touched, value: b.value })),
+  };
+  if (readPads) {
+    Object.defineProperty(navigator, 'getGamepads', {
+      configurable: true,
+      writable: true,
+      value: () => {
+        const rest = atRest();
+        return Array.from(readPads(), (pad) => copyPad(pad, rest));
+      },
+    });
+    for (const type of ['gamepadconnected', 'gamepaddisconnected']) {
+      listen(type, (event) => {
+        const pad = copyPad(event.gamepad, atRest());
+        Object.defineProperty(event, 'gamepad', { configurable: true, get: () => pad });
+      }, true);
+    }
+  }
+
   const onHost = (event) => {
     const data = event.data || {};
     if (data.type === 'navigate' && typeof data.path === 'string') {
       const query = typeof data.query === 'string' ? data.query : '';
       lastNav = data.path + '?' + query;
       window.location.hash = '#' + data.path + (query ? '?' + query : '');
+    } else if (data.type === 'controller' && typeof data.held === 'boolean') {
+      if (padsHeld && !data.held) padsDraining = true;
+      padsHeld = data.held;
     } else if (data.type === 'shortcuts') {
       shortcuts = readShortcuts(data.list);
     }
