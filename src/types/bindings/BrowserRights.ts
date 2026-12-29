@@ -16,6 +16,11 @@ userBrowser: boolean, sites: { [key in string]: SiteGrant },
  */
 requests: { [key in string]: RequestRule },
 /**
+ * The password entry a remembered fill used, by website (FR-021): another entry asks again.
+ * A remembered fill without one (stored before this) asks once.
+ */
+fillEntries?: { [key in string]: string },
+/**
  * What the agent may do on every website not listed in `sites` (FR-043); `None` is nothing,
  * and `Blocked` is no valid level here (`validate`, FR-047). A website of `sites` is an
  * exception and wins, also as a blocked one; `http` never gets more than reading (R9).

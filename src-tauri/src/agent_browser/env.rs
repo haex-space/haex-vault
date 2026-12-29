@@ -396,14 +396,15 @@ impl<R: Runtime> BrowserEnv for TauriBrowserEnv<R> {
         &self,
         caller: &Caller,
         site: &Site,
+        entry: &str,
         profile_id: Option<&str>,
     ) -> Result<(), String> {
-        let site = site.clone();
+        let (site, entry) = (site.clone(), entry.to_owned());
         super::env_rights::change_browser_rights(
             &self.app,
             caller,
             profile_id.map(str::to_owned),
-            move |rights| super::sites::remember_fill(rights, &site),
+            move |rights| super::sites::remember_fill(rights, &site, &entry),
         )
         .await
     }

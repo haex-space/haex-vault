@@ -38,6 +38,8 @@ impl AgentBrowser {
             if !has_saved_profile {
                 return Err(error);
             }
+            // The empty profile of this run must not replace the one that did not unpack.
+            config.store.keep_stored();
             let workdir = config.workdir.clone();
             tokio::task::spawn_blocking(move || workdir.prepare(None))
                 .await

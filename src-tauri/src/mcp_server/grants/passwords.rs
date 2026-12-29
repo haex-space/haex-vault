@@ -1,8 +1,11 @@
 //! The rights group for the password manager: what an agent may do with the entries and the one grant the password manager checks.
 
+use std::collections::BTreeSet;
+
 use crate::passwords::access::{
     Grant as PasswordGrant, GrantAction as PasswordAction, Scope as PasswordScope,
 };
+use crate::passwords::ids::fold;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -53,6 +56,59 @@ pub struct PasswordRights {
 }
 
 impl PasswordRights {
+    /// What two stored choices have in common (spec 083: two devices can each leave a row): the
+    /// lower level and the entries both reach. `None` when no entry is in both. The same for both
+    /// orders.
+    pub fn intersect(self, other: Self) -> Option<Self> {
+        let level = match (self.level, other.level) {
+            (PasswordLevel::ReadWrite, PasswordLevel::ReadWrite) => PasswordLevel::ReadWrite,
+            _ => PasswordLevel::Read,
+        };
+        // A tag `*` reaches every entry, like no list at all.
+        let listed = |tags: Option<Vec<String>>| {
+            tags.filter(|tags| !tags.iter().any(|tag| tag.trim() == "*"))
+        };
+        let tags = match (listed(self.tags), listed(other.tags)) {
+            (None, None) => None,
+            (Some(tags), None) | (None, Some(tags)) => Some(tags),
+            (Some(mine), Some(theirs)) => {
+                let theirs: BTreeSet<String> = theirs.iter().map(|tag| fold(tag)).collect();
+                let mut both: Vec<String> = mine
+                    .into_iter()
+                    .filter(|tag| theirs.contains(&fold(tag)))
+                    .collect();
+                both.sort_by_key(|tag| (fold(tag), tag.clone()));
+                both.dedup_by_key(|tag| fold(tag));
+                if both.is_empty() {
+                    return None;
+                }
+                Some(both)
+            }
+        };
+        // New entries get a tag the result reaches.
+        let reached = |name: &String| {
+            tags.as_ref()
+                .is_none_or(|tags| tags.iter().any(|tag| fold(tag) == fold(name)))
+        };
+        let default_tag = [self.default_tag, other.default_tag]
+            .into_iter()
+            .flatten()
+            .filter(reached)
+            .min();
+        // Writing within chosen tags needs one of them for new entries (`grants::validate`).
+        let default_tag = match (&tags, level) {
+            (Some(tags), PasswordLevel::ReadWrite) => default_tag
+                .and_then(|default| tags.iter().find(|tag| fold(tag) == fold(&default)).cloned())
+                .or_else(|| tags.first().cloned()),
+            _ => default_tag,
+        };
+        Some(Self {
+            level,
+            tags,
+            default_tag,
+        })
+    }
+
     /// The one grant the password manager checks the agent's calls with, like the approval of a
     /// browser client (spec 049).
     pub fn grants(&self) -> Vec<PasswordGrant> {

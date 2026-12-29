@@ -11,10 +11,12 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
+use tokio::sync::mpsc::UnboundedReceiver;
+
 use futures::future::BoxFuture;
 use serde_json::Value;
 
-use super::cdp::{fetch, page, runtime, target, Connection};
+use super::cdp::{fetch, page, runtime, target, Connection, Event};
 use super::error::Result;
 use super::filters::LiveFilter;
 use super::sites::Verdict;
@@ -54,7 +56,7 @@ impl FilterWatch {
         };
         let session = target::attach(connection, target).await?;
         let events = connection.subscribe(Some(&session));
-        let mut detached = connection.subscribe(None);
+        let detached = connection.subscribe(None);
         let owned = Arc::clone(&self.owned);
         let held = target.to_owned();
         let reports = Reports {
@@ -65,6 +67,7 @@ impl FilterWatch {
             filter: Some(filter),
             on_blocked: Arc::new(|_| {}),
             on_document_blocked: None,
+            on_dialog: None,
             consent: false,
             frame_sessions: Default::default(),
             skip: Some(Arc::new(move || owned(&held))),
@@ -103,19 +106,9 @@ impl FilterWatch {
         );
         let own = session.clone();
         tokio::spawn(async move {
-            // The page leaves or the browser ends: the session goes with it.
-            let ended = async {
-                while let Some(event) = detached.recv().await {
-                    if event.method == "Target.detachedFromTarget"
-                        && event.params["sessionId"] == own.as_str()
-                    {
-                        return;
-                    }
-                }
-            };
             tokio::select! {
                 () = watching => {}
-                () = ended => {}
+                () = until_detached(detached, own) => {}
             }
         });
         Ok(())
@@ -183,6 +176,18 @@ impl FilterWatch {
                 log::debug!("agent browser: a taken page without the filters: {error}");
             }
         });
+    }
+}
+
+/// Ends when the target of `session` leaves or the browser ends: what watches it goes with it.
+/// `events` are the browser's own.
+pub(super) async fn until_detached(mut events: UnboundedReceiver<Event>, session: String) {
+    while let Some(event) = events.recv().await {
+        if event.method == "Target.detachedFromTarget"
+            && event.params["sessionId"] == session.as_str()
+        {
+            return;
+        }
     }
 }
 

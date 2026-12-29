@@ -28,6 +28,10 @@ its provider.
 
 The columns of `haex_agent_profile_grants` after `profile_id` and their group, key and level semantics are those of
 `mcp_server/grant_rows.rs` (header comment); the code that turns rows into `Rights` and back is shared, not copied.
+
+The `passwords` row is keyed by the tag new entries get, so two devices can leave two rows. What they have in common
+applies, the same on every device: the lower level and the tags both reach (no tag in common, or a row that cannot be
+read: no password right). Saving the profile again leaves one row.
 Browser rows include the block list of spec 065 FR-047 (`blocked`), the level for all websites (`*`) and the request
 rules (`request:<site>`).
 
