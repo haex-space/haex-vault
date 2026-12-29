@@ -49,15 +49,21 @@ const description = computed(() => {
       return `${kindName(item.valueKind ?? '')} · ${labelName(item.label)}`
     case 'haexAddresses': {
       const found = item.addresses
-      return found
-        ? t('contacts.import.addresses', {
-            npub: found.npub,
-            devices: found.devices,
-            relays: found.relays,
-            newDevices: found.newDevices,
-            newRelays: found.newRelays,
-          })
-        : ''
+      if (!found) return ''
+      const onlyUpdated =
+        found.updated && found.newDevices === 0 && found.newRelays === 0
+      return t(
+        onlyUpdated
+          ? 'contacts.import.addressesUpdated'
+          : 'contacts.import.addresses',
+        {
+          npub: found.npub,
+          devices: found.devices,
+          relays: found.relays,
+          newDevices: found.newDevices,
+          newRelays: found.newRelays,
+        },
+      )
     }
     case 'namePart':
       return t(`contacts.fields.${FIELDS[item.item.field] ?? 'givenName'}`)

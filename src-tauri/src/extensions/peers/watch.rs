@@ -1,11 +1,12 @@
 //! Ends channels whose ground went away while they were open (research R11, R12; FR-008,
-//! FR-034): the permission `peers` of their extension, once it is denied, or the other vault, now
-//! blocked or no longer a contact. It follows the vault's changes like the registry does; a subscriber that
-//! fell behind checks everything.
+//! FR-034): the permission `peers` of their extension, once it is denied or a grant of it is
+//! withdrawn, or the other vault, now blocked or no longer a contact. It follows the vault's
+//! changes like the registry does; a subscriber that fell behind checks everything.
 //!
 //! The other ways an extension stops (its last frame closed, disabled or removed here or on
 //! another device) end its channels where the host ends its shells (`PeerState::end_all`).
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use tauri::{AppHandle, Runtime};
@@ -15,8 +16,8 @@ use uuid::Uuid;
 use super::{permission_decision, FEATURE};
 use crate::contacts::service::{Caller, ContactsService, VaultCard};
 use crate::extensions::host::ExtensionHost;
-use crate::extensions::permissions::store::{candidates, TABLES};
-use crate::extensions::permissions::{Decision, PermissionKind};
+use crate::extensions::permissions::store::{candidates, extensions_with, TABLES};
+use crate::extensions::permissions::{Permission, PermissionKind};
 use crate::state::AppState;
 use crate::storage::wm_session_commands::current_device_uuid;
 use crate::sync::foreign_auth::{Trust, Verified};
@@ -72,6 +73,8 @@ pub fn start_for_active_instance<R: Runtime>(app: &AppHandle<R>, state: &AppStat
     let host = state.extensions();
     let token = state.gate().token();
     let watch = async move {
+        // Notes what is granted now, so a later withdrawal is told from "never decided".
+        recheck(&db, &host, device, Recheck::ALL).await;
         loop {
             let due = tokio::select! {
                 () = token.cancelled() => return,
@@ -95,13 +98,7 @@ pub fn start_for_active_instance<R: Runtime>(app: &AppHandle<R>, state: &AppStat
 /// nothing; the next change or bridge call checks again.
 pub async fn recheck(db: &VaultDb, host: &Arc<ExtensionHost>, device: Uuid, due: Recheck) {
     if due.permissions {
-        for extension_id in host.peers.extensions() {
-            match peers_denied(db, host, extension_id, device).await {
-                Ok(false) => {}
-                Ok(true) => host.peers.end_all(extension_id),
-                Err(error) => log::warn!("peers: a permission could not be read: {error}"),
-            }
-        }
+        recheck_permissions(db, host, device).await;
     }
     if due.contacts {
         let contacts = ContactsService::new(db.clone());
@@ -149,26 +146,69 @@ async fn grounded(contacts: &ContactsService, remote: &Verified) -> Option<bool>
     })
 }
 
-/// Whether `peers`/`connect` on `*` is denied for `extension_id`, remembered or held for the
-/// session, as a bridge call would find it. An undecided permission is no denial: a channel that
-/// an invitation opened for an extension nobody has asked yet stays, and the bridge asks when the
+async fn recheck_permissions(db: &VaultDb, host: &Arc<ExtensionHost>, device: Uuid) {
+    let (db, host) = (db.clone(), Arc::clone(host));
+    if let Err(error) = tokio::task::spawn_blocking(move || end_revoked(&db, &host, device)).await {
+        log::warn!("peers: permission check failed: {error}");
+    }
+}
+
+/// [`recheck`] of the permissions for a caller that just changed one: a decision held in memory
+/// has no change report, and a call made right after a removal must already find the channels
+/// gone.
+pub fn end_revoked(db: &VaultDb, host: &ExtensionHost, device: Uuid) {
+    // Keep an older watcher snapshot from overtaking a completed permission change.
+    let _check = crate::locks::lock_or_recover(&host.peers.permission_check);
+    let stored =
+        db.read_blocking(|q| extensions_with(q, PermissionKind::Peers).map_err(Into::into));
+    for extension_id in concerned(host, stored) {
+        let grants = db.read_blocking(|q| {
+            candidates(q, extension_id, PermissionKind::Peers, device).map_err(Into::into)
+        });
+        judge(host, extension_id, device, grants);
+    }
+}
+
+/// The extensions whose permission matters: something of them is open, a grant of them was seen,
+/// or a stored row names `peers`.
+fn concerned(host: &ExtensionHost, stored: crate::error::Result<Vec<Uuid>>) -> BTreeSet<Uuid> {
+    let mut extensions = host.peers.extensions();
+    extensions.extend(host.peers.granted());
+    extensions.extend(host.permissions.held_extensions(PermissionKind::Peers));
+    match stored {
+        Ok(stored) => extensions.extend(stored),
+        Err(error) => log::warn!("peers: the permissions could not be read: {error}"),
+    }
+    extensions
+}
+
+/// Ends everything of `extension_id` if `peers`/`connect` on `*` is denied, remembered or held
+/// for the session, or was granted and no longer is. A permission nobody has decided is neither:
+/// a channel that an invitation opened for such an extension stays, and the bridge asks when the
 /// extension first uses it.
-async fn peers_denied(
-    db: &VaultDb,
+fn judge(
     host: &ExtensionHost,
     extension_id: Uuid,
     device: Uuid,
-) -> crate::error::Result<bool> {
-    let mut grants = db
-        .read(move |q| {
-            candidates(q, extension_id, PermissionKind::Peers, device).map_err(Into::into)
-        })
-        .await?;
+    stored: crate::error::Result<Vec<Permission>>,
+) {
+    let mut grants = match stored {
+        Ok(grants) => grants,
+        Err(error) => {
+            log::warn!("peers: a permission could not be read: {error}");
+            return;
+        }
+    };
     grants.extend(
         host.permissions
             .temporary(extension_id, PermissionKind::Peers),
     );
-    Ok(permission_decision(&grants, device) == Decision::Deny)
+    if host
+        .peers
+        .lost_permission(extension_id, permission_decision(&grants, device))
+    {
+        host.peers.end_all(extension_id);
+    }
 }
 
 #[cfg(test)]

@@ -118,6 +118,10 @@
         "unreadable": "Die Datei lässt sich nicht lesen."
       }
     },
+    "page": {
+      "back": "Zurück",
+      "progress": "Schritt {step} von {total}"
+    },
     "firstOpen": {
       "loadFailed": {
         "title": "Etwas ist schiefgelaufen",
@@ -554,7 +558,7 @@
         "next": "Neue Entscheidung",
         "rating": "Neue Einstufung:",
         "expert": "Experte:",
-        "unreadable": "Was bestätigt werden soll, lässt sich nicht vollständig anzeigen. Lehne ab.",
+        "unreadable": "Was bestätigt werden soll, lässt sich nicht vollständig anzeigen. Lade es erneut oder lehne ab.",
         "reason": {
           "different_values": "Sie nennen verschiedene Werte.",
           "opposite_statements": "Sie sagen das Gegenteil.",
@@ -5557,6 +5561,7 @@
       "replacesOne": "Ersetzt: {value}",
       "replaceHint": "Ersetzt die gespeicherten haex-Adressen dieser Vault durch die aus dieser Weitergabe.",
       "addresses": "Vault {npub} · {devices} Geräte, {relays} Relays, davon neu: {newDevices} Geräte, {newRelays} Relays",
+      "addressesUpdated": "Vault {npub} · {devices} Geräte, {relays} Relays. Die Angaben, wie diese Geräte erreichbar sind, sind neuer",
       "summary": "{added} hinzufügen, {updated} aktualisieren, {skipped} nicht übernehmen",
       "accept": "Übernehmen",
       "stale": "Der Kontakt hat sich seit der Vorschau geändert. Die Vorschau ist neu geladen, bitte noch einmal wählen.",

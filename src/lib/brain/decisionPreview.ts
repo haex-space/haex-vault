@@ -110,14 +110,19 @@ export interface ShownDisagreement {
 
 type Tagged = { kind?: unknown; value?: unknown }
 
+// Set by each call of `shownDisagreement`, which is synchronous.
+let decimalMark = '.'
+const numberText = (value: number) => String(value).replace('.', decimalMark)
+
 function measureText(measure: unknown): string | undefined {
   const { value, unit, uncertainty, ...rest } = (measure ?? {}) as Record<
     string,
     unknown
   >
   if (typeof value !== 'number' || Object.keys(rest).length) return undefined
-  const error = typeof uncertainty === 'number' ? ` ± ${uncertainty}` : ''
-  return `${value}${error}${unit ? ` ${String(unit)}` : ''}`
+  const error =
+    typeof uncertainty === 'number' ? ` ± ${numberText(uncertainty)}` : ''
+  return `${numberText(value)}${error}${unit ? ` ${String(unit)}` : ''}`
 }
 
 function atomText(atom: unknown): string | undefined {
@@ -255,7 +260,9 @@ const LETTERS = ['A', 'B'] as const
 export function shownDisagreement(
   input: Record<string, unknown>,
   stored: DisagreementJson,
+  decimal = '.',
 ): ShownDisagreement | undefined {
+  decimalMark = decimal
   // The call may spell an id in any way the vault reads it: capitals, no hyphens, a URN.
   const plain = (id: unknown) =>
     String(id)

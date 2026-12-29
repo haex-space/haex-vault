@@ -3,7 +3,7 @@
  * window manager host page (spec 015-workspace-shell, T023). Replaces the spec-002
  * workspace stub: the only real page apps are reached through (chat/settings/
  * federation moved into window manager apps, T021-T022). The first-open questions of a
- * device (spec 104) come up here as a drawer. The model status shows in
+ * device (spec 104) come up here as pages over it. The model status shows in
  * the chat only; the workspace-wide status bar (015 FR-005) was dropped by
  * operator decision.
  *
@@ -55,6 +55,9 @@ onVaultTablesChanged(['preferences'], wm.refreshSessionRestoreAsync)
 // Spec 020: create the models store here, inside a component setup (its setup calls `useI18n()`),
 // so the global chat actions (`stores/chatActionHandlers.ts`) find it when an action runs.
 useModelsStore()
+
+/** The names are asked on pages over the workspace (spec 104), which takes no input meanwhile. */
+const firstOpenCovers = ref(false)
 
 // Spec 020: global shortcuts for window manager actions (back/forward).
 useWmKeyboard()
@@ -216,7 +219,7 @@ onMounted(async () => {
 
 /**
  * Spec 106 (FR-021): the sync of the own devices uses the local network, so a vault with another
- * device asks for it, after the first-open questions so that no two drawers meet.
+ * device asks for it, after the first-open questions so that its drawer does not meet them.
  */
 async function askForLocalNetworkAsync(): Promise<void> {
   try {
@@ -251,13 +254,21 @@ async function consumeDeepLink(): Promise<void> {
     class="haex-safe-area flex h-screen min-h-0 flex-col"
     :class="{ 'haex-keyboard-room': wm.compact }"
   >
-    <SyncCopyNotice />
-    <OnboardingFirstOpenSheet @done="askForLocalNetworkAsync" />
+    <OnboardingFirstOpenPages
+      v-model:covering="firstOpenCovers"
+      @done="askForLocalNetworkAsync"
+    />
     <FilesAgentPermissionDialog />
     <FilesShareConfirmDialog />
     <FilesSyncRuleConfirmDialog />
     <ContactsShareConfirmDialog />
     <MailLinkDialog :ready="sessionRestored" />
-    <WmDesktop class="min-h-0 flex-1" />
+    <div
+      class="flex min-h-0 flex-1 flex-col"
+      :inert="firstOpenCovers || undefined"
+    >
+      <SyncCopyNotice />
+      <WmDesktop class="min-h-0 flex-1" />
+    </div>
   </div>
 </template>

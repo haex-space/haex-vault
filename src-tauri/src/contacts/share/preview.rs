@@ -266,14 +266,21 @@ pub(super) fn plan(
             .iter()
             .filter(|relay| !stored.nostr_relays.contains(relay))
             .count();
-        let known_vault = received::stored(q, &card.card.vault)?.is_some();
+        let newest = received::stored(q, &card.card.vault)?.map(|(_, newest)| newest.card);
+        let known_vault = newest.is_some();
+        // A later card that moves a device to another iroh relay or drops one is kept next to the
+        // older cards, so the device is reached again and the list threshold rises (specs 056, 060).
+        let updated = newest
+            .as_ref()
+            .is_some_and(|newest| received::updates(&card.card, newest, &stored));
         // An old card text that is newer than what is stored may still replace it, to drop stale
         // addresses (spec 051 FR-012), so it is asked about even when it adds nothing.
         let newer_text = decoded.legacy_card
-            && received::stored(q, &card.card.vault)?
-                .is_some_and(|(_, old)| card.card.issued_at > old.card.issued_at);
+            && newest
+                .as_ref()
+                .is_some_and(|newest| card.card.issued_at > newest.issued_at);
         // A vault that is known and gains nothing is not asked about (FR-025).
-        let same = known_vault && new_devices == 0 && new_relays == 0 && !newer_text;
+        let same = known_vault && new_devices == 0 && new_relays == 0 && !newer_text && !updated;
         let (state, choices, default) = if same {
             (ContactShareState::Same, Vec::new(), None)
         } else {
@@ -305,6 +312,7 @@ pub(super) fn plan(
                     relays: count(card.card.nostr_relays.len()),
                     new_devices: count(new_devices),
                     new_relays: count(new_relays),
+                    updated,
                 }),
             },
             Payload::Haex,

@@ -8,6 +8,7 @@ use super::{check, last_answer, verified_artifact};
 use crate::cli_tools::catalog::{Catalog, VendorDefinition};
 use crate::cli_tools::install::InstallError;
 use crate::cli_tools::platform::PlatformKey;
+use crate::cli_tools::update_source::Verifier;
 
 const KEY: &str = include_str!("fixtures/release/key.asc");
 const FINGERPRINT: &str = include_str!("fixtures/release/key.fpr");
@@ -20,10 +21,12 @@ fn vendor(server: &MockServer) -> VendorDefinition {
     let updates = vendor.updates.as_mut().unwrap();
     let base = server.uri();
     updates.latest_url = format!("{base}/latest");
-    updates.manifest_url = format!("{base}/{{version}}/manifest.json");
     updates.download_url = format!("{base}/{{version}}/{{platform}}/{{executable}}");
-    updates.release_key = KEY.to_string();
-    updates.release_key_fingerprint = FINGERPRINT.to_string();
+    updates.verifier = Verifier::OpenpgpManifest {
+        manifest_url: format!("{base}/{{version}}/manifest.json"),
+        release_key: KEY.to_string(),
+        release_key_fingerprint: FINGERPRINT.to_string(),
+    };
     vendor
 }
 
@@ -71,8 +74,24 @@ async fn a_changed_manifest_another_key_and_another_version_are_refused() {
     let shipped = Catalog::shipped().vendor("claude").unwrap().updates.clone();
     let shipped = shipped.unwrap();
     let updates = pinned.updates.as_mut().unwrap();
-    updates.release_key = shipped.release_key;
-    updates.release_key_fingerprint = shipped.release_key_fingerprint;
+    let Verifier::OpenpgpManifest {
+        release_key: key,
+        release_key_fingerprint: fingerprint,
+        ..
+    } = shipped.verifier
+    else {
+        panic!("claude is checked by a signed manifest");
+    };
+    let Verifier::OpenpgpManifest {
+        release_key,
+        release_key_fingerprint,
+        ..
+    } = &mut updates.verifier
+    else {
+        panic!("claude is checked by a signed manifest");
+    };
+    *release_key = key;
+    *release_key_fingerprint = fingerprint;
     assert_eq!(
         verified_artifact(&pinned, "9.9.9", PlatformKey::LinuxX64, true).await,
         Err(InstallError::SignatureInvalid)

@@ -118,6 +118,10 @@
         "unreadable": "The file cannot be read."
       }
     },
+    "page": {
+      "back": "Back",
+      "progress": "Step {step} of {total}"
+    },
     "firstOpen": {
       "loadFailed": {
         "title": "Something went wrong",
@@ -554,7 +558,7 @@
         "next": "New decision",
         "rating": "New rating:",
         "expert": "Expert:",
-        "unreadable": "What you are asked to approve cannot be shown in full. Deny it.",
+        "unreadable": "What you are asked to approve cannot be shown in full. Load it again or deny it.",
         "reason": {
           "different_values": "They give different values.",
           "opposite_statements": "They say the opposite.",
@@ -5557,6 +5561,7 @@
       "replacesOne": "Replaces: {value}",
       "replaceHint": "Replaces this vault's stored HaexVault addresses with those of this share.",
       "addresses": "Vault {npub} · {devices} devices, {relays} relays, of which new: {newDevices} devices, {newRelays} relays",
+      "addressesUpdated": "Vault {npub} · {devices} devices, {relays} relays. The details for reaching these devices are newer",
       "summary": "{added} to add, {updated} to update, {skipped} not taken",
       "accept": "Take over",
       "stale": "The contact changed since the preview. The preview is loaded again; please choose once more.",

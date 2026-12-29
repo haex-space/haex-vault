@@ -2,24 +2,43 @@
 /**
  * What the workspace asks on a first open (spec 104): the name on the own contact card, on the very
  * first open of a vault and skippable, then a name for this device, on every device that has none
- * and not skippable. One drawer, one question at a time; it closes by itself when nothing is left.
+ * and not skippable. One page per question over the workspace (spec 127); they leave by themselves
+ * when nothing is left.
  */
 import { toast } from 'vue-sonner'
 import type { FirstOpenStep } from '~/lib/onboarding/firstOpen'
+import {
+  onboardingPages,
+  pagePosition,
+  type OnboardingPageId,
+} from '~/lib/onboarding/pages'
 
 /** Nothing is left to ask, now or from the start: the next question of the workspace may come. */
 const emit = defineEmits<{ done: [] }>()
+/** True while a page lies over the workspace, which then takes no input. */
+const covering = defineModel<boolean>('covering', { default: false })
 
 const { t } = useI18n()
 const { errString } = useErrorString()
 const fieldLabels = useFieldLabels()
 const firstOpen = useFirstOpen()
 
-/** Reading what is known failed: the drawer stays up with a retry, so an unnamed device never slips by. */
+/** Reading what is known failed: the page stays up with a retry, so an unnamed device never slips by. */
 const loadFailed = ref(false)
 const loading = ref(false)
 const step = computed<'loadFailed' | FirstOpenStep | null>(() =>
   loadFailed.value ? 'loadFailed' : (firstOpen.steps.value[0] ?? null),
+)
+watch(step, (current) => (covering.value = current !== null), {
+  immediate: true,
+})
+
+/** The pages as they were when the names were read, so an answer does not change their number. */
+const pages = ref<OnboardingPageId[]>([])
+const position = computed(() =>
+  step.value && step.value !== 'loadFailed'
+    ? pagePosition(pages.value, step.value)
+    : null,
 )
 const givenName = ref('')
 const familyName = ref('')
@@ -31,6 +50,11 @@ async function loadAsync() {
   loading.value = true
   try {
     await firstOpen.loadAsync()
+    pages.value = onboardingPages({
+      onboarding: false,
+      hasPermissions: false,
+      openSteps: firstOpen.steps.value,
+    })
     deviceName.value =
       firstOpen.hostname.value ?? t('onboarding.firstOpen.device.defaultName')
     givenName.value = firstOpen.contactNameParts.value.givenName
@@ -88,28 +112,32 @@ async function saveDeviceAsync() {
 </script>
 
 <template>
-  <UiDrawerModal
+  <div
     v-if="step"
-    :open="true"
-    :dismissible="false"
-    :title="t(`onboarding.firstOpen.${step}.title`)"
+    class="haex-safe-area haex-keyboard-room fixed inset-0 z-40 bg-background"
   >
-    <template #content>
+    <OnboardingPage
+      :key="step"
+      :page="step"
+      :title="t(`onboarding.firstOpen.${step}.title`)"
+      :description="
+        step === 'loadFailed'
+          ? undefined
+          : t(`onboarding.firstOpen.${step}.description`)
+      "
+      :position="position"
+    >
       <form
         v-if="step === 'contact'"
         id="first-open-contact-form"
-        class="space-y-4 px-6 py-2"
+        class="space-y-4"
         @submit.prevent="saveContactAsync"
       >
-        <p class="text-sm text-muted-foreground">
-          {{ t('onboarding.firstOpen.contact.description') }}
-        </p>
         <UiInput
           v-model="givenName"
           :label="t('contacts.fields.givenName')"
           :labels="fieldLabels.input.value"
           data-testid="first-open-contact-given-name"
-          autofocus
         />
         <UiInput
           v-model="familyName"
@@ -121,12 +149,8 @@ async function saveDeviceAsync() {
       <form
         v-else-if="step === 'device'"
         id="first-open-device-form"
-        class="space-y-4 px-6 py-2"
         @submit.prevent="saveDeviceAsync"
       >
-        <p class="text-sm text-muted-foreground">
-          {{ t('onboarding.firstOpen.device.description') }}
-        </p>
         <UiInput
           v-model="deviceName"
           :label="t('onboarding.firstOpen.device.label')"
@@ -137,24 +161,22 @@ async function saveDeviceAsync() {
               : undefined
           "
           data-testid="first-open-device-name"
-          autofocus
           @update:model-value="showRequired = false"
         />
       </form>
-    </template>
-    <template #footer>
-      <UiButton
-        v-if="step === 'loadFailed'"
-        type="button"
-        :loading="loading"
-        class="w-full"
-        data-testid="first-open-retry"
-        @click="loadAsync"
-      >
-        {{ t('onboarding.firstOpen.loadFailed.retry') }}
-      </UiButton>
-      <div v-else-if="step === 'contact'" class="flex w-full flex-col gap-2">
+      <template #main>
         <UiButton
+          v-if="step === 'loadFailed'"
+          type="button"
+          :loading="loading"
+          class="w-full"
+          data-testid="first-open-retry"
+          @click="loadAsync"
+        >
+          {{ t('onboarding.firstOpen.loadFailed.retry') }}
+        </UiButton>
+        <UiButton
+          v-else-if="step === 'contact'"
           form="first-open-contact-form"
           type="submit"
           :disabled="!givenName.trim() && !familyName.trim()"
@@ -165,6 +187,18 @@ async function saveDeviceAsync() {
           {{ t('onboarding.firstOpen.contact.next') }}
         </UiButton>
         <UiButton
+          v-else
+          form="first-open-device-form"
+          type="submit"
+          :loading="submitting"
+          class="w-full"
+          data-testid="first-open-device-save"
+        >
+          {{ t('onboarding.firstOpen.device.submit') }}
+        </UiButton>
+      </template>
+      <template v-if="step === 'contact'" #second>
+        <UiButton
           type="button"
           variant="ghost"
           :disabled="submitting"
@@ -174,17 +208,7 @@ async function saveDeviceAsync() {
         >
           {{ t('onboarding.firstOpen.contact.skip') }}
         </UiButton>
-      </div>
-      <UiButton
-        v-else
-        form="first-open-device-form"
-        type="submit"
-        :loading="submitting"
-        class="w-full"
-        data-testid="first-open-device-save"
-      >
-        {{ t('onboarding.firstOpen.device.submit') }}
-      </UiButton>
-    </template>
-  </UiDrawerModal>
+      </template>
+    </OnboardingPage>
+  </div>
 </template>

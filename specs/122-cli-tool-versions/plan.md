@@ -7,7 +7,7 @@
 The user may install a vendor version that haex-vault has not tested. The app asks the vendor when the user asks,
 verifies the download with the vendor's signed data, shows what is not known, and treats the version's approvals as
 unverified. Two stages (operator, 2026-12-23): 1 Claude Code, 2 Codex and Abacus AI. There is no list apart from the one each
-release ships. Only stage 1 is planned in detail; stage 2 gets its own plan update before its tasks.
+release ships. Stage 1 is merged; stage 2 is planned below (2026-12-28).
 
 ## Technical Context
 
@@ -111,5 +111,14 @@ scripts/cli-tools/add-version.ts, scripts/e2e/scenarios/, DESIGN.md
 rating; vendor check and verification; planning an unlisted install and the selected version; approvals gate (picker and
 launch); status and UI; E2E.
 
-**Stage 2, Codex and Abacus AI**. Codex: the release's checksum file and GitHub's asset digest. Abacus AI: a Sigstore
-verifier in the app is not researched; if it cannot be added, its untested versions stay unavailable (FR-005).
+**Stage 2, Codex and Abacus AI** (research R9 to R13). The vendor-neutral parts of stage 1 (rating, selection, approvals
+gate, status, views) stay as they are. New is how a vendor says what is newest and how an unlisted download is verified:
+
+- `UpdateSource` gets a `verifier` with a kind: `openpgp_manifest` (Claude, as before), `github_release` (Codex),
+  `sigstore_bundle` (Abacus AI). The kind decides how `latest_url` is read and what an install checks.
+- The planned download carries its proof: a known SHA-256 and size, or a bundle to check after unpacking.
+- Codex's download hosts gain `api.github.com` and `release-assets.githubusercontent.com`.
+- New dependency `sigstore-verify`; `cli_tools/sigstore_root.json` ships with the app.
+- `add-version.ts` keeps the new fields.
+
+Order: verifier kinds; Codex; Abacus AI; end-to-end scenarios.
