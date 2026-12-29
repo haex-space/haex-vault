@@ -11,6 +11,8 @@ use crate::chat::tools::action_tool::ActionEffect::{Read, Write};
 pub(super) const ALWAYS: &[&str] = &[
     "active_instance_name",
     "close_instance",
+    "desktop_session_state",
+    "desktop_session_stop",
     "device_insets",
     "diagnostic_log_ui_message",
     "platform_capabilities",

@@ -29,6 +29,16 @@ const match = computed(() =>
 )
 const component = computed(() => match.value?.chain[depth]?.component)
 
+// Spec 126 FR-017: the password window stays covered while an agent without that right sees the
+// screen. The page under the cover stays mounted, so nothing typed is lost.
+const { session } = useDesktopSession()
+const covered = computed(
+  () =>
+    depth === 0 &&
+    tab.appId === 'passwords' &&
+    session.value?.hidesPasswords === true,
+)
+
 if (depth === 0) {
   watch(
     () => [match.value, router.route.path] as const,
@@ -44,4 +54,11 @@ if (depth === 0) {
 
 <template>
   <component :is="component" v-if="component" />
+  <div
+    v-if="covered"
+    class="bg-background text-muted-foreground absolute inset-0 z-50 flex items-center justify-center p-6 text-center"
+    data-testid="desktop-cover"
+  >
+    {{ t('desktop.cover') }}
+  </div>
 </template>

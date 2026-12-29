@@ -69,6 +69,11 @@ function set<Group extends keyof RightsDraft>(
     :disabled="disabled"
     @update:model-value="set('memory', $event)"
   />
+  <AgentsDesktopRightsFields
+    :model-value="modelValue.desktop"
+    :disabled="disabled"
+    @update:model-value="set('desktop', $event)"
+  />
   <AgentsDelegateRightsFields
     :model-value="modelValue.delegate"
     :disabled="disabled"

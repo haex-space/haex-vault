@@ -257,6 +257,8 @@ async function consumeDeepLink(): Promise<void> {
     <FilesShareConfirmDialog />
     <FilesSyncRuleConfirmDialog />
     <ContactsShareConfirmDialog />
+    <DesktopSessionDialog />
+    <DesktopSessionBar />
     <MailLinkDialog :ready="sessionRestored" />
     <WmDesktop class="min-h-0 flex-1" />
   </div>

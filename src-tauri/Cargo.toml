@@ -41,7 +41,10 @@ required-features = ["llm-llamacpp"]
 # `cargo build` yields a working Chat pipeline plus mic dictation out of the
 # box. Set `--no-default-features` to skip the engines and cpal entirely
 # while iterating on unrelated code.
-default = ["llm-llamacpp", "voice", "voice-qwen"]
+default = ["llm-llamacpp", "voice", "voice-qwen", "desktop-control"]
+
+# Spec 126: an agent sees the screen through haex-desktop-control; on Linux it needs libpipewire.
+desktop-control = ["dep:haex-desktop-control"]
 
 # llama.cpp, haex-vault's only local LLM engine. It needs `cmake` and a C++ toolchain at build time.
 llm-llamacpp = [
@@ -451,6 +454,8 @@ wasmtime = { version = "51", default-features = false, features = ["runtime", "c
 # Android nor iOS, where haex-vault deletes for good after asking.
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 trash = "5.2"
+# Spec 126 (research R1): the screen of this device for an agent; desktop systems only.
+haex-desktop-control = { git = "https://github.com/haex-space/haex-desktop-control", rev = "666ac1da8d785231948689b368ebf3044fdfd4a8", optional = true }
 
 # llama.cpp (spec 070) without OpenMP: ggml's own thread pool, as on Android and the Mac. OpenMP would add
 # a runtime library the installers do not carry (`vcomp140.dll` beside Tauri's static VC runtime on
@@ -528,6 +533,9 @@ keepass = { version = "0.15", features = ["save_kdbx4"] }
 rsa = { version = "=0.10.0-rc.18", features = ["getrandom"] }
 # Spec 092 (T064): a throwaway CA chain is built in the signature tests only.
 x509-cert = { version = "0.3", default-features = false, features = ["std", "builder"] }
+
+# Spec 126: a screen in memory, so that no test asks for the real one.
+haex-desktop-control = { git = "https://github.com/haex-space/haex-desktop-control", rev = "666ac1da8d785231948689b368ebf3044fdfd4a8", features = ["stand-in"] }
 
 # Every `unsafe` block and impl states its invariant in a `// SAFETY:` comment (issue #1336, RULE-8).
 [lints.clippy]

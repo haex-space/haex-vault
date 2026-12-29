@@ -319,6 +319,17 @@ pub(crate) fn setup(app: &mut tauri::App) -> std::result::Result<(), Box<dyn std
                 ),
             ));
     }
+    // Spec 126: an agent sees the screen, where this build and device can show it.
+    app.manage(desktop::control::DesktopControls::default());
+    #[cfg(all(
+        feature = "desktop-control",
+        not(any(target_os = "android", target_os = "ios"))
+    ))]
+    desktop::look::tauri::register(
+        app.handle(),
+        &app.state::<desktop::control::DesktopControls>(),
+        &app.state::<ChatState>().native_actions,
+    );
     // Spec 065 research R8: native actions of the built-in agent run in the chat's mode.
     let mode_handle = app.handle().clone();
     app.state::<ChatState>()

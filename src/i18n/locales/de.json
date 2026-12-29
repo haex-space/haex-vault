@@ -3537,6 +3537,11 @@
       "decide": "Über einen Widerspruch entscheiden",
       "rateSource": "Eine Quelle bewerten",
       "keepFullCopy": "Eine vollständige Kopie einer Quelle behalten"
+    },
+    "desktop": {
+      "sessionStart": "Bildschirm ansehen lassen",
+      "look": "Bildschirm ansehen",
+      "sessionEnd": "Bildschirmansicht beenden"
     }
   },
   "passwords": {
@@ -6487,5 +6492,30 @@
       "defaultLabel": "Karte oder Ticket",
       "pinNow": "Anheften"
     }
+  },
+  "desktop": {
+    "title": "Bildschirm",
+    "level": "Bildschirm sehen",
+    "hint": "Der Agent sieht in jedem Programm, was auf dem Bildschirm steht, auch Passwörter, die dort sichtbar sind. Er bewegt weder Maus noch Tastatur. Vor jeder Sitzung wirst du gefragt.",
+    "off": "Nein",
+    "look": "Ja",
+    "unavailable": "Auf diesem Gerät nicht verfügbar: Dafür braucht es einen Computer, unter Linux mit Wayland.",
+    "question": {
+      "title": "Bildschirm ansehen lassen?",
+      "purpose": "Der Agent sagt, wofür",
+      "local": "Das Modell {model} läuft auf diesem Gerät, die Bilder bleiben hier.",
+      "cloud": "Das Modell {model} läuft nicht auf diesem Gerät: Die Bilder gehen an seinen Anbieter.",
+      "covers": "Mit „Erlauben“ darf der Agent bis zum Stopp immer wieder hinsehen, in jedem Programm. Alles Sichtbare ist auf den Bildern.",
+      "allow": "Erlauben",
+      "deny": "Ablehnen"
+    },
+    "bar": {
+      "running": "Der Agent sieht deinen Bildschirm",
+      "paused": "Pausiert, weil du die Maus bewegt hast",
+      "continue": "Weiter",
+      "stop": "Stopp",
+      "failed": "Das hat nicht geklappt"
+    },
+    "cover": "Verdeckt, solange ein Agent den Bildschirm sieht."
   }
 }
