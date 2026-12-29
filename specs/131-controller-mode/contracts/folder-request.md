@@ -22,11 +22,11 @@ stays open. The method keeps its own check; the window's answer is not trusted b
 
 ## Errors
 
-| Case | Extension receives |
-|------|--------------------|
-| cancel, frame end, wait limit | `null` |
-| protected folder | nothing; the person chooses another or cancels |
-| platform without folder choice | "not available", as today |
+| Case                           | Extension receives                             |
+| ------------------------------ | ---------------------------------------------- |
+| cancel, frame end, wait limit  | `null`                                         |
+| protected folder               | nothing; the person chooses another or cancels |
+| platform without folder choice | "not available", as today                      |
 
 haex-vault's own folders and encrypted folders are not listed. Folders above its own data (home, `/`) are listed, so
 that one can pass through them; taking one is refused as above.

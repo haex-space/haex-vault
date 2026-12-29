@@ -2,12 +2,12 @@
 
 ## Buttons (standard mapping)
 
-| Input | Effect |
-|-------|--------|
+| Input             | Effect                                             |
+| ----------------- | -------------------------------------------------- |
 | D-pad, left stick | move the focus; repeats after 400 ms, every 120 ms |
-| A (0) | activate the focused control |
-| B (1) | close an open list; else the dialog's back action |
-| LB / RB (4, 5) | a page up / down in a list |
+| A (0)             | activate the focused control                       |
+| B (1)             | close an open list; else the dialog's back action  |
+| LB / RB (4, 5)    | a page up / down in a list                         |
 
 - A press or direction already down when a dialog appears has no effect on it.
 - A and B have no effect in the first 500 ms a dialog is visible.
