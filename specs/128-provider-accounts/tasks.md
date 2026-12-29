@@ -38,17 +38,17 @@
 
 ## Stage B: the settings (`feat/128-b-accounts-ui`)
 
-- [ ] T015 [P] [US1] `src/lib/providers/rowState.ts` (`providerListEntries`) and `addChoices.ts`, with `check-provider-rows.ts` and
+- [x] T015 [P] [US1] `src/lib/providers/rowState.ts` (`providerListEntries`) and `addChoices.ts`, with `check-provider-rows.ts` and
       `check-provider-search.ts`: a row per account, a vendor row without an account, every vendor offered.
-- [ ] T016 [US1] `useDelegateVendor.ts`: optional provider id; the open sign-in keeps its target; closing the dialog or leaving the view cancels for
-      all vendors; after a sign-in for a new account the view is replaced by the account's.
-- [ ] T017 [US1] `ProviderRoute.vue`, `VendorView.vue`, `ProvidersView.vue`, `AddSection.vue`: route by id or vendor key; show
+- [x] T016 [US1] `useDelegateVendor.ts`: optional provider id; the open sign-in keeps its target; an open Claude Code or Codex sign-in is kept, the
+      Abacus one is cancelled with its dialog or view (research R1); after a sign-in for a new account the view is replaced by the account's.
+- [x] T017 [US1] `ProviderRoute.vue`, `VendorView.vue`, `ProvidersView.vue`, `AddSection.vue`: route by id or vendor key; show
       `provider.name`. An id that no longer exists leads back to the list.
-- [ ] T018 [US3] `StatusSection.vue`: account actions apart from program actions, the note, both questions; texts in `de.json` and `en.json`.
-- [ ] T019 [US3] `settingsActions.ts`, `settingsProviderActions.ts`, `settingsActionHandlers.ts`: the actions of the contract; `actions.*`
+- [x] T018 [US3] `StatusSection.vue`: account actions apart from program actions, the note, both questions; texts in `de.json` and `en.json`.
+- [x] T019 [US3] `settingsActions.ts`, `settingsProviderActions.ts`, `settingsActionHandlers.ts`: the actions of the contract; `actions.*`
       titles; the check that they stay user only.
-- [ ] T020 [P] [US2] `useProviderSearchEntries.ts`, `searchEntries.ts`: one hit per account.
-- [ ] T021 [US1] [US3] e2e `provider-accounts` with the Abacus stand-in handing out a code per e-mail address: connect two, cancel a third,
+- [x] T020 [P] [US2] `useProviderSearchEntries.ts`, `searchEntries.ts`: one hit per account.
+- [x] T021 [US1] [US3] e2e `provider-accounts` with the Abacus stand-in handing out a code per e-mail address: connect two, cancel a third,
       sign out of one, remove one; the other keeps its row and entry; the program stays.
 
 ## Stage C: the names everywhere (`feat/128-c-account-names`)

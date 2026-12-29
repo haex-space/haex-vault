@@ -1,5 +1,6 @@
 import { OPENAI_COMPATIBLE } from '~/lib/models/servers'
-import type { useProviders } from '~/composables/useProviders'
+import { invoke } from '@tauri-apps/api/core'
+import type { DelegateVendor, useProviders } from '~/composables/useProviders'
 import type { useWindowManagerStore } from '~/stores/windowManager'
 
 /**
@@ -109,6 +110,29 @@ export function registerSettingsProviderHandlers(
         ? input.effortLevels.map(String)
         : undefined,
     })
+    return done
+  })
+  on('settings.delegate.connectProvider', async ({ input }) => {
+    const result = await providers.connectCliDelegateAsync({
+      vendor: input.vendor as DelegateVendor,
+      name: String(input.name),
+      providerId:
+        typeof input.providerId === 'string' ? input.providerId : undefined,
+      email: typeof input.email === 'string' ? input.email : undefined,
+    })
+    return { status: result.status }
+  })
+  on('settings.delegate.submitCode', async ({ input }) => {
+    await providers.submitCliDelegateCodeAsync({ code: String(input.code) })
+    return done
+  })
+  on('settings.delegate.remove', async ({ input }) => {
+    await providers.deleteAsync(String(input.providerId))
+    return done
+  })
+  on('settings.delegate.removeProgram', async ({ input }) => {
+    // Refused while a request of the vendor runs.
+    await invoke('cli_tools_remove', { vendor: String(input.vendor) })
     return done
   })
 }

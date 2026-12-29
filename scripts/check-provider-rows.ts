@@ -315,6 +315,7 @@ test('the list is the listed vendors in catalog order, the endpoints by name, th
       { id: 'b', name: 'School server' },
       { id: 'a', name: 'GPU machine' },
     ],
+    accounts: [],
   })
   assert.deepEqual(
     entries.map((entry) => `${entry.kind}:${entry.key}`),
@@ -333,10 +334,27 @@ test('with no vendor listed (a phone) the list has endpoints and the local model
     vendors: ['claude', 'codex', 'abacusai'],
     vendorListed: () => false,
     endpoints: [],
+    accounts: [],
   })
   assert.deepEqual(
     entries.map((entry) => entry.kind),
     ['local'],
+  )
+})
+
+test('every account has its own row, oldest first, in place of the vendor row (spec 128)', () => {
+  const entries = providerListEntries({
+    vendors: ['claude', 'codex'],
+    vendorListed: () => true,
+    endpoints: [],
+    accounts: [
+      { id: 'c2', vendor: 'claude', createdAt: 20 },
+      { id: 'c1', vendor: 'claude', createdAt: 10 },
+    ],
+  })
+  assert.deepEqual(
+    entries.map((entry) => `${entry.kind}:${entry.key}`),
+    ['account:c1', 'account:c2', 'vendor:codex', 'local:local'],
   )
 })
 

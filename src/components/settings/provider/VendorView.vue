@@ -9,11 +9,15 @@ import { formatSpeed } from '~/lib/transferSpeed'
  * every control the provider's row had before (FR-008). The state it reads and the actions it runs
  * are those of `useDelegateVendor`; this view lays them out and owns the sign-in dialogs.
  */
-const props = defineProps<{ vendor: DelegateVendor }>()
+const props = defineProps<{
+  vendor: DelegateVendor
+  /** The account of the view; without it the view is the vendor's, where one is added. */
+  accountId?: string
+}>()
 
 const { t } = useI18n()
 const { capabilities } = useDeviceCapabilities()
-const delegate = useDelegateVendor(props.vendor)
+const delegate = useDelegateVendor(props.vendor, props.accountId)
 const { cliTools } = delegate
 
 const status = computed(() => cliTools.statusOf(props.vendor))
@@ -31,9 +35,9 @@ const speed = useTransferSpeed(() =>
   progress.value?.phase === 'downloading' ? progress.value.bytesDone : null,
 )
 
-/** The name the person chose for the provider, else the vendor's own. */
+/** The account's name, else the vendor's. */
 const title = computed(
-  () => delegate.provider.value?.displayName?.trim() || delegate.label.value,
+  () => delegate.provider.value?.name ?? delegate.label.value,
 )
 
 /** Signed in: a stored provider that still has its credentials (a signed-out one keeps its row). */
@@ -78,6 +82,8 @@ const showView = computed(
     <template v-else-if="showView">
       <SettingsProviderStatusSection
         :vendor="vendor"
+        :vendor-name="delegate.label.value"
+        :account-names="delegate.accounts.value.map((account) => account.name)"
         :title="title"
         :default-name="delegate.label.value"
         :provider-id="delegate.provider.value?.id ?? null"
@@ -102,6 +108,7 @@ const showView = computed(
         @show-sign-in="delegate.signInOpen.value = true"
         @sign-out="delegate.onSignOut()"
         @remove="delegate.onRemove()"
+        @remove-program="delegate.onRemoveProgram()"
       />
       <SettingsProviderModelsSection
         :vendor="vendor"

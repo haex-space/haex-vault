@@ -1132,6 +1132,9 @@
       }
     },
     "cliTools": {
+      "program": "Program",
+      "programNote": "Version, update and removal apply to every account of {name}.",
+      "removeAccounts": "Without the program these accounts cannot be used on this device: {accounts}.",
       "title": "{name} program",
       "install": "Install",
       "update": "Update",
@@ -1144,7 +1147,7 @@
       "statusUnavailable": "Tool status unavailable",
       "remove": "Remove",
       "removeTitle": "Remove {name}?",
-      "removeBody": "The program is deleted from this vault and the connection to your subscription is cut. You can install it again and sign in again at any time.",
+      "removeBody": "The program is deleted from this vault. Your accounts stay, and you can install it again at any time.",
       "line": {
         "notInstalled": "Not installed",
         "notInstalledSize": "Not installed · {download} to download, {disk} in this vault",
@@ -1213,6 +1216,9 @@
       "emailLabel": "E-mail address",
       "emailContinue": "Continue",
       "signOut": "Sign out",
+      "removeAccount": "Remove account",
+      "removeAccountTitle": "Remove {name}?",
+      "removeAccountBody": "The sign-in and the models of this account are deleted, with everything that refers to them. The program stays installed.",
       "signOutTitle": "Sign out of {name}?",
       "signOutBody": "The stored sign-in is removed from this vault. The program, models, favorites, permissions and agent profiles are kept; the models cannot be used until you sign in again."
     },
@@ -3284,7 +3290,8 @@
         "refreshModels": "Refresh provider models",
         "connectProvider": "Connect provider",
         "submitCode": "Submit sign-in code",
-        "remove": "Remove subscription provider",
+        "remove": "Remove subscription account",
+        "removeProgram": "Remove a subscription program",
         "setDenyRules": "Set deny rules"
       },
       "autonomy": {
