@@ -15,7 +15,7 @@ use super::filters::{self, LiveFilter, TrackerFilter};
 use super::marker::{self, MarkerTexts, Signal};
 use super::sites::Verdict;
 use super::submit;
-use super::tab::{Guard, IsPaused, OnBlocked, OnDialog, OnSignal, OnTarget, Paused};
+use super::tab::{Guard, IsPaused, OnBlocked, OnDialog, OnSignal, OnTarget, Paused, ABANDONED};
 use crate::locks::lock_or_recover;
 
 /// What [`watch`] reports.
@@ -338,6 +338,10 @@ async fn decide(
     let code = match verdict {
         Verdict::Go => {
             let _ = fetch::go_on(connection, session, request).await;
+            return;
+        }
+        Verdict::Refuse(ABANDONED) => {
+            let _ = fetch::block(connection, session, request).await;
             return;
         }
         Verdict::Refuse(code) => code,

@@ -10,11 +10,14 @@ mod agent_browser_fixture;
 #[path = "common/agent_browser_scene.rs"]
 mod agent_browser_scene;
 
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 
 use agent_browser_scene::{content, scene_with, Scene};
+use haex_lib::agent_browser::cdp::Connection;
 use haex_lib::agent_browser::error::BrowserError;
 use haex_lib::agent_browser::prompts::BrowserPromptKind;
 use haex_lib::agent_browser::sites::Site;
@@ -157,8 +160,8 @@ async fn a_reading_fetch_never_reaches_a_blocked_website() {
     scene.browser.stop().await.unwrap();
 }
 
-/// The page sends `POST /api` with personal data by itself, while no call of the agent runs.
-async fn page_sends_by_itself(scene: &Scene) {
+/// The DevTools connection to the browser and the id of the tab that shows the form.
+async fn form_target(scene: &Scene) -> (Arc<Connection>, Value) {
     let connection = scene
         .browser
         .ensure(|| Err(BrowserError::Unavailable("already running".to_owned())))
@@ -175,6 +178,21 @@ async fn page_sends_by_itself(scene: &Scene) {
         .find(|t| t["type"] == "page" && t["url"].as_str().unwrap().contains("/form.html"))
         .unwrap_or_else(|| panic!("no form: {targets}"))["targetId"]
         .clone();
+    (connection, target)
+}
+
+/// Closes the tab of the form as the user does, past haex-vault.
+async fn close_form_in_the_browser(scene: &Scene) {
+    let (connection, target) = form_target(scene).await;
+    connection
+        .call("Target.closeTarget", json!({ "targetId": target }), None)
+        .await
+        .unwrap();
+}
+
+/// Runs `script` in the page of the form, past haex-vault.
+async fn in_the_form(scene: &Scene, script: &str) {
+    let (connection, target) = form_target(scene).await;
     let attached = connection
         .call(
             "Target.attachToTarget",
@@ -186,12 +204,19 @@ async fn page_sends_by_itself(scene: &Scene) {
     connection
         .call(
             "Runtime.evaluate",
-            json!({ "expression": "void fetch('/api', { method: 'POST', \
-                body: new URLSearchParams({ email: 'a@b.de', password: 'x' }) })" }),
+            json!({ "expression": script }),
             attached["sessionId"].as_str(),
         )
         .await
         .unwrap();
+}
+
+const SEND: &str = "void fetch('/api', { method: 'POST', \
+    body: new URLSearchParams({ email: 'a@b.de', password: 'x' }) })";
+
+/// The page sends `POST /api` with personal data by itself, while no call of the agent runs.
+async fn page_sends_by_itself(scene: &Scene) {
+    in_the_form(scene, SEND).await;
 }
 
 /// Spec 126 FR-032: a question has no time of its own, so closing its tab has to end it. Otherwise
@@ -223,4 +248,46 @@ async fn closing_a_tab_ends_the_question_its_page_set_off() {
         .await
         .expect("the click does not wait for the closed tab's question")
         .expect("clicked");
+}
+
+/// Spec 126 FR-032: the user closes the tab in the browser while the click that set the question
+/// off still holds the tabs.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_tab_the_user_closes_during_a_click_ends_its_question() {
+    let Some(scene) = scene_with(true, SiteLevel::Operate).await else {
+        return;
+    };
+    let form = json!({ "url": scene.site.url("/form.html") });
+    let page = scene.auto("browser.open", form).await.expect("the form");
+    // The fixture's button sends later; this one sends at once, so the click waits for the answer.
+    let at_once = format!(
+        "[...document.querySelectorAll('button')]\
+         .find(b => b.textContent.trim() === 'Merken').onclick = () => {{ {SEND} }}"
+    );
+    in_the_form(&scene, &at_once).await;
+    *scene.delay.lock().unwrap() = Duration::from_secs(120);
+    let click = json!({ "tab": "t1", "element": element(&page, "Merken")["n"] });
+    let clicked = AtomicBool::new(false);
+    let clicking = async {
+        let reply = scene.auto("browser.click", click).await;
+        clicked.store(true, Ordering::SeqCst);
+        reply
+    };
+    let closing = async {
+        wait_until("the page request question", || {
+            request_questions(&scene) == 1
+        })
+        .await;
+        tokio::time::sleep(Duration::from_secs(3)).await;
+        assert!(!clicked.load(Ordering::SeqCst), "the click holds the tabs");
+        close_form_in_the_browser(&scene).await;
+    };
+    let _ = tokio::time::timeout(Duration::from_secs(30), async {
+        // The click may report the closed tab; it only must not wait for its question.
+        tokio::join!(clicking, closing)
+    })
+    .await
+    .expect("the click does not wait for the closed tab's question");
+    assert_eq!(scene.site.count("POST", "/api"), 0, "never sent");
+    scene.browser.stop().await.unwrap();
 }

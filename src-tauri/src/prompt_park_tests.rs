@@ -235,3 +235,26 @@ async fn an_answer_or_a_cancel_closes_the_question_at_once() {
         asker.await.expect("join").ok();
     }
 }
+
+/// The questions can all end between the register and the window: the close then arrives first.
+#[tokio::test]
+async fn a_question_ended_before_it_reached_the_window_is_closed_again() {
+    let register = ConsentRegister::default();
+    let park: PromptPark<String, u32> = PromptPark::in_register(Duration::MAX, register.clone());
+    let heard = Arc::new(Mutex::new(Vec::new()));
+    let log = Arc::clone(&heard);
+    register.on_closed(Arc::new(move |_: &str| {
+        log.lock().expect("log").push("closed")
+    }));
+    let (log, ending) = (Arc::clone(&heard), park.clone());
+    park.set_emitter(Arc::new(move |_: &str, _: &String| {
+        ending.cancel_all();
+        log.lock().expect("log").push("asked");
+        true
+    }));
+    let ended = park
+        .ask(&"allow?".to_owned(), &CancellationToken::new(), |_| {})
+        .await;
+    assert_eq!(ended, Err(PromptEnd::Cancelled));
+    assert_eq!(*heard.lock().expect("log"), ["closed", "asked", "closed"]);
+}
