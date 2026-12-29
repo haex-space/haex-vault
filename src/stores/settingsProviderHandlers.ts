@@ -95,7 +95,7 @@ export function registerSettingsProviderHandlers(
     return done
   })
   on('settings.provider.signOut', async ({ input }) => {
-    await providers.signOutCliDelegateAsync(input.vendor as DelegateVendor)
+    await providers.signOutCliDelegateAsync(String(input.providerId))
     return done
   })
   on('settings.servers.setModelCapabilities', async ({ input }) => {

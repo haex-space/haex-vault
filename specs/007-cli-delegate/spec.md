@@ -204,6 +204,9 @@ confirm the underlying process actually terminates rather than just disappearing
   host-level login step.
 - **FR-003**: Connecting or using a delegate backend MUST NOT leave behind any host-level login
   state, configuration file, or credential outside HaexVault's own encrypted storage.
+- **FR-003a**: Codex may refresh its token during a run or while listing models. The refreshed
+  `auth.json` MUST be stored before the run folder is removed, also after an error or a stop, and
+  only while the stored value is still the one the run started with. It is never logged.
 - **FR-004**: The user MUST be able to select a connected delegate backend (Claude Code or Codex) as
   the backend answering a given request, the same way they select the local model or an api_key
   provider today.

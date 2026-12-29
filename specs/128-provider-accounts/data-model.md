@@ -21,8 +21,9 @@ No new table, column or migration.
 | `device`  | `vault`                  | the provider id  | `vault`           |
 | `account` | the provider id          | the provider id  | absent            |
 
-"First" means that the vendor has no other row when the account is inserted. The `device` value of an account does not change
-later. If two devices each insert a first account before they sync, both entries have `device = vault` and differ in `account`.
+"First" means that no other account holds the `vault` entry when the account's first credential is saved. The `device` value
+of an account does not change later. If two devices each save a first account before they sync, both entries have
+`device = vault` and differ in `account`.
 
 **Read** for provider `p`: see [research R2](./research.md#r2-the-abacus-credential-names-its-account).
 

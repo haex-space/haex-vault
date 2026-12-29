@@ -275,28 +275,26 @@ pub fn update_credentials(
     )
 }
 
+/// Replaces a provider's credentials only while they are still `expected` (a delegate's refreshed
+/// token); returns the number of rows changed.
+pub fn replace_credentials(
+    tx: &mut CrdtTransaction<'_>,
+    id: Uuid,
+    expected: &[u8],
+    credentials: &[u8],
+) -> haex_crdt::Result<usize> {
+    tx.execute(
+        "UPDATE providers SET credentials = ?1 WHERE id = ?2 AND credentials = ?3",
+        params![credentials, id.to_string(), expected],
+    )
+}
+
 /// Removes a provider's stored credentials; the row, its id and everything else stay.
 pub fn clear_credentials(tx: &mut CrdtTransaction<'_>, id: Uuid) -> haex_crdt::Result<usize> {
     tx.execute(
         "UPDATE providers SET credentials = NULL WHERE id = ?1",
         params![id.to_string()],
     )
-}
-
-/// Finds the singleton `cli_delegate` provider row for one vendor, if any
-/// (mirrors `providers::local::find_local_provider`'s one-row-per-kind
-/// pattern, scoped further by `adapter`).
-pub fn find_cli_delegate_provider(
-    q: &mut impl Query,
-    vendor: &str,
-) -> haex_crdt::Result<Option<Uuid>> {
-    let raw: Option<String> = q.query_row(
-        "SELECT id FROM providers WHERE kind = ?1 AND adapter = ?2 \
-         ORDER BY created_at ASC LIMIT 1",
-        params![ProviderKind::CliDelegate.as_str(), vendor],
-        |r| r.get(0),
-    )?;
-    Ok(raw.map(|value| uuid::parse(&value, 0)).transpose()?)
 }
 
 /// Ids of every `cli_delegate` row of `vendor`, the lexicographically smallest first: the same
@@ -310,24 +308,6 @@ pub fn cli_delegate_provider_ids(q: &mut impl Query, vendor: &str) -> haex_crdt:
     raw.into_iter()
         .map(|value| uuid::parse(&value, 0).map_err(Into::into))
         .collect()
-}
-
-/// Reduces the `cli_delegate` rows of `vendor` to one, as a sync of two devices that connected at
-/// the same time can leave several: the row with the smallest id survives with its values, every
-/// reference of the others is pointed at it, and the others are deleted. Returns the survivor.
-pub fn reduce_cli_delegate_duplicates(
-    tx: &mut CrdtTransaction<'_>,
-    vendor: &str,
-) -> haex_crdt::Result<Option<Uuid>> {
-    let ids = cli_delegate_provider_ids(tx, vendor)?;
-    let Some((&survivor, duplicates)) = ids.split_first() else {
-        return Ok(None);
-    };
-    for &duplicate in duplicates {
-        move_provider_references(tx, duplicate, survivor)?;
-        delete_provider(tx, duplicate)?;
-    }
-    Ok(Some(survivor))
 }
 
 /// Finds the singleton row for one `(kind, capability)` pair, if any —

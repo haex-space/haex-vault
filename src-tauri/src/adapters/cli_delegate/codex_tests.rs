@@ -336,7 +336,8 @@ async fn an_untested_version_is_refused_before_anything_starts_where_the_profile
 
         // No credentials: the refusal comes before they are looked at.
         let started =
-            spawn_codex_app_server(runtime, Vec::new(), request, context, "codex".into()).await;
+            spawn_codex_app_server(runtime, Vec::new(), request, context, "codex".into(), None)
+                .await;
 
         assert!(
             matches!(&started, Err(AdapterError::Unavailable { reason })

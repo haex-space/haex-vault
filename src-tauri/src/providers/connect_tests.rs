@@ -12,37 +12,56 @@ use std::sync::Arc;
 use tokio::sync::{mpsc, Notify};
 
 use crate::adapters::cli_delegate::connect_claude::{ClaudeConnectSession, ReaderEvent};
+use crate::adapters::cli_delegate::DelegateVendor;
 
 use super::connect::{
     watch_claude_auto_completion, write_delegate_provider, ClaudeAutoCompleteOutcome,
-    ConnectCliDelegateArgs, DelegateConnectProgress, DelegateConnectState,
+    ConnectCliDelegateArgs, DelegateConnectProgress, DelegateConnectState, SignInTarget,
 };
 
+fn new_account(name: &str) -> SignInTarget {
+    SignInTarget::New { name: name.into() }
+}
+
 #[test]
-fn finishing_an_old_abacus_connect_does_not_cancel_a_new_one() {
+fn a_second_sign_in_of_a_vendor_is_refused_until_the_first_is_cancelled() {
     let state = DelegateConnectState::new();
-    let (old_id, old_token) = state.begin_abacus();
-    let (new_id, new_token) = state.begin_abacus();
+    let vendor = DelegateVendor::Abacus;
+    let first = state.begin(vendor, new_account("a")).expect("first");
 
-    assert!(
-        old_token.is_cancelled(),
-        "a new connect cancels the old one"
-    );
-    state.finish_abacus(old_id);
+    assert!(state.begin(vendor, new_account("b")).is_err());
+    let other = state.begin(DelegateVendor::Codex, new_account("c"));
+    assert!(other.is_ok(), "another vendor does not wait");
 
-    assert!(!new_token.is_cancelled());
+    assert!(state.cancel(vendor));
+    assert!(first.cancel.is_cancelled());
+    let second = state.begin(vendor, new_account("b")).expect("second");
+    drop(first);
     assert_eq!(
-        state
-            .abacus
-            .lock()
-            .unwrap()
-            .as_ref()
-            .map(|active| active.id),
-        Some(new_id),
-        "the newer connect remains cancellable"
+        state.submission(vendor).map(|(id, _)| id),
+        Some(second.id),
+        "the ended sign-in leaves the newer one"
     );
-    state.cancel_abacus();
-    assert!(new_token.is_cancelled());
+}
+
+#[test]
+fn a_sign_in_that_is_writing_cannot_be_cancelled_and_counts_for_its_account_only() {
+    let state = DelegateConnectState::new();
+    let vendor = DelegateVendor::Claude;
+    let account = uuid::Uuid::new_v4();
+    let slot = state
+        .begin(vendor, SignInTarget::Existing(account))
+        .expect("begin");
+
+    assert!(state.is_connecting(account));
+    assert!(!state.is_connecting(uuid::Uuid::new_v4()));
+    assert_eq!(
+        state.begin_writing(vendor, slot.id),
+        Some(SignInTarget::Existing(account))
+    );
+    assert!(!state.cancel(vendor));
+    drop(slot);
+    assert!(!state.is_connecting(account));
 }
 
 #[test]
@@ -50,9 +69,11 @@ fn connect_debug_outputs_redact_email_and_user_code() {
     let args = ConnectCliDelegateArgs {
         vendor: "abacusai".into(),
         name: "Abacus AI".into(),
+        provider_id: None,
         email: Some("person@example.invalid".into()),
     };
     let progress = DelegateConnectProgress {
+        provider_id: None,
         vendor: "abacusai",
         status: "awaiting_browser",
         url: Some("https://signin.example.invalid/device".into()),
@@ -92,9 +113,6 @@ async fn completes_when_the_token_arrives_without_a_manual_submission() {
         "the completed session must be taken out of the pending slot"
     );
     // The credential is not written yet: a sign-out must not see an idle vendor in this gap.
-    assert!(state.is_connecting("claude"));
-    state.end_claude_completion();
-    assert!(!state.is_connecting("claude"));
 }
 
 #[tokio::test]
@@ -191,7 +209,7 @@ async fn a_connected_delegate_row_stores_no_address_and_a_reconnect_keeps_it_so(
         .vault_db(Arc::clone(&db))
         .expect("vault gate");
 
-    let first = write_delegate_provider(&gate, "codex", "Codex".into(), b"one".to_vec())
+    let first = write_delegate_provider(&gate, "codex", &new_account("Codex"), b"one".to_vec())
         .await
         .expect("connected");
     assert_eq!(first.kind, ProviderKind::CliDelegate);
@@ -205,9 +223,14 @@ async fn a_connected_delegate_row_stores_no_address_and_a_reconnect_keeps_it_so(
     })
     .expect("seed a legacy row with a program path");
 
-    let again = write_delegate_provider(&gate, "codex", "Codex".into(), b"two".to_vec())
-        .await
-        .expect("reconnected");
+    let again = write_delegate_provider(
+        &gate,
+        "codex",
+        &SignInTarget::Existing(first.id),
+        b"two".to_vec(),
+    )
+    .await
+    .expect("reconnected");
     assert_eq!(again.id, first.id, "a reconnect updates the row in place");
     assert_eq!(again.base_url, None);
 
@@ -276,50 +299,12 @@ async fn a_flow_that_ends_on_its_own_without_a_token_confirms_nothing() {
     assert!(!version_dir.join(".confirmed").exists());
 }
 
-// The provider row of a vendor whose credential is in the password manager (spec 096).
-
-const SMALLER: &str = "00000000-0000-4000-8000-000000000001";
-const LARGER: &str = "ffffffff-ffff-4fff-8fff-ffffffffffff";
-
-fn delegate_row(id: &str, vendor: &str, name: &str) -> crate::storage::providers::Provider {
-    use crate::storage::providers::{Provider, ProviderCapability, ProviderKind};
-    Provider {
-        id: uuid::Uuid::parse_str(id).expect("uuid"),
-        kind: ProviderKind::CliDelegate,
-        adapter: Some(vendor.to_owned()),
-        name: name.to_owned(),
-        base_url: None,
-        credentials: Some(Vec::new()),
-        created_at: 0,
-        capability: ProviderCapability::Chat,
-        enabled: true,
-        display_name: None,
-    }
-}
-
-fn seed(db: &Arc<haex_crdt::Database>, rows: Vec<crate::storage::providers::Provider>) {
-    use crate::storage::providers as providers_store;
-    db.write(move |tx| {
-        for row in &rows {
-            providers_store::insert_provider(tx, row)?;
-        }
-        Ok(())
-    })
-    .expect("seed");
-}
-
-fn rows_of(db: &Arc<haex_crdt::Database>) -> Vec<crate::storage::providers::Provider> {
-    use crate::storage::providers as providers_store;
-    crate::storage::query::read(
-        db,
-        |r| Ok(providers_store::list_providers(r).expect("list")),
-    )
-    .expect("read")
-}
+// The rows of the accounts of one vendor (spec 128).
 
 #[tokio::test]
-async fn two_abacus_rows_from_a_sync_reduce_to_the_row_with_the_smallest_id() {
+async fn a_new_account_leaves_the_first_row_untouched_and_gets_a_number() {
     use super::providers_tests::open_vault;
+    use crate::storage::providers as providers_store;
     use crate::vault_gate::VaultGate;
 
     let dir = tempfile::tempdir().expect("tmp dir");
@@ -327,48 +312,27 @@ async fn two_abacus_rows_from_a_sync_reduce_to_the_row_with_the_smallest_id() {
     let gate = VaultGate::new()
         .vault_db(Arc::clone(&db))
         .expect("vault gate");
-    seed(
-        &db,
-        vec![
-            delegate_row(LARGER, "abacusai", "Abacus B"),
-            delegate_row(SMALLER, "abacusai", "Abacus A"),
-        ],
-    );
-
-    let survivor = write_delegate_provider(&gate, "abacusai", "Abacus AI".into(), Vec::new())
-        .await
-        .expect("connected");
-
-    assert_eq!(survivor.id.to_string(), SMALLER);
-    let rows = rows_of(&db);
-    assert_eq!(rows.len(), 1);
-    assert_eq!(rows[0].id.to_string(), SMALLER);
-}
-
-#[tokio::test]
-async fn a_connect_of_abacus_makes_one_row_and_a_second_connect_reuses_it() {
-    use super::providers_tests::open_vault;
-    use crate::vault_gate::VaultGate;
-
-    let dir = tempfile::tempdir().expect("tmp dir");
-    let db = open_vault(dir.path());
-    let gate = VaultGate::new()
-        .vault_db(Arc::clone(&db))
-        .expect("vault gate");
-
-    let first = write_delegate_provider(&gate, "abacusai", "Abacus AI".into(), Vec::new())
+    let first = write_delegate_provider(&gate, "claude", &new_account("Claude"), b"a".to_vec())
         .await
         .expect("first");
-    let again = write_delegate_provider(&gate, "abacusai", "Abacus AI".into(), Vec::new())
+    let second = write_delegate_provider(&gate, "claude", &new_account("Claude"), b"b".to_vec())
         .await
-        .expect("again");
+        .expect("second");
 
-    assert_eq!(first.id, again.id);
-    assert_eq!(rows_of(&db).len(), 1);
+    assert_ne!(first.id, second.id);
+    assert_eq!(second.name, "Claude 2");
+    let id = first.id;
+    let stored = crate::storage::query::read(&db, move |r| {
+        Ok(providers_store::get_provider(r, id).expect("get"))
+    })
+    .expect("read")
+    .expect("the first row");
+    assert_eq!(stored.name, "Claude");
+    assert_eq!(stored.credentials.as_deref(), Some(&b"a"[..]));
 }
 
 #[tokio::test]
-async fn the_rows_of_claude_and_codex_are_not_reduced() {
+async fn a_sign_in_for_a_removed_or_foreign_account_creates_nothing() {
     use super::providers_tests::open_vault;
     use crate::vault_gate::VaultGate;
 
@@ -377,27 +341,23 @@ async fn the_rows_of_claude_and_codex_are_not_reduced() {
     let gate = VaultGate::new()
         .vault_db(Arc::clone(&db))
         .expect("vault gate");
-    seed(
-        &db,
-        vec![
-            delegate_row(SMALLER, "codex", "Codex"),
-            delegate_row(LARGER, "codex", "Codex"),
-        ],
-    );
-
-    write_delegate_provider(&gate, "abacusai", "Abacus AI".into(), Vec::new())
-        .await
-        .expect("abacus");
-    write_delegate_provider(&gate, "codex", "Codex".into(), b"auth".to_vec())
+    let codex = write_delegate_provider(&gate, "codex", &new_account("Codex"), b"a".to_vec())
         .await
         .expect("codex");
 
-    let rows = rows_of(&db);
-    assert_eq!(
-        rows.iter()
-            .filter(|row| row.adapter.as_deref() == Some("codex"))
-            .count(),
-        2,
-        "the codex rows are left as they were"
-    );
+    for target in [uuid::Uuid::new_v4(), codex.id] {
+        let result = write_delegate_provider(
+            &gate,
+            "claude",
+            &SignInTarget::Existing(target),
+            b"b".to_vec(),
+        )
+        .await;
+        assert!(result.is_err(), "{target}");
+    }
+    let rows = crate::storage::query::read(&db, |r| {
+        Ok(crate::storage::providers::list_providers(r).expect("list"))
+    })
+    .expect("read");
+    assert_eq!(rows.len(), 1);
 }

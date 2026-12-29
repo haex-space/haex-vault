@@ -56,7 +56,7 @@ pub(super) async fn spawn_abacus_invocation_with_coverage(
     if asks && !(approval_coverage_verified && runtime.approvals_verified) {
         return Err(super::super::approvals_unverified(DelegateVendor::Abacus));
     }
-    let credential = read_credential(context.database.as_ref()).await?;
+    let credential = read_credential(context.database.as_ref(), runtime.account()).await?;
     let run = runtime.run_folder().map_err(|error| AdapterError::Http {
         reason: format!("failed to create the run folder for abacusai: {error}"),
     })?;

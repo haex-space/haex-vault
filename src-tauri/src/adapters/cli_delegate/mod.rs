@@ -18,6 +18,8 @@
 mod abacus;
 mod abacus_models;
 pub use abacus::approvals_verified as abacus_approvals_verified;
+#[cfg(all(test, unix))]
+mod accounts_tests;
 pub mod approval_bridge;
 #[cfg(test)]
 mod approval_bridge_tests;
@@ -26,6 +28,8 @@ mod claude;
 #[cfg(test)]
 mod claude_tests;
 mod codex;
+mod codex_auth;
+pub(crate) use codex_auth::same_codex_account;
 mod codex_models;
 pub(crate) use codex_models::LEGACY_MODEL_ID;
 #[cfg(test)]
@@ -247,6 +251,19 @@ impl CliDelegateAdapter {
             .unwrap_or_default()
     }
 
+    /// Where a token Codex refreshes during a run is written back to.
+    fn credential_store(&self) -> Option<codex_auth::CredentialStore> {
+        let database = self
+            .chat_context
+            .as_ref()
+            .and_then(|context| context.database.clone())
+            .or_else(|| self.database.clone())?;
+        Some(codex_auth::CredentialStore {
+            database,
+            provider_id: self.provider_id?,
+        })
+    }
+
     /// The adapter of the provider row `provider_id`.
     pub fn for_provider(mut self, provider_id: Uuid) -> Self {
         self.provider_id = Some(provider_id);
@@ -329,25 +346,32 @@ impl ProviderAdapter for CliDelegateAdapter {
                 // Asked of the program itself (`model/list`), so the list is what the account
                 // offers now. Without the program in the vault there is no list: a refresh then
                 // fails and the cached one stays.
-                let runtime =
-                    self.runtime
-                        .resolve()
-                        .map_err(|error| AdapterError::Unavailable {
-                            reason: error.reason(),
-                        })?;
-                codex_models::list_models(runtime, self.credentials.clone(), self.list_children())
-                    .await
+                let runtime = self
+                    .runtime
+                    .resolve()
+                    .map(|runtime| runtime.for_account(self.provider_id))
+                    .map_err(|error| AdapterError::Unavailable {
+                        reason: error.reason(),
+                    })?;
+                codex_models::list_models(
+                    runtime,
+                    self.credentials.clone(),
+                    self.list_children(),
+                    self.credential_store(),
+                )
+                .await
             }
             DelegateVendor::Abacus => {
                 // Asked of the program itself (`get_model_catalog`, spec 096 plan D7), with the
                 // device code from the vault's password manager. Without the program or the
                 // credential there is no list: a refresh then fails and the cached one stays.
-                let runtime =
-                    self.runtime
-                        .resolve()
-                        .map_err(|error| AdapterError::Unavailable {
-                            reason: error.reason(),
-                        })?;
+                let runtime = self
+                    .runtime
+                    .resolve()
+                    .map(|runtime| runtime.for_account(self.provider_id))
+                    .map_err(|error| AdapterError::Unavailable {
+                        reason: error.reason(),
+                    })?;
                 let database = self
                     .chat_context
                     .as_ref()
@@ -365,6 +389,7 @@ impl ProviderAdapter for CliDelegateAdapter {
         let runtime = self
             .runtime
             .resolve()
+            .map(|runtime| runtime.for_account(self.provider_id))
             .map_err(|error| AdapterError::Unavailable {
                 reason: error.reason(),
             })?;
@@ -406,6 +431,7 @@ impl ProviderAdapter for CliDelegateAdapter {
                     req,
                     context,
                     model,
+                    self.credential_store(),
                 )
                 .await
             }

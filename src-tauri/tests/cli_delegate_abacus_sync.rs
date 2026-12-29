@@ -14,7 +14,7 @@ use std::sync::Arc;
 
 use haex_crdt::Database;
 
-use haex_lib::providers::delegate_credential::{self, Read, KIND_DEVICE_CODE, VAULT_SCOPE};
+use haex_lib::providers::delegate_credential::{self, Read, KIND_DEVICE_CODE};
 use haex_lib::sync::inbound::Inbox;
 use haex_lib::sync::outbound::serve_pull_with_budget;
 use haex_lib::sync::replica::Replica;
@@ -22,6 +22,10 @@ use haex_lib::vault_gate::{VaultDb, VaultGate};
 
 const BUDGET: usize = 8 * 1024 * 1024;
 const VENDOR: &str = "abacusai";
+
+const ACCOUNT: uuid::Uuid = uuid::Uuid::from_u128(1);
+const FIRST_ACCOUNT: uuid::Uuid = ACCOUNT;
+const SECOND_ACCOUNT: uuid::Uuid = uuid::Uuid::from_u128(2);
 
 struct Dev {
     _dir: tempfile::TempDir,
@@ -45,8 +49,8 @@ impl Dev {
         }
     }
 
-    async fn secret(&self, scope: &str) -> Option<String> {
-        match delegate_credential::read(&self.db, VENDOR, scope)
+    async fn secret(&self, account: uuid::Uuid) -> Option<String> {
+        match delegate_credential::read(&self.db, VENDOR, account)
             .await
             .expect("read")
         {
@@ -55,8 +59,8 @@ impl Dev {
         }
     }
 
-    async fn save(&self, secret: &str, scope: &str) {
-        delegate_credential::save(&self.db, VENDOR, KIND_DEVICE_CODE, secret, scope)
+    async fn save(&self, secret: &str, account: uuid::Uuid) {
+        delegate_credential::save(&self.db, VENDOR, KIND_DEVICE_CODE, secret, account, false)
             .await
             .expect("save");
     }
@@ -83,79 +87,79 @@ fn settle(a: &Dev, b: &Dev) {
 #[tokio::test]
 async fn a_credential_saved_on_one_device_is_read_on_the_other_without_connecting() {
     let (a, b) = (Dev::new(), Dev::new());
-    assert_eq!(b.secret(VAULT_SCOPE).await, None, "nothing before the sync");
+    assert_eq!(b.secret(ACCOUNT).await, None, "nothing before the sync");
 
-    a.save("code-from-a", VAULT_SCOPE).await;
+    a.save("code-from-a", ACCOUNT).await;
     settle(&a, &b);
 
-    assert_eq!(b.secret(VAULT_SCOPE).await.as_deref(), Some("code-from-a"));
+    assert_eq!(b.secret(ACCOUNT).await.as_deref(), Some("code-from-a"));
 }
 
 #[tokio::test]
 async fn a_disconnect_on_one_device_arrives_on_the_other() {
     let (a, b) = (Dev::new(), Dev::new());
-    a.save("code-from-a", VAULT_SCOPE).await;
+    a.save("code-from-a", ACCOUNT).await;
     settle(&a, &b);
-    assert!(b.secret(VAULT_SCOPE).await.is_some());
+    assert!(b.secret(ACCOUNT).await.is_some());
 
     delegate_credential::delete(&a.db, VENDOR)
         .await
         .expect("delete");
     settle(&a, &b);
 
-    assert_eq!(b.secret(VAULT_SCOPE).await, None);
+    assert_eq!(b.secret(ACCOUNT).await, None);
 }
 
 #[tokio::test]
-async fn saves_in_one_scope_on_two_devices_settle_on_one_entry_after_the_next_save() {
+async fn saves_of_one_account_on_two_devices_settle_on_one_entry_after_the_next_save() {
     let (a, b) = (Dev::new(), Dev::new());
-    a.save("code-from-a", VAULT_SCOPE).await;
+    a.save("code-from-a", ACCOUNT).await;
     // The entries must differ in `updated_at`, which has a resolution of a second.
     tokio::time::sleep(std::time::Duration::from_millis(1100)).await;
-    b.save("code-from-b", VAULT_SCOPE).await;
+    b.save("code-from-b", ACCOUNT).await;
     settle(&a, &b);
 
     // Both entries exist on both devices; the newest is the one that is read.
-    assert_eq!(a.secret(VAULT_SCOPE).await.as_deref(), Some("code-from-b"));
-    assert_eq!(b.secret(VAULT_SCOPE).await.as_deref(), Some("code-from-b"));
+    assert_eq!(a.secret(ACCOUNT).await.as_deref(), Some("code-from-b"));
+    assert_eq!(b.secret(ACCOUNT).await.as_deref(), Some("code-from-b"));
 
     // A save on one device removes the older entry there, and that removal travels.
     tokio::time::sleep(std::time::Duration::from_millis(1100)).await;
-    a.save("code-after", VAULT_SCOPE).await;
+    a.save("code-after", ACCOUNT).await;
     settle(&a, &b);
-    assert_eq!(a.secret(VAULT_SCOPE).await.as_deref(), Some("code-after"));
-    assert_eq!(b.secret(VAULT_SCOPE).await.as_deref(), Some("code-after"));
+    assert_eq!(a.secret(ACCOUNT).await.as_deref(), Some("code-after"));
+    assert_eq!(b.secret(ACCOUNT).await.as_deref(), Some("code-after"));
 }
 
 #[tokio::test]
-async fn one_devices_entry_survives_the_other_devices_save() {
+async fn one_accounts_entry_survives_another_accounts_save() {
     let (a, b) = (Dev::new(), Dev::new());
-    a.save("code-of-a", "installation-a").await;
-    b.save("code-of-b", "installation-b").await;
+    a.save("code-of-a", FIRST_ACCOUNT).await;
+    b.save("code-of-b", SECOND_ACCOUNT).await;
     settle(&a, &b);
 
     for dev in [&a, &b] {
         assert_eq!(
-            dev.secret("installation-a").await.as_deref(),
+            dev.secret(FIRST_ACCOUNT).await.as_deref(),
             Some("code-of-a")
         );
         assert_eq!(
-            dev.secret("installation-b").await.as_deref(),
+            dev.secret(SECOND_ACCOUNT).await.as_deref(),
             Some("code-of-b")
         );
     }
 
-    // B connects again: A's entry is still there on both.
+    // The second account signs in again: the first one's entry is still there on both.
     tokio::time::sleep(std::time::Duration::from_millis(1100)).await;
-    b.save("new-code-of-b", "installation-b").await;
+    b.save("new-code-of-b", SECOND_ACCOUNT).await;
     settle(&a, &b);
     for dev in [&a, &b] {
         assert_eq!(
-            dev.secret("installation-a").await.as_deref(),
+            dev.secret(FIRST_ACCOUNT).await.as_deref(),
             Some("code-of-a")
         );
         assert_eq!(
-            dev.secret("installation-b").await.as_deref(),
+            dev.secret(SECOND_ACCOUNT).await.as_deref(),
             Some("new-code-of-b")
         );
     }

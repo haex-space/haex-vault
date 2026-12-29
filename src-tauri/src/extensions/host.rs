@@ -14,7 +14,7 @@ use super::notifications::{NotificationSpec, NotificationState, Respond, ShownNo
 use super::permissions::prompts::PermissionState;
 use super::registry::start::Started;
 use crate::locks::lock_or_recover;
-use crate::model_jobs::delegate::ToolsOfOpenVault;
+use crate::model_jobs::delegate::{DatabaseOfOpenVault, ToolsOfOpenVault};
 use crate::model_jobs::local_slot::LocalSlot;
 use crate::model_jobs::model_source::{ModelSource, Providers};
 use crate::vault_gate::ChildRegistry;
@@ -154,6 +154,8 @@ pub struct ExtensionHost {
     /// Where the agent of a subscription that runs a model job finds the tools of the open vault
     /// (spec 094).
     model_tools: OnceLock<ToolsOfOpenVault>,
+    /// Where that agent's refreshed credential is kept.
+    model_database: OnceLock<DatabaseOfOpenVault>,
     /// The runtime of extension backends (spec 110). Not created before the first call that
     /// needs it: a vault without a backend runs no engine and no ticker thread (FR-022).
     backends: OnceLock<super::backend::runtime::BackendRuntime>,
@@ -259,11 +261,14 @@ impl ExtensionHost {
     pub(crate) fn model_source(&self) -> Arc<dyn ModelSource> {
         self.model_source
             .get_or_init(|| {
-                Arc::new(Providers::new(
-                    self.model_children.get().cloned().unwrap_or_default(),
-                    self.model_local.get().cloned(),
-                    self.model_tools.get().cloned(),
-                ))
+                Arc::new(
+                    Providers::new(
+                        self.model_children.get().cloned().unwrap_or_default(),
+                        self.model_local.get().cloned(),
+                        self.model_tools.get().cloned(),
+                    )
+                    .with_database(self.model_database.get().cloned()),
+                )
             })
             .clone()
     }
@@ -278,6 +283,11 @@ impl ExtensionHost {
     /// before the first job asks for its source.
     pub(crate) fn set_model_tools(&self, tools: ToolsOfOpenVault) {
         let _ = self.model_tools.set(tools);
+    }
+
+    /// Sets where model jobs find the database of the open vault; only the first call counts.
+    pub(crate) fn set_model_database(&self, database: DatabaseOfOpenVault) {
+        let _ = self.model_database.set(database);
     }
 
     /// Sets where model jobs borrow a local model from; only the first call counts, and only before

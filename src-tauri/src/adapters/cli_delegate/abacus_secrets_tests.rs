@@ -116,7 +116,9 @@ async fn after_a_connect_a_request_and_a_stop_no_log_line_holds_the_email_the_co
         &client,
         &fixture.db,
         &record,
-        "Abacus AI".to_owned(),
+        &crate::providers::connect::SignInTarget::New {
+            name: "Abacus AI".to_owned(),
+        },
         &Secret::new(TRACE_EMAIL.to_owned()),
         &CancellationToken::new(),
         |_| {},
