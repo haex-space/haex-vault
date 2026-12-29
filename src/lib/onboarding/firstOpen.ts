@@ -4,12 +4,12 @@
 /** The vault-wide preference that records the contact card was asked once (answered or skipped). */
 export const CONTACT_CARD_PREF = 'onboarding.contact_card'
 
-/** The steps of the first-open drawer, in the order they are asked. */
+/** The steps of the first-open pages, in the order they are asked. */
 export type FirstOpenStep = 'contact' | 'device'
 
 /** What the backend knows about this vault and this device when the workspace opens. */
 export interface FirstOpenFacts {
-  /** This device has an alias: it was named when it was linked, or in this drawer. */
+  /** This device has an alias: it was named when it was linked, or on these pages. */
   deviceNamed: boolean
   /** The contact card was asked in this vault already (it syncs to every device). */
   contactCardAsked: boolean
