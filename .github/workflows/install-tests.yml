@@ -130,7 +130,7 @@ jobs:
         run: |
           set -euo pipefail
           case "$IMAGE" in
-            ubuntu:24.04|debian:13|fedora:43|opensuse/tumbleweed) ;;
+            ubuntu:24.04|ubuntu:26.04|debian:13|fedora:4[345]|opensuse/tumbleweed) ;;
             *) echo "::error::unapproved Linux test image: $IMAGE"; exit 1 ;;
           esac
           if [ ! -f "installers/$FILE" ]; then
@@ -388,7 +388,7 @@ jobs:
         run: |
           set -euo pipefail
           case "$IMAGE" in
-            ubuntu:24.04|debian:13|fedora:43|opensuse/tumbleweed|archlinux:latest) ;;
+            ubuntu:24.04|ubuntu:26.04|debian:13|fedora:4[345]|almalinux:10|rockylinux/rockylinux:10|opensuse/tumbleweed|opensuse/leap:16.0|archlinux:latest) ;;
             *) echo "::error::unapproved Linux test image: $IMAGE"; exit 1 ;;
           esac
           python3 scripts/ci/install_commands.py "$METHOD" commands
