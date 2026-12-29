@@ -137,6 +137,7 @@ impl Acting<'_> {
             id: claims.open(frames.clone(), u64::MAX),
             claims,
         };
+        self.still_running()?;
         let clicked = self
             .session
             .own(input::press_at(

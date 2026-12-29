@@ -239,6 +239,7 @@ impl Acting<'_> {
         if asked.elapsed() >= THOUGHT {
             self.unchanged(tab, point, named, &located).await?;
         }
+        self.still_running()?;
         self.arm(tab, submits);
         tab.take_refusal();
         let events = tab.events();

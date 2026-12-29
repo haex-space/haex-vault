@@ -355,6 +355,18 @@ impl Acting<'_> {
 
     /// Waits until the page settled and the questions the action set off are answered, then
     /// reads the page.
+    /// An error once the call ended: input still in flight must not be followed by more.
+    pub(super) fn still_running(&self) -> Result<(), NativeError> {
+        if self.cancel.is_cancelled() {
+            self.session.disarm();
+            return Err(NativeError::new(
+                "cancelled",
+                "The call ended before this step.",
+            ));
+        }
+        Ok(())
+    }
+
     async fn finish(
         &self,
         tab: &Tab,
