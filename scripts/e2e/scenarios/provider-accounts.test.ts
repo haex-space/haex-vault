@@ -99,7 +99,7 @@ scenario('provider-accounts', { timeoutMs: 240_000 }, async (ctx) => {
     ctx.step('the list shows one row per account')
 
     await instance.exec(
-      `document.querySelector('[data-provider-id="' + arguments[0] + '"]').click()`,
+      `document.querySelector('[data-provider-id="' + arguments[0] + '"] button').click()`,
       [other.id],
     )
     await waitForLocation(instance, 'ai.providers.provider')
