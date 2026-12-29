@@ -554,7 +554,7 @@
         "next": "Neue Entscheidung",
         "rating": "Neue Einstufung:",
         "expert": "Experte:",
-        "unreadable": "Was bestätigt werden soll, lässt sich nicht vollständig anzeigen. Lehne ab.",
+        "unreadable": "Was bestätigt werden soll, lässt sich nicht vollständig anzeigen. Lade es erneut oder lehne ab.",
         "reason": {
           "different_values": "Sie nennen verschiedene Werte.",
           "opposite_statements": "Sie sagen das Gegenteil.",

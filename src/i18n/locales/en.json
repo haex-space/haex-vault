@@ -554,7 +554,7 @@
         "next": "New decision",
         "rating": "New rating:",
         "expert": "Expert:",
-        "unreadable": "What you are asked to approve cannot be shown in full. Deny it.",
+        "unreadable": "What you are asked to approve cannot be shown in full. Load it again or deny it.",
         "reason": {
           "different_values": "They give different values.",
           "opposite_statements": "They say the opposite.",

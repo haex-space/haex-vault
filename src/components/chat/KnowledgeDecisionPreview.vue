@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * What the user is about to record in the knowledge base, inside the question before the call: the
- * two claims of a disagreement with their sources, the new decision and an earlier one it replaces;
+ * new decision and an earlier one it replaces, above the two claims of the disagreement with their
+ * sources;
  * or the source to rate or to copy; or the page to create. Says `ready` only once all of it is
  * shown, so nothing is approved unseen. `stillShown` reads a disagreement again before the answer
  * is sent: another turn may have decided it while the question was open.
@@ -22,7 +23,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{ ready: [ready: boolean] }>()
 
-const { t, d } = useI18n()
+const { t, d, locale } = useI18n()
 
 const disagreement = ref<ShownDisagreement>()
 const source = ref<string>()
@@ -40,10 +41,12 @@ async function load(): Promise<boolean> {
   if (props.toolName === 'brain_decide') {
     const stored = await invoke<DisagreementJson | null>(
       'brain_disagreement_preview',
-      { id: props.toolInput.disagreementId },
+      { id: props.toolInput.disagreementId, language: locale.value },
     )
+    // The second character of 1.5 as the language writes it.
+    const decimal = new Intl.NumberFormat(locale.value).format(1.5).charAt(1)
     disagreement.value = stored
-      ? shownDisagreement(props.toolInput, stored)
+      ? shownDisagreement(props.toolInput, stored, decimal)
       : undefined
     return !!disagreement.value
   }
@@ -104,6 +107,32 @@ function decisionText(decision: ShownDecision): string {
     </p>
 
     <template v-if="disagreement">
+      <div v-if="disagreement.previous" data-testid="previous-decision">
+        <p class="text-muted-foreground">
+          {{ t('chat.permission.knowledge.previous') }}
+          <template v-if="disagreement.previous.at">
+            ·
+            {{ d(new Date(disagreement.previous.at), { dateStyle: 'medium' }) }}
+          </template>
+        </p>
+        <p class="break-words">{{ decisionText(disagreement.previous) }}</p>
+        <p v-if="disagreement.previous.reason" class="break-words">
+          {{ disagreement.previous.reason }}
+        </p>
+      </div>
+
+      <div>
+        <p class="text-muted-foreground">
+          {{ t('chat.permission.knowledge.next') }}
+        </p>
+        <p class="font-medium break-words">
+          {{ decisionText(disagreement.next) }}
+        </p>
+        <p v-if="disagreement.next.reason" class="break-words">
+          {{ disagreement.next.reason }}
+        </p>
+      </div>
+
       <section
         v-for="claim in disagreement.claims"
         :key="claim.letter"
@@ -178,32 +207,6 @@ function decisionText(decision: ShownDecision): string {
           {{ disagreement.explanation }}
         </template>
       </p>
-
-      <div v-if="disagreement.previous" data-testid="previous-decision">
-        <p class="text-muted-foreground">
-          {{ t('chat.permission.knowledge.previous') }}
-          <template v-if="disagreement.previous.at">
-            ·
-            {{ d(new Date(disagreement.previous.at), { dateStyle: 'medium' }) }}
-          </template>
-        </p>
-        <p class="break-words">{{ decisionText(disagreement.previous) }}</p>
-        <p v-if="disagreement.previous.reason" class="break-words">
-          {{ disagreement.previous.reason }}
-        </p>
-      </div>
-
-      <div>
-        <p class="text-muted-foreground">
-          {{ t('chat.permission.knowledge.next') }}
-        </p>
-        <p class="font-medium break-words">
-          {{ decisionText(disagreement.next) }}
-        </p>
-        <p v-if="disagreement.next.reason" class="break-words">
-          {{ disagreement.next.reason }}
-        </p>
-      </div>
     </template>
 
     <template v-else-if="source">
