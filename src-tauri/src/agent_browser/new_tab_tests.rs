@@ -7,10 +7,13 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use serde_json::json;
 
+#[path = "halt_tests.rs"]
+mod halt;
+
 use super::cdp::Connection;
 use super::error::BrowserError;
 use super::executor::BrowserEnv;
-use super::prompts::{new_browser_prompts, BrowserPromptKind, BrowserQuestion};
+use super::prompts::{new_browser_prompts, BrowserPromptKind, BrowserPrompts, BrowserQuestion};
 use super::session::{Session, MAX_TABS};
 use super::sessions::SessionHooks;
 use super::sites::{Site, Verdict};
@@ -118,6 +121,10 @@ fn session(mode: PermissionMode, allow: bool) -> (Arc<Session>, Arc<Mutex<Vec<Br
         });
         true
     }));
+    (session_asking(mode, prompts), asked)
+}
+
+fn session_asking(mode: PermissionMode, prompts: BrowserPrompts) -> Arc<Session> {
     let session = Session::new(
         "s1".to_owned(),
         Caller::ExternalAgent {
@@ -133,7 +140,7 @@ fn session(mode: PermissionMode, allow: bool) -> (Arc<Session>, Arc<Mutex<Vec<Br
         },
     );
     session.set_mode(mode);
-    (session, asked)
+    session
 }
 
 #[tokio::test]

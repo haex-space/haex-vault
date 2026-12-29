@@ -7,8 +7,9 @@ mod mcp_fixture;
 
 use std::time::Duration;
 
-use mcp_fixture::{call, error_code, fixture, fixture_with};
+use mcp_fixture::{call, error_code, fixture};
 
+use haex_lib::agent_profiles::{resolve, store, Subject};
 use haex_lib::mcp_server::agent_log::Outcome;
 use haex_lib::mcp_server::grants::{OperateLevel, Rights};
 use haex_lib::mcp_server::hello::CloseReason;
@@ -79,6 +80,38 @@ async fn a_destroying_call_asks_and_a_declined_one_never_runs() {
     server.stop(CloseReason::Disabled).await;
 }
 
+/// The question may wait for long (spec 126 FR-032): what the agent lost meanwhile does not run.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_yes_does_not_bring_back_a_right_taken_away_while_the_question_was_open() {
+    let mut fx = fixture();
+    let server = fx.server().await;
+    let (agent, _helper) = fx.registered("claude-code", all_rights()).await;
+    let pending = tokio::spawn({
+        let agent = agent.peer().clone();
+        async move { call(&agent, "chat_thread_delete").await }
+    });
+    let (id, _) = fx.next_call().await;
+    let agent_id = fx.agent_id("claude-code").await;
+    // Only the vault knows yet: no connection heard of the change.
+    fx.db
+        .write(move |tx| {
+            let (profile, _) = resolve::profile_of(tx, &Subject::Agent(agent_id))?;
+            store::set_rights(tx, profile, &Rights::default())
+        })
+        .await
+        .expect("the right is taken away");
+    fx.answer_call(&id, CallDecision::Allow);
+    let result = pending.await.expect("call");
+    assert_eq!(error_code(&result).as_deref(), Some("not_allowed"));
+    assert!(ran(&fx).is_empty(), "{:?}", ran(&fx));
+    let log = fx.log_of("claude-code").await;
+    assert_eq!(
+        (log[0].outcome, log[0].asked),
+        (Outcome::DeniedRights, true)
+    );
+    server.stop(CloseReason::Disabled).await;
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn auto_runs_reading_and_changing_and_asks_before_destroying() {
     let mut fx = fixture();
@@ -135,26 +168,6 @@ async fn refused_calls_are_logged_too() {
     assert_eq!(log[0].tool, "no_such_tool");
     assert_eq!(log[0].effect, "", "an unknown tool has no effect");
     assert_eq!(log[1].effect, "write");
-    server.stop(CloseReason::Disabled).await;
-}
-
-/// FR-023: a prompt nobody answers ends without running the call.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn an_unanswered_prompt_ends_with_no_answer() {
-    let mut fx = fixture_with(Duration::from_millis(300));
-    let server = fx.server().await;
-    let (agent, _helper) = fx.registered("slow", all_rights()).await;
-    let pending = tokio::spawn({
-        let agent = agent.peer().clone();
-        async move { call(&agent, "chat_thread_delete").await }
-    });
-    fx.next_call().await;
-    let result = pending.await.expect("call");
-    assert_eq!(error_code(&result).as_deref(), Some("no_answer"));
-    assert!(ran(&fx).is_empty());
-    let log = fx.log_of("slow").await;
-    assert_eq!(log[0].outcome, Outcome::NoAnswer);
-    assert!(log[0].asked);
     server.stop(CloseReason::Disabled).await;
 }
 

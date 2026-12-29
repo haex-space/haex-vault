@@ -15,6 +15,7 @@ use std::time::{Duration, Instant};
 use serde_json::{json, Value};
 
 use agent_browser_scene::{content, scene_with, Scene};
+use haex_lib::agent_browser::error::BrowserError;
 use haex_lib::agent_browser::prompts::BrowserPromptKind;
 use haex_lib::agent_browser::sites::Site;
 use haex_lib::chat::tools::native_action::NativeReply;
@@ -154,4 +155,72 @@ async fn a_reading_fetch_never_reaches_a_blocked_website() {
     assert_eq!(from("localhost"), 0, "the blocked website got nothing");
     assert_eq!(request_questions(&scene), 0);
     scene.browser.stop().await.unwrap();
+}
+
+/// The page sends `POST /api` with personal data by itself, while no call of the agent runs.
+async fn page_sends_by_itself(scene: &Scene) {
+    let connection = scene
+        .browser
+        .ensure(|| Err(BrowserError::Unavailable("already running".to_owned())))
+        .await
+        .unwrap();
+    let targets = connection
+        .call("Target.getTargets", json!({}), None)
+        .await
+        .unwrap();
+    let target = targets["targetInfos"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["type"] == "page" && t["url"].as_str().unwrap().contains("/form.html"))
+        .unwrap_or_else(|| panic!("no form: {targets}"))["targetId"]
+        .clone();
+    let attached = connection
+        .call(
+            "Target.attachToTarget",
+            json!({ "targetId": target, "flatten": true }),
+            None,
+        )
+        .await
+        .unwrap();
+    connection
+        .call(
+            "Runtime.evaluate",
+            json!({ "expression": "void fetch('/api', { method: 'POST', \
+                body: new URLSearchParams({ email: 'a@b.de', password: 'x' }) })" }),
+            attached["sessionId"].as_str(),
+        )
+        .await
+        .unwrap();
+}
+
+/// Spec 126 FR-032: a question has no time of its own, so closing its tab has to end it. Otherwise
+/// the next action would wait for the answer to a page that is gone.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn closing_a_tab_ends_the_question_its_page_set_off() {
+    let Some(scene) = scene_with(true, SiteLevel::Operate).await else {
+        return;
+    };
+    let form = json!({ "url": scene.site.url("/form.html") });
+    scene.auto("browser.open", form).await.expect("the form");
+    *scene.delay.lock().unwrap() = Duration::from_secs(120);
+    page_sends_by_itself(&scene).await;
+    wait_until("the page request question", || {
+        request_questions(&scene) == 1
+    })
+    .await;
+    scene
+        .auto("browser.tabs.close", json!({ "tab": "t1" }))
+        .await
+        .expect("closed");
+    assert_eq!(scene.site.count("POST", "/api"), 0, "never sent");
+
+    *scene.delay.lock().unwrap() = Duration::ZERO;
+    let form = json!({ "url": scene.site.url("/form.html") });
+    let page = scene.auto("browser.open", form).await.expect("opened");
+    let click = json!({ "tab": "t2", "element": element(&page, "Merken")["n"] });
+    tokio::time::timeout(Duration::from_secs(30), scene.auto("browser.click", click))
+        .await
+        .expect("the click does not wait for the closed tab's question")
+        .expect("clicked");
 }

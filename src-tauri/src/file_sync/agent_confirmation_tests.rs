@@ -1,5 +1,7 @@
 //! Rule changes created, updated or removed by an agent wait for the user's confirmation.
 
+use std::time::Duration;
+
 use super::*;
 
 #[tokio::test(flavor = "multi_thread")]
@@ -136,19 +138,8 @@ async fn every_change_asks_whatever_the_approval_mode() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn no_answer_or_a_cancelled_turn_changes_nothing() {
-    let scene = Scene::with_confirm(
-        SyncRuleConfirm::with_timeout(Duration::from_millis(50)),
-        false,
-    );
-    scene.permit(true);
-    let timed_out = scene
-        .run("syncRules.create", json_of(&draft("/home/a", "/home/b")))
-        .await
-        .expect_err("no answer");
-    assert_eq!(timed_out.code, "denied_by_user");
-
-    let scene = Scene::with_confirm(SyncRuleConfirm::with_timeout(Duration::from_secs(5)), false);
+async fn a_cancelled_turn_changes_nothing() {
+    let scene = Scene::with_confirm(SyncRuleConfirm::default(), false);
     scene.permit(true);
     let cancel = CancellationToken::new();
     let stop = cancel.clone();

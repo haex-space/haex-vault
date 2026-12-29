@@ -3,7 +3,7 @@
 //! before a request that may change something on a website, unless the user just allowed the
 //! action that sent it. An action waits for the new tabs it opened before it reports.
 
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
 use tokio_util::sync::CancellationToken;
@@ -19,6 +19,22 @@ use crate::chat::tools::permission::PermissionMode;
 use crate::locks::lock_or_recover;
 use crate::mcp_server::grants::{RequestRule, SiteLevel};
 use crate::prompt_park::PromptEnd;
+
+/// Counts a question a page set off while it is open, also when its tab closes and drops it.
+struct OpenPageQuestion<'a>(&'a AtomicUsize);
+
+impl<'a> OpenPageQuestion<'a> {
+    fn new(open: &'a AtomicUsize) -> Self {
+        open.fetch_add(1, Ordering::SeqCst);
+        Self(open)
+    }
+}
+
+impl Drop for OpenPageQuestion<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
+}
 
 impl Session {
     /// The guard of this session's tab `tab`.
@@ -149,7 +165,6 @@ impl Session {
         };
         let answer = match self.ask_for_page(&question).await {
             Ok(answer) => answer,
-            Err(PromptEnd::Expired) => return Verdict::Refuse("no_answer"),
             Err(_) => return Verdict::Refuse("stopped"),
         };
         let allowed = answer.decision == BrowserDecision::Allow;
@@ -198,10 +213,8 @@ impl Session {
     ) -> Result<prompts::BrowserAnswer, PromptEnd> {
         let mut question = question.clone();
         crate::agent_browser::executor::hide_filled(&self.filled(), &mut question);
-        self.questions.fetch_add(1, Ordering::SeqCst);
-        let answer = prompts::ask(&self.prompts, &self.closed, &question, &self.cancel).await;
-        self.questions.fetch_sub(1, Ordering::SeqCst);
-        answer
+        let _open = OpenPageQuestion::new(&self.questions);
+        self.ask_unless_halted(&question).await
     }
 
     /// Whether a question a page set off is open.
@@ -237,6 +250,16 @@ impl Session {
 
     /// The verdict for a document at `url` of one of this session's tabs.
     pub async fn check(&self, url: &str) -> Verdict {
+        self.check_for(url, false).await
+    }
+
+    /// [`Self::check`] when the user gives a tab back: they wait for the question themselves, so
+    /// it does not depend on a call of the agent.
+    pub(in crate::agent_browser) async fn check_for_user(&self, url: &str) -> Verdict {
+        self.check_for(url, true).await
+    }
+
+    async fn check_for(&self, url: &str, user_waits: bool) -> Verdict {
         let first = self.verdict(url).await;
         let Verdict::Ask(_) = first else {
             return first;
@@ -262,7 +285,12 @@ impl Session {
             mapping: Vec::new(),
             grants_site: false,
         };
-        match prompts::ask(&self.prompts, &self.closed, &question, &self.cancel).await {
+        let answer = if user_waits {
+            prompts::ask(&self.prompts, &self.closed, &question, &self.cancel).await
+        } else {
+            self.ask_unless_halted(&question).await
+        };
+        match answer {
             Ok(answer) if answer.decision == BrowserDecision::Allow => {
                 if answer.remember.is_some()
                     && self

@@ -3,4 +3,4 @@
 /**
  * Why a dialog closed without the window answering it.
  */
-export type PromptClosedReason = "answered" | "timeout" | "cancelled";
+export type PromptClosedReason = "answered" | "cancelled";

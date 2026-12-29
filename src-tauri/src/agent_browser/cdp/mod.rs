@@ -96,6 +96,13 @@ impl Shared {
         };
         let key = event.session_id.clone().unwrap_or_default();
         let mut events = lock_or_recover(&self.events);
+        // Closing the event stream ends the tab watcher and its consent waits even
+        // while the action waiting for those answers still owns the tabs lock.
+        if method == "Target.detachedFromTarget" {
+            if let Some(gone) = event.params["sessionId"].as_str().filter(|s| !s.is_empty()) {
+                events.remove(gone);
+            }
+        }
         if let Some(subscribers) = events.get_mut(&key) {
             subscribers.retain(|subscriber| subscriber.send(event.clone()).is_ok());
         }

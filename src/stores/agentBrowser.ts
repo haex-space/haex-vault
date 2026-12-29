@@ -46,6 +46,10 @@ export const useAgentBrowserStore = defineStore('agentBrowser', () => {
         prompts.value = [...prompts.value, event.payload]
         onQuestion()
       }),
+      // Also when the asking call was dropped before it could say so itself.
+      listen<string>('consent-question-closed', (event) =>
+        remove(event.payload),
+      ),
       listen<BrowserPromptClosed>('agent-browser-prompt-closed', (event) =>
         remove(event.payload.requestId),
       ),

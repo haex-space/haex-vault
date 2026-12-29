@@ -3,13 +3,12 @@
  * The confirmation before an agent creates, changes or deletes a sync rule (spec 061 FR-035,
  * research R11): it names the rule with its places, direction, delete mode and interval, and for a
  * change the old value next to each new one. A rule that would store files of an encrypted place
- * decrypted says so. Only "Erlauben" lets it through; there is nothing to remember, and without an
- * answer in 120 s Rust refuses. Confirmations that arrive together wait in line. Only its buttons
+ * decrypted says so. Only "Erlauben" lets it through; there is nothing to remember, and it
+ * waits as long as the agent does. Confirmations that arrive together wait in line. Only its buttons
  * answer it; Escape does nothing (spec 065 FR-042).
  */
 import { invoke } from '@tauri-apps/api/core'
 import { toast } from 'vue-sonner'
-import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import type { Sources } from '@bindings/Sources'
 import type { SyncRuleConfirmRequest } from '@bindings/SyncRuleConfirmRequest'
 import type { SyncRuleDraft } from '@bindings/SyncRuleDraft'
@@ -18,46 +17,16 @@ import { placeLabel } from '~/lib/files/syncRules'
 const { t } = useI18n()
 const { errString } = useErrorString()
 const { sourcesAsync } = useFiles()
-const queue = ref<SyncRuleConfirmRequest[]>([])
-const current = computed(() => queue.value[0])
+const { current, remove } = useConsentQueue<SyncRuleConfirmRequest>(
+  'sync-rule-confirm-request',
+  () => {
+    // Storages and devices by their names; without them a place shows its path.
+    sourcesAsync()
+      .then((loaded) => (sources.value = loaded))
+      .catch(() => {})
+  },
+)
 const sources = ref<Sources | null>(null)
-const CONFIRM_TIMEOUT_MS = 120_000
-const timeouts = new Map<string, ReturnType<typeof setTimeout>>()
-let unlisten: UnlistenFn | undefined
-
-function remove(requestId: string) {
-  clearTimeout(timeouts.get(requestId))
-  timeouts.delete(requestId)
-  queue.value = queue.value.filter((request) => request.requestId !== requestId)
-}
-
-onMounted(async () => {
-  try {
-    unlisten = await listen<SyncRuleConfirmRequest>(
-      'sync-rule-confirm-request',
-      (event) => {
-        const request = event.payload
-        queue.value.push(request)
-        timeouts.set(
-          request.requestId,
-          setTimeout(() => remove(request.requestId), CONFIRM_TIMEOUT_MS),
-        )
-        // Storages and devices by their names; without them a place shows its path.
-        sourcesAsync()
-          .then((loaded) => (sources.value = loaded))
-          .catch(() => {})
-      },
-    )
-  } catch (error) {
-    console.error('[files] listening for sync rule confirmations failed', error)
-  }
-})
-
-onBeforeUnmount(() => {
-  unlisten?.()
-  for (const timeout of timeouts.values()) clearTimeout(timeout)
-  timeouts.clear()
-})
 
 async function answerAsync(confirmed: boolean) {
   const request = current.value

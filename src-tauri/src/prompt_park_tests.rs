@@ -32,7 +32,7 @@ impl Parked<u32> for String {
 type Seen = Arc<Mutex<Vec<(String, String)>>>;
 
 fn park() -> (PromptPark<String, u32>, Seen) {
-    let park = PromptPark::new(Duration::from_secs(120));
+    let park = PromptPark::new();
     let seen = Arc::new(Mutex::new(Vec::new()));
     let log = Arc::clone(&seen);
     park.set_emitter(Arc::new(move |id: &str, q: &String| {
@@ -61,15 +61,36 @@ async fn an_answer_arrives_once() {
     assert_eq!(park.waiting(), 0);
 }
 
+/// Something whose asker gives up by itself.
+struct Hasty;
+
+impl Parked<u32> for Hasty {
+    fn consent(&self) -> Option<Consent<u32>> {
+        None
+    }
+
+    fn asker_gives_up(&self) -> bool {
+        true
+    }
+}
+
 #[tokio::test(start_paused = true)]
-async fn nobody_answering_expires() {
-    let (park, _) = park();
+async fn only_what_an_asker_gives_up_expires() {
     let token = CancellationToken::new();
+    let hasty: PromptPark<Hasty, u32> = PromptPark::with_patience(Duration::from_secs(60));
+    hasty.set_emitter(Arc::new(|_: &str, _: &Hasty| true));
     assert_eq!(
-        park.ask(&"q".to_owned(), &token, |_| {}).await,
+        hasty.ask(&Hasty, &token, |_| {}).await,
         Err(PromptEnd::Expired)
     );
-    assert_eq!(park.waiting(), 0);
+    assert_eq!(hasty.waiting(), 0);
+
+    let patient: PromptPark<String, u32> = PromptPark::with_patience(Duration::from_secs(60));
+    patient.set_emitter(Arc::new(|_: &str, _: &String| true));
+    let question = "q".to_owned();
+    let asking = patient.ask(&question, &token, |_| {});
+    let a_day = Duration::from_secs(24 * 60 * 60);
+    assert!(tokio::time::timeout(a_day, asking).await.is_err());
 }
 
 #[tokio::test(start_paused = true)]
@@ -109,14 +130,14 @@ async fn cancel_all_ends_every_waiter() {
 
 #[tokio::test]
 async fn without_a_window_nobody_is_asked() {
-    let park: PromptPark<String, u32> = PromptPark::new(Duration::from_secs(1));
+    let park: PromptPark<String, u32> = PromptPark::new();
     assert!(!park.has_emitter());
     let token = CancellationToken::new();
     assert_eq!(
         park.ask(&"q".to_owned(), &token, |_| {}).await,
         Err(PromptEnd::NoWindow)
     );
-    let refusing: PromptPark<String, u32> = PromptPark::new(Duration::from_secs(1));
+    let refusing: PromptPark<String, u32> = PromptPark::new();
     refusing.set_emitter(Arc::new(|_: &str, _: &String| false));
     assert!(refusing.has_emitter());
     assert_eq!(

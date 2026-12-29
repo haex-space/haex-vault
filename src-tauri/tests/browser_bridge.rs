@@ -192,26 +192,41 @@ async fn a_changed_declaration_is_asked_again_and_runs_nothing_until_then() {
     bridge.stop().await;
 }
 
+/// The wish to connect ends with the last connection of the client, not after a time; a client
+/// that is back is asked about anew.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn an_unanswered_question_ends_as_a_denial_and_closes_in_the_window() {
-    let mut fx = fixture_with_prompt_timeout(Duration::from_millis(300));
+async fn a_question_about_a_client_ends_with_its_last_connection() {
+    let mut fx = fixture_with_prompt_timeout(Duration::from_millis(100));
     let bridge = fx.bridge().await;
     let client = TestClient::new(6);
-    let mut socket = extension(bridge.port()).await;
-    send(&mut socket, client.handshake()).await;
-    recv(&mut socket).await.expect("answer");
+    let mut first = extension(bridge.port()).await;
+    send(&mut first, client.handshake()).await;
+    recv(&mut first).await.expect("answer");
     let (id, _) = fx.next_question().await;
-    assert_eq!(
-        recv(&mut socket).await.expect("update")["authorized"],
-        false
-    );
-    closed(&mut socket).await;
-    assert!(fx
-        .notices
-        .lock()
-        .expect("notices")
-        .contains(&Notice::PromptCancelled(id)));
+    let mut second = extension(bridge.port()).await;
+    send(&mut second, client.handshake()).await;
+    recv(&mut second).await.expect("answer");
+    drop(first);
+    tokio::time::sleep(Duration::from_millis(2_500)).await;
+    let gone = Notice::PromptCancelled(id.clone());
+    assert!(!fx.notices.lock().expect("notices").contains(&gone));
+
+    drop(second);
+    let ended = async {
+        while !fx.notices.lock().expect("notices").contains(&gone) {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(5), ended)
+        .await
+        .expect("the window closes the question");
     assert!(fx.stored(&client.id).await.is_none());
+
+    let mut back = extension(bridge.port()).await;
+    send(&mut back, client.handshake()).await;
+    recv(&mut back).await.expect("answer");
+    let (again, _) = fx.next_question().await;
+    assert_ne!(again, id);
     bridge.stop().await;
 }
 
