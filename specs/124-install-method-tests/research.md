@@ -78,8 +78,8 @@ cron only (stops after 60 quiet days, as it did).
 flag, unlike the platform probe, which needs `--features platform-probe`).
 
 - Windows: the program is a GUI-subsystem executable; started from PowerShell with redirected standard error the
-  handle is passed through `STARTUPINFO`, so the line arrives. To be confirmed by the first run of the Windows probe; if
-  it does not, the probe reads the exit code (1) and the absence of a crash dialog instead.
+  handle is passed through `STARTUPINFO`, so the line arrives. Confirmed by the release run of v3.3.1 (Windows Server
+  2025): the probe read the line from standard error, so no fallback on the exit code is needed.
 - macOS: the binary inside the bundle, `HaexVault.app/Contents/MacOS/haex`.
 - Android has no command line for the app: the probe starts the activity and requires the app's process to be alive
   after 15 s and no `FATAL EXCEPTION` for the package in logcat.
@@ -100,6 +100,10 @@ The arm64 APK cannot start fully on any x86_64 image: on Android 11, 12, 14 and 
 detection, which reads an x86 `/proc/cpuinfo`; the Android 13 image does not translate arm64 at all. The linker runs
 constructors only after it found every library, so the probe accepts exactly this crash and still fails on a missing
 library or any other one. A full start of the arm64 APK stays a manual check on a phone.
+
+What the first runs showed (up to v3.3.1): every file and method ran on the machines of this table. The hosted macOS
+runners are the weak point: GitHub cancelled macOS jobs that no runner picked up, in release runs and in the run of
+quickstart R2. "Re-run failed jobs" repeats only those, and the release stops until they passed.
 
 ## R6 Unsigned installers
 
@@ -141,9 +145,9 @@ the systems it is tested on, the commands (setup, install, update) exactly as th
 candidate channel differs. Then:
 
 - the install tests build their matrix from it (`fromJSON`) and run its commands;
-- the release attaches it as `install-methods.json`; the website mirrors release assets already (`release-storage.ts`)
-  and reads the commands from the latest release's copy, so the page always shows the commands that were tested for
-  the release it offers;
+- the release attaches it as `install-methods.json`; the website reads the latest release's copy from GitHub, so the
+  page always shows the commands that were tested for the release it offers (it first mirrored release assets; the
+  mirror was removed, see tasks.md T035);
 - `scripts/ci/check-install-methods.py` fails when a method has no system to test on, a command uses a placeholder the
   tests do not know, or the workflow's jobs do not cover every method (FR-016).
 
