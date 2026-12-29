@@ -26,7 +26,7 @@ use crate::agent_browser::prompts::{
     BrowserEntryChoice, BrowserPromptKind, BrowserQuestion, Remember,
 };
 use crate::agent_browser::read;
-use crate::agent_browser::sites::Site;
+use crate::agent_browser::sites::{fill_remembered_for, Site};
 use crate::agent_browser::tab::Tab;
 use crate::caller::Caller;
 use crate::chat::tools::native_action::{NativeError, NativeReply};
@@ -223,19 +223,19 @@ impl Acting<'_> {
         Ok(facts)
     }
 
-    /// The entry to fill: without asking when the website is remembered and only one entry
-    /// matches, else the user's choice (FR-021).
+    /// The entry to fill: without asking when only one entry matches and the website's fill is
+    /// remembered for it, else the user's choice (FR-021).
     async fn choose(
         &self,
         url: &str,
         mut entries: Vec<LoginEntry>,
     ) -> Result<LoginEntry, NativeError> {
         let site = Site::parse(url).ok();
-        let remembered = site
-            .as_ref()
-            .and_then(|site| self.rights.sites.get(site))
-            .is_some_and(|grant| grant.fill_remembered);
-        if remembered && entries.len() == 1 {
+        if entries.len() == 1
+            && site
+                .as_ref()
+                .is_some_and(|site| fill_remembered_for(self.rights, site, &entries[0].id))
+        {
             return Ok(entries.remove(0));
         }
         let choices: Vec<BrowserEntryChoice> = entries
@@ -283,6 +283,7 @@ impl Acting<'_> {
                     .remember_fill(
                         &self.session.caller,
                         site,
+                        &entries[index].id,
                         profile.as_ref().map(|profile| profile.id.as_str()),
                     )
                     .await

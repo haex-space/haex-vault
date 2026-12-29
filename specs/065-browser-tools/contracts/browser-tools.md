@@ -101,7 +101,7 @@ Wie 021 (`structuredContent.code`), zusätzlich:
 | `paused`              | der Nutzer bedient den Browser gerade                                                                                                   |
 | `stopped`             | der Nutzer hat die Sitzung gestoppt; gilt bis zu einer neuen Sitzung (\*)                                                               |
 | `element_gone`        | Elementnummer gilt nicht mehr; Seite neu lesen                                                                                          |
-| `page_timeout`        | 30 s ohne Ergebnis                                                                                                                      |
+| `page_timeout`        | 30 s Arbeit ohne Ergebnis (FR-030: Warten auf den Nutzer, Browserstart und Downloadverlauf zählen nicht)                                |
 | `browser_unavailable` | kein Browser gefunden oder Start fehlgeschlagen; `hint` für den Nutzer                                                                  |
 | `screenshot_blocked`  | Sitzung enthält eingetragene Daten aus dem Passwortmanager (R7, R7a)                                                                    |
 | `no_matching_entry`   | kein passender Eintrag mit Recht darauf (`credentials.fill`) oder kein Eintrag, den die Rechtegruppe Passwörter erreicht (`entry.fill`) |

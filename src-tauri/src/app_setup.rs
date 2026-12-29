@@ -13,9 +13,9 @@ use crate::navigation_guard;
 use crate::platform_probe;
 use crate::AppState;
 use crate::{
-    agent_browser, agent_memory, brain, browser_bridge, chat, cli_tools, contacts, deep_link,
-    diagnostic_log, extensions, file_sync, files, hardware, instances, marketplace, mcp_server,
-    message_history, notifications, panic_report, passwords, platform, remote_storage,
+    agent_browser, agent_memory, brain, browser_bridge, chat, cli_tools, consent, contacts,
+    deep_link, diagnostic_log, extensions, file_sync, files, hardware, instances, marketplace,
+    mcp_server, message_history, notifications, panic_report, passwords, platform, remote_storage,
     shared_files, sync, system_permissions, tls,
 };
 use tauri::{Emitter, Manager};
@@ -134,6 +134,12 @@ pub(crate) fn setup(app: &mut tauri::App) -> std::result::Result<(), Box<dyn std
             .set_model_tools(std::sync::Arc::new(move || {
                 let state = handle.state::<AppState>();
                 cli_tools::tools_of_open_vault(&handle, &state).ok()
+            }));
+        let handle = app.handle().clone();
+        app.state::<AppState>()
+            .extensions()
+            .set_model_database(std::sync::Arc::new(move || {
+                crate::state_utils::active_database(&handle.state::<AppState>()).ok()
             }));
     }
     // Spec 055 FR-033: a job on a locally installed model borrows the chat's model place.
@@ -259,6 +265,11 @@ pub(crate) fn setup(app: &mut tauri::App) -> std::result::Result<(), Box<dyn std
     let mcp = mcp_server::McpServer::default();
     mcp.attach(app.handle());
     app.manage(mcp);
+    // Spec 126: a question can end without the window's own answer; its dialog then goes.
+    let handle = app.handle().clone();
+    consent::register().on_closed(std::sync::Arc::new(move |id| {
+        let _ = handle.emit(consent::EVENT_QUESTION_CLOSED, id);
+    }));
     // Spec 065: the agent browser starts on the first browser tool and ends with the vault;
     // its questions go to the window. Only where a device has one (research R13), so the
     // catalog of Android and iOS has no browser tools and no executor for them.
@@ -283,7 +294,6 @@ pub(crate) fn setup(app: &mut tauri::App) -> std::result::Result<(), Box<dyn std
         browser_prompts.set_emitter(std::sync::Arc::new(move |id, question| {
             let event = agent_browser::prompts::BrowserPromptEvent {
                 request_id: id.to_owned(),
-                expires_at: mcp_server::expires_at(agent_browser::prompts::PROMPT_TIMEOUT),
                 question: question.clone(),
             };
             handle

@@ -100,8 +100,9 @@ Beide sind Leitplanken (für Agenten gesperrt, FR-001).
 
 - **Verbindung**: Agent-Id oder „unbekannt“, Transport, Gegenstelle (UID/Pipe-Client), laufende
   Aufrufe (≤ 4), Sitzungs-Token für `tools/list_changed`.
-- **Rückfrage**: Kennung, Agent-Id, Werkzeug, Ziel, Eingaben ohne Geheimnisse, Frist 5 Minuten,
-  Ergebnis `allow`/`deny`/`timeout`/`cancelled` (über `PromptPark`).
-- **Registrierungsdialog**: Slug, angegebener Name, vorausgefüllte Rechte, Frist 5 Minuten;
+- **Rückfrage**: Kennung, Agent-Id, Werkzeug, Ziel, Eingaben ohne Geheimnisse, keine Frist
+  (Spec 126 FR-032), Ergebnis `allow`/`deny`/`cancelled` (über `PromptPark`).
+- **Registrierungsdialog**: Slug, angegebener Name, vorausgefüllte Rechte; endet mit der
+  Verbindung oder, bei OAuth, wenn die wartende Seite 3 Minuten nicht mehr nachfragt;
   höchstens einer je Slug und Gegenstelle, höchstens 3 insgesamt.
 - **Vorläufige Sperren**: bis zum Schließen der Vault.

@@ -66,9 +66,6 @@ pub fn cleanup_staging_in_dir(models_root: &Path) -> Result<usize> {
         else {
             continue;
         };
-        // Collected first so the `.backup` decision below can see whether a
-        // finalized `.gguf` is present in this slug directory.
-        let mut files: Vec<(String, std::path::PathBuf)> = Vec::new();
         for entry in fs::read_dir(slug_entry.path()).map_err(HaexError::from)? {
             let entry = entry.map_err(HaexError::from)?;
             if !entry.file_type().map_err(HaexError::from)?.is_file() {
@@ -77,27 +74,16 @@ pub fn cleanup_staging_in_dir(models_root: &Path) -> Result<usize> {
             let Some(filename) = entry.file_name().to_str().map(str::to_owned) else {
                 continue;
             };
-            files.push((filename, entry.path()));
-        }
-        let has_published_file = files
-            .iter()
-            .any(|(name, _)| name.to_ascii_lowercase().ends_with(".gguf"));
-
-        for (filename, path) in files {
-            let is_staging = filename.ends_with(".tmp")
+            if filename.ends_with(".tmp")
                 || filename.ends_with(".staging")
-                || filename.ends_with(".staging.part");
-            // A `.backup` is the pre-update file `publish_staged_file` moved
-            // aside. Once a finalized `.gguf` exists the publication went
-            // through and the backup is dead weight (a full-size model file).
-            // Without one, the process died between the two renames and the
-            // backup is the only remaining copy — leave it for recovery.
-            let is_dead_backup = filename.ends_with(".backup") && has_published_file;
-            if is_staging || is_dead_backup {
-                fs::remove_file(&path).map_err(HaexError::from)?;
+                || filename.ends_with(".staging.part")
+            {
+                fs::remove_file(entry.path()).map_err(HaexError::from)?;
                 removed += 1;
             }
         }
+        // A backup is never removed here: see `super::backup`.
+        super::backup::restore_missing(&slug_entry.path())?;
     }
     Ok(removed)
 }
@@ -106,7 +92,10 @@ pub fn cleanup_staging_in_dir(models_root: &Path) -> Result<usize> {
 /// [`super::paths::acquire_model_publication_lock`] locks), or `None` when another process holds
 /// it. Creates the lock file when missing, so a process starting a download meanwhile waits for
 /// this cleanup instead of losing its first staging file to it.
-fn try_publication_lock(models_root: &Path, slug: &std::ffi::OsStr) -> Result<Option<File>> {
+pub(super) fn try_publication_lock(
+    models_root: &Path,
+    slug: &std::ffi::OsStr,
+) -> Result<Option<File>> {
     let locks_dir = models_root.join(super::paths::MODEL_LOCKS_DIRECTORY);
     fs::create_dir_all(&locks_dir).map_err(HaexError::from)?;
     let mut lock_name = slug.to_os_string();

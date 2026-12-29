@@ -31,6 +31,9 @@ mod migrations_assistant_speakers_tests;
 mod migrations_assistant_tones;
 #[cfg(test)]
 mod migrations_assistant_tones_tests;
+mod migrations_backend_limits;
+#[cfg(test)]
+mod migrations_backend_limits_tests;
 mod migrations_browser_clients;
 #[cfg(test)]
 mod migrations_browser_clients_tests;

@@ -198,6 +198,44 @@
       "text": "HaexVault would like to find your other devices on the same network and talk to them directly. Without this permission everything still works, only slower, because the data goes through an iroh-Relay. Android will ask about “nearby devices” and their position; HaexVault does not determine your position.",
       "allow": "Allow",
       "later": "Not now"
+    },
+    "groups": {
+      "needed": "Needed for “{setting}”",
+      "recommended": "Recommended",
+      "optional": "Optional",
+      "granted": "Allowed"
+    },
+    "allow": "Allow",
+    "allowInSettings": "Allow in the settings",
+    "granted": "Allowed",
+    "readFailed": "Not every permission could be read.",
+    "loading": "Loading permissions …",
+    "retry": "Try again",
+    "items": {
+      "localNetwork": {
+        "name": "Local network",
+        "reason": "Link and sync directly with devices on the same Wi-Fi"
+      },
+      "notifications": {
+        "name": "Notifications",
+        "reason": "New messages"
+      },
+      "camera": {
+        "name": "Camera",
+        "reason": "Scan QR codes and passes"
+      },
+      "allFiles": {
+        "name": "All files",
+        "reason": "Show and sync the files of this device"
+      },
+      "microphone": {
+        "name": "Microphone",
+        "reason": "Voice input and the voice assistant"
+      },
+      "contacts": {
+        "name": "Contacts",
+        "reason": "Keep the address book and the phone's in step"
+      }
     }
   },
   "wm": {
@@ -208,6 +246,8 @@
       "enter": "Enter"
     },
     "preferencesLoadFailed": "Some settings could not be read.",
+    "agentActionsFailed": "The agent cannot operate HaexVault.",
+    "agentActionsFailedHint": "Its tools could not be started. Please restart HaexVault.",
     "dock": {
       "label": "Dock",
       "saveFailed": "The dock could not be saved.",
@@ -507,6 +547,60 @@
       "allow": "Allow",
       "deny": "Deny",
       "stopGenerating": "Stop generating",
+      "knowledge": {
+        "claim": "Claim {letter}",
+        "why": "Why they disagree:",
+        "previous": "Earlier decision",
+        "next": "New decision",
+        "rating": "New rating:",
+        "expert": "Expert:",
+        "unreadable": "What you are asked to approve cannot be shown in full. Load it again or deny it.",
+        "reason": {
+          "different_values": "They give different values.",
+          "opposite_statements": "They say the opposite.",
+          "suggested": "A language model suspects a contradiction.",
+          "unclear": "Unclear."
+        },
+        "decision": {
+          "trust": "Claim {letter} holds.",
+          "hold_both": "Both stay open.",
+          "own_position": "Your own position: {position}",
+          "false_alarm": "No contradiction."
+        },
+        "level": {
+          "low": "low",
+          "medium": "medium",
+          "high": "high",
+          "unrated": "unrated"
+        },
+        "negated": "Not:",
+        "order": {
+          "before": "was before",
+          "after": "was after"
+        },
+        "hedged": "Reservation:",
+        "hedge": {
+          "epistemic": "not certain",
+          "reported": "only reported",
+          "approximation": "approximately",
+          "generality": "not always",
+          "bound": "a limit"
+        },
+        "scope": "Holds for:",
+        "qualifiers": "Qualifiers:",
+        "holder": "Held by:",
+        "contentRemoved": "Content removed",
+        "quoteRemoved": "Quote removed",
+        "retry": "Load again",
+        "changed": "Something changed since this was shown. Check it and allow again.",
+        "pageKind": "Kind of page:",
+        "kind": {
+          "concept": "Concept",
+          "frame": "Frame",
+          "definition": "Definition",
+          "overview": "Overview"
+        }
+      },
       "target": {
         "tab": "Tab",
         "window": "Window",
@@ -732,6 +826,28 @@
     }
   },
   "settings": {
+    "appVersion": {
+      "title": "Version",
+      "unavailable": "Unavailable"
+    },
+    "about": {
+      "deviceNameDescription": "Your other devices show this device under this name.",
+      "groups": {
+        "application": "Application",
+        "hardware": "Hardware",
+        "operatingSystem": "Operating system"
+      },
+      "hardwareModel": "Hardware model",
+      "memory": "Memory",
+      "processor": "Processor",
+      "graphics": "Graphics",
+      "diskCapacity": "Disk capacity",
+      "operatingSystem": "Operating system",
+      "architecture": "Architecture",
+      "kernelVersion": "Kernel version",
+      "desktopEnvironment": "Desktop environment",
+      "windowSystem": "Window system"
+    },
     "background": {
       "label": "Workspace background",
       "description": "An image behind every workspace, on all devices of the vault.",
@@ -1154,13 +1270,18 @@
       "general": {
         "basic": {
           "title": "Basic settings",
-          "description": "Language, password, device and session.",
-          "keywords": "language Sprache German English device device name name session restore windows tabs",
+          "description": "Language, password and session.",
+          "keywords": "language Sprache German English session restore windows tabs",
           "password": {
             "title": "Change vault password",
             "description": "The password this device opens the vault with.",
             "keywords": "password passphrase vault unlock change"
           }
+        },
+        "about": {
+          "title": "About",
+          "description": "Device name, app version and system information.",
+          "keywords": "about version device hardware processor graphics operating system kernel"
         },
         "messages": {
           "title": "Messages",
@@ -1186,6 +1307,14 @@
           "title": "Data on this device",
           "description": "What stays on this device, how much space it takes, and what you may delete.",
           "keywords": "storage disk space size delete log logs cache caches models thumbnails temporary files local data device free space clean up"
+        },
+        "permissions": {
+          "title": "Permissions",
+          "description": "What the system lets HaexVault do",
+          "keywords": "permission grant access allow android",
+          "for": {
+            "title": "Permissions"
+          }
         }
       },
       "ai": {
@@ -1738,7 +1867,16 @@
       "keptDataSizeUnknown": "Size unknown",
       "purgeConfirmTitle": "Delete the data of “{name}”?",
       "purgeConfirmBody": "The data is deleted on all your devices. This cannot be undone.",
+      "backendLimits": {
+        "title": "Resources per call (this device)",
+        "loadFailed": "The backend limits could not be loaded.",
+        "wallClockMs": "Run time in seconds",
+        "memoryMib": "Memory in MiB",
+        "throttled": "More is asked or set than this device gives: at most {mib} MiB."
+      },
       "limits": {
+        "reset": "Reset",
+        "retry": "Try again",
         "title": "Limits",
         "maxRows": "Rows per query",
         "maxConcurrent": "Requests at the same time",
@@ -2883,6 +3021,8 @@
       "not_connected": "{name} is not connected on this device yet. Connect it in Settings. If you just connected it on another device, wait a moment for the sync.",
       "credential_refused": "{name} was refused by the service. Sign out and sign in again in the settings.",
       "approvals_unverified": "{name} is locked for now: it is not verified that every tool waits for your approval.",
+      "account_gone": "This {name} account has been removed in the meantime.",
+      "signin_running": "A sign-in for {name} is already running. Finish it first.",
       "signin_refused": "The sign-in was not accepted: {detail}",
       "signin_expired": "The code was not confirmed in time. Start the sign-in again.",
       "signin_network": "The sign-in service cannot be reached. Check the connection and try again.",
@@ -2919,6 +3059,7 @@
     "vaultAlreadyOpenElsewhere": "This vault is open in another HaexVault instance.",
     "vaultAlreadyActive": "A vault is already open in this window.",
     "vaultClosed": "The vault was closed.",
+    "agentHasInput": "Only you can decide this. The agent has the mouse right now.",
     "lockPoisoned": "Internal error – please restart the app.",
     "publishedTestVault": "This published test vault cannot sync, link devices, or share.",
     "transactionTooLarge": "The change is too large to save. Large files do not belong in the vault database.",
@@ -3288,6 +3429,10 @@
       "memory": {
         "read": "Read memory",
         "write": "Write memory"
+      },
+      "desktop": {
+        "look": "See the screen",
+        "operate": "Operate pointer and keyboard"
       },
       "browser": "Read and operate web pages in the agent browser",
       "knowledge": {
@@ -4076,7 +4221,18 @@
         "dev_prefix_conflict": "A development version of this extension is loaded on this device; unload it first.",
         "forbidden_permission": "The manifest asks for access to encrypted folders. Only you give that access, when HaexVault asks you, never a manifest.",
         "backend_world_unsupported": "This extension's backend needs an interface version this version of HaexVault does not know. Update HaexVault.",
-        "backend_component_invalid": "This extension's backend is not a valid component of HaexVault's interface."
+        "backend_component_invalid": "This extension's backend is not a valid component of HaexVault's interface.",
+        "backend_resources_not_confirmed": "An update whose backend asks for more is installed only after you confirm it.",
+        "backend_resources_out_of_range": "This extension's backend asks for a run time HaexVault does not give (1 second to 1 hour)."
+      },
+      "backend": {
+        "title": "Resources per call",
+        "runTime": "Run time up to {s} s",
+        "memory": "Memory up to {mib} MiB",
+        "aboveDefault": "More than the default (60 s, 64 MiB).",
+        "throttled": "This device gives at most {mib} MiB.",
+        "raises": "This update asks for more than you confirmed before.",
+        "confirmRaise": "I allow the update to use more than I confirmed before."
       },
       "title": "Install extension",
       "fileType": "Extension",
@@ -5088,6 +5244,9 @@
     }
   },
   "contacts": {
+    "unsaved": {
+      "reason": "A contact has unsaved changes."
+    },
     "title": "Contacts",
     "loading": "Loading contacts …",
     "empty": "No contacts yet.",
@@ -5391,6 +5550,7 @@
       "replacesOne": "Replaces: {value}",
       "replaceHint": "Replaces this vault's stored HaexVault addresses with those of this share.",
       "addresses": "Vault {npub} · {devices} devices, {relays} relays, of which new: {newDevices} devices, {newRelays} relays",
+      "addressesUpdated": "Vault {npub} · {devices} devices, {relays} relays. The details for reaching these devices are newer",
       "summary": "{added} to add, {updated} to update, {skipped} not taken",
       "accept": "Take over",
       "stale": "The contact changed since the preview. The preview is loaded again; please choose once more.",
@@ -5751,7 +5911,7 @@
       "hint": "The agent never opens a blocked website. A website in the list wins over the setting above. Over unencrypted http the agent can only read.",
       "hintAsk": "Websites in the list open without a question or never; every other one asks before it opens. A website added here is blocked; change its level in its row.",
       "forgetFill": "Forget login",
-      "fillRememberedHint": "HaexVault fills logins on this website without asking. Forgetting asks again next time.",
+      "fillRememberedHint": "HaexVault fills the same entry on this website without asking. It asks before using another entry. Forgetting asks again next time.",
       "requestRule": "Requests to {site}",
       "requestHint": "Requests the pages send to this website, without asking.",
       "request": {
@@ -5952,7 +6112,7 @@
       "pathPlaceholder": "Path to the program, empty = search",
       "pathHint": "Used at the next start. Browsers from Flatpak or Snap cannot be steered.",
       "pathReset": "Search again",
-      "profileProblem": "The saved profile could not be read; the browser started without logins.",
+      "profileProblem": "The saved profile could not be opened. The browser starts without logins and leaves the saved profile unchanged.",
       "profile": "Profile",
       "profileHint": "Logins on websites are stored encrypted on this device.",
       "profileOther": "Other data",

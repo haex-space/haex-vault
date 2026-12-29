@@ -33,6 +33,10 @@ export const useBrowserBridgeStore = defineStore('browserBridge', () => {
         queue.value = [...queue.value, event.payload]
         onQuestion()
       }),
+      // Also when the asking call was dropped before it could say so itself.
+      listen<string>('consent-question-closed', (event) =>
+        remove(event.payload),
+      ),
       listen<{ promptId: string }>('browser-bridge-prompt-cancelled', (event) =>
         remove(event.payload.promptId),
       ),

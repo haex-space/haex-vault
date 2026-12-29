@@ -174,7 +174,7 @@ pub async fn run_device_auth(
         return Err(AdapterError::InvalidCredentials);
     }
 
-    let credentials = tokio::fs::read(tmp.path().join("auth.json"))
+    let credentials = super::codex_auth::read_auth(tmp.path())
         .await
         .map_err(|error| AdapterError::Http {
             reason: format!("codex login succeeded but auth.json is missing: {error}"),

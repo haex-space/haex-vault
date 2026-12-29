@@ -13,6 +13,7 @@ const setAlias = useActionOrThrow('settings.device.setAlias')
 
 const props = defineProps<{
   currentAlias: string
+  description?: string
 }>()
 
 const emit = defineEmits<{
@@ -59,6 +60,7 @@ async function commitAsync() {
   <SettingsGroup>
     <SettingsRow
       :title="t('settings.alias.label')"
+      :description="props.description"
       label-for="settings-alias-input"
     >
       <SettingsField>

@@ -155,7 +155,9 @@ fn startup_cleanup_skips_slugs_whose_publication_lock_is_held() {
     drop(held);
     assert_eq!(
         cleanup_staging_in_dir(&models).expect("cleanup after release"),
-        2
+        1
     );
     assert!(!busy.join("model.gguf.staging.part").exists());
+    // Beside a model file only a vault's row tells which of the two is right.
+    assert!(busy.join(".model.gguf.1.backup").exists());
 }

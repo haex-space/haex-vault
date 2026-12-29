@@ -14,6 +14,8 @@ export type BrowserRights = {
   sites: { [site in string]: { level: SiteLevel; fillRemembered: boolean } }
   /** Rules for the requests a page sends to a website (spec 065 FR-044). */
   requests: { [site in string]: 'allow' | 'deny' }
+  /** The entry each remembered fill holds for (spec 065 FR-021). */
+  fillEntries?: { [site in string]: string }
   /** What the agent may do on every website not listed (spec 065 FR-043); none when absent. */
   all?: SiteLevel | null
 }
@@ -75,10 +77,13 @@ export type FilesRights = {
   syncRules?: boolean
 }
 
-/** `Rights` of the bindings. */
 /** The rights group `memory` (spec 097, Rust `MemoryLevel`); absent is off. */
 export type MemoryLevel = 'off' | 'read' | 'readWrite'
 
+/** The rights group `desktop` (spec 126, Rust `DesktopLevel`); absent is off. */
+export type DesktopLevel = 'off' | 'look' | 'operate'
+
+/** `Rights` of the bindings. */
 export type Rights = {
   operate: { [scope in string]: OperateLevel }
   browser?: BrowserRights
@@ -93,6 +98,8 @@ export type Rights = {
   files?: FilesRights
   /** What models reach of the shared memory (spec 097); external agents never reach it. */
   memory?: MemoryLevel
+  /** What an agent may do with screen, pointer and keyboard (spec 126). */
+  desktop?: DesktopLevel
 }
 
 /** The profile-managed operate scopes (Rust `grants::PROFILE_OPERATE_SCOPES`), in display order. */
@@ -179,6 +186,7 @@ export type RightsDraft = {
   contacts: ContactsRights
   files: FilesRights
   memory: MemoryLevel
+  desktop: DesktopLevel
 }
 
 /** The draft of stored rights; `null` stands for an agent without any. */
@@ -194,6 +202,7 @@ export function rightsDraftOf(rights: Rights | null | undefined): RightsDraft {
     contacts: rights?.contacts ?? {},
     files: rights?.files ?? {},
     memory: rights?.memory ?? 'off',
+    desktop: rights?.desktop ?? 'off',
   }
 }
 
@@ -228,6 +237,7 @@ export function rightsOf(draft: RightsDraft): Rights {
     contacts,
     files,
     memory,
+    desktop,
   } = draft
   const canonicalBrowser = browser
     ? {
@@ -254,6 +264,7 @@ export function rightsOf(draft: RightsDraft): Rights {
     ...(contactsSet(contacts) ? { contacts } : {}),
     ...(filesSet(files) ? { files } : {}),
     ...(memory !== 'off' ? { memory } : {}),
+    ...(desktop !== 'off' ? { desktop } : {}),
   }
 }
 

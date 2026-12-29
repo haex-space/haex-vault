@@ -145,9 +145,9 @@ pub struct ApprovalQuestion {
 #[ts(export, export_to = "../../src/types/bindings/")]
 pub struct BridgePromptEvent {
     pub prompt_id: String,
-    /// Unix milliseconds after which the question counts as declined.
-    #[ts(type = "number")]
-    pub expires_at: i64,
+    /// Unix milliseconds after which the client gives up; `None` when the question waits.
+    #[ts(type = "number | null")]
+    pub expires_at: Option<i64>,
     pub question: BridgeQuestion,
 }
 
@@ -219,6 +219,12 @@ impl Parked<BridgeAnswer> for BridgeQuestion {
             Self::Write(question) => question.consent(),
             Self::Presence(question) => question.consent(),
         })
+    }
+
+    /// The client drops a request after a while without a word; a later yes would write an entry
+    /// nobody waits for. Its wish to connect stays as long as it is connected.
+    fn asker_gives_up(&self) -> bool {
+        !matches!(self, Self::Approval(_))
     }
 }
 
@@ -325,5 +331,5 @@ impl PresenceQuestion {
 pub type BridgePrompts = PromptPark<BridgeQuestion, BridgeAnswer>;
 
 pub fn new_prompts() -> BridgePrompts {
-    PromptPark::new(PROMPT_TIMEOUT)
+    PromptPark::with_patience(PROMPT_TIMEOUT)
 }

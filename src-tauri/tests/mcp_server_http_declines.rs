@@ -1,6 +1,6 @@
 //! Spec 021 US1 scenario 4 on the HTTP way (issue #1336, SEC-5): only the user's "decline" mutes a
 //! client until the vault closes. Any local program can register under another client's name on the
-//! loopback port; a dialog that ran out or reached no window must not mute the real client.
+//! loopback port; a dialog whose page was closed or that reached no window must not mute the real client.
 
 #[path = "common/mcp_fixture.rs"]
 mod mcp_fixture;
@@ -17,7 +17,6 @@ use tokio::sync::mpsc;
 use haex_lib::mcp_server::hello::CloseReason;
 use haex_lib::mcp_server::prompts::RegistrationQuestion;
 use haex_lib::mcp_server::server::Running;
-use haex_lib::prompt_park::PromptPark;
 use mcp_fixture::*;
 
 const REDIRECT: &str = "http://127.0.0.1:1/callback";
@@ -115,15 +114,39 @@ async fn the_real_client_is_asked(fx: &mut Fixture, base: &str) {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn an_expired_registration_dialog_mutes_nobody() {
+async fn a_registration_dialog_whose_page_is_closed_mutes_nobody() {
     let mut fx = fixture();
-    fx.prompts = PromptPark::new(Duration::from_millis(200));
-    window_answers(&mut fx);
+    fx.limits.page_silence = Duration::from_millis(500);
     let (server, base) = http_server(&mut fx).await;
-    let wait = authorize(&base).await;
+    authorize(&base).await;
     fx.next_question().await;
-    assert_eq!(redirect_error(wait).await.as_deref(), Some("access_denied"));
+    let ended = async {
+        while fx.prompts.waiting() > 0 {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    };
+    tokio::time::timeout(WAIT, ended)
+        .await
+        .expect("nobody waits for the dialog any more");
     the_real_client_is_asked(&mut fx, &base).await;
+    server.stop(CloseReason::Disabled).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_registration_dialog_ends_when_the_access_from_outside_is_turned_off() {
+    let mut fx = fixture();
+    let (mut server, base) = http_server(&mut fx).await;
+    authorize(&base).await;
+    fx.next_question().await;
+    server.set_external(false, None).await.expect("turned off");
+    let ended = async {
+        while fx.prompts.waiting() > 0 {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    };
+    tokio::time::timeout(WAIT, ended)
+        .await
+        .expect("nobody waits for the dialog any more");
     server.stop(CloseReason::Disabled).await;
 }
 

@@ -5,6 +5,7 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 
+use haex_lib::desktop::gate::Operator;
 use haex_lib::locks::lock_or_recover;
 use haex_lib::vault_gate::VaultGate;
 use tauri::http::HeaderMap;
@@ -147,5 +148,24 @@ fn a_command_added_later_is_denied_by_default_once_closing() {
     let runs_before = NEW_BODY_RUNS.load(Ordering::SeqCst);
 
     assert_eq!(invoke(&webview, "brand_new_command"), Err(vault_closed()));
+    assert_eq!(NEW_BODY_RUNS.load(Ordering::SeqCst), runs_before);
+}
+
+/// An agent's click looks like the user's, so the refusal happens before the command (spec 126
+/// FR-016), and a command added later is refused too.
+#[test]
+fn while_an_agent_has_the_pointer_a_command_added_later_does_not_run() {
+    let _turn = lock_or_recover(&TURN);
+    let gate = VaultGate::new();
+    let webview = build_webview(&gate);
+    gate.begin_session().expect("Idle to Active");
+    let runs_before = NEW_BODY_RUNS.load(Ordering::SeqCst);
+
+    gate.desktop().close(Operator::Elsewhere);
+
+    assert_eq!(
+        invoke(&webview, "brand_new_command"),
+        Err(serde_json::json!({ "kind": "AgentHasInput" }))
+    );
     assert_eq!(NEW_BODY_RUNS.load(Ordering::SeqCst), runs_before);
 }

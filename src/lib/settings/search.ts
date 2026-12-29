@@ -3,7 +3,9 @@
 // translation, so `scripts/check-settings.ts` runs it without vue-i18n.
 import {
   locationPath,
+  offeredOn,
   SETTINGS_LOCATIONS,
+  type DeviceFacts,
   type SettingsLocation,
 } from './registry.ts'
 import { fold } from '../search/fold.ts'
@@ -56,18 +58,21 @@ function entries(
   translate: (key: string) => string,
   developerMode: boolean,
   extras: readonly SearchExtra[],
+  facts: DeviceFacts,
 ): Entry[] {
-  const own = registryEntries(translate, developerMode)
+  const own = registryEntries(translate, developerMode, facts)
   return [...own, ...extraEntries(extras, translate, own.length)]
 }
 
 function registryEntries(
   translate: (key: string) => string,
   developerMode: boolean,
+  facts: DeviceFacts,
 ): Entry[] {
   return SETTINGS_LOCATIONS.filter(
     (location) =>
       location.keywordsKey &&
+      offeredOn(location, facts) &&
       (developerMode || location.category !== 'developer'),
   ).flatMap((location, order) => {
     const title = translate(location.titleKey)
@@ -111,11 +116,12 @@ export function searchSettings(
   translate: (key: string) => string,
   developerMode = false,
   extras: readonly SearchExtra[] = [],
+  facts: DeviceFacts = {},
 ): SettingsSearchHit[] {
   const folded = fold(query.trim())
   const words = folded.split(/\s+/).filter(Boolean)
   if (words.length === 0) return []
-  return entries(translate, developerMode, extras)
+  return entries(translate, developerMode, extras, facts)
     .filter((entry) => {
       const text = fold(`${entry.label} ${entry.text}`)
       return words.every((word) => text.includes(word))

@@ -64,6 +64,66 @@ impl Session {
         .await
     }
 
+    /// The verdict for a held request of a shared or service worker, which no tab owns and no
+    /// question can be asked about: a blocked website is never reached, and what a page would be
+    /// asked about goes only with a remembered rule that allows it.
+    pub(in crate::agent_browser) async fn check_worker(&self, paused: &Paused) -> Verdict {
+        if self.is_paused() {
+            return Verdict::Go;
+        }
+        // The rights of every model whose tabs the session has: one that blocks is enough.
+        let mut subjects: Vec<_> = lock_or_recover(&self.tab_subjects)
+            .values()
+            .cloned()
+            .collect();
+        if subjects.is_empty() {
+            subjects.push(None);
+        }
+        for subject in subjects {
+            let verdict = crate::chat::tools::agent_task::with_subject(subject, async {
+                self.check_unasked(paused).await
+            })
+            .await;
+            if verdict != Verdict::Go {
+                return verdict;
+            }
+        }
+        Verdict::Go
+    }
+
+    async fn check_unasked(&self, paused: &Paused) -> Verdict {
+        if self.blocks(&paused.url).await {
+            return Verdict::Refuse("site_blocked");
+        }
+        if !submit::changing(&paused.method) {
+            return Verdict::Go;
+        }
+        if self.mode() == PermissionMode::Plan {
+            return Verdict::Refuse("plan_mode");
+        }
+        if let (Ok(site), Some(rights)) = (
+            Site::parse(&paused.url),
+            self.env.rights(&self.caller).await,
+        ) {
+            match rights.requests.get(&site) {
+                Some(RequestRule::Allow) => return Verdict::Go,
+                Some(RequestRule::Deny) => return Verdict::Refuse("request_denied"),
+                None => {}
+            }
+        }
+        let asks = submit::request_asks_with_body(
+            &paused.method,
+            &paused.url,
+            paused.body.as_deref(),
+            paused.has_body,
+        );
+        if asks {
+            Verdict::Refuse("user_declined")
+        } else {
+            Verdict::Go
+        }
+    }
+
     /// Whether the agent's rights block the website of `url` (FR-047).
     async fn blocks(&self, url: &str) -> bool {
         self.env
@@ -149,7 +209,6 @@ impl Session {
         };
         let answer = match self.ask_for_page(&question).await {
             Ok(answer) => answer,
-            Err(PromptEnd::Expired) => return Verdict::Refuse("no_answer"),
             Err(_) => return Verdict::Refuse("stopped"),
         };
         let allowed = answer.decision == BrowserDecision::Allow;
@@ -198,15 +257,13 @@ impl Session {
     ) -> Result<prompts::BrowserAnswer, PromptEnd> {
         let mut question = question.clone();
         crate::agent_browser::executor::hide_filled(&self.filled(), &mut question);
-        self.questions.fetch_add(1, Ordering::SeqCst);
-        let answer = prompts::ask(&self.prompts, &self.closed, &question, &self.cancel).await;
-        self.questions.fetch_sub(1, Ordering::SeqCst);
-        answer
+        let _wait = self.waits.begin();
+        self.ask_unless_halted(&question).await
     }
 
     /// Whether a question a page set off is open.
     pub fn questions_open(&self) -> bool {
-        self.questions.load(Ordering::SeqCst) > 0
+        self.waits.any()
     }
 
     pub(in crate::agent_browser) fn opened_tab_started(&self) {
@@ -237,6 +294,16 @@ impl Session {
 
     /// The verdict for a document at `url` of one of this session's tabs.
     pub async fn check(&self, url: &str) -> Verdict {
+        self.check_for(url, false).await
+    }
+
+    /// [`Self::check`] when the user gives a tab back: they wait for the question themselves, so
+    /// it does not depend on a call of the agent.
+    pub(in crate::agent_browser) async fn check_for_user(&self, url: &str) -> Verdict {
+        self.check_for(url, true).await
+    }
+
+    async fn check_for(&self, url: &str, user_waits: bool) -> Verdict {
         let first = self.verdict(url).await;
         let Verdict::Ask(_) = first else {
             return first;
@@ -262,7 +329,14 @@ impl Session {
             mapping: Vec::new(),
             grants_site: false,
         };
-        match prompts::ask(&self.prompts, &self.closed, &question, &self.cancel).await {
+        let wait = self.waits.begin();
+        let answer = if user_waits {
+            prompts::ask(&self.prompts, &self.closed, &question, &self.cancel).await
+        } else {
+            self.ask_unless_halted(&question).await
+        };
+        drop(wait);
+        match answer {
             Ok(answer) if answer.decision == BrowserDecision::Allow => {
                 if answer.remember.is_some()
                     && self

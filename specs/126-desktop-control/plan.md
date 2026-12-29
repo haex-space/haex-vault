@@ -206,8 +206,10 @@ first usable version on the computer first.
 2. **Keeping access to the screen while the vault is open** (research R15). **Decided on 2026-12-25**: a right of the agent
    profile, off by default, no setting of its own (FR-015a). Without it COSMIC
    asks before every session, which cannot be answered by voice. PR C works without it: every session asks the system.
-3. **Usernames and addresses in the password window** (FR-017). The password right "read" shows an agent titles only, while
-   the window it opens for clicks shows usernames and addresses too. Needed before PR C.
+3. **What the password right "read" gives** (FR-017). **Decided on 2026-12-27**: everything in the password manager, showing and
+   copying a password included; reading never needs the right to change. Limited to tags, the window stays covered and the
+   agent uses the tools. The tools do not go that far yet: the search leaves out usernames and addresses, and the built-in agent
+   gets no secret (spec 021 FR-019). That changes in a pull request of its own.
 
 Decided on 2026-12-25:
 

@@ -54,8 +54,17 @@ const SETTINGS_VIEWS: Record<string, Component> = {
   'general.basic': defineAsyncComponent(
     () => import('~/components/settings/BasicView.vue'),
   ),
+  'general.about': defineAsyncComponent(
+    () => import('~/components/settings/AboutView.vue'),
+  ),
   'general.messages': defineAsyncComponent(
     () => import('~/components/settings/MessageHistoryView.vue'),
+  ),
+  'general.permissions': defineAsyncComponent(
+    () => import('~/components/settings/PermissionsView.vue'),
+  ),
+  'general.permissions.for': defineAsyncComponent(
+    () => import('~/components/settings/PermissionsView.vue'),
   ),
   'general.basic.password': defineAsyncComponent(
     () => import('~/components/settings/PasswordChangeView.vue'),

@@ -238,6 +238,10 @@ jobs:
         if: needs.changes.outputs.non_docs == 'true'
         run: corepack pnpm check:peers-lost
 
+      - name: Check the permissions list
+        if: needs.changes.outputs.non_docs == 'true'
+        run: corepack pnpm check:permissions
+
       - name: Check device-local data
         if: needs.changes.outputs.non_docs == 'true'
         run: corepack pnpm check:local-data
@@ -631,6 +635,14 @@ jobs:
             exit 1
           fi
           git diff --exit-code -- src/types/bindings
+
+      # Every test program links the whole app, so together they take some 90 GB and leave
+      # too little for Clippy, which needs none of them. Proc macros are `.so` files and stay.
+      - name: Remove test programs before Clippy
+        if: needs.changes.outputs.non_docs == 'true'
+        run: |
+          find src-tauri/target/debug/deps -maxdepth 1 -type f -executable ! -name '*.so' -delete
+          df -h /
 
       - name: Run Clippy
         if: needs.changes.outputs.non_docs == 'true'

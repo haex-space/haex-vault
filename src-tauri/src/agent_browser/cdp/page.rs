@@ -33,6 +33,19 @@ pub async fn intercept_file_chooser(
         .map(drop)
 }
 
+/// `Page.handleJavaScriptDialog` without accepting: `alert` closes, `confirm` and `prompt` answer
+/// "no", and a `beforeunload` question keeps the page.
+pub async fn dismiss_dialog(connection: &Connection, session: &str) -> Result<()> {
+    connection
+        .call(
+            "Page.handleJavaScriptDialog",
+            json!({ "accept": false }),
+            Some(session),
+        )
+        .await
+        .map(drop)
+}
+
 /// `Page.navigate`; reports whether a new document loader was created. An error text of the
 /// browser (`net::ERR_BLOCKED_BY_CLIENT`) is an error.
 pub async fn navigate(connection: &Connection, session: &str, url: &str) -> Result<bool> {

@@ -14,6 +14,7 @@ import { useAgentActivity } from '~/composables/useAgentActivity'
 import { useQueuedSend } from '~/composables/useQueuedSend'
 import { NEW_CONVERSATION, type QueueEntry } from '~/lib/chat/messageQueue'
 import { messageRow } from '~/lib/chat/messageRow'
+import { appendTranscript } from '~/lib/chat/draft'
 
 /**
  * Composer send/cancel/new-conversation flow — extracted from
@@ -336,7 +337,7 @@ export function useComposer(
    * stays in the field if e.g. no model is loaded yet.
    */
   function onVoiceTranscript(text: string, autoSend: boolean) {
-    input.value = text
+    input.value = appendTranscript(input.value, text)
     if (autoSend) void send()
   }
 

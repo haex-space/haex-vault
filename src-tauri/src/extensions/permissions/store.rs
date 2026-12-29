@@ -122,6 +122,22 @@ pub fn candidates(
         .collect())
 }
 
+/// The extensions with a remembered permission of `kind`, installed and development ones.
+pub fn extensions_with(q: &mut impl Query, kind: PermissionKind) -> Result<Vec<Uuid>> {
+    let ids: Vec<String> = q.query_map(
+        &format!(
+            "SELECT extension_id FROM {SYNCED} WHERE kind = ?1 \
+             UNION SELECT extension_id FROM {DEV} WHERE kind = ?1"
+        ),
+        params![kind.as_str()],
+        |r| r.get(0),
+    )?;
+    Ok(ids
+        .iter()
+        .filter_map(|id| Uuid::parse_str(id).ok())
+        .collect())
+}
+
 /// What to write for one permission.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NewPermission<'a> {

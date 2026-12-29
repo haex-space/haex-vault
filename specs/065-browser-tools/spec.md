@@ -502,9 +502,10 @@ scrolled is refused.
   Anmeldeformular eines Anbieters): HaexVault hält vor dem Laden an und fragt (US2 Szenario 3).
 - **Neues Fenster oder Pop-up** einer Agenten-Seite: wird ein Agenten-Tab, wenn die Website
   erlaubt ist, sonst gilt dieselbe Rückfrage; Pop-ups ohne Nutzeraktion bleiben blockiert.
-- **Dialoge der Seite** (`alert`, `confirm`, „Seite verlassen?“): Der Agent sieht den Text als
-  Seiteninhalt und kann antworten; „Bestätigen“ eines Dialogs, der ein Absenden auslöst, zählt als
-  Absenden.
+- **Dialoge der Seite** (`alert`, `confirm`, `prompt`, „Seite verlassen?“): HaexVault lehnt sie
+  sofort ab (die Seite bleibt, `confirm` erhält „Nein“), und der Agent sieht Art und Text als
+  Seiteninhalt im Werkzeugergebnis. Selbst beantworten kann er sie nicht. Solange der Nutzer den
+  Browser hat, gehören die Dialoge ihm.
 - **Berechtigungsanfragen einer Seite** (Kamera, Mikrofon, Standort, Benachrichtigungen,
   Zwischenablage): im Agenten-Browser immer abgelehnt; der Agent erfährt die Ablehnung.
 - **Datei-Auswahldialog**: öffnet sich nie für den Agenten; Hochladen geht nur über das Werkzeug
@@ -702,6 +703,8 @@ asking the user to take over.
   (dort abgelehnt); die Rückfrage bietet „Für diese Website merken“. Gemerkt trägt HaexVault danach
   ohne Rückfrage ein, bis der Nutzer es in den Rechten des Agenten zurücknimmt; ohne Merken fragt
   HaexVault beim nächsten Mal wieder. Wechselt der Eintrag oder passen mehrere, fragt HaexVault immer.
+  Dazu merkt HaexVault mit der Website den eingetragenen Eintrag; ein früher ohne Eintrag gemerktes
+  Eintragen fragt einmal neu.
   _Geändert durch Spec 083 (FR-021): Die Passwort-Rechte des eingebauten Agenten kommen aus dem Agentenprofil, nicht aus „KI → Browser“._
 - **FR-022**: Felder, die HaexVault mit Anmeldedaten oder anderen Daten aus dem Passwortmanager gefüllt
   hat, und alle Passwortfelder MÜSSEN beim Lesen der Seite und auf Bildschirmfotos für den Agenten
@@ -749,7 +752,9 @@ asking the user to take over.
 - **FR-028**: Ein Agent DARF nur seine eigenen Agenten-Tabs sehen und steuern.
 - **FR-029**: Ein Agent DARF höchstens 5 Agenten-Tabs zugleich offen haben.
 - **FR-030**: Jedes Browser-Werkzeug MUSS nach 30 Sekunden ohne Ergebnis mit „Seite antwortet
-  nicht“ enden.
+  nicht“ enden. Nicht mitgezählt werden das Warten auf den Nutzer (Rückfragen, Übernahme), der
+  Start des Browsers und das Verfolgen eines begonnenen Downloads; die letzten beiden haben eigene
+  Grenzen.
 - **FR-031**: Downloads MÜSSEN im Ordner `HaexVault/<Vault>` im Download-Ordner des Systems
   landen; ein Download über 100 MB MUSS den Nutzer fragen, und der Agent DARF die Datei
   erst nach der Zustimmung erhalten.

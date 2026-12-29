@@ -3,13 +3,14 @@
 //! [`LocalStore`](crate::remote_storage::local::LocalStore), whose resolution keeps every key inside
 //! its root (FR-006).
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use tokio::time::Instant;
 
 use super::roots::{window_of, Located};
 use super::ServeContext;
+use crate::files::encrypted::device::has_raw_part;
 use crate::files::local;
 use crate::files::local::drives::{display_name, drives};
 use crate::files::peer::wire::{FailCode, Reply, WireEntry, WireKind, WireRoot, WireShare};
@@ -117,8 +118,9 @@ fn real(path: PathBuf) -> PathBuf {
     local::resolve(&path).unwrap_or(path)
 }
 
-/// One level of the folder `at`, at most `max` entries; without entries in haex-vault's own places when
-/// `hide_own`, and only the shared file of a file share.
+/// One level of the folder `at`, at most `max` entries; without the raw directories of encrypted
+/// folders, without entries in haex-vault's own places when `hide_own`, and only the shared file of
+/// a file share.
 pub async fn list(
     ctx: &ServeContext,
     at: &Located,
@@ -175,6 +177,7 @@ pub async fn list(
     Ok(folders
         .chain(files)
         .filter(|entry| at.only.as_deref().is_none_or(|only| entry.name == only))
+        .filter(|entry| !has_raw_part(Path::new(&entry.name)))
         .filter(|entry| !(hide_own && ctx.own.contains_resolved(&dir.join(&entry.name))))
         .collect())
 }

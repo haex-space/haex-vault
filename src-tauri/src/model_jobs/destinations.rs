@@ -8,7 +8,7 @@ use uuid::Uuid;
 
 use super::job::Step;
 use super::place::place_of;
-use crate::storage::providers::get_provider;
+use crate::storage::providers::list_providers;
 use crate::storage::query::Query;
 
 /// The provider a consent is about.
@@ -71,7 +71,9 @@ pub(crate) fn destination(
     let Ok(id) = Uuid::parse_str(target) else {
         return Ok(None);
     };
-    Ok(get_provider(q, id)?.map(|provider| {
+    let mut rows = list_providers(q)?;
+    crate::providers::account_names::resolve(&mut rows);
+    Ok(rows.into_iter().find(|row| row.id == id).map(|provider| {
         let address = provider.base_url.as_deref();
         ExtensionModelDestination {
             host: address.and_then(host_of),

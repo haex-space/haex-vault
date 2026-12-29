@@ -11,6 +11,7 @@ pub mod browser;
 pub mod drag;
 pub mod fetch;
 pub mod input;
+pub mod network;
 pub mod page;
 pub mod runtime;
 pub mod target;
@@ -96,6 +97,13 @@ impl Shared {
         };
         let key = event.session_id.clone().unwrap_or_default();
         let mut events = lock_or_recover(&self.events);
+        // Closing the event stream ends the tab watcher and its consent waits even
+        // while the action waiting for those answers still owns the tabs lock.
+        if method == "Target.detachedFromTarget" {
+            if let Some(gone) = event.params["sessionId"].as_str().filter(|s| !s.is_empty()) {
+                events.remove(gone);
+            }
+        }
         if let Some(subscribers) = events.get_mut(&key) {
             subscribers.retain(|subscriber| subscriber.send(event.clone()).is_ok());
         }
@@ -256,4 +264,4 @@ fn write_loop(mut to_browser: impl Write, queue: &std_mpsc::Receiver<Vec<u8>>, s
 }
 
 #[cfg(test)]
-mod mod_tests;
+pub(super) mod mod_tests;

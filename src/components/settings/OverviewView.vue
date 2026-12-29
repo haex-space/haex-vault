@@ -13,10 +13,13 @@ import {
 
 const { t } = useI18n()
 const router = useTabRouter()
+const { isAndroid } = useDeviceCapabilities()
 
 const groups = computed(() => {
   const category = categoryOf(router.route.path)
-  return category ? overviewGroups(category) : []
+  return category
+    ? overviewGroups(category, { systemPermissions: isAndroid.value })
+    : []
 })
 </script>
 

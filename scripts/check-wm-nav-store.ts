@@ -81,6 +81,21 @@ test('openAppAt on an open singleton activates it and pushes the location', () =
   assert.equal(pathOf(histories, first.tabId), '/models')
 })
 
+test('an open tab is moved through the given navigation, which may hold it back', () => {
+  const { state, histories } = fresh()
+  const tabId = openAppAt(state, histories, ALPHA.id, '/new', APPS).tabId ?? ''
+  const asked: unknown[] = []
+  const move = (id: string, to: unknown) => void asked.push([id, to])
+  openAppAt(state, histories, ALPHA.id, '/import', APPS, move)
+  const windowId = state.windows[0]?.id ?? ''
+  addTabAt(state, histories, windowId, ALPHA.id, '/other', APPS, move)
+  assert.deepEqual(asked, [
+    [tabId, '/import'],
+    [tabId, '/other'],
+  ])
+  assert.equal(pathOf(histories, tabId), '/new')
+})
+
 test('openAppAt with the current location of an open singleton adds no entry', () => {
   const { state, histories } = fresh()
   const first = openAppAt(state, histories, ALPHA.id, '/models', APPS)

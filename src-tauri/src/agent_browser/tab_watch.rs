@@ -8,13 +8,14 @@ use std::sync::{Arc, Mutex};
 use futures::future::BoxFuture;
 use serde_json::Value;
 use tokio::sync::mpsc::UnboundedReceiver;
+use tokio_util::sync::CancellationToken;
 
-use super::cdp::{fetch, page, runtime, target, Connection, Event};
+use super::cdp::{fetch, network, page, runtime, target, Connection, Event};
 use super::filters::{self, LiveFilter, TrackerFilter};
 use super::marker::{self, MarkerTexts, Signal};
 use super::sites::Verdict;
 use super::submit;
-use super::tab::{Guard, IsPaused, OnBlocked, OnSignal, OnTarget, Paused};
+use super::tab::{Guard, IsPaused, OnBlocked, OnDialog, OnSignal, OnTarget, Paused};
 use crate::locks::lock_or_recover;
 
 /// What [`watch`] reports.
@@ -33,6 +34,9 @@ pub(super) struct Reports {
     pub on_blocked: OnBlocked,
     /// Called for a page of the tab's own frame the lists block.
     pub on_document_blocked: Option<OnBlocked>,
+    /// Hears of a dialog of the page that was dismissed; `None` for a page that is no agent's,
+    /// whose dialogs stay for the user.
+    pub on_dialog: Option<OnDialog>,
     /// Whether the consent script runs in the frames too.
     pub consent: bool,
     /// The sessions of the frames of an agent tab that run in their own process.
@@ -78,6 +82,9 @@ pub(super) fn watch(
         // filters judge a request by (research R16).
         let mut pages = reports.initial_pages.clone();
         let mut child_watches = ChildWatches::default();
+        // Its end, also when this future is dropped, ends the decisions that still wait.
+        let watching = CancellationToken::new();
+        let _ended = watching.clone().drop_guard();
         while let Some(event) = events.recv().await {
             match event.method.as_str() {
                 "Fetch.requestPaused" => {
@@ -97,6 +104,7 @@ pub(super) fn watch(
                         (Arc::clone(&connection), session.clone(), Arc::clone(&guard));
                     let main = is_main.then(|| Arc::clone(&refused));
                     let any = Arc::clone(&refused);
+                    let ended = watching.clone();
                     let blocking =
                         reports
                             .filter
@@ -122,6 +130,7 @@ pub(super) fn watch(
                             main,
                             &any,
                             blocking,
+                            &ended,
                         )
                         .await;
                     });
@@ -169,6 +178,9 @@ pub(super) fn watch(
                         // The frame waits for haex-vault; its documents are held before it may go on.
                         let _ = fetch::hold_requests(&connection, &child, all).await;
                         let _ = target::attach_frames(&connection, &child).await;
+                        if agents {
+                            let _ = network::bypass_service_workers(&connection, &child).await;
+                        }
                         let _ = page::enable(&connection, &child).await;
                         if agents {
                             let _ =
@@ -190,6 +202,27 @@ pub(super) fn watch(
                             watch.abort();
                         }
                     }
+                }
+                // An open dialog stops the page's script, and with it every call on the page. While
+                // the user has the browser, the dialog is theirs.
+                "Page.javascriptDialogOpening" => {
+                    let Some(on_dialog) = &reports.on_dialog else {
+                        continue;
+                    };
+                    if (reports.paused)() {
+                        continue;
+                    }
+                    let on_dialog = Arc::clone(on_dialog);
+                    let params = event.params.clone();
+                    let (connection, session) = (Arc::clone(&connection), session.clone());
+                    tokio::spawn(async move {
+                        match page::dismiss_dialog(&connection, &session).await {
+                            Ok(()) => on_dialog(&params),
+                            Err(error) => {
+                                log::debug!("agent browser: dismissing a dialog: {error}");
+                            }
+                        }
+                    });
                 }
                 // The browser kept the chooser shut; the tool that opened it says so.
                 "Page.fileChooserOpened" => {
@@ -252,6 +285,7 @@ impl Blocking {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn decide(
     connection: &Connection,
     session: &str,
@@ -260,6 +294,7 @@ async fn decide(
     main: Option<&Mutex<Option<&'static str>>>,
     any: &Mutex<Option<&'static str>>,
     blocking: Option<Blocking>,
+    ended: &CancellationToken,
 ) {
     let Some(request) = params["requestId"].as_str() else {
         return;
@@ -291,7 +326,16 @@ async fn decide(
         return;
     }
     let document = paused.document;
-    let code = match guard(paused).await {
+    let verdict = tokio::select! {
+        verdict = guard(paused) => verdict,
+        // The tab closed, its frame went or the user has it back: nobody waits for the question,
+        // and nothing leaves without its answer.
+        () = ended.cancelled() => {
+            let _ = fetch::block(connection, session, request).await;
+            return;
+        }
+    };
+    let code = match verdict {
         Verdict::Go => {
             let _ = fetch::go_on(connection, session, request).await;
             return;

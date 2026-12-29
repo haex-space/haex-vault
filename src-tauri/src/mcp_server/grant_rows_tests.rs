@@ -55,6 +55,7 @@ fn every_group() -> Rights {
             .into_iter()
             .collect(),
             all: Some(SiteLevel::Read),
+            fill_entries: Default::default(),
         }),
         passwords: Some(PasswordRights {
             level: PasswordLevel::Read,
@@ -65,6 +66,7 @@ fn every_group() -> Rights {
         all_extensions: true,
         commands: true,
         memory: crate::mcp_server::grants::MemoryLevel::ReadWrite,
+        desktop: crate::mcp_server::grants::DesktopLevel::Look,
         delegate: Some(DelegateRights {
             autonomy: AutonomyMode::GatedPermissive,
             deny: [DenyCategory::NetworkAccess, DenyCategory::CredentialPaths]

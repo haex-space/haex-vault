@@ -4,6 +4,7 @@
 //! a vault is open (FR-001, FR-002).
 
 pub mod agent_log;
+mod approval;
 mod attach;
 mod callee;
 pub mod command_tool;
@@ -47,6 +48,8 @@ mod command_tool_tests;
 #[cfg(test)]
 mod commands_tests;
 #[cfg(test)]
+mod desktop_rights_tests;
+#[cfg(test)]
 mod dispatch_tests;
 #[cfg(test)]
 mod endpoint_tests;
@@ -67,6 +70,8 @@ mod memory_rights_tests;
 #[cfg(test)]
 mod oauth_tests;
 #[cfg(test)]
+mod password_rows_tests;
+#[cfg(test)]
 mod prompts_tests;
 #[cfg(test)]
 mod registry_tests;
@@ -78,12 +83,11 @@ use tauri::{AppHandle, Emitter, Manager, Runtime};
 use ts_rs::TS;
 use uuid::Uuid;
 
-use self::connection::now_millis;
 use self::hello::CloseReason;
 use self::prompts::{
     new_call_prompts, new_registration_prompts, CallPromptEvent, CallPrompts,
-    RegistrationPromptEvent, RegistrationPrompts, CALL_TIMEOUT, EVENT_AGENTS_CHANGED,
-    EVENT_CALL_REQUEST, EVENT_PROMPT_CLOSED, EVENT_REGISTRATION_REQUEST, REGISTRATION_TIMEOUT,
+    RegistrationPromptEvent, RegistrationPrompts, EVENT_AGENTS_CHANGED, EVENT_CALL_REQUEST,
+    EVENT_PROMPT_CLOSED, EVENT_REGISTRATION_REQUEST,
 };
 use self::server::{Limits, Notice, Notifier, Running, StartArgs, StartError};
 use crate::adapters::cli_delegate::haex_mcp::HaexAccess;
@@ -143,7 +147,6 @@ impl McpServer {
         self.prompts.set_emitter(Arc::new(move |id, question| {
             let event = RegistrationPromptEvent {
                 request_id: id.to_owned(),
-                expires_at: expires_at(REGISTRATION_TIMEOUT),
                 question: question.clone(),
             };
             handle.emit(EVENT_REGISTRATION_REQUEST, event).is_ok()
@@ -152,7 +155,6 @@ impl McpServer {
         self.calls.set_emitter(Arc::new(move |id, question| {
             let event = CallPromptEvent {
                 request_id: id.to_owned(),
-                expires_at: expires_at(CALL_TIMEOUT),
                 question: question.clone(),
             };
             handle.emit(EVENT_CALL_REQUEST, event).is_ok()
@@ -362,11 +364,6 @@ async fn keep_port(db: &VaultDb, device: Uuid, running: &Running, kept_port: Opt
             log::warn!("mcp server: could not keep the HTTP port: {error}");
         }
     }
-}
-
-/// When a prompt that waits `timeout` from now ends, in Unix milliseconds.
-pub(crate) fn expires_at(timeout: std::time::Duration) -> i64 {
-    now_millis().saturating_add(i64::try_from(timeout.as_millis()).unwrap_or(i64::MAX))
 }
 
 /// Ends the browser session of `agent` (spec 065 T058): it disconnected, was revoked or lost the

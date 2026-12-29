@@ -87,5 +87,5 @@ can pick the wrong account (US2). Stage A changes how a sign-in is written, so i
 - **Devices with an older version** know one account per vendor. Receiving a second one does no harm, but what a person does
   there can: see [data-model.md](./data-model.md#a-device-with-an-older-version). It cannot be prevented from the new version;
   the release notes say to update every device before adding a second account.
-- **A cancelled sign-in must really end.** Refusing a second sign-in (spec, edge cases) would otherwise lock the vendor after
-  a dialog was closed. Today only Abacus can be cancelled; R1 covers all three.
+- **An open sign-in must stay reachable.** Refusing a second sign-in (spec, edge cases) would otherwise lock the vendor. The
+  view keeps offering the dialog of an open sign-in, and every way the program ends frees the vendor.

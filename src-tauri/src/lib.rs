@@ -28,6 +28,7 @@ pub mod compute;
 pub mod consent;
 pub mod contacts;
 pub mod deep_link;
+pub mod desktop;
 pub mod device;
 pub mod diagnostic_log;
 pub mod error;
@@ -144,6 +145,9 @@ use contacts::commands::targets::{contacts_phones, contacts_targets_remove, cont
 use device::commands::{current_device_info, list_vault_devices, update_device_alias};
 use extensions::agent_tools::commands::{
     extension_agent_frame_ready, extension_agent_tools_set, extension_mcp_send,
+};
+use extensions::commands::backend_limits::{
+    extension_backend_limits_get, extension_backend_limits_reset, extension_backend_limits_set,
 };
 use extensions::commands::background::{
     extension_background_activity_end, extension_background_activity_list,

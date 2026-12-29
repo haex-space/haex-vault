@@ -17,6 +17,8 @@ mod decisions;
 mod fields;
 #[path = "merge_new_contacts_tests.rs"]
 mod new_contacts;
+#[path = "merge_newer_card_tests.rs"]
+mod newer_card;
 #[path = "merge_refusals_tests.rs"]
 mod refusals;
 #[path = "merge_replace_tests.rs"]

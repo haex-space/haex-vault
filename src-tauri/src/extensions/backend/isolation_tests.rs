@@ -75,7 +75,7 @@ fn a_backend_that_grows_until_refused_does_not_touch_another_extension() {
     let other = bystander(&s);
     for _ in 0..5 {
         assert_eq!(
-            run_call(&s.ctx, &go(), &short()),
+            run_call(&s.ctx, &go(), &RunBounds::DEFAULT),
             Err(InvocationError::OutOfMemory)
         );
         assert_bystander_works(&other);

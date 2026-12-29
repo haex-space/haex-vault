@@ -1,6 +1,7 @@
 //! Starts one isolated Codex app-server session and exposes its output as a stream.
 
 use super::super::autonomy::{self, AutonomyMode};
+use super::super::codex_auth::{AuthFolder, CredentialStore};
 use super::super::haex_mcp;
 use super::super::process::{configure_process_group, map_spawn_error, ChildLifecycle};
 use super::super::web_block;
@@ -28,28 +29,24 @@ pub(in super::super) async fn spawn_codex_app_server(
     context: DelegateChatContext,
     // The model as a subject of the agent profiles (`<provider id>:<remote id>`).
     model: String,
+    store: Option<CredentialStore>,
 ) -> Result<AdapterStream, AdapterError> {
     // A version that is not tested starts only where nothing has to be asked (spec 122 FR-010).
     if req.autonomy_mode != AutonomyMode::Ungated && !runtime.approvals_verified {
         return Err(super::super::approvals_unverified(DelegateVendor::Codex));
     }
-    if credentials.is_empty() {
-        return Err(AdapterError::InvalidCredentials);
-    }
-    let tmp = runtime.run_folder().map_err(|error| AdapterError::Http {
+    let run = runtime.run_folder().map_err(|error| AdapterError::Http {
         reason: format!("failed to create the run folder for codex: {error}"),
     })?;
-    tokio::fs::write(tmp.path().join("auth.json"), &credentials)
-        .await
-        .map_err(|error| AdapterError::Http {
-            reason: format!("failed to write codex auth.json: {error}"),
-        })?;
+    // Reads a refreshed token back when it is dropped, however this run ends. Declared before the
+    // child, so the program is gone by then.
+    let tmp = AuthFolder::create(run, credentials, store).await?;
 
     // haex-vault's own server for a registered delegate (spec 021 R7).
     let haex = haex_mcp::server_for(&context, DelegateVendor::Codex, req.thread_id, &model).await;
-    haex_mcp::write_codex_config(tmp.path(), haex.as_ref()).await?;
+    haex_mcp::write_codex_config(tmp.run().path(), haex.as_ref()).await?;
 
-    let mut command = build_command(&runtime, &tmp);
+    let mut command = build_command(&runtime, tmp.run());
     configure_process_group(&mut command);
     let mut child = ChildLifecycle::spawn(&mut command, &context.children)
         .map_err(|error| map_spawn_error(DelegateVendor::Codex, error))?;
@@ -80,7 +77,7 @@ pub(in super::super) async fn spawn_codex_app_server(
     let mut startup = HaexStartup::default();
     let original_thread_id = req.thread_id;
     let autonomy_mode = req.autonomy_mode;
-    let workspace_root = tmp.path().to_path_buf();
+    let workspace_root = tmp.run().path().to_path_buf();
 
     let handshake = async {
         call_with_timeout(
@@ -147,7 +144,7 @@ pub(in super::super) async fn spawn_codex_app_server(
         // the approval *decision function* changes for `GatedPermissive`
         // (approval_bridge.rs), not what Codex asks approval for.
         let mut thread_start_params = json!({
-            "cwd": tmp.path().to_string_lossy(),
+            "cwd": tmp.run().path().to_string_lossy(),
             "approvalPolicy": "on-request",
             "approvalsReviewer": "user",
             // Codex's equivalent of Claude's `--append-system-prompt-file`

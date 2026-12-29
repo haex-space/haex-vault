@@ -83,3 +83,44 @@ test('a second close request is declined and leaves the open confirmation alone'
   resolvePending(true)
   assert.equal(await first, true)
 })
+
+const answered = (ids: string[], log: string[]) =>
+  ids.map((id) => ({ id, labelKey: id, select: () => void log.push(id) }))
+
+/** The open dialog: its reasons and a click on one of its buttons. */
+async function answerAsync(id?: string) {
+  const reasons = usePendingCloseConfirmation().value?.reasons ?? []
+  for (const reason of reasons)
+    reason.choices?.find((choice) => choice.id === id)?.select()
+  resolvePending(true)
+  await new Promise((resolve) => setImmediate(resolve))
+  return reasons.map((reason) => reason.reasonKey)
+}
+
+test('reasons with different answers are asked one after the other', async () => {
+  const log: string[] = []
+  const done = requestConfirmation([
+    { reasonKey: 'contact', choices: answered(['discard', 'save'], log) },
+    { reasonKey: 'password' },
+    { reasonKey: 'backend', choices: answered(['end', 'keep'], log) },
+  ])
+  assert.deepEqual(await answerAsync(), ['password'])
+  assert.deepEqual(await answerAsync('save'), ['contact'])
+  assert.deepEqual(log, [], 'no choice takes effect before all are answered')
+  assert.deepEqual(await answerAsync('keep'), ['backend'])
+  assert.equal(await done, true)
+  assert.deepEqual(log, ['save', 'keep'])
+})
+
+test('declining a later question declines the close and drops earlier answers', async () => {
+  const log: string[] = []
+  const done = requestConfirmation([
+    { reasonKey: 'contact', choices: answered(['discard', 'save'], log) },
+    { reasonKey: 'backend', choices: answered(['end', 'keep'], log) },
+  ])
+  await answerAsync('discard')
+  resolvePending(false)
+  assert.equal(await done, false)
+  assert.deepEqual(log, [])
+  assert.equal(usePendingCloseConfirmation().value, null)
+})

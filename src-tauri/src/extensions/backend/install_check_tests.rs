@@ -101,3 +101,24 @@ fn checking_a_component_starts_no_runtime_and_keeps_nothing() {
     assert_eq!(check(&decl(WORLD), &fixtures::echo()), Ok(()));
     assert!(!host.backends_started());
 }
+
+#[test]
+fn a_run_time_outside_one_second_to_one_hour_is_refused_with_its_key() {
+    for (ms, accepted) in [
+        (999, false),
+        (1_000, true),
+        (3_600_000, true),
+        (3_600_001, false),
+    ] {
+        let mut decl = decl(WORLD);
+        decl.resources.wall_clock_ms = Some(ms);
+        match check(&decl, &fixtures::echo()) {
+            Ok(()) => assert!(accepted, "{ms}"),
+            Err(error) => {
+                assert!(!accepted, "{ms}");
+                assert_eq!(error.kind, "backend_resources_out_of_range");
+                assert_eq!(error.path.as_deref(), Some("wallClockMs"));
+            }
+        }
+    }
+}

@@ -88,6 +88,21 @@ pub struct Request {
     pub needs_window: bool,
 }
 
+/// The decisions about the knowledge base whose input names claims and sources by id only: the
+/// window shows what they are.
+const NAMED_BY_ID: [&str; 3] = ["brain_decide", "brain_rate_source", "brain_keep_full_copy"];
+
+impl Request {
+    fn named_by_id(&self) -> bool {
+        self.tool_source == "action" && NAMED_BY_ID.contains(&self.tool_name.as_str())
+    }
+
+    /// Whether only a window can approve it: the user has to read something there first.
+    pub fn wants_window(&self) -> bool {
+        self.needs_window || self.named_by_id()
+    }
+}
+
 /// True for every value, `null` included.
 fn is_there<'de, D: Deserializer<'de>>(value: D) -> Result<bool, D::Error> {
     IgnoredAny::deserialize(value).map(|_| true)
@@ -96,13 +111,16 @@ fn is_there<'de, D: Deserializer<'de>>(value: D) -> Result<bool, D::Error> {
 /// The question haex asks: what the step does and to what, whether it is final, and yes or no.
 pub fn question(language: &str, request: &Request, facts: &ToolFacts) -> String {
     let mut parts = vec![what(language, request, facts)];
-    let (values, complete) = values(&facts.schema, &request.tool_input);
-    parts.extend(values);
-    if !complete {
-        parts.push(lexicon::say("say.approval.more", language, &[]));
+    // Ids say nothing when read out.
+    if !request.named_by_id() {
+        let (values, complete) = values(&facts.schema, &request.tool_input);
+        parts.extend(values);
+        if !complete {
+            parts.push(lexicon::say("say.approval.more", language, &[]));
+        }
     }
     let row = match (request.risk_class.as_str(), request.tool_source.as_str()) {
-        _ if request.needs_window => "say.approval.window",
+        _ if request.wants_window() => "say.approval.window",
         // An action is risky only when it is declared destructive; other tools are by default.
         ("risky", "action") => "say.approval.final",
         ("risky", _) => "say.approval.maybeFinal",

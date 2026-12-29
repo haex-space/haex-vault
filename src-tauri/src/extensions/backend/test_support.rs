@@ -63,7 +63,7 @@ fn bundle_of(
     bundle_versioned(seed, name, "1.0.0", permissions, backend, migration)
 }
 
-fn bundle_versioned(
+pub(crate) fn bundle_versioned(
     seed: u8,
     name: &str,
     version: &str,

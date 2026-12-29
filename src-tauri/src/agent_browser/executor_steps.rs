@@ -16,7 +16,6 @@ use crate::agent_browser::session::Session;
 use crate::caller::Caller;
 use crate::chat::tools::native_action::{NativeError, NativeReply};
 use crate::mcp_server::redact::SECRET_PLACEHOLDER;
-use crate::prompt_park::PromptEnd;
 
 /// A field whose value holds something filled from the password manager shows `•••`; so does such
 /// a value in the question's label.
@@ -30,6 +29,28 @@ pub(in crate::agent_browser) fn hide_filled(filled: &Filled, question: &mut Brow
         }
     }
     question.label = question.label.take().map(|label| filled.scrub(&label));
+}
+
+/// Puts into `reply` what the session's pages did since the last result.
+pub(super) fn add_page_reports(session: &Session, reply: &mut NativeReply) {
+    if !reply.result.is_object() {
+        return;
+    }
+    if session.take_fullscreen_refused() {
+        reply.result["fullscreen_refused"] = serde_json::Value::Bool(true);
+    }
+    if let Some(found) = session.take_consent() {
+        reply.result["consent"] = serde_json::json!(found);
+    }
+    let closed = session.take_popups_closed();
+    if closed > 0 {
+        reply.result["popups_closed"] = serde_json::json!(closed);
+    }
+    // The texts are the page's own words.
+    let dialogs = session.take_dialogs();
+    if !dialogs.is_empty() {
+        reply.result["untrusted_page_content"]["dialogs"] = serde_json::json!(dialogs);
+    }
 }
 
 impl BrowserTools {
@@ -96,7 +117,9 @@ impl BrowserTools {
             Arc::clone(&self.closed),
             session.caller.clone(),
         );
+        let waits = session.waits.clone();
         async move {
+            let _wait = waits.begin();
             question.agent = env.agent_name(&caller).await;
             question.profile = env.profile_note(&caller).await;
             match prompts::ask(&prompts, &closed, &question, &cancel).await {
@@ -104,10 +127,6 @@ impl BrowserTools {
                 Ok(_) => Err(NativeError::new(
                     "user_declined",
                     "The user declined this action.",
-                )),
-                Err(PromptEnd::Expired) => Err(NativeError::new(
-                    "no_answer",
-                    "The user did not answer in time.",
                 )),
                 Err(_) => Err(NativeError::new(
                     "unavailable",

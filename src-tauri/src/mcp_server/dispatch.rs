@@ -18,18 +18,16 @@ use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use super::agent_log::{self, NewEntry, Outcome};
+use super::approval::{self, Approval};
 use super::callee::{Callee, Tools};
 use super::command_tool;
 use super::connection::now_millis;
 use super::extension_tools;
-use super::grants::{DataRights, Reach};
+use super::grants::{DataRights, Reach, Rights};
 use super::hello::CloseReason;
 use super::live::Link;
 use super::memory_calls;
-use super::prompts::{
-    call_gate, extension_gate, CallDecision, CallEffect, CallQuestion, PromptClosed,
-    PromptClosedReason,
-};
+use super::prompts::{CallDecision, CallEffect, CallQuestion, PromptClosed, PromptClosedReason};
 use super::redact::{redact, target_of};
 use super::registry;
 use super::results::{error_result, into_result, native_result, not_allowed, unavailable};
@@ -87,23 +85,40 @@ impl CallSlots {
 /// `files` and `contacts` of its agent profile (spec 083 FR-032, FR-033) and the native actions that
 /// serve external agents. A failed read opens no data scope.
 pub async fn reach(core: &Core, agent: Uuid) -> Reach {
+    rights_now(core, agent).await.1
+}
+
+/// The rights of `agent` as the vault says now, none when it is gone, and its [`reach`].
+async fn rights_now(core: &Core, agent: Uuid) -> (Rights, Reach) {
     let device = core.device;
-    let data = core
+    let (rights, data) = core
         .db
-        .read(move |q| {
-            let rights = registry::load_rights(q, device, agent)?;
-            Ok((rights.files.grants(), rights.contacts.rows()))
-        })
+        .read(move |q| registry::load_rights(q, device, agent))
         .await
-        .map(|(files, contacts)| DataRights::of(&files, &contacts))
+        .map(|rights| {
+            let data = DataRights::of(&rights.files.grants(), &rights.contacts.rows());
+            (rights, data)
+        })
         .unwrap_or_else(|error| {
-            log::warn!("mcp server: could not read an agent's data rights: {error}");
-            DataRights::default()
+            log::warn!("mcp server: could not read an agent's rights: {error}");
+            (Rights::default(), DataRights::default())
         });
-    Reach {
+    let reach = Reach {
         data,
         native: core.native.external_ids(),
-    }
+    };
+    (rights, reach)
+}
+
+/// Whether the rights `agent` has now still cover `tool_name`.
+async fn still_permitted(
+    core: &Core,
+    agent: &SessionAgent,
+    tools: &Tools<'_>,
+    tool_name: &str,
+) -> bool {
+    let (rights, reach) = rights_now(core, agent.id).await;
+    Callee::permitted(tools, &rights, &reach, tool_name).is_some()
 }
 
 /// Runs `tool_name` for `agent` when its rights and its approval mode let it, and logs the call.
@@ -161,79 +176,19 @@ pub async fn call(
             None,
         );
     };
-    // The MCP connection can outlive changes to both the agent's own approval mode and the
-    // chat-wide permission mode. Read both for each call so a live Codex/Claude delegate cannot
-    // keep using a mode that the user has since tightened. The chat-wide mode binds delegates
-    // only: an external agent always runs in Auto and the agent profile decides what it may do
-    // (spec 021 FR-021, ADR-0006), whatever the chat is set to.
-    let device = core.device;
-    let agent_id = agent.id;
-    let current_mode = core
-        .db
-        .read(move |q| {
-            Ok(registry::get(q, device, agent_id)?
-                .filter(|current| current.status == registry::AgentStatus::Registered)
-                .map(|current| (current.mode, current.kind)))
-        })
-        .await;
-    let (current_mode, kind) = match current_mode {
-        Ok(Some(current)) => current,
-        Ok(None) => {
-            record(core, agent.id, &entry).await;
-            return not_allowed();
-        }
-        Err(error) => {
-            log::warn!("mcp server: could not read an agent's current approval mode: {error}");
-            record(core, agent.id, &entry).await;
-            return not_allowed();
-        }
+    let Some(Approval {
+        decision,
+        native_mode,
+        writes_memory,
+    }) = approval::now(core, agent, callee).await
+    else {
+        record(core, agent.id, &entry).await;
+        return not_allowed();
     };
-    let (agent_decision, risk, confirms_itself) = match callee {
-        Callee::Action(def) => {
-            let confirms_itself = native_executor(core, def).is_some_and(|executor| {
-                def.confirms_itself
-                    && executor
-                        .confirming_action_ids()
-                        .contains(&def.action_id.as_str())
-            });
-            (
-                call_gate(current_mode, def, confirms_itself),
-                def.effect.risk_class(),
-                confirms_itself,
-            )
-        }
-        Callee::Extension(tool) | Callee::Command(tool) => (
-            extension_gate(current_mode, tool.risk_class(), tool.always_ask()),
-            tool.risk_class(),
-            false,
-        ),
-    };
-    let chat_mode = if chat_mode_binds(kind) {
-        Some(crate::chat::tools::permission::read_from_vault(&core.db).await)
-    } else {
-        None
-    };
-    let chat_decision = chat_mode
-        .map(|mode| crate::chat::tools::permission::decide_for_tool(mode, risk, confirms_itself));
-    // The mode a native executor decides by (it asks the user itself in Manual): the one that
-    // holds now, not the one the session started with.
-    let native_mode = stricter_mode(current_mode.permission_mode(), chat_mode);
-    let mut decision = combine(agent_decision, chat_decision);
-    // Spec 097 FR-018, FR-019: a delegate's write of the memory follows the rule of the built-in
-    // agent; an agent outside haex-vault has no right to it and never gets here.
-    let writes_memory = memory_calls::writes_memory(callee) && chat_mode_binds(kind);
-    if writes_memory {
-        decision = memory_calls::decide(core, agent.delegate_thread).await;
-    }
     let (result, contact_share) = match decision {
         Decision::Deny => {
             entry.outcome = Outcome::DeniedPlan;
-            let result = error_result(
-                "plan_mode",
-                "The approval mode of this agent only lets reading actions run.",
-                None,
-            );
-            (result, false)
+            (plan_mode(), false)
         }
         Decision::Allow => {
             memory_calls::tracing_shares(run(
@@ -264,10 +219,27 @@ pub async fn call(
             let mut question = question(agent, callee, entry.target.clone(), shown);
             question.memory_page = approved.as_ref().map(memory_calls::shown);
             match ask(core, &question, cancel).await {
+                // The question may have waited for long: a right taken away and a mode tightened
+                // meanwhile count.
                 Ok(CallDecision::Allow) => {
                     entry.asked = true;
-                    let work = run(core, agent, callee, input, native_mode, cancel, &mut entry);
-                    memory_calls::tracing_shares(memory_calls::bound(approved, work)).await
+                    let now = if still_permitted(core, agent, &tools, tool_name).await {
+                        approval::now(core, agent, callee).await
+                    } else {
+                        None
+                    };
+                    match now {
+                        None => (not_allowed(), false),
+                        Some(now) if now.decision == Decision::Deny => {
+                            entry.outcome = Outcome::DeniedPlan;
+                            (plan_mode(), false)
+                        }
+                        Some(now) => {
+                            let mode = now.native_mode;
+                            let work = run(core, agent, callee, input, mode, cancel, &mut entry);
+                            memory_calls::tracing_shares(memory_calls::bound(approved, work)).await
+                        }
+                    }
                 }
                 Ok(CallDecision::Deny) => {
                     entry.asked = true;
@@ -279,19 +251,12 @@ pub async fn call(
                     };
                     (error_result("user_declined", message, None), false)
                 }
-                Err(PromptEnd::Expired) => {
-                    entry.asked = true;
-                    entry.outcome = Outcome::NoAnswer;
-                    let result =
-                        error_result("no_answer", "The user did not answer in time.", None);
-                    (result, false)
-                }
                 // A revocation ends the prompt with a refusal (FR-027).
                 Err(PromptEnd::Cancelled) if link.reason() == Some(CloseReason::Revoked) => {
                     entry.outcome = Outcome::DeniedRights;
                     (not_allowed(), false)
                 }
-                Err(PromptEnd::Cancelled | PromptEnd::NoWindow) => {
+                Err(_) => {
                     entry.outcome = Outcome::Unavailable;
                     (unavailable(), false)
                 }
@@ -339,6 +304,14 @@ pub(crate) fn stricter_mode(own: PermissionMode, chat: Option<PermissionMode>) -
     }
 }
 
+fn plan_mode() -> CallToolResult {
+    error_result(
+        "plan_mode",
+        "The approval mode of this agent only lets reading actions run.",
+        None,
+    )
+}
+
 /// Asks the window and closes the prompt there when it ends without an answer.
 async fn ask(
     core: &Core,
@@ -352,7 +325,6 @@ async fn ask(
         .await;
     let reason = match &answer {
         Ok(_) => PromptClosedReason::Answered,
-        Err(PromptEnd::Expired) => PromptClosedReason::Timeout,
         Err(_) => PromptClosedReason::Cancelled,
     };
     (core.notify)(Notice::PromptClosed(PromptClosed { request_id, reason }));
@@ -438,7 +410,10 @@ async fn run(
 }
 
 /// The Rust executor of a native action (ADR 0011); it runs without the window.
-fn native_executor(core: &Core, def: &AgentActionDef) -> Option<Arc<dyn NativeExecutor>> {
+pub(super) fn native_executor(
+    core: &Core,
+    def: &AgentActionDef,
+) -> Option<Arc<dyn NativeExecutor>> {
     (def.runner == Some(ActionRunner::Native))
         .then(|| core.native.get(&def.action_id))
         .flatten()

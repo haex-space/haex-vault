@@ -22,7 +22,6 @@ use super::session::Session;
 use super::sites::{Site, Verdict};
 use super::tab::{Guard, Paused, Tab};
 use crate::chat::tools::permission::PermissionMode;
-use crate::prompt_park::PromptEnd;
 
 /// Keeps an opened target pending until it has joined the session or closed.
 struct PendingOpenedTab(Arc<Session>);
@@ -240,7 +239,6 @@ impl Session {
                 Verdict::Go
             }
             Ok(_) => Verdict::Refuse("user_declined"),
-            Err(PromptEnd::Expired) => Verdict::Refuse("no_answer"),
             Err(_) => Verdict::Refuse("stopped"),
         }
     }

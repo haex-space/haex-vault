@@ -8,7 +8,7 @@ use std::sync::Arc;
 use haex_crdt::rusqlite::params;
 use uuid::Uuid;
 
-use super::connect::write_delegate_provider;
+use super::connect::{write_delegate_provider, SignInTarget};
 use super::delete_provider_in;
 use super::provider_models::{add_model_in, set_hidden_in};
 use super::sign_out::sign_out_in;
@@ -324,10 +324,16 @@ fn left_over(f: &Fixture) -> (Vec<String>, Option<String>, Vec<String>, Vec<Stri
     (targets(f), default, subjects, favorites)
 }
 
+fn claude() -> SignInTarget {
+    SignInTarget::New {
+        name: "Claude".into(),
+    }
+}
+
 #[tokio::test]
 async fn removing_a_subscription_provider_takes_what_names_its_models_with_it() {
     let f = fixture().await;
-    let provider = write_delegate_provider(&f.db, "claude", "Claude".into(), b"token".to_vec())
+    let provider = write_delegate_provider(&f.db, "claude", &claude(), b"token".to_vec())
         .await
         .expect("connect");
     name_provider_everywhere(&f, provider.id, f.kept).await;
@@ -346,14 +352,14 @@ async fn removing_a_subscription_provider_takes_what_names_its_models_with_it() 
 #[tokio::test]
 async fn signing_out_keeps_what_names_the_models() {
     let f = fixture().await;
-    let provider = write_delegate_provider(&f.db, "claude", "Claude".into(), b"token".to_vec())
+    let provider = write_delegate_provider(&f.db, "claude", &claude(), b"token".to_vec())
         .await
         .expect("connect");
     name_provider_everywhere(&f, provider.id, f.kept).await;
 
     let before = left_over(&f);
 
-    sign_out_in(&f.db, "claude", || false)
+    sign_out_in(&f.db, provider.id, || false)
         .await
         .expect("sign out");
 
@@ -404,7 +410,7 @@ async fn removing_a_provider_takes_the_added_models_and_the_hidden_list_with_it(
 #[tokio::test]
 async fn signing_out_keeps_the_models_the_person_added_and_what_is_hidden() {
     let f = fixture().await;
-    let provider = write_delegate_provider(&f.db, "claude", "Claude".into(), b"token".to_vec())
+    let provider = write_delegate_provider(&f.db, "claude", &claude(), b"token".to_vec())
         .await
         .expect("connect");
     let added = add_model_in(&f.db, provider.id, "next".into(), None)
@@ -414,7 +420,7 @@ async fn signing_out_keeps_the_models_the_person_added_and_what_is_hidden() {
         .await
         .expect("hide");
 
-    sign_out_in(&f.db, "claude", || false)
+    sign_out_in(&f.db, provider.id, || false)
         .await
         .expect("sign out");
 

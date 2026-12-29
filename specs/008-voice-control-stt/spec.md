@@ -146,7 +146,9 @@ one.
 - **FR-002**: The system MUST transcribe a completed recording into text.
 - **FR-003**: Unless an external transcription service has been explicitly configured and
   activated, transcription MUST happen without the recorded audio leaving the device.
-- **FR-004**: The system MUST place the transcript into the chat message input field.
+- **FR-004**: The system MUST place the transcript into the chat message input field. Text that
+  already stands there MUST be kept: the transcript follows it, separated by a space unless the text
+  ends in a space or a new line.
 - **FR-005**: The system MUST provide a setting that controls whether a transcribed message is
   sent automatically, defaulting to enabled.
 - **FR-006**: When automatic sending is disabled, the transcript MUST remain in the input field,

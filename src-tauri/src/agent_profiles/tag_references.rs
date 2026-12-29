@@ -18,20 +18,19 @@ pub fn profiles_naming_tag(q: &mut impl Query, tag_name: &str) -> haex_crdt::Res
     let wanted = fold(tag_name);
     let mut names = BTreeSet::new();
     for profile in store::profiles(q)? {
-        let rights = rights_of(store::rights_rows(q, profile.id)?);
-        let Some(passwords) = rights.passwords else {
-            continue;
-        };
-        let listed = passwords
-            .tags
-            .iter()
-            .flatten()
-            .any(|name| fold(name) == wanted);
-        let default = passwords
-            .default_tag
-            .as_deref()
-            .is_some_and(|name| fold(name) == wanted);
-        if listed || default {
+        // Row by row: several password rows apply as what they have in common, and merging two
+        // tags can widen that, so every stored name counts.
+        let named = store::rights_rows(q, profile.id)?.into_iter().any(|row| {
+            rights_of([row]).passwords.is_some_and(|passwords| {
+                passwords
+                    .tags
+                    .iter()
+                    .flatten()
+                    .chain(passwords.default_tag.iter())
+                    .any(|name| fold(name) == wanted)
+            })
+        });
+        if named {
             names.insert(profile.name);
         }
     }

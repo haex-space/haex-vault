@@ -2,8 +2,6 @@
 //! `contacts.update` as the service's patch, and each agent reaching the address book as itself
 //! with the contacts group of its agent profile (spec 083 FR-032).
 
-use std::time::Duration;
-
 use serde_json::json;
 
 use super::*;
@@ -131,7 +129,7 @@ async fn an_external_agent_reaches_contacts_only_with_the_grant_of_its_profile()
     let actions = ContactsActions::new(Env {
         db: v.db.clone(),
         device: v.device,
-        prompt: PermissionPrompt::with_timeout(Duration::from_secs(5)),
+        prompt: PermissionPrompt::default(),
     });
     let cancel = CancellationToken::new();
 
@@ -183,7 +181,7 @@ async fn a_caller_that_is_no_agent_gets_nothing() {
     let refused = ContactsActions::new(Env {
         db: vault.db.clone(),
         device: uuid::Uuid::nil(),
-        prompt: PermissionPrompt::with_timeout(Duration::from_secs(5)),
+        prompt: PermissionPrompt::default(),
     })
     .run(
         "contacts.search",

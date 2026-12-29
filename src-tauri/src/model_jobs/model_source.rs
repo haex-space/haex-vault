@@ -12,12 +12,12 @@ use std::sync::Arc;
 
 use crate::adapters::ProviderAdapter;
 use crate::model_capabilities::ModelCapabilities;
-use crate::providers::build_adapter;
+use crate::providers::{build_adapter, build_adapter_with_tools};
 use crate::storage::models::ModelRow;
 use crate::storage::providers::{Provider, ProviderKind};
 use crate::vault_gate::ChildRegistry;
 
-use super::delegate::{job_context, JobAgent, ToolsOfOpenVault};
+use super::delegate::{job_context, DatabaseOfOpenVault, JobAgent, ToolsOfOpenVault};
 use super::local_slot::{LocalJobAdapter, LocalSlot};
 use super::place::{place_of, Place};
 
@@ -89,6 +89,8 @@ pub(crate) struct Providers {
     local: Option<Arc<dyn LocalSlot>>,
     /// The tools of the vault that is open when a job asks, for a subscription's agent (spec 094).
     tools: Option<ToolsOfOpenVault>,
+    /// The vault that is open when a job asks: a token a subscription's agent refreshes is kept.
+    database: Option<DatabaseOfOpenVault>,
 }
 
 impl Providers {
@@ -101,7 +103,14 @@ impl Providers {
             children,
             local,
             tools,
+            database: None,
         }
+    }
+
+    /// The source with the vault a refreshed delegate credential is written to.
+    pub(crate) fn with_database(mut self, database: Option<DatabaseOfOpenVault>) -> Self {
+        self.database = database;
+        self
     }
 }
 
@@ -121,9 +130,13 @@ impl ModelSource for Providers {
                 .ok_or_else(|| "local models are not available in this build".into()),
             ProviderKind::CliDelegate => {
                 let tools = self.tools.as_ref().and_then(|tools| tools());
-                build_adapter(
+                let database = self.database.as_ref().and_then(|database| database());
+                build_adapter_with_tools(
                     &model.provider,
                     Some(job_context(self.children.clone(), tools)),
+                    None,
+                    database,
+                    None,
                 )
                 .map(|inner| Arc::new(JobAgent::new(inner)) as Arc<dyn ProviderAdapter>)
                 .map_err(|error| error.to_string())

@@ -122,13 +122,11 @@ export const SETTINGS_PROVIDER_ACTIONS: readonly ActionDefinition[] = [
     ...provider({
       id: 'settings.provider.signOut',
       description:
-        'Sign a subscription provider (claude, codex, abacusai) out: its stored credentials and cached models are removed, and so is everything that refers to them (grants to extensions, memberships of its models in agent profiles, default-model entries, chat favorites); the provider and its program stay. Refused while a request or a sign-in of the vendor runs. User only.',
+        'Sign one subscription account out: its stored credentials and cached models are removed, and so is everything that refers to them (grants to extensions, memberships of its models in agent profiles, default-model entries, chat favorites); the account and the program stay. Refused while a request or a sign-in of the account runs. User only.',
       input: {
         type: 'object',
-        properties: {
-          vendor: { type: 'string', enum: ['claude', 'codex', 'abacusai'] },
-        },
-        required: ['vendor'],
+        properties: { providerId: { type: 'string' } },
+        required: ['providerId'],
       },
     }),
     scope: 'guardrails',

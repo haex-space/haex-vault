@@ -4,8 +4,4 @@ import type { BrowserQuestion } from "./BrowserQuestion";
 /**
  * The payload of [`EVENT_PROMPT`].
  */
-export type BrowserPromptEvent = { requestId: string,
-/**
- * Unix milliseconds.
- */
-expiresAt: bigint, question: BrowserQuestion, };
+export type BrowserPromptEvent = { requestId: string, question: BrowserQuestion, };

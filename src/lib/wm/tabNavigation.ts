@@ -26,8 +26,9 @@ import type { WmState } from './types.ts'
 
 export type TabHistories = Map<string, TabHistory>
 
-/** Title the tab shows right now, stored on the entry it leaves (research R9). */
-export type LeavingTitle = (tabId: string) => string | null
+/** Moves an already open tab to a location. The store passes its `navigate`, which asks the
+ * tab's navigation guard first and stores the title of the entry it leaves (research R9). */
+export type MoveTab = (tabId: string, to: string | TabLocation) => void
 
 export type OpenResult = { tabId: string | null; created: boolean }
 
@@ -52,7 +53,7 @@ function settle(
   before: Set<string>,
   appId: string,
   at: string | TabLocation | null,
-  leavingTitle: LeavingTitle,
+  move: MoveTab = (tabId, to) => void navigateTab(histories, tabId, to),
 ): OpenResult {
   const created = [...tabIds(state)].find((id) => !before.has(id))
   if (created) {
@@ -62,11 +63,7 @@ function settle(
   }
   const existing = findOpenTab(state, appId)?.tab.id ?? null
   syncHistories(histories, state)
-  if (existing && at !== null) {
-    const history = histories.get(existing)
-    if (history)
-      histories.set(existing, push(history, at, leavingTitle(existing)))
-  }
+  if (existing && at !== null) move(existing, at)
   return { tabId: existing, created: false }
 }
 
@@ -77,11 +74,11 @@ export function openAppAt(
   appId: string,
   at: string | TabLocation | null,
   apps: readonly AppDefinition[],
-  leavingTitle: LeavingTitle = () => null,
+  move?: MoveTab,
 ): OpenResult {
   const before = tabIds(state)
   openApp(state, appId, apps)
-  return settle(state, histories, before, appId, at, leavingTitle)
+  return settle(state, histories, before, appId, at, move)
 }
 
 /** `openAppInBackground` (spec 018, research R9): a new tab starts at `/`, an open one keeps its
@@ -106,11 +103,11 @@ export function addTabAt(
   appId: string,
   at: string | TabLocation | null,
   apps: readonly AppDefinition[],
-  leavingTitle: LeavingTitle = () => null,
+  move?: MoveTab,
 ): OpenResult {
   const before = tabIds(state)
   addTab(state, windowId, appId, apps)
-  return settle(state, histories, before, appId, at, leavingTitle)
+  return settle(state, histories, before, appId, at, move)
 }
 
 /** Push (FR-004) or replace (FR-005) on one tab's history; `true` if it changed. */

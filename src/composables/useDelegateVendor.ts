@@ -165,7 +165,11 @@ export function useDelegateVendor(vendor: DelegateVendor) {
     }
     connecting.value = true
     try {
-      const result = (await connect({ vendor, name: label.value })) as {
+      const result = (await connect({
+        vendor,
+        name: label.value,
+        providerId: provider.value?.id,
+      })) as {
         status: string
       }
       if (result.status === 'awaiting_code') {
@@ -187,7 +191,12 @@ export function useDelegateVendor(vendor: DelegateVendor) {
     emailOpen.value = false
     connecting.value = true
     try {
-      await connect({ vendor, name: label.value, email })
+      await connect({
+        vendor,
+        name: label.value,
+        providerId: provider.value?.id,
+        email,
+      })
       await reloadAsync()
     } catch (e) {
       // Closing the sign-in dialog ends the wait; that is the person's own choice, not a failure.
@@ -203,7 +212,7 @@ export function useDelegateVendor(vendor: DelegateVendor) {
     if (!codeInput.value.trim() || submitting.value) return
     submitting.value = true
     try {
-      await submitCode({ code: codeInput.value, name: label.value })
+      await submitCode({ code: codeInput.value })
       await reloadAsync()
       awaitingCode.value = false
       connecting.value = false
@@ -229,9 +238,10 @@ export function useDelegateVendor(vendor: DelegateVendor) {
    * is running) is a toast and nothing changes.
    */
   async function onSignOut() {
+    if (!provider.value) return
     removing.value = true
     try {
-      await signOut({ vendor })
+      await signOut({ providerId: provider.value.id })
     } catch (e) {
       toast.error(errString(e), { id: `cli-delegate-sign-out-${vendor}` })
     } finally {

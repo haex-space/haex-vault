@@ -13,7 +13,6 @@ use super::fixtures::{self, Recording};
 use super::invoke::run;
 use super::limits::{QueueBounds, RunBounds};
 use super::runtime::BackendRuntime;
-use super::test_support::{bundle, setup_bundle};
 
 fn short() -> RunBounds {
     RunBounds {
@@ -184,34 +183,4 @@ fn a_call_whose_wall_clock_is_already_over_does_not_run() {
     let runtime = BackendRuntime::new(QueueBounds::DEFAULT);
     let outcome = go(&runtime, &fixtures::echo(), &short(), Duration::ZERO);
     assert_eq!(outcome, Err(InvocationError::Timeout));
-}
-
-// A request in the manifest changes no limit in phase 1 (spec 110, FR-015, acceptance 4.5).
-
-const REQUESTING: &str = r#"{"component":"backend/backend.wasm","world":"haex:backend@0.1.0","resources":{"wallClockMs":600000,"memoryMiB":4096,"fuel":9007199254740991}}"#;
-
-#[test]
-fn an_extension_that_asks_for_more_still_runs_under_the_hosts_bounds() {
-    let forever = setup_bundle(&bundle(&fixtures::forever(), Some(REQUESTING), "{}"));
-    let outcome = super::run_call(
-        &forever.ctx,
-        &json!({"operation": "go"}),
-        &RunBounds {
-            fuel: u64::MAX / 2,
-            ..short()
-        },
-    );
-    assert_eq!(
-        outcome,
-        Err(InvocationError::Timeout),
-        "the host's clock, not the request"
-    );
-
-    let grow = setup_bundle(&bundle(&fixtures::grow(), Some(REQUESTING), "{}"));
-    let outcome = super::run_call(&grow.ctx, &json!({"operation": "go"}), &short());
-    assert_eq!(
-        outcome,
-        Err(InvocationError::OutOfMemory),
-        "the host's memory, not the request"
-    );
 }

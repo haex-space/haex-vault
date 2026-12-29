@@ -29,8 +29,10 @@ use serde::Deserialize;
 use uuid::Uuid;
 
 use crate::error::{HaexError, Result};
+use crate::extensions::backend::effective::device_total_ram;
 use crate::extensions::bundle::Manifest;
 use crate::extensions::ids::{dev_extension_id, ExtensionName, PublicKey, TablePrefix};
+use crate::extensions::registry::backend_limits;
 use crate::extensions::registry::install::{
     apply_declarations, publisher_fingerprint, DeclaredPermissionView, InstallPreview,
     PermissionChoice,
@@ -328,6 +330,10 @@ pub fn preview(q: &mut impl Query, project: &DevProject, device: Uuid) -> Result
         same_name_other_publisher: false,
         openers: manifest.known_openers(),
         origin: None,
+        backend: manifest
+            .backend
+            .as_ref()
+            .and_then(|decl| backend_limits::request_view(decl.resources, device_total_ram())),
     })
 }
 

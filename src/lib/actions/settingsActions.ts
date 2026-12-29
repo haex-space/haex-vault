@@ -565,6 +565,7 @@ export const SETTINGS_ACTIONS: readonly ActionDefinition[] = [
       properties: {
         vendor: VENDOR,
         name: { type: 'string' },
+        providerId: { type: 'string' },
         email: { type: 'string' },
       },
       required: ['vendor', 'name'],
@@ -578,12 +579,11 @@ export const SETTINGS_ACTIONS: readonly ActionDefinition[] = [
   }),
   setting({
     id: 'settings.delegate.submitCode',
-    description:
-      'Submit the sign-in code of a pending delegate provider connection. User only.',
+    description: 'Submit the code of a pending provider sign-in. User only.',
     input: {
       type: 'object',
-      properties: { code: { type: 'string' }, name: { type: 'string' } },
-      required: ['code', 'name'],
+      properties: { code: { type: 'string' } },
+      required: ['code'],
     },
     scope: 'guardrails',
     effect: 'write',

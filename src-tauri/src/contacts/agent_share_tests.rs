@@ -80,8 +80,8 @@ fn agent(vault: &TestVault, grant: Option<AgentFileStatus>) -> ContactsShareAgen
     }
     ContactsShareAgent::builtin(Env {
         db: vault.db.clone(),
-        prompt: PermissionPrompt::with_timeout(Duration::from_secs(5)),
-        confirm: ContactShareConfirm::with_timeout(Duration::from_secs(5)),
+        prompt: PermissionPrompt::default(),
+        confirm: ContactShareConfirm::default(),
         published_vault_restricted: false,
     })
 }
@@ -124,8 +124,8 @@ async fn the_agent_cannot_export_contacts_from_the_published_test_vault() {
     let vault = test_vault();
     let agent = ContactsShareAgent::builtin(Env {
         db: vault.db.clone(),
-        prompt: PermissionPrompt::with_timeout(Duration::from_secs(5)),
-        confirm: ContactShareConfirm::with_timeout(Duration::from_secs(5)),
+        prompt: PermissionPrompt::default(),
+        confirm: ContactShareConfirm::default(),
         published_vault_restricted: true,
     });
 
@@ -375,20 +375,6 @@ async fn no_window_a_cancelled_turn_and_a_timeout_refuse_the_same_way() {
     let error = call(&cancelled, json!({ "contactId": id }), &cancel)
         .await
         .expect_err("cancelled");
-    assert_eq!(error.code, "denied_by_user");
-    leaks_nothing(&error);
-
-    // And one that does not answer in time.
-    let slow = ContactsShareAgent::builtin(Env {
-        db: vault.db.clone(),
-        prompt: PermissionPrompt::with_timeout(Duration::from_secs(5)),
-        confirm: ContactShareConfirm::with_timeout(Duration::from_millis(100)),
-        published_vault_restricted: false,
-    });
-    env_of(&slow).confirm.set_emitter(Arc::new(|_| true));
-    let error = call(&slow, json!({ "contactId": id }), &CancellationToken::new())
-        .await
-        .expect_err("expired");
     assert_eq!(error.code, "denied_by_user");
     leaks_nothing(&error);
 }

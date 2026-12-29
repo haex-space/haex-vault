@@ -5,6 +5,7 @@
 //! by relative path — this module owns the absolute-path resolution so
 //! callers do not embed the sandboxing rules of the host OS.
 
+pub mod backup;
 pub mod cancel;
 pub mod clear;
 pub mod commands;

@@ -5,6 +5,7 @@
 use serde_json::json;
 
 use super::*;
+use crate::extensions::commands::permissions::{remove, PermissionRemoveArgs};
 use crate::extensions::peers::channel::{Channel, CHANNEL_CLOSED};
 use crate::extensions::peers::invite::invite;
 use crate::extensions::peers::invited::Answered;
@@ -14,6 +15,7 @@ use crate::extensions::peers::test_scene::Scene;
 use crate::extensions::peers::test_support::{
     exchange_cards, open_test_channel, probe, Admit, Vault, Window,
 };
+use crate::extensions::permissions::store::rows_of;
 use crate::sync::keys;
 
 fn ends(window: &Window, channel: &Channel) -> Vec<String> {
@@ -212,4 +214,45 @@ async fn an_undecided_peers_permission_keeps_an_invited_channel_until_it_is_deni
     recheck(&b1.db, &b1.host, device, Recheck::ALL).await;
     both_closed(b1, &far, a, &near).await;
     scene.shutdown().await;
+}
+
+/// Taking a grant away, by setting it to "ask" or by removing it, ends the channels like a denial
+/// (FR-008); the removal in the settings ends them without waiting for the change report.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn withdrawing_a_granted_peers_permission_closes_the_channels() {
+    let (a, b) = contacts().await;
+    a.grant_peers("granted");
+    let device = a.db.device_id();
+    recheck(&a.db, &a.host, device, Recheck::ALL).await;
+
+    let (near, far) = open_test_channel(&a, &b).await;
+    a.grant_peers("ask");
+    recheck(&a.db, &a.host, device, Recheck::ALL).await;
+    both_closed(&a, &near, &b, &far).await;
+
+    a.grant_peers("granted");
+    recheck(&a.db, &a.host, device, Recheck::ALL).await;
+    let (near, far) = open_test_channel(&a, &b).await;
+    let extension_id = a.extension_id;
+    let row =
+        a.db.read_blocking(move |q| rows_of(q, extension_id).map_err(Into::into))
+            .expect("rows")
+            .into_iter()
+            .find(|row| row.kind == "peers")
+            .expect("the grant")
+            .id;
+    let (db, host) = (a.db.clone(), Arc::clone(&a.host));
+    tokio::task::spawn_blocking(move || {
+        let args = PermissionRemoveArgs {
+            extension_id: extension_id.to_string(),
+            permission_id: Some(row.to_string()),
+            temporary_key: None,
+        };
+        remove(&db, &host, device, args).expect("remove");
+    })
+    .await
+    .expect("task");
+    both_closed(&a, &near, &b, &far).await;
+    a.shutdown().await;
+    b.shutdown().await;
 }

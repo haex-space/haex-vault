@@ -9,7 +9,7 @@ use haex_crdt::CrdtTransaction;
 use serde::Serialize;
 use ts_rs::TS;
 
-use super::format::{self, CardDevice, SignedCard};
+use super::format::{self, CardDevice, ContactCard, SignedCard};
 use crate::error::Result;
 use crate::passwords::clock;
 use crate::storage::query::Query;
@@ -152,7 +152,8 @@ pub fn cards_of_contact(q: &mut impl Query, contact_id: &str) -> Result<Vec<(Str
 }
 
 /// The haex-vault addresses of a vault: the devices and Nostr-Relays of all its stored cards together,
-/// each once. A device keeps the iroh relay of the newest card that names it. Added addresses only
+/// each once. A device keeps the iroh relay of the newest card that names one for it, so a card
+/// shared with that relay deselected takes nothing away. Added addresses only
 /// serve to dial; the newest card alone sets the threshold for a device list (`foreign_trust`).
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Addresses {
@@ -164,12 +165,16 @@ fn addresses_of(cards: &[(String, SignedCard)]) -> Addresses {
     let mut found = Addresses::default();
     for (_, card) in cards {
         for device in &card.card.devices {
-            if !found
+            match found
                 .devices
-                .iter()
-                .any(|known| known.endpoint_id == device.endpoint_id)
+                .iter_mut()
+                .find(|known| known.endpoint_id == device.endpoint_id)
             {
-                found.devices.push(device.clone());
+                Some(known) if known.iroh_relay.is_none() => {
+                    known.iroh_relay.clone_from(&device.iroh_relay);
+                }
+                Some(_) => {}
+                None => found.devices.push(device.clone()),
             }
         }
         for relay in &card.card.nostr_relays {
@@ -184,6 +189,29 @@ fn addresses_of(cards: &[(String, SignedCard)]) -> Addresses {
 /// The addresses of a vault from all its stored cards (empty without a card).
 pub fn addresses(q: &mut impl Query, vault: &[u8; 32]) -> Result<Addresses> {
     Ok(addresses_of(&cards_of_vault(q, vault)?))
+}
+
+/// Whether `card` was issued after `newest`, the newest stored card of its vault, and says something
+/// else about reaching the vault than what is stored (`known`): a higher list generation, other
+/// devices, or a device on another iroh relay. A relay the card leaves out is no change.
+pub fn updates(card: &ContactCard, newest: &ContactCard, known: &Addresses) -> bool {
+    if card.issued_at <= newest.issued_at || card.list_generation < newest.list_generation {
+        return false;
+    }
+    let other_devices = card.devices.len() != newest.devices.len()
+        || card.devices.iter().any(|device| {
+            !newest
+                .devices
+                .iter()
+                .any(|old| old.endpoint_id == device.endpoint_id)
+        });
+    let moved = card.devices.iter().any(|device| {
+        device.iroh_relay.is_some()
+            && known.devices.iter().any(|old| {
+                old.endpoint_id == device.endpoint_id && old.iroh_relay != device.iroh_relay
+            })
+    });
+    card.list_generation > newest.list_generation || other_devices || moved
 }
 
 /// The card of a contact for the window: the newest card, with the addresses of all its cards.

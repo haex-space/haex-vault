@@ -66,8 +66,9 @@ Garantien der Shell:
 - Die Shell befragt den Guard, bevor sie einen Tab schließt (Tab-Schließen,
   Fenster-Schließen mit diesem Tab, Arbeitsbereich löschen). Liefert mindestens
   ein Guard ein Ergebnis, zeigt sie **eine** Bestätigung, die die betroffenen
-  Tabs und Gründe nennt; nach Bestätigung ruft sie alle `confirmAsync`, dann
-  schließt sie.
+  Tabs und Gründe nennt; Gründe mit unterschiedlichen Antworten (`choices`)
+  fragt sie nacheinander ab. Nach Bestätigung aller ruft sie alle
+  `confirmAsync`, dann schließt sie; liefert eines `false`, bleibt alles offen.
 - Wird ein Tab durch das Sperren/Schließen der Vault geschlossen, befragt die
   Shell keine Guards (die Vault-Session endet, FR-027); Apps müssen beim
   Unmount aufräumen.

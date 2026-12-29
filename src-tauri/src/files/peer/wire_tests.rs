@@ -83,6 +83,11 @@ fn a_new_request_leaves_the_tags_of_the_old_ones() {
         share: None,
         path: path.clone(),
     };
+    let parts = Op::ListDirParts {
+        share: None,
+        path: path.clone(),
+        max: 1,
+    };
     let read = Op::ReadVersion {
         share: None,
         path,
@@ -90,5 +95,5 @@ fn a_new_request_leaves_the_tags_of_the_old_ones() {
         len: 1,
         expected: None,
     };
-    assert_eq!((tag(&watch), tag(&read)), (11, 12));
+    assert_eq!((tag(&watch), tag(&read), tag(&parts)), (11, 12, 13));
 }

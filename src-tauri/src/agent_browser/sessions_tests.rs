@@ -116,7 +116,13 @@ impl BrowserEnv for Env {
         Ok(())
     }
 
-    async fn remember_fill(&self, _: &Caller, _: &Site, _: Option<&str>) -> Result<(), String> {
+    async fn remember_fill(
+        &self,
+        _: &Caller,
+        _: &Site,
+        _: &str,
+        _: Option<&str>,
+    ) -> Result<(), String> {
         Ok(())
     }
 }

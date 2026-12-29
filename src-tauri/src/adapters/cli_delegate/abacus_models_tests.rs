@@ -140,15 +140,17 @@ mod program {
     use crate::adapters::AdapterError;
     use crate::cli_tools::runtime::DelegateRuntime;
     use crate::passwords::test_support::open_test_vault;
-    use crate::providers::delegate_credential::{self, KIND_DEVICE_CODE, VAULT_SCOPE};
+    use crate::providers::delegate_credential::{self, KIND_DEVICE_CODE};
     use crate::vault_gate::{ChildRegistry, VaultDb, VaultGate};
 
     const CODE: &str = "placeholder-device-code-of-abacus-model-tests";
 
+    const ACCOUNT: uuid::Uuid = uuid::Uuid::from_u128(1);
+
     async fn vault() -> (TempDir, VaultDb) {
         let (dir, database) = open_test_vault();
         let db = VaultGate::new().vault_db(Arc::new(database)).unwrap();
-        delegate_credential::save(&db, "abacusai", KIND_DEVICE_CODE, CODE, VAULT_SCOPE)
+        delegate_credential::save(&db, "abacusai", KIND_DEVICE_CODE, CODE, ACCOUNT, false)
             .await
             .unwrap();
         (dir, db)
@@ -180,7 +182,8 @@ mod program {
 echo '{"type":"control_response","response":{"subtype":"success","request_id":"haex-model-catalog","response":{"groups":[{"id":"abacus","models":[{"id":"ROUTE_LLM","name":"RouteLLM","origin":"abacus"},{"id":"KIMI_K3","name":"Kimi K3","origin":"abacus"}]}]}}}'
 sleep 5"#,
         );
-        let runtime = DelegateRuntime::for_stub("abacusai", program, dir.path());
+        let runtime =
+            DelegateRuntime::for_stub("abacusai", program, dir.path()).for_account(Some(ACCOUNT));
 
         let children = ChildRegistry::default();
         let models = list_models(runtime, Some(&db), children.clone())
@@ -199,6 +202,47 @@ sleep 5"#,
     }
 
     #[tokio::test]
+    async fn two_accounts_asked_at_once_each_get_their_own_device_code() {
+        const OTHER: uuid::Uuid = uuid::Uuid::from_u128(2);
+        let (_vault, db) = vault().await;
+        delegate_credential::save(
+            &db,
+            "abacusai",
+            KIND_DEVICE_CODE,
+            "code-of-the-other-account",
+            OTHER,
+            false,
+        )
+        .await
+        .unwrap();
+        let answer = r#"echo '{"type":"system","subtype":"init","permission_mode":"supervise"}'
+echo '{"type":"control_response","response":{"subtype":"success","request_id":"haex-model-catalog","response":{"groups":[{"id":"abacus","models":[{"id":"ROUTE_LLM","name":"RouteLLM","origin":"abacus"}]}]}}}'
+sleep 1"#;
+        let dirs = [TempDir::new().unwrap(), TempDir::new().unwrap()];
+        let runtimes = [ACCOUNT, OTHER].map(|account| {
+            let dir = &dirs[usize::from(account == OTHER)];
+            let program = stub(dir.path(), answer);
+            DelegateRuntime::for_stub("abacusai", program, dir.path()).for_account(Some(account))
+        });
+        let [first, second] = runtimes;
+
+        let (first, second) = tokio::join!(
+            list_models(first, Some(&db), ChildRegistry::default()),
+            list_models(second, Some(&db), ChildRegistry::default()),
+        );
+
+        first.expect("the first account");
+        second.expect("the other account");
+        for (dir, code) in dirs.iter().zip([CODE, "code-of-the-other-account"]) {
+            let env = fs::read_to_string(dir.path().join("env")).expect("the stub ran");
+            assert!(
+                env.contains(&format!("CODELLM_DEVICE_CODE={code}\n")),
+                "{env}"
+            );
+        }
+    }
+
+    #[tokio::test]
     async fn a_refused_device_code_leads_back_to_connecting() {
         let (_vault, db) = vault().await;
         let dir = TempDir::new().unwrap();
@@ -207,7 +251,8 @@ sleep 5"#,
             r#"echo '{"type":"fatal","reason":"not_authenticated"}' >&2
 exit 1"#,
         );
-        let runtime = DelegateRuntime::for_stub("abacusai", program, dir.path());
+        let runtime =
+            DelegateRuntime::for_stub("abacusai", program, dir.path()).for_account(Some(ACCOUNT));
 
         match list_models(runtime, Some(&db), ChildRegistry::default())
             .await
@@ -241,7 +286,8 @@ exit 1"#,
             dir.path(),
             r#"sleep 5; echo '{"type":"control_response","response":{"subtype":"success","request_id":"haex-model-catalog","response":{"groups":[{"id":"abacus","models":[{"id":"ROUTE_LLM","origin":"abacus"}]}]}}}'"#,
         );
-        let runtime = DelegateRuntime::for_stub("abacusai", program, dir.path());
+        let runtime =
+            DelegateRuntime::for_stub("abacusai", program, dir.path()).for_account(Some(ACCOUNT));
         let children = ChildRegistry::default();
         let registry = children.clone();
         let refresh = tokio::spawn(async move { list_models(runtime, Some(&db), registry).await });

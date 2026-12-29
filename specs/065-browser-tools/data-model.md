@@ -6,13 +6,13 @@
 
 Keine neue Tabelle und keine neue Spalte: die Zeilen der Gruppe stehen neben `operate` (R8).
 
-| `grant_group` | `grant_key`                         | `level`                          | `scope_tags`                      | Bedeutung                             |
-| ------------- | ----------------------------------- | -------------------------------- | --------------------------------- | ------------------------------------- |
-| `browser`     | `` (leer)                           | `on`                             | –                                 | Rechtegruppe eingeschaltet            |
-| `browser`     | `user-browser`                      | `on`                             | –                                 | Browser des Nutzers erlaubt (US6)     |
-| `browser`     | Website (`https://shop.example.de`) | `read` \| `operate` \| `blocked` | `["fill"]` wenn Anmeldung gemerkt | erlaubte oder gesperrte Website       |
-| `browser`     | `*`                                 | `read` \| `operate`              | –                                 | level for all other websites (FR-043) |
-| `browser`     | `request:<Website>`                 | `allow` \| `deny`                | –                                 | rule for page requests (FR-044)       |
+| `grant_group` | `grant_key`                         | `level`                          | `scope_tags`                         | Bedeutung                             |
+| ------------- | ----------------------------------- | -------------------------------- | ------------------------------------ | ------------------------------------- |
+| `browser`     | `` (leer)                           | `on`                             | –                                    | Rechtegruppe eingeschaltet            |
+| `browser`     | `user-browser`                      | `on`                             | –                                    | Browser des Nutzers erlaubt (US6)     |
+| `browser`     | Website (`https://shop.example.de`) | `read` \| `operate` \| `blocked` | `["fill","entry:<id>"]` wenn gemerkt | erlaubte oder gesperrte Website       |
+| `browser`     | `*`                                 | `read` \| `operate`              | –                                    | level for all other websites (FR-043) |
+| `browser`     | `request:<Website>`                 | `allow` \| `deny`                | –                                    | rule for page requests (FR-044)       |
 
 Regeln:
 
@@ -35,7 +35,8 @@ Regeln:
   this revision cannot parse `blocked`, skips the row and so does not block the website; the
   other rows stay as they are.
 - In Rust: `Rights.browser: Option<BrowserRights>` mit `user_browser: bool` und
-  `sites: BTreeMap<Site, SiteGrant { level, fill_remembered }>`, `all: Option<SiteLevel>` und
+  `sites: BTreeMap<Site, SiteGrant { level, fill_remembered }>`, `fill_entries: BTreeMap<Site, String>`
+  (der Eintrag, für den ein Eintragen gemerkt ist), `all: Option<SiteLevel>` und
   `requests: BTreeMap<Site, RequestRule>` (`allow` | `deny`). `grants::validate` weist fremde
   Schemata, Zugangsdaten in der Adresse und `http` mit `operate` ab.
 
@@ -71,8 +72,10 @@ verschlüsselten Ordner aus Spec 048 (R3).
 verschlüsselte Ordner „Profil“ (048 US7, Schlüssel aus dem Inhaltsschlüssel der Vault) mit der
 Datei `profile.zip`: ZIP (Deflate) der bleibenden Profilteile (R3). Jedes Ende schreibt eine neue
 Version der Datei; die vorige entfällt wie beim Überschreiben im Dateibrowser. Lässt sich die
-Datei nicht lesen (kaputt, Vault ohne passenden Schlüssel), startet der Browser mit leerem Profil
-und haex-vault meldet es in „KI → Browser“.
+Datei nicht lesen (kaputt, Vault ohne passenden Schlüssel) oder nicht auspacken, startet der
+Browser mit leerem Profil und haex-vault meldet es in „KI → Browser“. Dieser Lauf speichert sein
+Profil nicht: die gespeicherte Datei bleibt unverändert, bis ein Lauf sie verwenden kann oder der
+Nutzer das Profil entfernt.
 
 ## Filter lists and the tracker switch (FR-045)
 
@@ -113,7 +116,7 @@ profile's own copy of that key is replaced, every other key stays.
 - **Einmal erlaubte Websites**: je Sitzung, verfallen mit ihr (FR-007).
 - **Browser-Rückfrage**: Art (`site`, `action` (Manuell vor einer Navigation), `submit`, `request`, `fill`, `takeover`, `download`, `newTab`),
   Agent, Website, Inhalt je Art (data-model der Ereignisse in
-  [contracts/tauri-commands.md](./contracts/tauri-commands.md)), Frist 5 Minuten.
+  [contracts/tauri-commands.md](./contracts/tauri-commands.md)), ohne Frist (Spec 126 FR-032).
 
 ## Protokoll
 

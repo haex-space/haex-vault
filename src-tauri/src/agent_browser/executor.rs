@@ -19,6 +19,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::act::in_frames::script_routed;
 use super::act::Acting;
+use super::budget::{self, too_long};
 use super::calls::{
     browser_error, input, new_tab, not_allowed, paused, read_tab, site_of, stopped, tab_error,
     unknown_tab, wait_for_load, wait_for_text, FollowLink, Navigate, OnTab, Open, ReadPage, Wait,
@@ -30,7 +31,7 @@ use super::frames::FrameAccess;
 use super::prompts::{BrowserPrompts, ClosedNotice};
 use super::read;
 use super::screenshot::{self, Screenshot};
-use super::session::Session;
+use super::session::{RunningCall, Session};
 use super::sessions::{BrowserSessions, NoSession};
 use super::sites::{check_document, may_operate, with_scheme, Verdict};
 use super::tab::TabError;
@@ -76,6 +77,7 @@ impl BrowserTools {
         sessions: BrowserSessions,
     ) -> Self {
         browser.set_claim(sessions.claim());
+        browser.set_worker_guard(sessions.worker_guard());
         browser.set_filter_watch(FilterWatch {
             filter: {
                 let env = Arc::clone(&env);
@@ -183,6 +185,7 @@ impl NativeExecutor for BrowserTools {
         if pauses && session.is_paused() {
             return Err(paused());
         }
+        let running = session.call_starts();
         let refresh_tab = if OPERATING.contains(&action_id) {
             input_value
                 .get("tab")
@@ -193,17 +196,21 @@ impl NativeExecutor for BrowserTools {
         };
         let ended = session.cancel.child_token();
         let forward = tokio_util::task::AbortOnDropHandle::new({
-            let (cancel, ended, session) = (cancel.clone(), ended.clone(), Arc::clone(&session));
+            let (cancel, ended) = (cancel.clone(), ended.clone());
+            let (session, id) = (Arc::clone(&session), running.id);
             tokio::spawn(async move {
                 tokio::select! {
-                    _ = cancel.cancelled() => ended.cancel(),
-                    _ = session.until_paused(), if pauses => ended.cancel(),
+                    _ = cancel.cancelled() => {}
+                    _ = session.until_paused(), if pauses => {}
                     _ = ended.cancelled() => {}
                 }
+                ended.cancel();
+                session.halt(id);
             })
         });
-        let serving = self.serve(&session, action_id, input_value, call, &ended);
-        tokio::pin!(serving);
+        let serving = self.serve(&session, &running, action_id, input_value, call, &ended);
+        let budget = budget::worked_for(session.waits.clone(), budget::TOOL_LIMIT);
+        tokio::pin!(serving, budget);
         let mut outcome = tokio::select! {
             outcome = &mut serving => outcome,
             _ = session.cancel.cancelled() => {
@@ -213,6 +220,12 @@ impl NativeExecutor for BrowserTools {
             _ = session.until_paused(), if pauses => {
                 let _ = tokio::time::timeout(STOP_GRACE, &mut serving).await;
                 Err(paused())
+            }
+            _ = &mut budget => {
+                // Ends the call as a stop does, so nothing stays held or allowed.
+                ended.cancel();
+                session.disarm();
+                Err(too_long())
             }
         };
         if !ended.is_cancelled() {
@@ -228,22 +241,17 @@ impl NativeExecutor for BrowserTools {
                 outcome = settled => outcome,
                 _ = session.cancel.cancelled() => Err(stopped()),
                 _ = session.until_paused(), if pauses => Err(paused()),
+                _ = &mut budget => { ended.cancel(); session.disarm(); Err(too_long()) },
             };
         }
         forward.abort();
+        // `forward` may not have run yet.
+        let stopped = cancel.is_cancelled() || (pauses && session.is_paused());
+        if !stopped && !ended.is_cancelled() {
+            running.finish();
+        }
         if let Ok(reply) = &mut outcome {
-            if reply.result.is_object() && session.take_fullscreen_refused() {
-                reply.result["fullscreen_refused"] = serde_json::Value::Bool(true);
-            }
-            if reply.result.is_object() {
-                if let Some(found) = session.take_consent() {
-                    reply.result["consent"] = serde_json::json!(found);
-                }
-                let closed = session.take_popups_closed();
-                if closed > 0 {
-                    reply.result["popups_closed"] = serde_json::json!(closed);
-                }
-            }
+            steps::add_page_reports(&session, reply);
         }
         session.filled().scrub_outcome(outcome)
     }
@@ -276,6 +284,7 @@ impl BrowserTools {
     async fn serve(
         &self,
         session: &Arc<Session>,
+        running: &RunningCall,
         action_id: &str,
         input_value: Value,
         call: &NativeCall,
@@ -331,8 +340,13 @@ impl BrowserTools {
                 .await?;
         }
 
-        let connection = self.connection().await?;
+        // Starting the browser has limits of its own, and is not cut off half way.
+        let connection = {
+            let _wait = session.waits.begin();
+            self.connection().await?
+        };
         let mut tabs = session.tabs_of(&connection).await;
+        running.operates(cancel)?;
         let access = FrameAccess {
             session,
             rights: &rights,

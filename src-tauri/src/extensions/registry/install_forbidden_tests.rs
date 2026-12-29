@@ -2,6 +2,7 @@
 //! the install, an update and when a development version loads, under every spelling; and no
 //! extension, update or development version gets a grant the user gave another extension.
 
+use crate::extensions::bundle::BundleRejection;
 use std::sync::Arc;
 
 use ed25519_dalek::SigningKey;

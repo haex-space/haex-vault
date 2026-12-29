@@ -100,6 +100,7 @@ fn cancelled_error<E: From<StoreError>>() -> E {
 }
 
 mod grant;
+mod input;
 mod ops;
 
 pub use grant::granted;
@@ -381,6 +382,7 @@ impl<E: BrainEnv + 'static> NativeExecutor for BrainActions<E> {
         let model = identity
             .filter(|_| matches!(op, ops::Op::Propose(_)))
             .and_then(|identity| intake_model(&rights, identity, cancel));
+        let reads = profile_allows_scope(&rights, KNOWLEDGE_READ_SCOPE, false);
         let open = self.env.open_vault(&db).await.map_err(internal)?;
         let slot = Arc::clone(&self.ports);
         let cancel = cancel.clone();
@@ -401,7 +403,7 @@ impl<E: BrainEnv + 'static> NativeExecutor for BrainActions<E> {
             };
             let cancellable = CancellableDb { db: &db, cancel };
             let model = model.as_ref().map(|port| port as &dyn ModelPort);
-            ops::run(&cancellable, &env, &actor, model, op)
+            ops::run(&cancellable, &env, &actor, model, reads, op)
                 .map_err(|error| refused(error, browser.as_ref()))
         })
         .await
