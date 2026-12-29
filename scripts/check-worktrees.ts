@@ -298,3 +298,8 @@ test(
     assert.equal(start(), `${libraries}:/copies|--exact a b`)
   },
 )
+
+test('cargo starts its devShell without the library path of an outer one', () => {
+  const env = cargoEnvironment({ LD_LIBRARY_PATH: '/nix/x/lib' }, '/r/.git')
+  assert.equal(env.LD_LIBRARY_PATH, undefined)
+})

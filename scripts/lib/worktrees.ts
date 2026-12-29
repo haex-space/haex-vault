@@ -18,14 +18,17 @@ export function sharedTargetDir(gitCommonDir: string): string {
  * The environment `cargo` runs in for a review or a test run: one shared target, no incremental
  * cache, line tables instead of full debug info (backtraces keep their lines, the binaries shrink
  * several-fold), and the system AWS-LC kept out of the link (`aws-lc-sys` would pick it up and fail).
- * A `CARGO_TARGET_DIR` or `CARGO_PROFILE_DEV_DEBUG` the caller already set stays.
+ * A `CARGO_TARGET_DIR` or `CARGO_PROFILE_DEV_DEBUG` the caller already set stays. The library path of
+ * a devShell the caller is in is dropped: the `nix` that starts the next one is built against another
+ * glibc and fails to load with it; `nix develop` sets its own again.
  */
 export function cargoEnvironment(
   base: NodeJS.ProcessEnv,
   gitCommonDir: string,
 ): NodeJS.ProcessEnv {
+  const { LD_LIBRARY_PATH: _outerShell, ...rest } = base
   return {
-    ...base,
+    ...rest,
     CARGO_TARGET_DIR: base.CARGO_TARGET_DIR || sharedTargetDir(gitCommonDir),
     CARGO_INCREMENTAL: '0',
     CARGO_PROFILE_DEV_DEBUG: base.CARGO_PROFILE_DEV_DEBUG || 'line-tables-only',
