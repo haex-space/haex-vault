@@ -363,19 +363,17 @@ gelesen, nicht auf allen Systemen geprüft):
 
 - **Ordner, die sich nur in Groß-/Kleinschreibung unterscheiden** (`Fotos` und `fotos`): ein solches Ziel
   führt sie zu einem zusammen. Eine gleichnamige Datei beider Ordner wird nicht überschrieben, sondern
-  steht bei jedem Lauf unter den Fehlern. Die Liste des Ziels kennt nur eine Schreibweise: einseitig
-  werden die Dateien der anderen als „gelöscht“ und „hinzugefügt“ gemeldet; beidseitig wird die
-  Schreibweise des Ziels auf die Quelle zurückgetragen (als Verschiebung, ohne bekannte Prüfsumme als
-  gespiegelte Löschung mit neuer Kopie).
-- **Umbenennung nur der Schreibweise in einer einseitigen Regel**: Kennt der Stand die Prüfsumme der
-  Datei, wird das Ziel mit umbenannt. Sonst (große Datei, Quelle in einem Speicher) scheitert die Kopie
-  unter dem neuen Namen am vorhandenen; im Modus „Spiegeln“ geht die alte Datei des Ziels in den
-  Papierkorb, und erst der nächste Lauf kopiert die neue, in den anderen Modi bleibt der alte Name.
-  Ein nur in der Schreibweise umbenannter Ordner behält am Ziel die alte Schreibweise und wird weiter
-  als „gelöscht“ und „hinzugefügt“ gemeldet.
-- **Unterschiedlich zusammengesetzte Umlaute (NFC/NFD)**: Liefert das Ziel einen Namen in der anderen
-  Form zurück, als er geschrieben wurde, gilt er als anderer Pfad, mit denselben Folgen wie bei den
-  beiden Fällen oben. Liegen an der Quelle beide Formen, scheitert am Ziel eine davon.
+  steht bei jedem Lauf unter den Fehlern.
+- **Umbenennung nur der Schreibweise**. Eine Verschiebung setzt eine bekannte Prüfsumme, genau
+  einen passenden Kandidaten und ein seit dem letzten Lauf unverändertes Ziel voraus. Sonst plant
+  der Abgleich die neue Kopie getrennt vom alten Pfad. Das gilt auch für Dateien unter einem
+  umbenannten Ordner und bei beidseitigem Abgleich. „Spiegeln“ plant die Löschung des alten Pfads,
+  „Behalten“ lässt ihn stehen und „Nachfragen“ wartet auf eine Entscheidung. Die Kopie kann am
+  noch vorhandenen Namen scheitern. Ein geplanter Schritt ist keine Meldung über einen Erfolg.
+- **Unterschiedlich zusammengesetzte Umlaute (NFC/NFD)**. Die Pfade gelten als verschieden.
+  Liefert das Ziel die eine Form und findet die Datei auch unter der anderen, kann der Schutz
+  vor dem Löschen die gespiegelte Löschung mit einem Fehler ablehnen. Der Vergleich der
+  Kleinbuchstaben vereinheitlicht die Unicode-Formen nicht.
 
 ## Requirements _(mandatory)_
 

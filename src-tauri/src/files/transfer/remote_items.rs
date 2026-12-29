@@ -88,8 +88,17 @@ impl Run<'_, '_> {
 
     /// Transfers `item`; whether a move took its source away.
     fn item(&mut self, item: &Item) -> Result<bool, Stop> {
-        let refused = check_names(item).and_then(|()| self.check_encrypted_names(&item.rel));
+        let refused = match check_names(item) {
+            Err(error) => Err(error),
+            Ok(()) if self.check_encrypted_names(&item.rel)? => {
+                Err(FilesError::new(FilesErrorCode::Exists, "the name is taken"))
+            }
+            Ok(()) => Ok(()),
+        };
         if let Err(error) = refused {
+            if item.folder && matches!(self.job.from, Side::Device) {
+                self.retained.insert(item.from.clone().into());
+            }
             self.refused.get_or_insert(error);
             if !item.folder {
                 self.skipped(item);
@@ -154,23 +163,28 @@ impl Run<'_, '_> {
 
     /// Refuses a place in an ordinary folder of a storage where an encrypted folder has one of
     /// the names on the way (spec 048): what is written there would be hidden behind it.
-    fn check_encrypted_names(&self, rel: &[String]) -> Result<(), FilesError> {
+    fn check_encrypted_names(&self, rel: &[String]) -> Result<bool, Stop> {
         let Side::Storage(files) = &self.job.to else {
-            return Ok(());
+            return Ok(false);
         };
         // An encrypted target takes the names itself; the objects of a whole encrypted folder
         // (raw prefixes) are no names of the window.
         if self.target.is_some() || rel.iter().any(|part| is_folder_prefix(part)) {
-            return Ok(());
+            return Ok(false);
         }
         let path = rel.iter().filter(|part| !part.is_empty()).fold(
             self.job.target.trim_end_matches('/').to_owned(),
             |path, part| format!("{path}/{part}"),
         );
-        if self.handle.block_on(files.named_encrypted(&path))? {
-            return Err(FilesError::new(FilesErrorCode::Exists, "the name is taken"));
-        }
-        Ok(())
+        self.retried(
+            || match self.handle.block_on(files.named_encrypted(&path)) {
+                Err(error) if error.code == FilesErrorCode::Unreachable => {
+                    Err(crate::remote_storage::StorageError::Network)
+                }
+                result => Ok(result),
+            },
+        )?
+        .map_err(Stop::Failed)
     }
 
     fn skipped(&mut self, item: &Item) {

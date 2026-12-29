@@ -425,11 +425,14 @@ async fn encrypted_target(files: &Arc<StorageFiles>, at: Located) -> Result<EncT
 }
 
 /// Removes `folder` and the folders below it that are empty now.
-pub(super) fn remove_empty(folder: &Path) {
+pub(super) fn remove_empty(folder: &Path, retained: &std::collections::HashSet<PathBuf>) {
+    if retained.contains(folder) {
+        return;
+    }
     if let Ok(read) = std::fs::read_dir(folder) {
         for child in read.flatten() {
             if child.file_type().is_ok_and(|kind| kind.is_dir()) {
-                remove_empty(&child.path());
+                remove_empty(&child.path(), retained);
             }
         }
     }

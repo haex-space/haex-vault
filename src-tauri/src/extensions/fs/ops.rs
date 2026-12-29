@@ -275,30 +275,30 @@ fn not_just_written(copied: &[PathBuf], target: &Path) -> std::io::Result<()> {
 /// the tree is left out: its target was never checked and may be one of haex-vault's own places. For
 /// the same reason nothing is written through a link that already lies below `to`. It fails rather
 /// than overwrite what it `copied` itself: two names of the source may be one at the target.
-fn copy_tree(from: &Path, to: &Path, copied: &mut CopiedFiles) -> std::io::Result<()> {
-    if !std::fs::metadata(from)?.is_dir() {
-        std::fs::copy(from, to)?;
+fn copy_tree(from: &Path, to: &Path, copied: &mut CopiedFiles) -> Result<(), BridgeError> {
+    let io = |error| failed("copy", error);
+    if !std::fs::metadata(from).map_err(io)?.is_dir() {
+        std::fs::copy(from, to).map_err(io)?;
         return Ok(());
     }
-    std::fs::create_dir_all(to)?;
-    for entry in std::fs::read_dir(from)? {
-        let entry = entry?;
-        let kind = entry.file_type()?;
+    std::fs::create_dir_all(to).map_err(io)?;
+    for entry in std::fs::read_dir(from).map_err(io)? {
+        let entry = entry.map_err(io)?;
+        let kind = entry.file_type().map_err(io)?;
         if kind.is_symlink() {
             continue;
         }
         let target = to.join(entry.file_name());
-        not_a_link(&target)?;
-        check_new_names(&target)
-            .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, e.message))?;
+        not_a_link(&target).map_err(io)?;
+        check_new_names(&target)?;
         if kind.is_dir() {
             copy_tree(&entry.path(), &target, copied)?;
         } else {
             let same_name = copied
                 .entry(fold_name(&target.to_string_lossy()))
                 .or_default();
-            not_just_written(same_name, &target)?;
-            std::fs::copy(entry.path(), &target)?;
+            not_just_written(same_name, &target).map_err(io)?;
+            std::fs::copy(entry.path(), &target).map_err(io)?;
             same_name.push(target);
         }
     }
@@ -313,7 +313,7 @@ pub fn copy(ctx: &CallContext, params: &Value) -> Result<Value, BridgeError> {
         return Err(invalid("cannot copy a folder into itself"));
     }
     check_new_names(&to)?;
-    copy_tree(&from, &to, &mut CopiedFiles::new()).map_err(|e| failed("copy", e))?;
+    copy_tree(&from, &to, &mut CopiedFiles::new())?;
     Ok(Value::Null)
 }
 

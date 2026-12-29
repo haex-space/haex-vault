@@ -83,6 +83,7 @@ struct Run<'h, 'a> {
     for_all: Option<ConflictChoice>,
     /// The first item left out for its name; the others go on, then the transfer fails with it.
     refused: Option<FilesError>,
+    retained: std::collections::HashSet<std::path::PathBuf>,
     /// Folders a move out of encrypted folders leaves, for the end.
     emptied: Vec<EncSource>,
     written: &'h Written,
@@ -129,6 +130,7 @@ pub(super) fn run_kept(
         done: Totals::default(),
         for_all: None,
         refused: None,
+        retained: Default::default(),
         emptied: Vec::new(),
         written: &plan.written,
         keeper,
@@ -137,13 +139,9 @@ pub(super) fn run_kept(
     let mut result = run.items(plan);
     // A move leaves the device folders it emptied behind; they go too, unless an item stayed: an
     // empty folder left out for its name must not.
-    if result.is_ok()
-        && run.refused.is_none()
-        && job.op == TransferOp::Move
-        && matches!(job.from, Side::Device)
-    {
+    if result.is_ok() && job.op == TransferOp::Move && matches!(job.from, Side::Device) {
         for folder in &plan.folders {
-            remove_empty(folder);
+            remove_empty(folder, &run.retained);
         }
     }
     if result.is_ok() && !run.emptied.is_empty() {
