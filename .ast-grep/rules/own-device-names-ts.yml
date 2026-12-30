@@ -1,0 +1,10 @@
+id: own-device-names-ts
+language: typescript
+severity: error
+message: A list of the names Windows keeps for devices. The one rule is in the backend.
+note: Let `files::local::edit::check_name` answer; do not repeat the list here.
+files:
+  - src/**/*.ts
+rule:
+  kind: string
+  regex: ^['"](?i:prn|com[1-9]|lpt[1-9])['"]$

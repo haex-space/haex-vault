@@ -1,0 +1,11 @@
+id: own-dot-dot-check
+valid:
+  - fn f() { if a.split('/').any(super::climbs) {} }
+  - fn f() { open(".."); }
+invalid:
+  - fn f() { path.split('/').any(|part| part == ".."); }
+  - fn f() { if name != "." && name != ".." {} }
+  - fn f() { match part { "" | "." => {} ".." => {} _ => {} } }
+  - fn f() { matches!(part, "." | ".."); }
+  - fn f() { if revision.contains("..") {} }
+  - fn f() { [".", ".."].contains(&part); }

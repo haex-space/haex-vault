@@ -184,7 +184,11 @@ fn checked_place(place: SyncRulePlace, own: &OwnPlaces) -> Result<SyncRulePlace,
     if is_contact_share(&place.location) {
         return Err(invalid("a contact's share cannot be a place of a rule"));
     }
-    if place.path.split(['/', '\\']).any(|part| part == "..") {
+    if place
+        .path
+        .split('\\')
+        .any(crate::files::local::edit::has_parent_part)
+    {
         return Err(invalid("a place path has no \"..\""));
     }
     let path = match &place.location {

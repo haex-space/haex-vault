@@ -1,0 +1,6 @@
+# Rules that must have one implementation (CONTEXT.md, "Shared rules"). Checked by
+# `pnpm check:shared-rules`, in CI too.
+ruleDirs:
+  - .ast-grep/rules
+testConfigs:
+  - testDir: .ast-grep/tests

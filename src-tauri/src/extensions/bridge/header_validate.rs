@@ -265,7 +265,7 @@ impl Checker {
             && !icon.contains(':')
             && !icon.starts_with("//")
             && !icon.contains('\\')
-            && !icon.split('/').any(|part| part == "..");
+            && !crate::files::local::edit::has_parent_part(icon);
         if !shaped {
             return Err(refuse(own, "icon must be a picture file of the extension"));
         }
