@@ -1,13 +1,16 @@
 <script setup lang="ts">
 /**
  * The suggested sources of haex-brain by topic (spec 130 US2): each with its address pattern,
- * added one by one or a topic at once. One that is permitted shows as added.
+ * permitted one by one or a topic at once. One that is permitted can be removed in its place.
  */
 import type { SourceTopic } from '~/types/bindings/SourceTopic'
 import type { SuggestedSource } from '~/types/bindings/SuggestedSource'
 
 const props = defineProps<{ topics: SourceTopic[]; permitted: string[] }>()
-const emit = defineEmits<{ add: [addresses: string[]] }>()
+const emit = defineEmits<{
+  add: [addresses: string[]]
+  remove: [address: string]
+}>()
 
 const { t, te, locale } = useI18n()
 
@@ -43,6 +46,7 @@ function about(source: SuggestedSource) {
       <SettingsRow
         v-for="source in topic.sources"
         :key="source.address"
+        inline
         :title="source.name"
         :data-testid="`knowledge-suggestion-${topic.id}`"
       >
@@ -50,9 +54,14 @@ function about(source: SuggestedSource) {
           <span class="block break-all">{{ source.address }}</span>
           <span class="block">{{ about(source) }}</span>
         </template>
-        <span v-if="added(source)" class="text-sm text-muted-foreground">
-          {{ t('settings.knowledge.sources.added') }}
-        </span>
+        <UiButtonDelete
+          v-if="added(source)"
+          :label="
+            t('settings.knowledge.sources.remove', { source: source.name })
+          "
+          data-testid="knowledge-suggestion-remove"
+          @click="emit('remove', source.address)"
+        />
         <UiButton
           v-else
           type="button"

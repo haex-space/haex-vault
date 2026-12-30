@@ -26,6 +26,17 @@ export function addSources(
   return next.size > new Set(sources).size ? [...next] : null
 }
 
+/** The permitted `sources` that are no suggestion of `topics`: those the user entered. */
+export function ownSources(
+  sources: readonly string[],
+  topics: readonly { sources: readonly { address: string }[] }[],
+): string[] {
+  const suggested = new Set(
+    topics.flatMap((topic) => topic.sources.map((source) => source.address)),
+  )
+  return sources.filter((source) => !suggested.has(source))
+}
+
 /** How much of the site a typed address shall permit. */
 export type Reach = 'page' | 'path' | 'site'
 
