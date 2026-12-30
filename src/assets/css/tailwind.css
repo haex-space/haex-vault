@@ -142,10 +142,11 @@
   }
 }
 
-/* The scroll body of a dialog (UiDrawerModal of the UI layer) has no padding on its right, so an
+/* The scroll body of a dialog (UiDrawerModal of the UI layer) has little padding on its right, so an
    overlay scrollbar is drawn over the fields. Give the content a gap to it and let the scrollbar
-   sit in the dialog's own padding. */
-[role='dialog'] > .overflow-y-auto.overscroll-contain {
+   sit in the dialog's own padding. Not the drawer of a small screen: its body has that padding, and
+   this would push the fields to the screen's edge. */
+[data-slot='dialog-content'] > .overflow-y-auto.overscroll-contain {
   margin-inline-end: calc(var(--spacing) * -3);
   padding-inline-end: calc(var(--spacing) * 3);
 }
