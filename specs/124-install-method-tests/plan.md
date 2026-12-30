@@ -80,14 +80,14 @@ Matched against haex-vault `main` at `c0a78abaf` plus PR #1462, `haexhub/ansible
 
 ### Reused as it is
 
-| Piece                                                                              | Location                                                                                     |
-| ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| Linux container probe and the start check `--mcp-agent` without slug               | `scripts/ci/linux-install-probe.sh` (#1462), `src-tauri/src/mcp_server/helper.rs:82`         |
-| Emulator setup (KVM, AVD snapshot cache, `android-emulator-runner`, x86_64 API 35) | `.github/workflows/ci.yml` job "Android end-to-end"                                          |
-| APK signature check                                                                | `.github/workflows/android-release.yml` "Check the signatures"                               |
-| "No VC++ runtime DLL" check                                                        | `.github/workflows/desktop-release.yml`                                                      |
-| Repository signing key `92B16ADF…D4EA`                                             | `haexhub/ansible` `secrets/haex.space.yml`                                                   |
-| Release asset mirror of the website                                                | `haex-space` `server/utils/release-storage.ts`, `server/api/webhooks/github-release.post.ts` |
+| Piece                                                                              | Location                                                                             |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Linux container probe and the start check `--mcp-agent` without slug               | `scripts/ci/linux-install-probe.sh` (#1462), `src-tauri/src/mcp_server/helper.rs:82` |
+| Emulator setup (KVM, AVD snapshot cache, `android-emulator-runner`, x86_64 API 35) | `.github/workflows/ci.yml` job "Android end-to-end"                                  |
+| APK signature check                                                                | `.github/workflows/android-release.yml` "Check the signatures"                       |
+| "No VC++ runtime DLL" check                                                        | `.github/workflows/desktop-release.yml`                                              |
+| Repository signing key `92B16ADF…D4EA`                                             | `haexhub/ansible` `secrets/haex.space.yml`                                           |
+| Release asset mirror of the website                                                | `haex-space`, removed later (tasks.md T035)                                          |
 
 ### Extended
 

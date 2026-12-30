@@ -138,3 +138,19 @@ async fn a_question_of_a_closed_tab_is_not_open_any_more() {
     assert!(watching.await.expect_err("aborted").is_cancelled());
     assert!(!session.questions_open());
 }
+
+/// What a page is refused after its call ended must not count against the next call of the tab.
+#[tokio::test]
+async fn a_page_refused_after_its_call_ended_fails_no_tool() {
+    let (session, _prompts, mut asked) = session_heard();
+    let personal = post("https://example.org/api", Some("email=a%40b.de&password=x"));
+    let call = session.call_starts();
+    call.operates(&CancellationToken::new()).expect("runs");
+    let waiting = tokio::spawn({
+        let (session, personal) = (Arc::clone(&session), personal.clone());
+        async move { session.check_request("t1", personal).await }
+    });
+    asked.recv().await.expect("asked");
+    drop(call);
+    assert_eq!(waiting.await.unwrap(), Verdict::Refuse("abandoned"));
+}

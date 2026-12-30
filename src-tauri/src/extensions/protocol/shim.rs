@@ -148,12 +148,82 @@ pub const SHIM: &str = r#"(() => {
     && typeof s.id === 'string' && typeof s.code === 'string' && typeof s.ctrl === 'boolean'
     && typeof s.alt === 'boolean' && typeof s.shift === 'boolean' && typeof s.meta === 'boolean');
 
+  // While haex-vault operates one of its dialogs by controller, the extension must not react to the
+  // same presses (spec 131 FR-004). Only code in the frame can do that: a frame reads the pads
+  // whether or not it has the focus. The pads stay connected. `getGamepads` hands out copies, and
+  // the pad of a connection event reads its state anew each time, so no pad object kept from before
+  // tells what is pressed. After the dialog they stay at rest until every button is up, so the
+  // press that answered it never arrives. A new document rests until haex-vault says whether a
+  // dialog is open.
+  const readPads = typeof navigator.getGamepads === 'function'
+    ? navigator.getGamepads.bind(navigator) : null;
+  let padsHeld = true;
+  let padsDraining = false;
+  const atRest = () => {
+    if (padsDraining && !Array.from(readPads())
+      .some((pad) => pad && pad.buttons.some((b) => b.pressed))) padsDraining = false;
+    return padsHeld || padsDraining;
+  };
+  const copyPad = (pad, rest) => pad && {
+    id: pad.id,
+    index: pad.index,
+    mapping: pad.mapping,
+    connected: pad.connected,
+    timestamp: pad.timestamp,
+    vibrationActuator: pad.vibrationActuator,
+    axes: Array.from(pad.axes, (value) => (rest ? 0 : value)),
+    buttons: Array.from(pad.buttons, (b) => (rest
+      ? { pressed: false, touched: false, value: 0 }
+      : { pressed: b.pressed, touched: b.touched, value: b.value })),
+  };
+  if (readPads) {
+    Object.defineProperty(navigator, 'getGamepads', {
+      configurable: true,
+      writable: true,
+      value: () => {
+        const rest = atRest();
+        return Array.from(readPads(), (pad) => copyPad(pad, rest));
+      },
+    });
+    // How often the pad at an index went away: a later pad at that index is another one.
+    const gone = [];
+    // The pad of a connection event, as live as the browser's own object, but never past the rest.
+    const viewOf = (first, since) => {
+      const now = () => {
+        const pad = (gone[first.index] || 0) === since && Array.from(readPads())[first.index];
+        return pad && pad.id === first.id
+          ? copyPad(pad, atRest())
+          : { ...copyPad(first, true), connected: false };
+      };
+      const view = { id: first.id, index: first.index, mapping: first.mapping };
+      for (const name of ['connected', 'timestamp', 'vibrationActuator', 'axes', 'buttons']) {
+        Object.defineProperty(view, name, { enumerable: true, get: () => now()[name] });
+      }
+      return view;
+    };
+    for (const type of ['gamepadconnected', 'gamepaddisconnected']) {
+      listen(type, (event) => {
+        const first = event.gamepad;
+        if (!first) return;
+        const since = gone[first.index] || 0;
+        if (type === 'gamepaddisconnected') gone[first.index] = since + 1;
+        const view = viewOf(first, since);
+        Object.defineProperty(event, 'gamepad', { configurable: true, get: () => view });
+      }, true);
+    }
+  }
+
   const onHost = (event) => {
     const data = event.data || {};
     if (data.type === 'navigate' && typeof data.path === 'string') {
       const query = typeof data.query === 'string' ? data.query : '';
       lastNav = data.path + '?' + query;
       window.location.hash = '#' + data.path + (query ? '?' + query : '');
+    } else if (data.type === 'controller' && typeof data.held === 'boolean') {
+      if (padsHeld && !data.held) padsDraining = true;
+      padsHeld = data.held;
+      // Nothing to wait for when no button is down now.
+      if (readPads) atRest();
     } else if (data.type === 'shortcuts') {
       shortcuts = readShortcuts(data.list);
     }

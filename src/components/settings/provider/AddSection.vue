@@ -4,7 +4,7 @@ import { providerIcon } from '~/lib/models/providerIcon'
 
 /**
  * The last group of the providers list (spec 121 US5, FR-025): one row "Add provider" that opens
- * the choices below it: each vendor not connected yet on this device (its view opens at the
+ * the choices below it: each vendor of this device, connected or not (its view opens at the
  * install and sign-in actions; nothing is stored before the person acts there) and the
  * OpenAI-compatible server, which opens a short form. Nothing is created before the form is
  * confirmed.
@@ -12,7 +12,6 @@ import { providerIcon } from '~/lib/models/providerIcon'
 const props = defineProps<{
   /** The vendors the list shows, in list order. */
   vendors: readonly string[]
-  connected: (vendor: string) => boolean
   vendorTitle: (vendor: string) => string
 }>()
 
@@ -22,7 +21,7 @@ type Step = 'closed' | 'choose' | 'endpoint'
 const step = ref<Step>('closed')
 
 const choices = computed<AddChoice[]>(() =>
-  addChoices({ vendors: props.vendors, connected: props.connected }),
+  addChoices({ vendors: props.vendors }),
 )
 
 /** While the form is open the row does nothing: the form closes with its own Cancel, or when it is done. */

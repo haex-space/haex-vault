@@ -1,0 +1,7 @@
+id: own-device-names
+valid:
+  - const SINKS = ["/dev/null", "nul"];
+  - fn f() { let a = "common"; }
+invalid:
+  - const RESERVED = ["CON", "PRN", "AUX", "NUL"];
+  - 'const R: &[&str] = &["con", "com1", "lpt9"];'

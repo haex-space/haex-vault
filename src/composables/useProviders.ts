@@ -108,6 +108,8 @@ export interface SubmitCliDelegateCodeArgs {
  * code back. */
 export interface DelegateConnectProgressEvent {
   vendor: DelegateVendor
+  /** The account signed in to; on success the one that was written. */
+  providerId?: string
   status: 'awaiting_browser' | 'awaiting_code' | 'success' | 'error'
   url?: string
   code?: string

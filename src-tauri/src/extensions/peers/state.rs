@@ -126,6 +126,14 @@ impl PeerState {
         }
     }
 
+    /// Notes that a call of `extension_id` found `peers` granted, before it opens anything, so a
+    /// removal before the next recheck is seen as one. Waits for a running recheck: its older
+    /// read would take the grant for a withdrawn one.
+    pub(super) fn note_grant(&self, extension_id: Uuid) {
+        let _check = lock_or_recover(&self.permission_check);
+        lock_or_recover(&self.granted).insert(extension_id);
+    }
+
     pub fn timing(&self) -> Timing {
         *lock_or_recover(&self.timing)
     }

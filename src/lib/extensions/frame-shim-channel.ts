@@ -1,6 +1,15 @@
 import { initMessage, readShimMessage } from './shim-protocol.ts'
 import type { ShortcutFields } from '../wm/keybindings.ts'
 
+/** The frame's window, as far as the init needs it (the script tests have no DOM types). */
+interface InitTarget {
+  postMessage(
+    message: unknown,
+    targetOrigin: string,
+    transfer: MessagePort[],
+  ): void
+}
+
 /** Retries the host-to-frame shim init until a document answers on its channel. */
 export function createFrameShimChannel(
   intervalMs: number,
@@ -19,7 +28,10 @@ export function createFrameShimChannel(
     active = null
   }
 
-  function start(target: Window, shortcuts: readonly ShortcutFields[]): void {
+  function start(
+    target: InitTarget,
+    shortcuts: readonly ShortcutFields[],
+  ): void {
     close()
     const sendInit = () => {
       const channel = new MessageChannel()
@@ -32,10 +44,11 @@ export function createFrameShimChannel(
           if (timer) clearInterval(timer)
           timer = null
           active = port
-          for (const other of attempts) {
-            if (other !== port) other.close()
-          }
-          attempts = [port]
+          // A document that answers late takes the queued inits one after the other and keeps the
+          // last port: the older ones are dead, a newer one may still answer.
+          const answered = attempts.indexOf(port)
+          for (const older of attempts.slice(0, answered)) older.close()
+          attempts = attempts.slice(answered)
         }
         onMessage(event.data)
       }

@@ -77,6 +77,11 @@ pub(crate) fn is_path_part(part: &str) -> bool {
     !(part.is_empty() || part == "." || part == ".." || part.contains(['/', '\0']))
 }
 
+/// Whether a `/`-separated `path` climbs to a parent folder anywhere.
+pub(crate) fn has_parent_part(path: &str) -> bool {
+    path.split('/').any(|part| part == "..")
+}
+
 /// Whether Windows takes `name` for a device (`CON`, `NUL.txt`, `COM1`, ...).
 fn is_device_name(name: &str) -> bool {
     let stem = name.split('.').next().unwrap_or_default().trim_end();

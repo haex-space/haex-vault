@@ -6,6 +6,7 @@
 use std::path::{Component, Path, PathBuf};
 
 use super::is_within_workspace;
+use crate::files::local::edit::has_parent_part;
 
 /// How deeply `sh -c` scripts inside scripts are followed.
 const MAX_SCRIPT_DEPTH: usize = 4;
@@ -222,7 +223,7 @@ impl Check<'_> {
             let name = program_name(&words[at]);
             if matches!(
                 name.as_str(),
-                "eval" | "xargs" | "source" | "iex" | "invoke-expression"
+                "eval" | "xargs" | "source" | "iex" | "invoke-expression" | "popd"
             ) {
                 return false;
             }
@@ -245,6 +246,10 @@ impl Check<'_> {
                         let Some(script) = rest.get(flag + 1) else {
                             return false;
                         };
+                        // Another option here would make a later word the script.
+                        if script.starts_with(['-', '+']) {
+                            return false;
+                        }
                         return self.program_stays(&words[..=at], program)
                             && rest[..flag].iter().all(|w| self.word(w))
                             && self.script(script, depth + 1)
@@ -266,18 +271,13 @@ impl Check<'_> {
                             || (!cmd && (w == "-c" || w.starts_with("-com")))
                         {
                             return self.program_stays(&words[..=at], program)
-                                && rest[..i].iter().all(|w| w.starts_with('/') || self.word(w))
+                                && rest[..i].iter().all(|w| self.word(w))
                                 && self.script(&rest[i + 1..].join(" "), depth + 1);
                         }
                     }
                 }
                 // Code handed over as an argument can build any path while it runs.
-                "python" | "python3" | "node" | "deno" | "bun" | "perl" | "ruby" | "php"
-                | "lua"
-                    if rest.iter().any(|w| inline_code_flag(w)) =>
-                {
-                    return false;
-                }
+                name if rest.iter().any(|w| inline_code_flag(name, w)) => return false,
                 _ => {}
             }
         }
@@ -304,7 +304,7 @@ impl Check<'_> {
         words.iter().enumerate().all(|(at, word)| {
             let path = word.replace('\\', "/").to_ascii_lowercase();
             let system = program == Some(at)
-                && !path.split('/').any(|part| part == "..")
+                && !has_parent_part(&path)
                 && SYSTEM_PROGRAM_DIRS.iter().any(|dir| path.starts_with(dir));
             system || self.word(word)
         })
@@ -321,7 +321,7 @@ impl Check<'_> {
         };
         // `cd ..` behind a link leaves the link, not the folder it points to, so where it leads is
         // not certain.
-        let certain = certain && !self.normalized(target).split('/').any(|part| part == "..");
+        let certain = certain && !has_parent_part(&self.normalized(target));
         if !certain {
             self.folders.append(&mut self.left);
         }
@@ -429,14 +429,24 @@ impl Check<'_> {
     }
 }
 
-/// Whether an interpreter argument can carry code inline, including attached short flags such as
-/// `-c'...'` and long options such as `--eval=...`.
-fn inline_code_flag(word: &str) -> bool {
+/// Whether `word` makes `program` run code from the command line or from its input, including
+/// attached short flags such as `-c'...'` and long options such as `--eval=...`.
+fn inline_code_flag(program: &str, word: &str) -> bool {
+    let program = program.trim_end_matches(|c: char| c.is_ascii_digit() || c == '.');
+    let letters: &[char] = match program {
+        "python" | "pypy" | "node" | "nodejs" | "deno" | "bun" | "perl" | "ruby" | "lua" => {
+            &['c', 'e', 'E', 'p', 'r']
+        }
+        "php" => &['c', 'e', 'E', 'p', 'r', 'B', 'R'],
+        _ => return false,
+    };
     matches!(word, "eval" | "-")
         || word.starts_with("--eval")
-        || (word.starts_with('-')
-            && !word.starts_with("--")
-            && word[1..].contains(['c', 'e', 'E', 'p', 'r']))
+        || word.starts_with("--print")
+        || (!word.starts_with("--")
+            && word
+                .strip_prefix('-')
+                .is_some_and(|flags| flags.contains(letters)))
 }
 
 /// `path` seen from `folder`. A `..` leaves the folder a link really points to, as the system

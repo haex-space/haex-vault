@@ -1,10 +1,11 @@
 <script setup lang="ts">
 /**
  * The apps as a scrolling grid of tiles (spec 091-tab-switcher, FR-003, FR-003a, FR-022,
- * contracts/app-tiles.md), shared by the launcher and the "+" of a window. The grid scrolls
- * vertically as COSMIC's app library does, so 30 to 50 installed apps stay reachable without
- * pages or a swipe: its own element is the scroll container (bounded by whatever hosts it) and a
- * touch that moves scrolls and never picks a tile.
+ * contracts/app-tiles.md), shown by the launcher. The grid scrolls vertically as COSMIC's app
+ * library does, so 30 to 50 installed apps stay reachable without pages or a swipe: the body of
+ * the hosting modal is the scroll container, and a touch that moves scrolls and never picks a tile.
+ * The grid must not be a scroll container itself: it grows to its full height there, and with
+ * `overscroll-contain` it would keep the mouse wheel from reaching the body.
  *
  * The column count follows the grid's own width (`gridColumns`), so a window made smaller or
  * larger re-flows live; tiles are never shrunk below a touch target. The arrow keys move between
@@ -103,7 +104,7 @@ function onFocusin(event: FocusEvent) {
 <template>
   <div
     ref="root"
-    class="min-h-0 overflow-y-auto overscroll-contain p-4"
+    class="p-4"
     data-testid="app-tiles"
     @keydown="onKeydown"
     @focusin="onFocusin"

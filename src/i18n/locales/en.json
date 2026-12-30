@@ -1136,6 +1136,9 @@
       }
     },
     "cliTools": {
+      "program": "Program",
+      "programNote": "Version, update and removal apply to every account of {name}.",
+      "removeAccounts": "Without the program these accounts cannot be used on this device: {accounts}.",
       "title": "{name} program",
       "install": "Install",
       "update": "Update",
@@ -1148,7 +1151,7 @@
       "statusUnavailable": "Tool status unavailable",
       "remove": "Remove",
       "removeTitle": "Remove {name}?",
-      "removeBody": "The program is deleted from this vault and the connection to your subscription is cut. You can install it again and sign in again at any time.",
+      "removeBody": "The program is deleted from this vault. Your accounts stay, and you can install it again at any time.",
       "line": {
         "notInstalled": "Not installed",
         "notInstalledSize": "Not installed · {download} to download, {disk} in this vault",
@@ -1217,6 +1220,9 @@
       "emailLabel": "E-mail address",
       "emailContinue": "Continue",
       "signOut": "Sign out",
+      "removeAccount": "Remove account",
+      "removeAccountTitle": "Remove {name}?",
+      "removeAccountBody": "The sign-in and the models of this account are deleted, with everything that refers to them. The program stays installed.",
       "signOutTitle": "Sign out of {name}?",
       "signOutBody": "The stored sign-in is removed from this vault. The program, models, favorites, permissions and agent profiles are kept; the models cannot be used until you sign in again."
     },
@@ -2572,12 +2578,37 @@
       "invalidCount": "Enter a whole number from 1.",
       "sources": {
         "title": "Permitted sources",
-        "none": "No source permitted",
-        "noneHint": "The knowledge base fetches from nothing until you permit a source.",
         "add": "Source address",
         "addButton": "Permit",
         "remove": "Remove {source}",
-        "hint": "The knowledge base fetches only from the addresses listed here: permitting a page permits neither its neighbours nor the pages below it. Applies to the whole vault, on every device."
+        "hint": "The knowledge base fetches only sources you permit here, to back claims with quotes. Permitting alone fetches nothing yet. “*.” before the name permits every subdomain, “/*” at the end everything below that path; without either, exactly that one address. Applies to the whole vault, on every device.",
+        "own": "Own addresses",
+        "preview": "This permits: {pattern}",
+        "reach": {
+          "label": "How much shall be permitted?",
+          "page": "This page",
+          "path": "This path and everything below",
+          "site": "The whole website"
+        },
+        "subdomains": "With subdomains",
+        "subdomainsHint": "Covers the subdomains, not the domain itself: *.example.org does not include example.org.",
+        "refusal": {
+          "blank": "The address is blank.",
+          "unreadable": "The address cannot be read.",
+          "misplaced_wildcard": "In the name of the website, * may only stand as “*.” at its start.",
+          "public_suffix": "This wildcard would permit websites of different owners."
+        },
+        "addSuggestion": "Permit {name}",
+        "addTopic": "All of this topic",
+        "addTopicNamed": "Permit all sources of {topic}",
+        "license": "License: {license}",
+        "licenseUnknown": "unknown",
+        "kinds": {
+          "reference_work": "Reference work",
+          "standards_body": "Standards body",
+          "official_documentation": "Official documentation",
+          "legal_publication": "Official legal texts"
+        }
       },
       "revisions": {
         "title": "Revision attempts",
@@ -3288,7 +3319,8 @@
         "refreshModels": "Refresh provider models",
         "connectProvider": "Connect provider",
         "submitCode": "Submit sign-in code",
-        "remove": "Remove subscription provider",
+        "remove": "Remove subscription account",
+        "removeProgram": "Remove a subscription program",
         "setDenyRules": "Set deny rules"
       },
       "autonomy": {

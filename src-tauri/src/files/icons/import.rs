@@ -113,6 +113,8 @@ fn resolve_path(dir: &str, rel: &str) -> Option<String> {
     for part in rel.split('/') {
         match part {
             "" | "." => {}
+            // Resolves `..` against the folder instead of refusing it.
+            // ast-grep-ignore: own-dot-dot-check
             ".." => {
                 parts.pop()?;
             }

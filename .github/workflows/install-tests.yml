@@ -48,6 +48,11 @@ on:
         required: false
         type: boolean
         default: true
+      commands_from_release:
+        description: 'Run the commands of the release asset the install page shows, not of the checkout'
+        required: false
+        type: boolean
+        default: false
 
   workflow_dispatch:
     inputs:
@@ -130,7 +135,7 @@ jobs:
         run: |
           set -euo pipefail
           case "$IMAGE" in
-            ubuntu:24.04|debian:13|fedora:43|opensuse/tumbleweed) ;;
+            ubuntu:24.04|ubuntu:26.04|debian:13|fedora:4[345]|opensuse/tumbleweed) ;;
             *) echo "::error::unapproved Linux test image: $IMAGE"; exit 1 ;;
           esac
           if [ ! -f "installers/$FILE" ]; then
@@ -379,6 +384,13 @@ jobs:
             packaging
             scripts/ci
 
+      - name: Take the commands the install page shows
+        if: inputs.commands_from_release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release download "v$VERSION" --pattern install-methods.json --dir packaging --clobber
+
       - name: Wait until the repository serves the version
         env:
           MINUTES: ${{ inputs.part == 'candidate' && '20' || '60' }}
@@ -388,7 +400,7 @@ jobs:
         run: |
           set -euo pipefail
           case "$IMAGE" in
-            ubuntu:24.04|debian:13|fedora:43|opensuse/tumbleweed|archlinux:latest) ;;
+            ubuntu:24.04|ubuntu:26.04|debian:13|fedora:4[345]|almalinux:10|rockylinux/rockylinux:10|opensuse/tumbleweed|opensuse/leap:16.0|archlinux:latest) ;;
             *) echo "::error::unapproved Linux test image: $IMAGE"; exit 1 ;;
           esac
           python3 scripts/ci/install_commands.py "$METHOD" commands
@@ -430,6 +442,13 @@ jobs:
           sparse-checkout: |
             packaging
             scripts/ci
+
+      - name: Take the commands the install page shows
+        if: inputs.commands_from_release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release download "v$VERSION" --pattern install-methods.json --dir packaging --clobber
 
       - name: Wait until the tap names the version
         if: inputs.part == 'published'

@@ -8,9 +8,9 @@
 // Every settings page added its actions here; some groups have moved out already
 // (`settingsServerActions.ts`, `settingsProviderActions.ts`, `settingsAgent*Actions.ts`).
 // Split plan: the model actions (`settings.models.*`, with `MODEL_ID` and the context schemas) to
-// `settingsModelActions.ts`, and the delegate actions (`settings.delegate.*`) to
-// `settingsDelegateActions.ts`, the same way as the groups already moved.
+// `settingsModelActions.ts`, the same way as the groups already moved.
 import { SETTINGS_SERVER_ACTIONS } from './settingsServerActions.ts'
+import { SETTINGS_DELEGATE_ACTIONS } from './settingsDelegateActions.ts'
 import { BROWSER_BRIDGE_ACTIONS } from './browserBridgeActions.ts'
 import type { JsonSchema, ActionDefinition } from './types.ts'
 
@@ -20,10 +20,6 @@ const DONE: JsonSchema = {
 }
 const ANY_OBJECT: JsonSchema = { type: 'object' }
 const NO_INPUT: JsonSchema = { type: 'object', properties: {} }
-const VENDOR: JsonSchema = {
-  type: 'string',
-  enum: ['claude', 'codex', 'abacusai'],
-}
 const RESTORE_STATE: JsonSchema = {
   type: 'object',
   description:
@@ -557,49 +553,7 @@ export const SETTINGS_ACTIONS: readonly ActionDefinition[] = [
     scope: 'settings.models',
     effect: 'write',
   }),
-  setting({
-    id: 'settings.delegate.connectProvider',
-    description: 'Start connecting a CLI delegate provider. User only.',
-    input: {
-      type: 'object',
-      properties: {
-        vendor: VENDOR,
-        name: { type: 'string' },
-        providerId: { type: 'string' },
-        email: { type: 'string' },
-      },
-      required: ['vendor', 'name'],
-    },
-    result: {
-      type: 'object',
-      properties: { status: { type: 'string' } },
-    },
-    scope: 'guardrails',
-    effect: 'write',
-  }),
-  setting({
-    id: 'settings.delegate.submitCode',
-    description: 'Submit the code of a pending provider sign-in. User only.',
-    input: {
-      type: 'object',
-      properties: { code: { type: 'string' } },
-      required: ['code'],
-    },
-    scope: 'guardrails',
-    effect: 'write',
-  }),
-  setting({
-    id: 'settings.delegate.remove',
-    description:
-      "Remove a delegate provider: delete the vendor's program from this vault and cut the connection. User only.",
-    input: {
-      type: 'object',
-      properties: { vendor: VENDOR },
-      required: ['vendor'],
-    },
-    scope: 'guardrails',
-    effect: 'write',
-  }),
+  ...SETTINGS_DELEGATE_ACTIONS,
   ...SETTINGS_SERVER_ACTIONS,
   ...BROWSER_BRIDGE_ACTIONS,
 ]

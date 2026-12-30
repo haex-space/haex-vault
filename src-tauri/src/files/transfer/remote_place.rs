@@ -61,7 +61,7 @@ impl Run<'_, '_> {
             Place::Key(key) => {
                 let files = self.target_storage().expect("a key is on a storage");
                 // The name of an encrypted folder is taken too (spec 048).
-                if self.handle.block_on(files.named_encrypted(&path_of(key)))? {
+                if self.named_encrypted(files, &path_of(key))? {
                     return Ok(true);
                 }
                 // A name that differs only in case is taken too (spec 050 research R9).

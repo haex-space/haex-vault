@@ -111,7 +111,11 @@ pub(crate) fn settle(models_root: &Path, file: &Path, expected_sha256: &str) -> 
         if hash(&backup)? == expected_sha256 {
             let aside = backup_path(file);
             fs::rename(file, &aside).map_err(HaexError::from)?;
-            fs::rename(&backup, file).map_err(HaexError::from)?;
+            if let Err(error) = fs::rename(&backup, file) {
+                // Never leave the model without a file: put the one just set aside back.
+                fs::rename(&aside, file).map_err(HaexError::from)?;
+                return Err(HaexError::from(error));
+            }
             break;
         }
     }
