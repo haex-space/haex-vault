@@ -32,5 +32,7 @@ At most 20 rows per extension; older ones are deleted when a run is written.
   declare it. An existing row is kept otherwise.
 - Sync brings such a version to another device: no row, so off.
 - Development version: off until the user switches it on.
-- Removal of the extension, on every device that learns of it, and unloading a development version: both tables' rows are
-  deleted.
+- A version without `background` (update, sync or development version): the row stays, but nothing runs, because a run
+  needs the effective bundle to declare it.
+- Removal of the extension, on every device that learns of it, and unloading a development version: the device deletes its
+  own rows of both tables, never another device's. A device that purges late must not switch off a newer install elsewhere.

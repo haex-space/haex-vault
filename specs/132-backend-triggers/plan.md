@@ -14,7 +14,7 @@ switched on. Both are the existing backend call with a session that no frame rea
 
 **Dependencies**: existing only: `wasmtime`, `haex-crdt`, `tokio`, `ts-rs`
 
-**Storage**: two device-local tables ([data-model.md](data-model.md))
+**Storage**: two tables, the switch synced per device and the run records device-local ([data-model.md](data-model.md))
 
 **Testing**: `cargo test` next to the modules, tests first and seen to fail, with the fixture components of spec 110
 
@@ -44,14 +44,14 @@ commit id (IV); no external source is added. Passes, before and after the design
 - `bridge/frames.rs::FrameSession`: an `unattended` flag and a constructor that does not register.
 - `CallContext`: one accessor for temporary decisions; an unattended session gets the denials only.
 - `backend/host_call.rs`: an unattended run logs what was refused.
-- `local_data/registry.rs`: the two tables.
+- `local_data/registry.rs`: the run table.
 - `instances/session_services.rs`: starts the task.
 - `ExtensionDevModeView.vue`: the background switch of a loaded development version (it has no detail view).
 - `bridge/dispatch.rs`: no question for an unattended session; `bridge/backend_methods.rs`: the list of R3.
 - `agent_tools/tool.rs` and `defs.rs`: a tool served by the backend; no frame is asked for.
 - `bundle/manifest.rs` (`BackendDecl`, `ManifestTool`): the two keys.
 - `registry/install.rs`, `install_preview.rs`: switch on at install, ask again when an update adds background runs or a
-  backend tool. `registry/purge.rs`, `dev.rs`, `dev_unload.rs`: delete the rows.
+  backend tool. `registry/purge.rs`, `dev.rs`, `dev_unload.rs`: delete this device's rows.
 - `extensions/background.rs::ActivityKind`: `BackgroundRun`, never keepable.
 
 **New**

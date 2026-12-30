@@ -103,19 +103,18 @@ extension's settings.
 
 - **FR-005**: Background runs MUST happen only while the vault is open on the device, MUST end with the vault session and
   MUST NOT keep a locked vault reachable.
-- **FR-006**: An extension that is switched on MUST be run once after the vault is opened, and again 15 minutes after its last
+- **FR-006**: An extension that declares background runs and is switched on MUST be run once after the vault is opened, and again 15 minutes after its last
   background run started.
 - **FR-007**: Of one extension, at most one background run MUST be going at a time. Runs that become due meanwhile, or while
   the device slept, MUST lead to at most one run.
 - **FR-008**: Background runs MUST NOT delay calls a user is waiting for: they take no place that a frame call or a tool call
-  needs.
+  needs. The one background run of the device is therefore outside the count of spec 129: its memory comes on top of the
+  half that the counted calls may use.
 
 **Control**
-The one background run of the device is
-therefore outside the count of spec 129: its memory comes on top of the half that the counted calls may use.
 
-- **FR-009**: Background runs MUST happen only on devices where they are switched on. Installing or updating switches them on
-  for that device only; on every other device the user switches them on in the extension's settings there. Tools are not
+- **FR-009**: Background runs MUST happen only on devices where they are switched on. Installing, or an update that newly declares them,
+  switches them on for that device only; on every other device the user switches them on in the extension's settings there. Tools are not
   bound to this.
 - **FR-010**: The extension's settings MUST show whether it runs in the background on this device, let the user switch that,
   and show the last runs with time and outcome.

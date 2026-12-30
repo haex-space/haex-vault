@@ -41,12 +41,13 @@ watches, lobbies, mail watches, model jobs, streams) are not behind it, so a lis
 bridge method is then not available to unattended runs until someone adds it.
 
 **Consequence.** A backend tool that needs a permission the user has not granted fails with a refusal the agent sees. For
-backend tools this replaces 018 FR-014 (a question that names the agent as its cause).
+backend tools this replaces 018 FR-014 (a question that names the agent as its cause). For unattended runs it also narrows
+110 FR-012 (a backend request for an undeclared permission asks the user): it is refused.
 
 ## R4. Scheduling
 
 **Decision.** One task per vault session, started after the vault is opened and ended by the gate's close token. Once a
-minute it takes the extensions that are switched on and due (never run in this session, or 15 minutes since the last start)
+minute it takes the extensions that are switched on, whose effective bundle declares `background`, and that are due (never run in this session, or 15 minutes since the last start)
 and runs them one after another. It does not take a slot of the backend scheduler.
 
 **Why.** One run at a time on the device gives FR-007 and FR-008 without new bounds, and a device that slept finds each

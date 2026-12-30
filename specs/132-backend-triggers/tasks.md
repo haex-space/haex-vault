@@ -29,8 +29,8 @@ Tests come first and are seen to fail. Rust paths are under `src-tauri/src/`.
       refusal
 - [ ] T009 `extensions/backend/invoke.rs` and `mod.rs`: kind and outside cancel; adjust `run` and `call_with`
 - [ ] T010 `extensions/backend/unattended.rs`: build the context, run, write a failed run to the extension's log, end the
-      session with `session.end()` only. Not `end_running`, which ends things of the extension's open frames; the list holds no method that
-      registers anything. The same holds for a host call that finishes after its run was stopped: the bridge of an
+      session with `session.end()` only. Not `end_running`, which ends things of the extension's open frames; no method on the list leaves
+      something running that would need that teardown (the notification it can show is closed by ending the session). The same holds for a host call that finishes after its run was stopped: the bridge of an
       unattended session gets a late-cleanup hook that ends nothing of the extension (today `end_registered` calls
       `end_running`), with a test that stops a run during a long call and checks that a frame's watch survives
 
@@ -60,15 +60,15 @@ Tests come first and are seen to fail. Rust paths are under `src-tauri/src/`.
 
 - [ ] T016 [US2] Test `identity/migrations_background_runs_tests.rs`: both tables; the switch is synced, the runs are not; a copy of the
       vault file opened as another device reads neither table's rows
-- [ ] T017 [US2] `identity/migrations_background_runs.rs` with the next free migration number; register it, and add both tables to `TABLES` in
-      `local_data/registry.rs`
+- [ ] T017 [US2] `identity/migrations_background_runs.rs` with the next free migration number; register it, and add `extension_background_runs_no_sync` (not the synced switch) to `TABLES` in
+      `local_data/registry.rs` with its kind
 - [ ] T018 [US2] Tests `extensions/background_runs/store_tests.rs`: switch, default off, last 20 runs; a removal that arrives by sync deletes
       both, a reinstall starts off; unloading a development version deletes both
-- [ ] T019 [US2] `extensions/background_runs/store.rs`; delete the rows in `extensions/registry/purge.rs::run`, which every
+- [ ] T019 [US2] `extensions/background_runs/store.rs`; delete this device's rows (filtered by `vault_device_uuid`) in `extensions/registry/purge.rs::run`, which every
       device runs, and in the unload of `extensions/dev.rs` and `dev_unload.rs`
 - [ ] T020 [US2] Tests `extensions/background_runs/due_tests.rs` with a given clock: once after opening, again 15 minutes
-      after the last start, never two of one extension, one run after a sleep, off means never, disabled, removed or not
-      ready means never
+      after the last start, never two of one extension, one run after a sleep, off means never, disabled, removed, not
+      ready or an effective bundle without `backend.background` means never
 - [ ] T021 [US2] `extensions/background_runs/mod.rs`: the due rule and the session task, started in
       `instances/session_services.rs` (open, import and create all go through it), ended by the gate's close token
 - [ ] T022 [US2] Tests: a running background run is listed, is not keepable and can be ended
