@@ -296,6 +296,10 @@ jobs:
         if: needs.changes.outputs.non_docs == 'true'
         run: corepack pnpm check:files
 
+      - name: Check the controller mode
+        if: needs.changes.outputs.non_docs == 'true'
+        run: corepack pnpm check:controller
+
       - name: Check the file icons
         if: needs.changes.outputs.non_docs == 'true'
         run: corepack pnpm check:file-icons

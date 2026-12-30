@@ -93,6 +93,15 @@ async function answerAsync(decision: 'allow' | 'deny') {
     toast.error(errString(error))
   }
 }
+
+const root = ref<HTMLElement | null>(null)
+useControllerDialog({
+  root: () => root.value,
+  open: () => Boolean(store.shown),
+  key: () => store.shown?.requestId,
+  // B dismisses without a lasting answer; Deny would be remembered.
+  back: () => store.shown && store.cancel(store.shown.requestId),
+})
 </script>
 
 <template>
@@ -107,7 +116,11 @@ async function answerAsync(decision: 'allow' | 'deny') {
     :dismissible="false"
   >
     <template #content>
-      <div class="space-y-3" data-testid="extension-permission-request">
+      <div
+        ref="root"
+        class="space-y-3"
+        data-testid="extension-permission-request"
+      >
         <template v-if="modelKind && store.shown.models">
           <p
             v-if="store.shown.defaultModel"
@@ -220,6 +233,7 @@ async function answerAsync(decision: 'allow' | 'deny') {
           size="sm"
           variant="outline"
           data-testid="extension-permission-deny"
+          data-controller-initial
           @click="answerAsync('deny')"
         >
           {{ t('extensions.permissionRequest.deny') }}

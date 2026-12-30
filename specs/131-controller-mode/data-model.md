@@ -39,4 +39,5 @@ the wait limit of dialogs.
 | `openedAt`    | for the half-second lock of A and B; set anew when `key` changes or it becomes visible |
 
 State of the mode: `off` → `on` (first press, or a button held when a dialog appears) → `off` (trusted pointer, touch or
-key input, controller disconnected, last dialog closed).
+key input, controller disconnected). It lasts from one dialog to the next; the focus ring and the hint bar show only
+while a dialog is open.

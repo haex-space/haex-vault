@@ -35,6 +35,11 @@ import { useTabRouter } from '~/composables/useTabRouter'
 import { useExtensionHeader } from '~/composables/useExtensionHeader'
 import { useWmTab } from '~/composables/useWmTab'
 import { useExtensionCloseGuard } from '~/composables/useExtensionCloseGuard'
+import { controllerDialogOpen } from '~/composables/useControllerDialog'
+import {
+  useFrameConfirmDialog,
+  type FrameDialog,
+} from '~/composables/useFrameConfirmDialog'
 
 const PORT_INIT = 'haexspace:port:init'
 const PORT_READY = 'haexspace:port:ready'
@@ -44,14 +49,8 @@ const INIT_TIMEOUT_MS = 10_000
 export type FrameState = 'loading' | 'ready' | 'error'
 
 /** A confirmation the extension asked for (`extension_dialog_confirm`), shown over this tab. */
-export type FrameDialog = {
-  requestId: string
-  message: string
-  title: string | null
-  confirmLabel: string | null
-  cancelLabel: string | null
-  destructive: boolean
-}
+
+export type { FrameDialog }
 
 /**
  * One extension frame in a tab (spec 017, T046, contracts/bridge.md, research R13, R17): opens a
@@ -76,7 +75,12 @@ export function useExtensionFrame(
 
   const state = ref<FrameState>('loading')
   const src = ref<string | null>(null)
-  const dialog = ref<FrameDialog | null>(null)
+  /** A confirmation this frame asked for, over its tab. */
+  const { dialog, answerDialog, listenDialog } = useFrameConfirmDialog(
+    () => frame,
+    () =>
+      void nextTick(() => requestAnimationFrame(() => iframe.value?.focus())),
+  )
   /** A storage request of this frame (spec 038), over the tab like `dialog`. */
   const { storageRequest, storageCredentialsPending, answerStorage } =
     useFrameStorageDialog(
@@ -207,11 +211,18 @@ export function useExtensionFrame(
     target.postMessage({ type: PORT_INIT }, '*', [channel.port2])
   }
 
+  /** While haex-vault operates a dialog by controller, the frame reads resting pads (spec 131). */
+  function tellController(): void {
+    shimChannel?.post({ type: 'controller', held: controllerDialogOpen.value })
+  }
+  watch(controllerDialogOpen, tellController)
+
   function applyShim(data: unknown): void {
     const effect = readShimMessage(data, shortcuts)
     if (!effect) return
     switch (effect.kind) {
       case 'hello':
+        tellController()
         // WebKitGTK can deliver the development page before its initialization script has
         // installed the message listener. The load-time fallback below may already have offered
         // the SDK port in that case; do not reset that live handshake when the late shim hello
@@ -343,19 +354,6 @@ export function useExtensionFrame(
     }
   }
 
-  /** Answers the open dialog; closing it counts as "cancel". The keyboard goes back to the frame,
-   * as after `window.confirm()`, once the frame is no longer inert. */
-  function answerDialog(confirmed: boolean): void {
-    const open = dialog.value
-    dialog.value = null
-    if (!open) return
-    void invoke('extension_dialog_resolve', {
-      requestId: open.requestId,
-      confirmed,
-    }).catch(() => {})
-    void nextTick(() => requestAnimationFrame(() => iframe.value?.focus()))
-  }
-
   async function closeAsync(): Promise<void> {
     generation++
     readyFrames.gone(tab.tabId)
@@ -442,30 +440,7 @@ export function useExtensionFrame(
       if (event.payload.extensionId === extensionId && event.payload.reload)
         void reloadAsync()
     }),
-    listen<FrameDialog & { frame: string }>(
-      'extension-dialog-request',
-      (event) => {
-        const request = event.payload
-        if (request.frame !== frame) return
-        dialog.value = {
-          requestId: request.requestId,
-          message: request.message,
-          title: request.title,
-          confirmLabel: request.confirmLabel,
-          cancelLabel: request.cancelLabel,
-          destructive: request.destructive,
-        }
-      },
-    ),
-    // The question was taken back (its call ended: a cancel, the time limit): remove it.
-    listen<{ requestId: string; frame: string }>(
-      'extension-dialog-ended',
-      (event) => {
-        if (event.payload.frame !== frame) return
-        if (dialog.value?.requestId === event.payload.requestId)
-          dialog.value = null
-      },
-    ),
+    ...listenDialog(),
   ]).then((offs) => {
     if (unmounted) for (const off of offs) off()
     else unlisten.push(...offs)
