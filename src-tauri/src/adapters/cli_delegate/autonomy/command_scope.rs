@@ -6,6 +6,7 @@
 use std::path::{Component, Path, PathBuf};
 
 use super::is_within_workspace;
+use crate::files::local::edit::has_parent_part;
 
 /// How deeply `sh -c` scripts inside scripts are followed.
 const MAX_SCRIPT_DEPTH: usize = 4;
@@ -303,7 +304,7 @@ impl Check<'_> {
         words.iter().enumerate().all(|(at, word)| {
             let path = word.replace('\\', "/").to_ascii_lowercase();
             let system = program == Some(at)
-                && !path.split('/').any(|part| part == "..")
+                && !has_parent_part(&path)
                 && SYSTEM_PROGRAM_DIRS.iter().any(|dir| path.starts_with(dir));
             system || self.word(word)
         })
@@ -320,7 +321,7 @@ impl Check<'_> {
         };
         // `cd ..` behind a link leaves the link, not the folder it points to, so where it leads is
         // not certain.
-        let certain = certain && !self.normalized(target).split('/').any(|part| part == "..");
+        let certain = certain && !has_parent_part(&self.normalized(target));
         if !certain {
             self.folders.append(&mut self.left);
         }

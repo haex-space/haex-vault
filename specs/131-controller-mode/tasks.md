@@ -7,32 +7,32 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Add the script `check:controller` (`node --test scripts/check-controller-*.ts`) to `package.json` and run it in
+- [x] T001 Add the script `check:controller` (`node --test scripts/check-controller-*.ts`) to `package.json` and run it in
       `.github/workflows/ci.yml` beside `check:files`
 
 ## Phase 2: Foundational (blocks all stories)
 
-- [ ] T002 [P] Write failing tests in `scripts/check-controller-pad.ts` for `contracts/controller.md`: button edges; a
+- [x] T002 [P] Write failing tests in `scripts/check-controller-pad.ts` for `contracts/controller.md`: button edges; a
       button or direction down at open is ignored until released; A and B ignored for 500 ms; repeat 400/120 ms; left stick
       as directions; a pad without the standard mapping ignored; a vanished pad ends presses without events; two pads both operate; a pad that appears with a button down counts as down at open
-- [ ] T003 [P] Write failing tests in `scripts/check-controller-spatial.ts`: nearest control in each direction from
+- [x] T003 [P] Write failing tests in `scripts/check-controller-spatial.ts`: nearest control in each direction from
       rectangles, no wrap-around, nothing found keeps the current one
-- [ ] T004 [P] Implement `src/lib/controller/pad.ts` (pure: pad snapshot and time in, events out) until T002 passes
-- [ ] T005 [P] Implement `src/lib/controller/spatial.ts` (pure) until T003 passes
-- [ ] T006 Implement `src/composables/useControllerDialog.ts`: `useControllerDialog({ root, open, key, back })`, a stack of open and
+- [x] T004 [P] Implement `src/lib/controller/pad.ts` (pure: pad snapshot and time in, events out) until T002 passes
+- [x] T005 [P] Implement `src/lib/controller/spatial.ts` (pure) until T003 passes
+- [x] T006 Implement `src/composables/useControllerDialog.ts`: `useControllerDialog({ root, open, key, back })`, a stack of open and
       visible dialogs (a `key` change starts lock, held buttons and focus over; test with two queued prompts), `requestAnimationFrame` polling only while the stack is not empty (FR-001), topmost `dialog`, `alertdialog`
       or `listbox` in the DOM, focus start at `data-controller-initial`, focus moves with scroll into view, a list that marks
       itself as virtual is moved through by index (it says which row is focused and scrolls to it), A (`click()`, or
       the key a select or listbox listens for), B (Escape for an open list, else `back`), LB/RB page, mode on and off as in
       `data-model.md` including "button held at open" (research R5), an export that says whether a dialog is open
-- [ ] T007 [P] Write failing tests that run the shim: `scripts/check-controller-shim.ts` takes `SHIM` out of
+- [x] T007 [P] Write failing tests that run the shim: `scripts/check-controller-shim.ts` takes `SHIM` out of
       `src-tauri/src/extensions/protocol/shim.rs`, runs it in a `node:vm` context with a fake window, port and pad, and
       checks masking while `held`, masking after `held: false` until all buttons are up, and untouched pads otherwise
-- [ ] T008 Extend `SHIM` in `src-tauri/src/extensions/protocol/shim.rs`: on `{type:'controller', held}` over the frame
+- [x] T008 Extend `SHIM` in `src-tauri/src/extensions/protocol/shim.rs`: on `{type:'controller', held}` over the frame
       port, `navigator.getGamepads` returns the same pads with all buttons released and axes 0, also after `held: false`
       until all buttons are up once; return copies, and keep the live `event.gamepad` of `gamepadconnected` from the
       extension while held; verify in the running app that a game that keeps that object sees nothing (research R2)
-- [ ] T009 Send `controller` from `src/composables/useExtensionFrame.ts` with `shimChannel.post` on every change of the
+- [x] T009 Send `controller` from `src/composables/useExtensionFrame.ts` with `shimChannel.post` on every change of the
       open state of T006 and on every `hello` of the shim
 
 **Checkpoint**: a registered dialog can be operated and no extension reacts behind it.
@@ -91,7 +91,7 @@
 Each task: register with `useControllerDialog`, `back` = the non-granting answer, `data-controller-initial` on a
 non-granting control.
 
-- [ ] T023 [US2] `src/components/extensions/PermissionRequestDialog.vue`
+- [x] T023 [US2] `src/components/extensions/PermissionRequestDialog.vue`
 - [ ] T024 [P] [US2] `src/components/extensions/{PeerInvitationDialog,ModelReplacementDialog}.vue`
 - [ ] T025 [P] [US2] `src/components/extensions/{FrameDialog,StorageDialog}.vue` (also works with
       `useFrameDialogFocus`, which puts the keyboard on confirm: the controller starts on cancel)

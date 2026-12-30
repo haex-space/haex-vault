@@ -15,12 +15,12 @@ import { test } from 'node:test'
 
 import {
   categoryOf,
-  headerBack,
   locationFor,
   SETTINGS_CATEGORIES,
   SETTINGS_LOCATIONS,
   settingsRoutePatterns,
 } from '../src/lib/settings/registry.ts'
+import { headerBack } from '../src/lib/settings/headerBack.ts'
 import { isDark, parseColorScheme } from '../src/lib/settings/colorScheme.ts'
 import { parseLanguage } from '../src/lib/settings/language.ts'
 import { isBackgroundValue } from '../src/lib/settings/background.ts'

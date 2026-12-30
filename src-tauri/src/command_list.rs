@@ -132,6 +132,8 @@ macro_rules! command_list_with {
         brain::commands::brain_check_source,
         brain::preview::brain_disagreement_preview,
         brain::preview::brain_source_preview,
+        brain::removal::brain_removable_versions,
+        brain::removal::brain_remove_permanently,
         mcp_server::commands::mcp_agent_log,
         mcp_server::manage_commands::mcp_agents_list,
         mcp_server::manage_commands::mcp_agent_get,

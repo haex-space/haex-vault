@@ -1,0 +1,15 @@
+id: own-device-names
+language: rust
+severity: error
+message: A list of the names Windows keeps for devices. The one rule is `files::local::edit`.
+note: Call `check_name`, `check_stored_name` or `portable_name` instead of an own list.
+files:
+  - src-tauri/**/*.rs
+ignores:
+  - src-tauri/src/files/local/edit.rs
+  - '**/*_tests.rs'
+  - '**/tests.rs'
+  - '**/tests/**'
+rule:
+  kind: string_literal
+  regex: ^"(?i:prn|com[1-9]|lpt[1-9])"$

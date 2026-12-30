@@ -135,6 +135,52 @@ async fn a_download_of_another_size_than_listed_is_an_integrity_failure() {
     assert!(fixture.entries("claude").is_empty());
 }
 
+/// An answer that never ends.
+async fn endless_server() -> String {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}/tool", listener.local_addr().unwrap());
+    tokio::spawn(async move {
+        let (mut socket, _) = listener.accept().await.unwrap();
+        let _ = socket.read(&mut [0u8; 2048]).await;
+        let head = b"HTTP/1.1 200 OK\r\ntransfer-encoding: chunked\r\n\r\n";
+        let mut answer = socket.write_all(head).await;
+        let chunk = [b"1000\r\n".as_slice(), &[0u8; 4096], b"\r\n"].concat();
+        while answer.is_ok() {
+            answer = socket.write_all(&chunk).await;
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+    });
+    url
+}
+
+#[tokio::test]
+async fn a_download_that_never_ends_is_stopped_and_discarded() {
+    for signed in [false, true] {
+        let fixture = Fixture::new();
+        let url = endless_server().await;
+        let mut listed = artifact(&url, &reports(VERSION), ArtifactKind::File, None);
+        listed.proof = signed.then(|| crate::cli_tools::catalog::BundleProof {
+            bundle: "tool.sigstore".into(),
+            identity: "identity".into(),
+            issuer: "issuer".into(),
+        });
+        let ctx = fixture.context("claude", listed);
+
+        let error = tokio::time::timeout(std::time::Duration::from_secs(10), run(&ctx))
+            .await
+            .expect("the download is stopped")
+            .unwrap_err();
+
+        assert_eq!(error, InstallError::IntegrityMismatch, "signed: {signed}");
+        assert!(
+            fixture.entries("claude").is_empty(),
+            "{:?}",
+            fixture.entries("claude")
+        );
+    }
+}
+
 #[tokio::test]
 async fn an_error_answer_names_its_status_and_leaves_nothing() {
     let fixture = Fixture::new();

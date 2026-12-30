@@ -25,4 +25,7 @@ for libraries in "$dir/sherpa-onnx-prebuilt/sherpa-onnx-v$version-linux-"*/lib; 
   fi
 done
 
+# `pnpm worktrees cargo run` holds the build lock until the program starts: this tells it.
+if [[ -n ${HAEX_BUILD_DONE:-} ]]; then : >"$HAEX_BUILD_DONE"; fi
+
 exec "$@"

@@ -23,6 +23,7 @@ export const LOCATION_PATHS: Record<string, string> = {
   'ai.knowledge': '/ai/knowledge',
   'ai.knowledge.sources': '/ai/knowledge/sources',
   'ai.knowledge.validity': '/ai/knowledge/validity',
+  'ai.knowledge.stored': '/ai/knowledge/stored',
   'ai.providers': '/ai/providers',
   'ai.providers.provider': '/ai/providers/0b9f1c2e-5d6a-4e7b-8c9d-0a1b2c3d4e5f',
   'ai.local': '/ai/local',

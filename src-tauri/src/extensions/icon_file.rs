@@ -88,7 +88,7 @@ fn bundle_path(value: &str) -> Result<String, IconError> {
         return Err(IconError::Invalid(SHAPE));
     }
     let path = value.trim_start_matches("./").trim_start_matches('/');
-    if path.split('/').any(|part| part == "..") {
+    if crate::files::local::edit::has_parent_part(path) {
         return Err(IconError::Invalid("icon file not in the bundle"));
     }
     Ok(path.to_owned())
