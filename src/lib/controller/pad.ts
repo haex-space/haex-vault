@@ -48,12 +48,19 @@ type Held = Map<PadAction, number | null>
 export function createPadReader(openedAt: number) {
   let since = openedAt
   const pads = new Map<number, Held>()
+  let muted = false
 
   return {
     /** A new question: what is down now does nothing, and A and B are locked again. */
     reset(now: number): void {
       since = now
       pads.clear()
+      muted = false
+    },
+
+    /** What is down now does not count as `used`: only a press after all is released. */
+    awaitRelease(): void {
+      muted = true
     },
 
     /** Everything down now does nothing until it is released. */
@@ -62,7 +69,10 @@ export function createPadReader(openedAt: number) {
         for (const action of held.keys()) held.set(action, null)
     },
 
-    /** `used` tells that something is down, whether or not it does anything. */
+    /**
+     * `used` tells that something is down, whether or not it does anything. `actions` end with the
+     * first answer: it may bring up the next question, which nothing pressed now may answer.
+     */
     read(
       snapshots: readonly (PadSnapshot | null)[],
       now: number,
@@ -100,7 +110,15 @@ export function createPadReader(openedAt: number) {
       }
       for (const index of [...pads.keys()])
         if (!present.has(index)) pads.delete(index)
-      return { actions, used }
+      if (muted) {
+        muted = used
+        used = false
+      }
+      const answer = actions.findIndex((action) => ANSWERING.has(action))
+      return {
+        actions: answer < 0 ? actions : actions.slice(0, answer + 1),
+        used,
+      }
     },
   }
 }
