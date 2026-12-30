@@ -126,9 +126,10 @@ pub struct Archive {
 fn climbs_out(name: &str) -> bool {
     name.starts_with('/')
         || name.contains(['\\', '\0'])
+        || crate::files::local::edit::has_parent_part(name)
         || name
             .split('/')
-            .any(|part| part == ".." || (part.len() == 2 && part.ends_with(':')))
+            .any(|part| part.len() == 2 && part.ends_with(':'))
 }
 
 impl Archive {

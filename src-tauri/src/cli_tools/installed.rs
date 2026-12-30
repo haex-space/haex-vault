@@ -253,9 +253,7 @@ fn is_normalized_package_path(path: &str) -> bool {
         && !path.starts_with('/')
         && !path.contains('\\')
         && !path.contains(':')
-        && path
-            .split('/')
-            .all(|component| !component.is_empty() && component != "." && component != "..")
+        && path.split('/').all(crate::files::local::edit::is_path_part)
 }
 
 /// What a vault has of the vendor's tool: the highest usable version, or the reason there is

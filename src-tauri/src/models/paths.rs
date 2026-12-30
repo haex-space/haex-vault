@@ -196,6 +196,8 @@ pub(crate) fn validate_slug(slug: &str) -> Result<()> {
     {
         return Err(bad_input("slug may only contain [A-Za-z0-9_.-]"));
     }
+    // Stricter than a path part: two dots anywhere in a slug.
+    // ast-grep-ignore: own-dot-dot-check
     if slug.contains("..") {
         return Err(bad_input("slug cannot contain '..'"));
     }
@@ -216,6 +218,8 @@ pub(crate) fn validate_filename(filename: &str) -> Result<()> {
     {
         return Err(bad_input("filename may only contain [A-Za-z0-9_.-]"));
     }
+    // Stricter than a path part: two dots anywhere in a model's file name.
+    // ast-grep-ignore: own-dot-dot-check
     if filename.contains("..") {
         return Err(bad_input("filename cannot contain '..'"));
     }

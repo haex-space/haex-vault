@@ -32,10 +32,8 @@ pub fn validate_repo_id(repo_id: &str) -> Result<()> {
         return Err(bad());
     }
     for segment in [owner, name] {
-        if segment.is_empty() || segment.len() > MAX_REPO_SEGMENT_LEN {
-            return Err(bad());
-        }
-        if segment == "." || segment == ".." {
+        if !crate::files::local::edit::is_path_part(segment) || segment.len() > MAX_REPO_SEGMENT_LEN
+        {
             return Err(bad());
         }
         if !segment
@@ -66,6 +64,8 @@ pub fn validate_revision_ref(revision: &str) -> Result<()> {
     {
         return Err(bad());
     }
+    // Stricter than a path part: a git revision holds no two dots at all.
+    // ast-grep-ignore: own-dot-dot-check
     if revision.contains("..") || revision.contains('/') || revision.contains('\\') {
         return Err(bad());
     }

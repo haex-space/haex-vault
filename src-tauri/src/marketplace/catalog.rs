@@ -70,9 +70,7 @@ pub enum Installability {
 
 /// A slug the host puts into a path: letters, digits, `-`, `_` and `.`, at most 100 characters.
 pub fn valid_slug(slug: &str) -> bool {
-    !slug.is_empty()
-        && slug != "."
-        && slug != ".."
+    crate::files::local::edit::is_path_part(slug)
         && slug.len() <= 100
         && slug
             .bytes()

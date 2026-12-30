@@ -135,6 +135,8 @@ pub fn bucket_ok(bucket: &str) -> bool {
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'.' | b'-'))
         && bytes[0].is_ascii_alphanumeric()
         && bytes[bytes.len() - 1].is_ascii_alphanumeric()
+        // The naming rule of S3 buckets, not a path.
+        // ast-grep-ignore: own-dot-dot-check
         && !bucket.contains("..")
 }
 
@@ -144,9 +146,7 @@ pub fn bucket_ok(bucket: &str) -> bool {
 pub fn folder_ok(folder: &str) -> bool {
     folder.is_empty()
         || folder.split('/').all(|part| {
-            !part.is_empty()
-                && part != "."
-                && part != ".."
+            crate::files::local::edit::is_path_part(part)
                 && part.len() <= 255
                 && !part.chars().any(char::is_control)
         })

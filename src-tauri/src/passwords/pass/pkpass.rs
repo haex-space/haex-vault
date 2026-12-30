@@ -305,7 +305,6 @@ fn safe_name(name: &str) -> bool {
         && !name.starts_with('\\')
         && !name.contains('\\')
         && !name.chars().any(char::is_control)
-        && !name
-            .split('/')
-            .any(|part| part == ".." || part.ends_with(':'))
+        && !crate::files::local::edit::has_parent_part(name)
+        && !name.split('/').any(|part| part.ends_with(':'))
 }
