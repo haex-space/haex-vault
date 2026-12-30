@@ -26,7 +26,12 @@ const sidebar = useTemplateRef<{ $el: HTMLElement }>('sidebar')
 const { wideHidden, menuOpen, visible, overlaying, toggle, close } =
   useSidebarFrame(root, () => sidebar.value?.$el)
 
-useWikiHeader(() => visible.value, toggle)
+const adding = ref(false)
+useWikiHeader(
+  () => visible.value,
+  toggle,
+  () => (adding.value = true),
+)
 </script>
 
 <template>
@@ -53,5 +58,6 @@ useWikiHeader(() => visible.value, toggle)
         <WmRouterView />
       </main>
     </div>
+    <WikiNewPage v-model:open="adding" />
   </div>
 </template>

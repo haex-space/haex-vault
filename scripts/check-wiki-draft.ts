@@ -1,0 +1,64 @@
+// Part of `pnpm check:wiki` (spec 133, US2): what a draft starts from and how it is saved, so that no
+// version is overwritten.
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+
+import {
+  insertAt,
+  isDirty,
+  isOutdated,
+  saveOf,
+  startDraft,
+} from '../src/lib/wiki/draft.ts'
+import type { WikiHead } from '../src/lib/wiki/types.ts'
+
+const head = (id: string, own_text: string | null): WikiHead => ({
+  id,
+  at: '2026-12-30T10:00:00Z',
+  author: { kind: 'user' },
+  own_text,
+  references: [],
+  links: [],
+  tags: [],
+  properties: [],
+})
+
+test('a draft starts from the newest text and is unsaved once it differs', () => {
+  const draft = startDraft([head('b', 'new'), head('a', 'old')])
+  assert.equal(draft.text, 'new')
+  assert.equal(isDirty(draft), false)
+  draft.text = 'newer'
+  assert.equal(isDirty(draft), true)
+  assert.equal(startDraft([head('a', null)]).text, '')
+})
+
+test('the first text follows nothing, a later one the version it started from', () => {
+  assert.deepEqual(saveOf(startDraft([]), []), { kind: 'save', parent: null })
+  const heads = [head('a', 'x')]
+  assert.deepEqual(saveOf(startDraft(heads), heads), {
+    kind: 'save',
+    parent: 'a',
+  })
+})
+
+test('a change made meanwhile is not overwritten', () => {
+  const draft = startDraft([head('a', 'x')])
+  const now = [head('b', 'y')]
+  assert.equal(isOutdated(draft, now), true)
+  assert.deepEqual(saveOf(draft, now), { kind: 'save', parent: 'a' })
+})
+
+test('a conflict ends only between the versions the draft was started from', () => {
+  const heads = [head('b', 'y'), head('a', 'x')]
+  const draft = startDraft(heads)
+  assert.deepEqual(saveOf(draft, heads), { kind: 'merge', heads: ['b', 'a'] })
+  const third = [head('c', 'z'), ...heads]
+  assert.equal(saveOf(draft, third).kind, 'save')
+  const single = startDraft([head('a', 'x')])
+  assert.equal(saveOf(single, heads).kind, 'save')
+})
+
+test('text is put where the cursor is', () => {
+  assert.deepEqual(insertAt('ab', 'X', 1, 1), { text: 'aXb', cursor: 2 })
+  assert.deepEqual(insertAt('abc', 'X', 1, 2), { text: 'aXc', cursor: 2 })
+})

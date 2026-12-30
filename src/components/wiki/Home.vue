@@ -13,6 +13,7 @@ const { errString } = useErrorString()
 const router = useTabRouter()
 const store = useWikiStore()
 
+const adding = ref(false)
 const query = computed(() => (router.route.query.q ?? '').trim())
 const hits = shallowRef<WikiHits | null>(null)
 let latest = 0
@@ -89,6 +90,15 @@ const nothing = computed(
       <h1 class="text-lg font-semibold">{{ t('wiki.empty.title') }}</h1>
       <p class="text-muted-foreground">{{ t('wiki.empty.what') }}</p>
       <p class="text-muted-foreground">{{ t('wiki.empty.how') }}</p>
+      <UiButton
+        type="button"
+        class="self-start"
+        data-testid="wiki-empty-add"
+        @click="adding = true"
+      >
+        {{ t('wiki.new.title') }}
+      </UiButton>
+      <WikiNewPage v-model:open="adding" />
     </div>
 
     <template v-else>

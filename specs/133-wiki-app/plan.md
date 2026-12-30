@@ -65,6 +65,6 @@ so in words.
 **Embeds.** An embedded claim alone on its line splits the rendered text; its card stands between
 the two parts. An embedded page is shown as a link.
 
-**Editor (US2).** Plain Markdown in a text field with a preview. The draft lives in a store by tab
-and page until it is saved or discarded, with the version it started from; that version is the
+**Editor (US2).** Plain Markdown in a text field with a preview. The draft lives in a store by
+page, so closing a window keeps it, until it is saved or discarded, with the version it started from; that version is the
 parent of the save, so a change made meanwhile becomes a conflict instead of being overwritten.

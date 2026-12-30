@@ -368,7 +368,9 @@
     },
     "wiki": {
       "home": "Wiki",
-      "page": "Wiki page"
+      "page": "Wiki page",
+      "edit": "Edit text",
+      "history": "History"
     }
   },
   "chat": {
@@ -6548,7 +6550,7 @@
     "empty": {
       "title": "No pages yet",
       "what": "A wiki page collects what you know about a topic: your own text, and claims backed by a quote from a source.",
-      "how": "Ask the assistant in the chat to create a page or to add a claim with its source."
+      "how": "Create a page yourself, or ask the assistant in the chat to do it."
     },
     "text": {
       "mark": "Show claim {number}",
@@ -6587,13 +6589,78 @@
       "claims": "Claims",
       "backlinks": "Pages that link here",
       "mentions": "Pages that name the title without a link",
-      "noSuchTitle": "There is no page “{title}” yet.",
       "conflict": "This page was changed in two places at the same time. Both versions are kept and shown here one after the other.",
       "version": "Version by {author}, {at}",
       "author": {
         "user": "you",
         "model": "an agent",
         "code": "haex-vault"
+      },
+      "edit": "Edit text",
+      "merge": "Merge versions",
+      "unsaved": "This page has an unsaved draft. Open the text to keep writing."
+    },
+    "cancel": "Cancel",
+    "new": {
+      "title": "New page",
+      "name": "Title of the page",
+      "wiki": "Wiki",
+      "newWiki": "New wiki …",
+      "wikiName": "Name of the new wiki, e.g. Physics",
+      "create": "Create"
+    },
+    "editor": {
+      "text": "Text of the page",
+      "hint": "Markdown. [[Title]] links to another page, even one that does not exist yet.",
+      "reason": "What did you change? (optional)",
+      "preview": "Preview",
+      "write": "Keep writing",
+      "save": "Save",
+      "discard": "Discard draft",
+      "claims": "Claims of this page",
+      "insertClaim": "Refer to it in the text",
+      "merging": "This page has two versions. Take over what is missing from below. Saving makes this text the current one; both versions stay in the history.",
+      "outdated": "The page has changed in the meantime. Saving loses nothing: both versions are kept, and you can merge them afterwards."
+    },
+    "history": {
+      "title": "History",
+      "current": "current",
+      "show": "View",
+      "hide": "Close",
+      "restore": "Restore this version",
+      "restored": "Restored the version of {at}",
+      "conflict": "Merge the two current versions first. Then you can restore an earlier one."
+    },
+    "propose": {
+      "title": "Add a claim",
+      "what": "A claim needs a source and an exact quote from it. The quote is looked up in the source.",
+      "text": "Claim in one sentence",
+      "type": "Type of claim",
+      "source": "Address or file path of the source",
+      "quote": "Quote, exactly as in the source",
+      "language": "Language of the source",
+      "languages": {
+        "de": "German",
+        "en": "English"
+      },
+      "send": "Check and add",
+      "done": "The claim is now on the page."
+    },
+    "refused": {
+      "title_taken": "This wiki already has a page with this title.",
+      "too_long": "The text is too long (256 KiB at most).",
+      "raw_html": "Line {line}: HTML is not allowed in the text.",
+      "nested_property": "The property “{key}” is nested. Simple values and lists are allowed.",
+      "duplicate_property": "The property “{key}” appears twice in the text.",
+      "malformed_properties": "The block of properties at the top cannot be read. It starts and ends with --- and holds lines like “status: done”.",
+      "source_not_permitted": "This source is not permitted. You can permit it in the settings under AI, Knowledge base, Permitted sources.",
+      "check": {
+        "source": "The source could not be used.",
+        "quote": "The quote is not in the source like this.",
+        "validation": "The claim does not fit its type.",
+        "duplicate": "This claim already exists.",
+        "frame": "The claim holds only within a certain frame, which is missing.",
+        "other": "The claim was rejected by the checks."
       }
     }
   }

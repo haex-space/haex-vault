@@ -1,7 +1,16 @@
 import { invoke } from '@tauri-apps/api/core'
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
-import type { Wiki, WikiHits, WikiPage } from '~/lib/wiki/types'
+import type { WikiSave } from '~/lib/wiki/draft'
+import type {
+  Wiki,
+  WikiAnswer,
+  WikiHits,
+  WikiPage,
+  WikiPageRef,
+  WikiStatement,
+  WikiVersion,
+} from '~/lib/wiki/types'
 
 /** The tables of haex-brain that a page of the wiki is read from. */
 export const WIKI_TABLES = [
@@ -58,6 +67,42 @@ export const useWikiStore = defineStore('wiki', () => {
     })
   }
 
+  /** Every version of a page's text, newest first. */
+  async function historyAsync(id: string) {
+    const found = await invoke<{ versions: WikiVersion[] }>(
+      'brain_wiki_history',
+      { id },
+    )
+    return found.versions.reverse()
+  }
+
+  /** Adds a page; a wiki that does not exist yet is created with it. */
+  function addPageAsync(wiki: string, title: string) {
+    return invoke<WikiAnswer<{ page: WikiPageRef }>>('brain_wiki_add_page', {
+      wiki,
+      title,
+    })
+  }
+
+  function saveAsync(id: string, text: string, reason: string, how: WikiSave) {
+    type Answer = WikiAnswer<{ version: WikiVersion }>
+    return how.kind === 'merge'
+      ? invoke<Answer>('brain_wiki_merge', { id, text, heads: how.heads })
+      : invoke<Answer>('brain_wiki_save', {
+          id,
+          text,
+          reason,
+          parent: how.parent,
+        })
+  }
+
+  function proposeAsync(statement: WikiStatement) {
+    return invoke<WikiAnswer<{ claim: string | null; disagreements: number }>>(
+      'brain_wiki_propose',
+      { statement },
+    )
+  }
+
   return {
     wikis,
     loaded,
@@ -66,5 +111,9 @@ export const useWikiStore = defineStore('wiki', () => {
     reloadAsync,
     pageAsync,
     searchAsync,
+    historyAsync,
+    addPageAsync,
+    saveAsync,
+    proposeAsync,
   }
 })

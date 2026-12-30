@@ -1,0 +1,149 @@
+<script setup lang="ts">
+/**
+ * Offering a statement as knowledge (spec 133, US2): it goes through the intake of haex-brain with
+ * the quote it rests on, which is looked up in the source. A refusal keeps the form as it is.
+ */
+import { toast } from 'vue-sonner'
+import { STATEMENT_TYPES } from '~/lib/wiki/claims'
+
+const props = defineProps<{ wiki: string; page: string }>()
+const open = defineModel<boolean>('open', { required: true })
+
+const { t, locale } = useI18n()
+const { errString } = useErrorString()
+const refusalText = useWikiRefusal()
+const fieldLabels = useFieldLabels()
+const store = useWikiStore()
+
+const empty = () => ({
+  text: '',
+  type: 'assessment',
+  source: '',
+  quote: '',
+  language: locale.value === 'de' ? 'de' : 'en',
+})
+const form = reactive(empty())
+const error = ref('')
+const busy = ref(false)
+
+const types = computed(() =>
+  STATEMENT_TYPES.map((value) => ({
+    value,
+    label: t(`settings.knowledge.claimTypes.${value}`),
+  })),
+)
+const languages = computed(() =>
+  ['de', 'en'].map((value) => ({
+    value,
+    label: t(`wiki.propose.languages.${value}`),
+  })),
+)
+const ready = computed(() =>
+  [form.text, form.source, form.quote].every((text) => text.trim()),
+)
+
+watch(form, () => (error.value = ''))
+
+async function proposeAsync() {
+  if (!ready.value || busy.value) return
+  busy.value = true
+  try {
+    const answer = await store.proposeAsync({
+      wiki: props.wiki,
+      page: props.page,
+      type: form.type,
+      text: form.text.trim(),
+      source: form.source.trim(),
+      quote: form.quote.trim(),
+      language: form.language,
+    })
+    if (answer.refused) {
+      error.value = refusalText(answer.refused)
+      return
+    }
+    toast.success(t('wiki.propose.done'))
+    Object.assign(form, empty())
+    open.value = false
+  } catch (cause) {
+    error.value = errString(cause)
+  } finally {
+    busy.value = false
+  }
+}
+</script>
+
+<template>
+  <UiDrawerModal
+    v-if="open"
+    :open="open"
+    :title="t('wiki.propose.title')"
+    :description="t('wiki.propose.what')"
+    @update:open="open = $event"
+  >
+    <template #content>
+      <form
+        id="wiki-propose"
+        class="flex flex-col gap-4 px-6 py-2"
+        data-testid="wiki-propose"
+        @submit.prevent="proposeAsync"
+      >
+        <UiTextarea
+          id="wiki-propose-text"
+          v-model="form.text"
+          rows="2"
+          :label="t('wiki.propose.text')"
+          data-testid="wiki-propose-text"
+        />
+        <UiSelect
+          v-model="form.type"
+          :options="types"
+          :label="t('wiki.propose.type')"
+        />
+        <UiInput
+          id="wiki-propose-source"
+          v-model="form.source"
+          type="text"
+          :label="t('wiki.propose.source')"
+          :labels="fieldLabels.input.value"
+          data-testid="wiki-propose-source"
+        />
+        <UiTextarea
+          id="wiki-propose-quote"
+          v-model="form.quote"
+          rows="3"
+          :label="t('wiki.propose.quote')"
+          data-testid="wiki-propose-quote"
+        />
+        <UiSelect
+          v-model="form.language"
+          :options="languages"
+          :label="t('wiki.propose.language')"
+        />
+        <p
+          v-if="error"
+          class="text-sm text-destructive"
+          role="alert"
+          data-testid="wiki-propose-error"
+        >
+          {{ error }}
+        </p>
+      </form>
+    </template>
+    <template #footer>
+      <div class="flex justify-end gap-2">
+        <UiButton type="button" variant="outline" @click="open = false">
+          {{ t('wiki.cancel') }}
+        </UiButton>
+        <UiButton
+          type="submit"
+          form="wiki-propose"
+          :loading="busy"
+          :disabled="!ready"
+          data-testid="wiki-propose-send"
+        >
+          {{ t('wiki.propose.send') }}
+        </UiButton>
+      </div>
+    </template>
+  </UiDrawerModal>
+</template>

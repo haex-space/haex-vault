@@ -6,22 +6,25 @@
 
 use brain_core::actor::Actor;
 use brain_core::claim::ClaimStatus;
+use brain_core::error::PortError;
 use brain_core::ids::{PageId, PageVersionId};
 use brain_core::page_text::{MetadataError, PageTextError};
 use brain_kb::page_search::{find_pages, search_with_prose, PageFilter};
 use brain_kb::read::Query;
 use brain_kb::view::claim_view;
 use brain_kb::{json, page_text, pages, Env, KbError, KbResult};
+use brain_sources::archive::SourcesError;
 use brain_store::db::Transactions;
 use brain_store::wiki_repo::{self, PageKind, StoredPageVersion};
 use brain_store::StoreError;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tauri::{AppHandle, State};
 use ts_rs::TS;
 use uuid::Uuid;
 
 use super::preview::{say_in, with_ports};
+use super::tools::ops::{self, Op};
 use crate::error::Result;
 use crate::state::AppState;
 
@@ -29,7 +32,7 @@ use crate::state::AppState;
 #[path = "wiki_tests.rs"]
 mod tests;
 
-/// Why a page or its text was not stored.
+/// Why a page, its text or a statement was not stored.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 #[ts(export, export_to = "../../src/types/bindings/")]
@@ -56,6 +59,12 @@ pub enum WikiRefusal {
     },
     /// The block of properties starts and never ends.
     MalformedProperties,
+    /// The user has not permitted this source.
+    SourceNotPermitted,
+    /// The intake rejected the statement; `check` names the check that failed (`quote`).
+    Rejected {
+        check: String,
+    },
 }
 
 impl From<PageTextError> for WikiRefusal {
@@ -179,6 +188,28 @@ fn stored(saved: KbResult<StoredPageVersion>) -> KbResult<Value> {
     }
 }
 
+/// Runs a statement of the user through the intake of haex-brain, without a model. Answers the
+/// claim it became or supports and how many others it contradicts, or why it was refused.
+fn propose(db: &impl Transactions, env: &Env<'_>, statement: Value) -> KbResult<Value> {
+    let outcome = match ops::run(db, env, &Actor::User, None, true, Op::Propose(statement)) {
+        Err(KbError::Sources(SourcesError::Port(PortError::NotPermitted { .. }))) => {
+            return Ok(refused(&WikiRefusal::SourceNotPermitted));
+        }
+        outcome => outcome?,
+    };
+    if outcome["stage"] == "rejected" {
+        let check = outcome["checks"]
+            .as_object()
+            .and_then(|checks| checks.iter().find(|(_, result)| *result == "failed"))
+            .map_or_else(String::new, |(check, _)| check.clone());
+        return Ok(refused(&WikiRefusal::Rejected { check }));
+    }
+    Ok(json!({
+        "claim": outcome["recorded"]["claim"],
+        "disagreements": outcome["claim"]["disagreements"].as_array().map_or(0, Vec::len),
+    }))
+}
+
 /// The wikis of the open vault with their pages.
 #[tauri::command]
 pub async fn brain_wiki_contents(app: AppHandle, state: State<'_, AppState>) -> Result<Value> {
@@ -285,4 +316,50 @@ pub async fn brain_wiki_merge(
         ))
     })
     .await
+}
+
+/// A statement of the user with the quote it rests on.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Statement {
+    wiki: String,
+    /// The title of the page it goes to.
+    page: String,
+    #[serde(rename = "type")]
+    ty: String,
+    text: String,
+    source: String,
+    quote: String,
+    /// The language of the source.
+    language: String,
+}
+
+/// Offers `statement` as knowledge: the source is fetched and the quote looked up in it. Answers
+/// `{ claim, disagreements }` or `{ refused }` ([`WikiRefusal`]).
+#[tauri::command]
+pub async fn brain_wiki_propose(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    statement: Statement,
+) -> Result<Value> {
+    with_ports(&app, &state, move |db, env| {
+        propose(db, env, proposal(&statement))
+    })
+    .await
+}
+
+/// `statement` as `brain_propose` takes it. The form asks for no frame, so it holds without one.
+fn proposal(statement: &Statement) -> Value {
+    json!({
+        "expert": statement.wiki,
+        "page": statement.page,
+        "type": statement.ty,
+        "free_text": statement.text,
+        "frame_independent": true,
+        "quotes": [{
+            "source": statement.source,
+            "text": statement.quote,
+            "language": statement.language,
+        }],
+    })
 }

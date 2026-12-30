@@ -51,3 +51,14 @@ export function claimEntries(
   }
   return entries
 }
+
+/** What a statement of the user can be; an opinion needs its holder, which only the chat asks for. */
+export const STATEMENT_TYPES = [
+  'assessment',
+  'definition',
+  'event',
+  'formula',
+  'measured_value',
+  'procedure',
+  'software_behaviour',
+] as const

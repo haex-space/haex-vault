@@ -7,6 +7,7 @@ import { wikiHeader, wikiHeaderCommand } from '~/lib/wiki/header'
 export function useWikiHeader(
   sidebarVisible: () => boolean,
   toggleSidebar: () => void,
+  addPage: () => void,
 ) {
   const { t } = useI18n()
   const router = useTabRouter()
@@ -37,6 +38,7 @@ export function useWikiHeader(
       const command = wikiHeaderCommand(event)
       if (command?.kind === 'sidebar') toggleSidebar()
       if (command?.kind === 'search') search(command.text)
+      if (command?.kind === 'add') addPage()
     },
   )
 }
