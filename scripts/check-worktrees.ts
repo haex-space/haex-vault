@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -313,29 +314,18 @@ test('only a cargo call that compiles takes the build lock', () => {
 })
 
 test(
-  'a test binary gets a copy of the application of its own profile',
+  'the runner tells that the build is done when a program starts',
   { skip: process.platform !== 'linux' },
   (context) => {
     const root = mkdtempSync(join(tmpdir(), 'haex-target-'))
     context.after(() => rmSync(root, { recursive: true }))
-    const debug = join(root, 'debug')
-    mkdirSync(join(debug, 'deps'), { recursive: true })
     mkdirSync(join(root, 'sherpa-onnx-prebuilt'))
-    mkdirSync(join(root, 'copies'))
-    writeFileSync(join(debug, 'haex'), 'app', { mode: 0o755 })
-    const program = join(debug, 'deps/program')
-    writeFileSync(program, '#!/bin/sh\necho "$HAEX_TEST_APP"\n', {
-      mode: 0o755,
-    })
+    const program = join(root, 'program')
+    writeFileSync(program, '#!/bin/sh\n', { mode: 0o755 })
     const runner = resolve(import.meta.dirname, 'cargo-run-linux.sh')
-    const out = execFileSync(runner, [program], {
-      encoding: 'utf8',
-      env: {
-        ...process.env,
-        HAEX_BUILD_DONE: join(root, 'built'),
-        HAEX_TEST_APP_DIR: join(root, 'copies'),
-      },
+    execFileSync(runner, [program], {
+      env: { ...process.env, HAEX_BUILD_DONE: join(root, 'built') },
     })
-    assert.equal(out.trim(), join(root, 'copies/haex'))
+    assert.equal(existsSync(join(root, 'built')), true)
   },
 )

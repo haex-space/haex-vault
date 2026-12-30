@@ -1,7 +1,7 @@
 // The one build lock of this machine: whoever compiles into the shared cargo target holds it. Waiters
 // line up with tickets and take it in the order they came; `flock` alone lets a late one overtake and
 // one run waited over four hours. The lock itself stays a `flock` on the same file, so a script that
-// still calls `flock` is kept out too, and a killed holder frees it. Running tests does not need it.
+// still calls `flock` is kept out too, and a killed holder frees it.
 import { spawn, spawnSync } from 'node:child_process'
 import {
   mkdirSync,
@@ -92,6 +92,11 @@ export async function acquireBuildLock(
         signal: options.signal,
       }).catch(() => {})
     }
+    // Say what the wait is for: wrapped in `flock`, this command waits for itself and never ends.
+    if (spawnSync('flock', ['--nonblock', path, 'true']).status !== 0)
+      print(
+        `build lock: waiting for ${path}; if this command runs inside \`flock\`, drop that wrapper`,
+      )
     // The holder keeps the lock until its input closes, so it also ends with this process. It has its
     // own process group: the terminal's Ctrl-C must not free the lock while the build still runs.
     const holder = spawn(
@@ -133,12 +138,12 @@ export async function acquireBuildLock(
 }
 
 /**
- * Cargo keeps a path crate of another worktree in the shared target as fresh, and the build then fails
+ * Cargo keeps a path crate, or the application itself, of another worktree in the shared target as fresh, and the build then fails
  * on items this worktree does have. A new modification time makes it compile this worktree's files.
  */
 export function refreshPathCrates(repoRoot: string): void {
   const now = new Date()
-  for (const folder of ['plugins', 'crates']) {
+  for (const folder of ['plugins', 'crates', 'src', 'tests']) {
     const root = join(repoRoot, 'src-tauri', folder)
     let files: string[]
     try {

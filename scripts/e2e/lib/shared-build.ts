@@ -2,7 +2,7 @@
 // the run directory, free the lock, then test the copies. Without the copy a build in another
 // worktree replaces the application in the middle of the run. Other targets are left as they are.
 import { copyFileSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 
 import { acquireBuildLock, refreshPathCrates } from '../../lib/buildLock.ts'
 import type { BuildLock } from '../../lib/buildLock.ts'
@@ -72,9 +72,11 @@ export async function stageSharedBuild(options: StageOptions): Promise<Staged> {
     const copies = join(options.runDir, 'debug')
     mkdirSync(copies, { recursive: true })
     const debug = join(target, 'debug')
-    for (const file of readdirSync(debug)) {
+    // The speech libraries that lie next to the application, also when one was given.
+    const beside = dirname(options.app.path)
+    for (const file of readdirSync(beside)) {
       if (file.includes('.so'))
-        copyFileSync(join(debug, file), join(copies, file))
+        copyFileSync(join(beside, file), join(copies, file))
     }
     const appPath = join(copies, 'haex')
     copyFileSync(options.app.path, appPath)

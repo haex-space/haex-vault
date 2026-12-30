@@ -15,8 +15,6 @@ version=$(sed -nE 's/^sherpa-onnx = \{ version = "=([^"]+)".*/\1/p' "$manifest" 
 
 # <target>/[<triple>/]<profile>/[deps/|examples/]<program>
 dir=$(cd "$(dirname "$program")" && pwd)
-profile=$dir
-case ${profile##*/} in deps | examples) profile=$(dirname "$profile") ;; esac
 while [[ $dir != / && ! -d $dir/sherpa-onnx-prebuilt ]]; do dir=$(dirname "$dir"); done
 
 # Without a match (a build without `voice`), the program starts as it would without this script.
@@ -27,14 +25,7 @@ for libraries in "$dir/sherpa-onnx-prebuilt/sherpa-onnx-v$version-linux-"*/lib; 
   fi
 done
 
-# `pnpm worktrees cargo` holds the build lock until the first program starts. An integration test that
-# starts the app itself gets a copy made now: a later build elsewhere replaces the one in the target.
-if [[ -n ${HAEX_BUILD_DONE:-} ]]; then
-  if [[ ! -e $HAEX_BUILD_DONE ]]; then
-    if [[ -x $profile/haex ]]; then cp --reflink=auto "$profile/haex" "$HAEX_TEST_APP_DIR/haex"; fi
-    : >"$HAEX_BUILD_DONE"
-  fi
-  if [[ -x $HAEX_TEST_APP_DIR/haex ]]; then export HAEX_TEST_APP="$HAEX_TEST_APP_DIR/haex"; fi
-fi
+# `pnpm worktrees cargo run` holds the build lock until the program starts: this tells it.
+if [[ -n ${HAEX_BUILD_DONE:-} ]]; then : >"$HAEX_BUILD_DONE"; fi
 
 exec "$@"

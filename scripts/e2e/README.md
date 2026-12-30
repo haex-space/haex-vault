@@ -32,8 +32,8 @@ one. The full option and exit-status list is in
 With `CARGO_TARGET_DIR` set to `.worktrees/.targets/shared`, the command waits for the machine's build
 lock (`scripts/lib/buildLock.ts`, first come, first served), builds the application and the helper
 binaries, copies them into the run directory, frees the lock and runs the scenarios on the copies. Do
-not wrap the command in `flock`: that would hold the lock for the whole run. `pnpm worktrees cargo`
-takes the same lock and frees it when the tests start.
+not wrap the command in `flock`: it would wait for itself and never start. `pnpm worktrees cargo`
+takes the same lock; `run` frees it when the program starts, `test` keeps it to the end.
 
 ## The tools
 
