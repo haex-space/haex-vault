@@ -109,6 +109,8 @@ use grant::GrantedPermit;
 use crate::locks::lock_or_recover;
 
 #[cfg(test)]
+pub(crate) mod test_world;
+#[cfg(test)]
 #[path = "tools_tests.rs"]
 mod tests;
 #[cfg(test)]

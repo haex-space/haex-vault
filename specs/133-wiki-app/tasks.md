@@ -1,0 +1,31 @@
+# Tasks: Wiki app
+
+Each phase is one pull request. Tests come with the code they test and are written first.
+
+## Phase 1: Foundation (Rust)
+
+- [x] T001 Take the "open the ports, run off the runtime" part out of `src-tauri/src/brain/preview.rs` for the wiki commands
+- [x] T002 [US1] `src-tauri/src/brain/wiki.rs` with `wiki_tests.rs`: contents (experts with pages), page (text, claims, links, terms in words), search (pages apart from claims), history
+- [x] T003 [US2] In the same file: add a page, save a text, merge heads, with refusals as answers
+- [x] T004 Register the commands in `src-tauri/src/command_list.rs`; bindings for the refusal
+- [x] T005 [US1] `src-tauri/src/brain/search_index.rs` with tests: rebuilt after opening and after a synchronisation (FR-008)
+
+## Phase 2: User Story 1 - Browse the wiki
+
+- [ ] T006 [US1] `src/lib/markdown/outsideCode.ts` out of `src/lib/agentMemory/pages.ts`; `src/lib/brain/statement.ts` and `BrainStatement` out of the decision preview
+- [ ] T007 [US1] `src/lib/wiki/`: places of the app; page text to parts for rendering (links, marks, embeds, properties left out), with `scripts/check-wiki-*.ts` and `check:wiki`
+- [ ] T008 [US1] Register `system.wiki` with icon, texts and routes; frame, sidebar with search, header
+- [ ] T009 [US1] Page view with claim cards, marks, backlinks and mentions; empty state; following changes
+- [ ] T010 [US1] `DESIGN.md` lines; end-to-end scenario: a claim made in the chat is read in the app
+
+## Phase 3: User Story 2 - Write and maintain pages
+
+- [ ] T011 [US2] Create a page, also from a link without a page
+- [ ] T012 [US2] Editor with preview, draft store, save and refusals
+- [ ] T013 [US2] History with restore; conflict view and merge
+- [ ] T014 [US2] Propose a statement with its source from the page through the existing intake
+- [ ] T015 [US2] End-to-end scenario: write, link, edit, restore
+
+## Phase 4: User Story 3 - Find connections
+
+Planned after Phase 3.

@@ -1,0 +1,215 @@
+//! The wiki app's commands against a real vault (spec 133), below the Tauri wrapper.
+
+use brain_core::ids::{PageId, PageVersionId};
+use serde_json::{json, Value};
+
+use super::*;
+use crate::brain::tools::test_world::{assistant, World, MASS};
+use crate::brain::tools::PROPOSE;
+
+fn id_of(value: &Value) -> Uuid {
+    value["id"]
+        .as_str()
+        .expect("an id")
+        .parse()
+        .expect("a uuid")
+}
+
+/// The page "Pendel" that every world has.
+fn pendulum(world: &World) -> PageId {
+    let wikis = contents(&world.db).expect("contents");
+    PageId::from_uuid(id_of(&wikis[0]["pages"][0]))
+}
+
+fn save(world: &World, page: PageId, text: &str, parent: Option<PageVersionId>) -> Value {
+    stored(page_text::save_page_text(
+        &world.db,
+        &world.env(),
+        &Actor::User,
+        page,
+        text,
+        "edited",
+        parent,
+    ))
+    .expect("an answer")
+}
+
+fn version_of(saved: &Value) -> PageVersionId {
+    PageVersionId::from_uuid(id_of(&saved["version"]))
+}
+
+fn open(world: &World, id: PageId) -> Value {
+    page(&world.db, &world.env(), id, "de")
+        .expect("read")
+        .expect("the page")
+}
+
+/// A measured mass of the pendulum, integrated; its claim id.
+fn mass(world: &World) -> String {
+    let value: Value = serde_json::from_str(MASS).expect("json");
+    let text = "Das Pendel hat die Masse m = 0,50 kg.";
+    let input = world.quoted("a.txt", text, json!({ "structured": value }));
+    let result = world.run(&assistant(), PROPOSE, input).expect("a proposal");
+    assert_eq!(result["stage"], "integrated", "{result}");
+    let opened = open(world, pendulum(world));
+    opened["claims"][0]["id"]
+        .as_str()
+        .expect("an id")
+        .to_owned()
+}
+
+#[test]
+fn the_contents_list_every_wiki_with_its_pages() {
+    let world = World::new();
+    add_page(&world.db, "Biologie", "Zelle").expect("a page");
+    add_page(&world.db, "Physik", "Feder").expect("a page");
+    let wikis = contents(&world.db).expect("contents");
+    let titles = |wiki: &Value| -> Vec<String> {
+        wiki["pages"]
+            .as_array()
+            .expect("pages")
+            .iter()
+            .map(|page| page["title"].as_str().expect("a title").to_owned())
+            .collect()
+    };
+    assert_eq!(wikis[0]["name"], "Biologie");
+    assert_eq!(titles(&wikis[0]), ["Zelle"]);
+    assert_eq!(wikis[1]["name"], "Physik");
+    assert_eq!(titles(&wikis[1]), ["Feder", "Pendel"]);
+}
+
+#[test]
+fn a_page_shows_its_text_its_claims_and_who_links_to_it() {
+    let world = World::new();
+    let page = pendulum(&world);
+    let claim = mass(&world);
+    let text = format!("Es wiegt wenig {{{{claim:{claim}}}}}. Siehe [[Feder]].");
+    save(&world, page, &text, None);
+    let spring = add_page(&world.db, "Physik", "Feder").expect("a page");
+    let spring = PageId::from_uuid(id_of(&spring["page"]));
+
+    let shown = open(&world, page);
+    assert_eq!(shown["wiki"], "Physik");
+    assert_eq!(shown["conflict"], false);
+    let head = &shown["heads"][0];
+    assert_eq!(head["statements"][0]["mark"], "verified", "{head}");
+    assert_eq!(head["statements"][1]["mark"], "own_note", "{head}");
+    assert_eq!(head["links"][0]["page"]["title"], "Feder");
+    // Controlled terms are said in the window's language, in the claims and in the references.
+    for claim in [&shown["claims"][0], &head["references"][0]["claim"]] {
+        let content = &claim["content"]["structured"];
+        assert_eq!(content["property"]["value"], "Masse", "{claim}");
+        assert_eq!(claim["quotes"][0]["source"]["locator"], "a.txt");
+    }
+
+    let target = open(&world, spring);
+    assert_eq!(target["backlinks"][0]["page"]["title"], "Pendel");
+    assert_eq!(target["heads"], json!([]), "a page may have no text yet");
+}
+
+#[test]
+fn a_page_that_does_not_exist_is_no_error() {
+    let world = World::new();
+    let missing = page(
+        &world.db,
+        &world.env(),
+        PageId::from_uuid(Uuid::nil()),
+        "de",
+    );
+    assert_eq!(missing.expect("read"), None);
+}
+
+#[test]
+fn the_search_lists_pages_and_claims_apart() {
+    let world = World::new();
+    mass(&world);
+    let page = pendulum(&world);
+    save(&world, page, "Eine Uhr aus Messing.", None);
+
+    let by_text = search(&world.db, &world.env(), "Messing", "de").expect("a search");
+    assert_eq!(by_text["pages"][0]["kind"], "own_text", "{by_text}");
+    assert_eq!(by_text["claims"], json!([]));
+
+    let both = search(&world.db, &world.env(), "Pendel", "de").expect("a search");
+    assert_eq!(both["pages"][0]["kind"], "title", "{both}");
+    assert_eq!(both["claims"].as_array().expect("claims").len(), 1);
+}
+
+#[test]
+fn a_title_the_wiki_has_is_refused_and_another_wiki_may_use_it() {
+    let world = World::new();
+    let taken = add_page(&world.db, " Physik ", " Pendel ").expect("an answer");
+    assert_eq!(taken, json!({ "refused": { "kind": "title_taken" } }));
+    let other = add_page(&world.db, "Uhren", "Pendel").expect("an answer");
+    assert_eq!(other["page"]["title"], "Pendel");
+}
+
+#[test]
+fn a_page_without_a_title_or_a_wiki_is_refused() {
+    let world = World::new();
+    for (wiki, title) in [("Physik", " "), (" ", "Feder")] {
+        let answer = add_page(&world.db, wiki, title).expect("an answer");
+        assert_eq!(answer, json!({ "refused": { "kind": "name_missing" } }));
+    }
+    let wikis = contents(&world.db).expect("contents");
+    assert_eq!(wikis.as_array().expect("wikis").len(), 1);
+}
+
+#[test]
+fn a_refused_text_is_an_answer_and_stores_nothing() {
+    let world = World::new();
+    let page = pendulum(&world);
+    let first = version_of(&save(&world, page, "Erster Stand.", None));
+    for (text, refusal) in [
+        (
+            "Gut.\n\n<b>fett</b>",
+            json!({ "kind": "raw_html", "line": 3 }),
+        ),
+        (
+            "---\na: {b: c}\n---\n",
+            json!({ "kind": "nested_property", "key": "a" }),
+        ),
+        (
+            "---\na: 1\na: 2\n---\n",
+            json!({ "kind": "duplicate_property", "key": "a" }),
+        ),
+        (
+            "---\na: 1\nbroken\n---\n",
+            json!({ "kind": "not_a_property", "line": 3 }),
+        ),
+        (
+            "---\na: [b\n---\n",
+            json!({ "kind": "malformed_list", "key": "a" }),
+        ),
+        ("---\na: 1\n", json!({ "kind": "malformed_properties" })),
+        (&"a".repeat(256 * 1024 + 1), json!({ "kind": "too_long" })),
+    ] {
+        let answer = save(&world, page, text, Some(first));
+        assert_eq!(answer, json!({ "refused": refusal }));
+    }
+    assert_eq!(open(&world, page)["heads"][0]["own_text"], "Erster Stand.");
+}
+
+#[test]
+fn two_edits_of_one_version_are_a_conflict_until_they_are_merged() {
+    let world = World::new();
+    let page = pendulum(&world);
+    let first = version_of(&save(&world, page, "Eins.", None));
+    let left = version_of(&save(&world, page, "Zwei.", Some(first)));
+    let right = version_of(&save(&world, page, "Drei.", Some(first)));
+    let shown = open(&world, page);
+    assert_eq!(shown["conflict"], true);
+    assert_eq!(shown["heads"].as_array().expect("heads").len(), 2);
+
+    let merged = stored(page_text::merge_page_text(
+        &world.db,
+        &world.env(),
+        &Actor::User,
+        page,
+        "Zwei und drei.",
+        &[left, right],
+    ))
+    .expect("a merge");
+    assert_eq!(merged["version"]["own_text"], "Zwei und drei.");
+    assert_eq!(open(&world, page)["conflict"], false);
+}
