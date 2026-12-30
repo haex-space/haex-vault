@@ -7,6 +7,7 @@ pub mod migration;
 pub mod model_port;
 pub mod ports;
 pub mod preview;
+pub mod removal;
 pub mod settings;
 pub mod sources;
 pub mod startup;
