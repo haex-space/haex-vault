@@ -90,8 +90,12 @@ async fn pass<R: Runtime>(app: &AppHandle<R>, upkeep_due: &Arc<AtomicBool>) -> R
     let vault = state.active_name()?.ok_or(HaexError::VaultClosed)?;
     let device = resolve_vault_device_uuid(app, &db).await?;
     let paths = vault_paths(app)?;
+    // Only upkeep needs them: removals and the report go on without.
     let settings = if upkeep_due.load(Ordering::Acquire) {
-        Some(settings::load(&db).await?)
+        settings::load(&db)
+            .await
+            .inspect_err(|error| log::warn!("knowledge base: upkeep failed: {error}"))
+            .ok()
     } else {
         None
     };
