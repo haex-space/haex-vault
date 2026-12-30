@@ -62,7 +62,8 @@
 - [x] T016 [US1] List the table in `src-tauri/src/local_data/registry.rs` and delete an extension's row in
       `src-tauri/src/extensions/registry/purge.rs`; add the texts the spec 112 page needs to `src/i18n/locales/{de,en}.json`
 - [x] T017 [US1] In `src-tauri/src/extensions/fs/dialogs/picking.rs`: start folder is `defaultPath`, else the remembered
-      one, else none; skip one that is missing or protected; remember the folder after the grant; tests beside the existing
+      one, else none; skip one that is missing or protected; remember the folder after the grant;
+      `save_files` in `dialogs.rs` does the same, remembering after its path-reach check passed; tests beside the existing
       fs tests
 - [x] T018 [P] [US1] Move the places-and-drives rows of `src/components/files/FolderPicker.vue` into
       `src/lib/files/devicePlaces.ts` with a test `scripts/check-files-device-places.ts`; the picker uses it
@@ -78,7 +79,7 @@
       index and parent logic in `src/lib/files/folderTrail.ts`); loading, empty and unreadable states; B goes up and selects the
       folder left, at the overview cancels; registers with `useControllerDialog`; texts in `src/i18n/locales/{de,en}.json`
 - [x] T021 [US1] Mount it beside `ExtensionsPermissionRequestDialog` in `src/components/wm/Desktop.vue`; on
-      `extension-folder-ended`, `src/composables/useExtensionFrame.ts` focuses its iframe, as `answerDialog` does
+      `extension-folder-ended`, `src/composables/useExtensionFrame.ts` focuses its iframe, as `answerDialog` does, but only when the ended request is the one whose dialog was shown and no other folder dialog is open
 - [ ] T022 [US1] Run quickstart §1–§3 in the built app with a controller
 
 ## Phase 4: User Story 2 — Answer prompts by controller (P2)
