@@ -228,6 +228,8 @@ function tick(): void {
   if (shown?.entry !== top.entry || shown.key !== shownKey) {
     reader.reset(now)
     focusAt = now + FOCUS_AFTER_MS
+    // A reused dialog keeps the focus of the last question's answer: leave it before a press can.
+    if (active.value) focusStart(top.layer)
   } else if (shown.layer !== top.layer) {
     // A dialog on top locks anew; a list opened from this one does not.
     if (top.layer.getAttribute('role') !== 'listbox') reader.reset(now)
