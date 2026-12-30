@@ -9,7 +9,7 @@ Table `extension_folder_choices_no_sync`, device-local.
 | `extension_id` | text, primary key | the asking extension                 |
 | `path`         | text, not null    | the folder last taken on this device |
 
-- Written when a folder is taken for reading and passed the protected-place check; saving files does not change it.
+- Written when a folder is taken, for reading or saving, and passed the protected-place check of that purpose.
 - Read when the extension names no start folder. If the folder no longer exists or is protected, the dialog starts at the
   overview.
 - Grants nothing: every request is answered anew.
