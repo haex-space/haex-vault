@@ -1,8 +1,9 @@
 // The text of a wiki page made ready for rendering (spec 133, US1). haex-brain says which links and
 // claims a text holds (`head.links`, `head.references`); this only finds the places to show them at,
-// so a marker it does not know stays as typed. Pure, relative `.ts` imports only, so
-// `scripts/check-wiki-text.ts` loads it.
-import { escapeHtml, mapOutsideCode } from '../markdown/outsideCode.ts'
+// so a marker it does not know stays as typed. The Markdown parser decides what is code. Pure,
+// relative `.ts` imports only, so `scripts/check-wiki-text.ts` loads it.
+import { Marked, type Token } from 'marked'
+import { escapeHtml } from '../markdown/escape.ts'
 import { claimState, type ClaimEntry, type ClaimState } from './claims.ts'
 import type { WikiHead } from './types.ts'
 
@@ -22,23 +23,58 @@ export function withoutProperties(text: string): string {
 
 const ID = '[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}'
 const EMBED_LINE = new RegExp(`^\\s*!\\[\\[claim:(${ID})\\]\\]\\s*$`)
-const MARKERS = new RegExp(
-  `\\{\\{claim:(${ID})\\}\\}|!?\\[\\[([^\\]\\n]*)\\]\\]`,
-  'g',
+// No `[` inside a link: an opener that is never closed is given up at the next one.
+const MARKER = new RegExp(
+  `^(?:\\{\\{claim:(${ID})\\}\\}|!?\\[\\[([^\\[\\]\\n]*)\\]\\])`,
 )
-/** Stands for an embedded claim until the text is cut; no keyboard writes this character. */
-const CUT = '\uE000'
+const MARKER_START = /!?\[\[|\{\{claim:/
 
-/**
- * `head` as pieces: links and claim marks written as HTML with the attributes the page reads on a
- * click, and embedded claims that stand alone on their line as pieces of their own. `explain` says
- * in words what a mark leads to.
- */
+/** Whether `line` of a paragraph stands in a code span that goes over several lines. */
+const inCodeSpan = (paragraph: Token, line: string) =>
+  ('tokens' in paragraph ? (paragraph.tokens ?? []) : []).some(
+    (token) => token.type === 'codespan' && token.raw.includes(line),
+  )
+
+/** `head` as pieces: an embedded claim that stands alone on its line is a piece of its own. */
 export function pageParts(
   head: WikiHead,
   entries: ReadonlyMap<string, ClaimEntry>,
-  explain: (number: number | null, state: ClaimState) => string,
 ): PagePart[] {
+  const parts: PagePart[] = []
+  let text = ''
+  const cut = () => {
+    if (text.trim()) parts.push({ kind: 'markdown', text })
+    text = ''
+  }
+  const own = withoutProperties(head.own_text ?? '')
+  for (const block of new Marked().lexer(own)) {
+    if (block.type !== 'paragraph') {
+      text += block.raw
+      continue
+    }
+    for (const line of block.raw.split(/(?<=\n)/)) {
+      const id = EMBED_LINE.exec(line)?.[1]?.toLowerCase()
+      if (id && entries.has(id) && !inCodeSpan(block, line.trim())) {
+        cut()
+        parts.push({ kind: 'claim', id })
+      } else {
+        text += line
+      }
+    }
+  }
+  cut()
+  return parts
+}
+
+/**
+ * The Markdown parser for the text of `head`: it writes links and claim marks as HTML with the
+ * attributes the page reads on a click. `explain` says in words what a mark leads to.
+ */
+export function pageParser(
+  head: WikiHead,
+  entries: ReadonlyMap<string, ClaimEntry>,
+  explain: (number: number | null, state: ClaimState) => string,
+): Marked {
   const pages = new Map(head.links.map((link) => [link.target, link.page]))
   const mark = (written: string): string | null => {
     const id = written.toLowerCase()
@@ -62,21 +98,27 @@ export function pageParts(
       ? `<a href="#wiki-page" data-wiki-page="${escapeHtml(page.id)}">${shown}</a>`
       : `<a href="#wiki-missing" data-wiki-missing="${escapeHtml(target)}">${shown}</a>`
   }
-  const text = mapOutsideCode(
-    withoutProperties(head.own_text ?? '').replaceAll(CUT, ''),
-    (part) => {
-      const embedded = EMBED_LINE.exec(part)?.[1]?.toLowerCase()
-      if (embedded && entries.has(embedded)) return `${CUT}${embedded}${CUT}`
-      return part.replace(
-        MARKERS,
-        (whole, claim: string | undefined, inner: string | undefined) =>
-          (claim ? mark(claim) : link(inner ?? '')) ?? whole,
-      )
-    },
-  )
-  return text.split(CUT).flatMap((piece, index): PagePart[] => {
-    if (index % 2 === 1) return [{ kind: 'claim', id: piece }]
-    return piece.trim() ? [{ kind: 'markdown', text: piece }] : []
+  return new Marked({
+    extensions: [
+      {
+        name: 'wikiMarker',
+        level: 'inline',
+        start(source) {
+          const at = source.search(MARKER_START)
+          return at < 0 ? undefined : at
+        },
+        tokenizer(source) {
+          // A link cannot stand inside the words of another one.
+          if (this.lexer.state.inLink) return undefined
+          const found = MARKER.exec(source)
+          if (!found) return undefined
+          const [raw, claim, inner] = found
+          const html = claim ? mark(claim) : link(inner ?? '')
+          return html === null ? undefined : { type: 'wikiMarker', raw, html }
+        },
+        renderer: (token) => String(token.html),
+      },
+    ],
   })
 }
 

@@ -12,7 +12,7 @@ Each phase is one pull request. Tests come with the code they test and are writt
 
 ## Phase 2: User Story 1 - Browse the wiki
 
-- [x] T006 [US1] `src/lib/markdown/outsideCode.ts` out of `src/lib/agentMemory/pages.ts`; `src/lib/brain/statement.ts` and `BrainStatement` out of the decision preview
+- [x] T006 [US1] `src/lib/markdown/escape.ts` out of `src/lib/agentMemory/pages.ts`; `src/lib/brain/statement.ts` and `BrainStatement` out of the decision preview
 - [x] T007 [US1] `src/lib/wiki/`: places of the app; page text to parts for rendering (links, marks, embeds, properties left out), with `scripts/check-wiki-*.ts` and `check:wiki`
 - [x] T008 [US1] Register `system.wiki` with icon, texts and routes; frame, sidebar with search, header
 - [x] T009 [US1] Page view with claim cards, marks, backlinks and mentions; empty state; following changes
