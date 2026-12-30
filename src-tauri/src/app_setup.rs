@@ -14,9 +14,9 @@ use crate::platform_probe;
 use crate::AppState;
 use crate::{
     agent_browser, agent_memory, brain, browser_bridge, chat, cli_tools, consent, contacts,
-    deep_link, diagnostic_log, extensions, file_sync, files, hardware, instances, marketplace,
-    mcp_server, message_history, notifications, panic_report, passwords, platform, remote_storage,
-    shared_files, sync, system_permissions, tls,
+    deep_link, desktop, diagnostic_log, extensions, file_sync, files, hardware, instances,
+    marketplace, mcp_server, message_history, notifications, panic_report, passwords, platform,
+    remote_storage, shared_files, sync, system_permissions, tls,
 };
 use tauri::{Emitter, Manager};
 

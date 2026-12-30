@@ -68,6 +68,7 @@ jobs:
             librsvg2-dev \
             libasound2-dev \
             libpipewire-0.3-dev \
+            libxkbcommon-dev \
             libclang-dev
 
       # The models take about 6 GB beside the build.

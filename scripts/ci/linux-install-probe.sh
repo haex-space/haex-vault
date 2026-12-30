@@ -64,7 +64,7 @@ echo "under test: $subject"
 # The libraries a desktop always has and an AppImage does not carry (see `install_package`).
 # dnf and zypper install them by soname, apt by its package names.
 install_desktop_base() {
-  local sonames=(libasound.so.2 libpipewire-0.3.so.0 libexpat.so.1 libfontconfig.so.1 libfreetype.so.6 libfribidi.so.0
+  local sonames=(libasound.so.2 libpipewire-0.3.so.0 libxkbcommon.so.0 libexpat.so.1 libfontconfig.so.1 libfreetype.so.6 libfribidi.so.0
     libharfbuzz.so.0 libX11.so.6 libX11-xcb.so.1 libxcb.so.1 libdrm.so.2 libgbm.so.1
     libwayland-client.so.0 libGL.so.1 libEGL.so.1)
   if command -v dnf > /dev/null; then
@@ -73,7 +73,7 @@ install_desktop_base() {
     zypper --non-interactive install "${sonames[@]/%/()(64bit)}" || return
   else
     apt-get update -o Acquire::Retries=3 || return
-    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends libasound2t64 libpipewire-0.3-0t64 \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends libasound2t64 libpipewire-0.3-0t64 libxkbcommon0 \
       libexpat1 libfontconfig1 libfreetype6 libfribidi0 libharfbuzz0b libx11-6 libx11-xcb1 \
       libxcb1 libdrm2 libgbm1 libwayland-client0 libgl1 libegl1 || return
   fi

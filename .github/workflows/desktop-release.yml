@@ -167,6 +167,7 @@ jobs:
             librsvg2-dev \
             libasound2-dev \
             libpipewire-0.3-dev \
+            libxkbcommon-dev \
             libclang-dev
 
       - name: Set up Rust toolchain

@@ -10,11 +10,11 @@ use tauri::{AppHandle, Emitter, Manager};
 use super::executor::{LookEnv, LookTools, Reader};
 use super::session::Sessions;
 use crate::chat::tools::agent_task;
-use crate::chat::tools::agent_task::Locality;
 use crate::chat::tools::native_action::NativeExecutors;
 use crate::desktop::control::{
     DesktopControls, DesktopQuestion, EVENT_DESKTOP_QUESTION, EVENT_DESKTOP_SESSION,
 };
+use crate::files::access::Locality;
 use crate::mcp_server::grants::Rights;
 use crate::AppState;
 
