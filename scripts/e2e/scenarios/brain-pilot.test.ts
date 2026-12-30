@@ -12,9 +12,11 @@ import {
 } from '../lib/flows.ts'
 import type { Provider, ScriptStep } from '../lib/provider.ts'
 import { scenario, type ScenarioContext } from '../lib/scenario.ts'
+import { waitForLocation } from '../lib/settings.ts'
 
 // The knowledge base of haex-brain through the chat (its evals/vault-pilot): a claim with its quote
-// and a gap, a contradicting second source, and the user's decision, each in a chat of its own. The
+// and a gap, a contradicting second source, and the user's decision, each in a chat of its own; then
+// the owner removes one source for good in the settings (T068a). The
 // model is scripted, so this covers the tools, the approvals and the stored results, not whether a
 // model picks the right calls.
 
@@ -244,6 +246,55 @@ scenario('brain-pilot', { timeoutMs: 420_000 }, async (ctx) => {
     for (const part of [REASON, QUOTE_A, QUOTE_B])
       assert.ok(settled.includes(part), `${part} is missing in ${settled}`)
     ctx.step('the decision, its reason and both quotes stay')
+
+    await instance.navigate(
+      `tauri://localhost/workspace/${encodeURIComponent(name)}?open=system.settings&at=%2Fai%2Fknowledge%2Fstored`,
+    )
+    await waitForLocation(instance, 'ai.knowledge.stored', 10000)
+    const stored = () =>
+      instance.exec<string[]>(
+        `return [...document.querySelectorAll('[data-testid="knowledge-stored-source"]')]
+           .map((source) => source.innerText)`,
+      )
+    await ctx.waitFor(
+      'both sources to be listed',
+      async () => (await stored()).length === 2,
+    )
+
+    await instance.exec(
+      `[...document.querySelectorAll('[data-testid="knowledge-stored-source"]')]
+         .find((source) => source.innerText.includes(arguments[0]))
+         .querySelector('[data-testid="knowledge-stored-remove"]').click()`,
+      [sourceA],
+    )
+    await instance.waitForDisplayed('knowledge-remove-dialog')
+    const confirmDisabled = () =>
+      instance.exec<boolean>(
+        `return document.querySelector('[data-testid="knowledge-remove-confirm"]').disabled`,
+      )
+    assert.equal(await confirmDisabled(), true, 'a reason is required')
+    await instance.type('knowledge-remove-reason', 'Gehört nicht in den Test')
+    await ctx.waitFor(
+      'the confirmation to be possible',
+      async () => !(await confirmDisabled()),
+    )
+    await instance.click('knowledge-remove-confirm')
+    await ctx.waitFor('the version to be gone', async () => {
+      const left = await stored()
+      return left.length === 1 && left[0]!.includes(sourceB)
+    })
+    await ctx.waitFor('the dialog to close', () =>
+      instance.exec<boolean>(
+        `return !document.querySelector('[data-testid="knowledge-remove-dialog"]')`,
+      ),
+    )
+    const toasts = await instance.exec<string>(
+      `return [...document.querySelectorAll('[data-sonner-toast]')]
+         .map((toast) => toast.innerText).join(' | ')`,
+    )
+    ctx.step('toasts after the removal', toasts)
+    assert.ok(!toasts.includes('gibt es nicht mehr'), toasts)
+    ctx.step('the owner removed one source for good')
   } finally {
     files.remove()
   }

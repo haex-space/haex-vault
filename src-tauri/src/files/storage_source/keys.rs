@@ -1,20 +1,20 @@
 //! Maps window paths to object keys and prefixes of a storage and back, and builds the file and folder entries the window shows.
 
 use crate::files::kind::mime_for;
-use crate::files::local::edit::{check_name, is_path_part};
+use crate::files::local::edit::{check_name, is_path_part, PortableName};
 use crate::files::{Entry, EntryKind, FilesError, FilesErrorCode};
 
 /// Whether `name` may name an ordinary entry of a storage: the rules of [`check_name`], and not the
 /// form of an encrypted folder (spec 048), so it never shows as a damaged one.
-pub fn check_storage_name(name: &str) -> Result<(), FilesError> {
-    check_name(name)?;
+pub fn check_storage_name(name: &str) -> Result<PortableName<'_>, FilesError> {
+    let checked = check_name(name)?;
     if crate::files::encrypted::format::is_folder_prefix(name) {
         return Err(FilesError::new(
             FilesErrorCode::InvalidName,
             "this name is kept for encrypted folders",
         ));
     }
-    Ok(())
+    Ok(checked)
 }
 
 /// The parts of a window path; `/` has none. `.`, `..` and empty parts are refused.

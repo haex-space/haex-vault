@@ -2,7 +2,7 @@
 // categories of the sidebar and every location of the settings app. One source for the route
 // patterns, sidebar, overview rows, header and location titles. Pure — the Vue side attaches the
 // components in `components/wm/appRoutes.ts`.
-import { normalizePath, type TabHistory } from '../wm/navigation.ts'
+import { normalizePath } from '../wm/navigation.ts'
 import { matchRoute } from '../wm/routeMatch.ts'
 import { PERMISSIONS } from '../permissions/registry.ts'
 
@@ -334,6 +334,11 @@ export const SETTINGS_LOCATIONS: readonly SettingsLocation[] = [
     row: true,
     settingKeys: ['settings.knowledge.freshness.title'],
   }),
+  // haex-brain T068a: what was fetched, and removing it for good (FR-061).
+  subView('ai.knowledge.stored', 'ai/knowledge/stored', 'ai.knowledge', {
+    row: true,
+    settingKeys: ['settings.knowledge.stored.title'],
+  }),
   // Spec 038: storage connections (S3) and the storages on them. The forms and the removal are
   // reached from the list, never searched for.
   categoryLocation('storage'),
@@ -471,27 +476,4 @@ export function parentPathOf(location: SettingsLocation): string | undefined {
     (candidate) => candidate.id === location.parent,
   )
   return parent ? locationPath(parent) : undefined
-}
-
-export type HeaderBack =
-  { kind: 'back'; path: string } | { kind: 'push'; path: string }
-
-/** FR-009: where the header arrow of the current location leads. Back to the previous station
- * when it lies in the same category (so KI → Lokale Modelle → Suche
- * returns to Lokale Modelle, and the search keeps its query), as a tab back without a
- * second entry; otherwise — after a deep link, a sidebar or search jump from another category —
- * to the registry parent. `undefined` for a category start page, which has no arrow. */
-export function headerBack(history: TabHistory): HeaderBack | undefined {
-  const current = history.entries[history.index]
-  const here = current ? locationFor(current.location.path) : undefined
-  const parentPath = here ? parentPathOf(here.location) : undefined
-  if (!here || !parentPath) return undefined
-  const previous = history.entries[history.index - 1]
-  if (
-    previous &&
-    categoryOf(previous.location.path) === here.location.category
-  ) {
-    return { kind: 'back', path: normalizePath(previous.location.path) }
-  }
-  return { kind: 'push', path: normalizePath(parentPath) }
 }

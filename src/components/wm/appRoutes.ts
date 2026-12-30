@@ -141,6 +141,9 @@ const SETTINGS_VIEWS: Record<string, Component> = {
   'ai.knowledge.validity': defineAsyncComponent(
     () => import('~/components/settings/knowledge/ValidityView.vue'),
   ),
+  'ai.knowledge.stored': defineAsyncComponent(
+    () => import('~/components/settings/knowledge/StoredSourcesView.vue'),
+  ),
   storage: defineAsyncComponent(
     () => import('~/components/settings/storage/StorageListView.vue'),
   ),
