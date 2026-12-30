@@ -72,6 +72,8 @@ Regeln:
 - Rohe Verzeichnisse verschlüsselter Ordner auf dem Gerät (`<fid>.hxef`, in jeder Groß-/Kleinschreibung
   und auch über einen Link) sind für jede Gegenstelle gesperrt, eigenes Gerät wie Kontakt, `User` wie
   `Agent` (Spec 048 FR-050): Listen lassen sie aus, jede Anfrage mit einem solchen Pfad ist `Refused`.
+- Ein `Delete` eines Ordners, der in beliebiger Tiefe ein solches Rohverzeichnis enthält, ist `Refused`:
+  Die Gegenstelle sieht es nicht und würde es mitlöschen.
 - Verschieben und Löschen treffen einen Link selbst, nie sein Ziel.
 - `Move` nur innerhalb derselben Wurzel; dazwischen kopiert der Anfragende und löscht (Spec Edge
   Cases).

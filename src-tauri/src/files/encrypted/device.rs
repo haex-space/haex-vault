@@ -123,6 +123,33 @@ impl DeviceRoot {
     }
 }
 
+/// Whether the folder `dir` holds the raw directory of an encrypted folder at any depth. Links are
+/// not followed: removing a tree removes a link, never what it leads to. A folder that cannot be
+/// read counts as holding one.
+pub fn holds_raw(dir: &Path) -> bool {
+    let mut folders = vec![dir.to_path_buf()];
+    while let Some(folder) = folders.pop() {
+        let Ok(entries) = std::fs::read_dir(folder) else {
+            return true;
+        };
+        for entry in entries {
+            let Ok((entry, kind)) = entry.and_then(|entry| {
+                let kind = entry.file_type()?;
+                Ok((entry, kind))
+            }) else {
+                return true;
+            };
+            if has_raw_part(Path::new(&entry.file_name())) {
+                return true;
+            }
+            if kind.is_dir() {
+                folders.push(entry.path());
+            }
+        }
+    }
+    false
+}
+
 /// Whether a part of `path` is the raw directory of an encrypted folder; the window never shows
 /// one, so such a path is not a path of the window. In any case: Windows and macOS open the
 /// directory under another spelling too.

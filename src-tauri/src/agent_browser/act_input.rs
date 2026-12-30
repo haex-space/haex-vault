@@ -191,6 +191,7 @@ impl Acting<'_> {
                     approved = seen;
                 }
             }
+            self.still_running()?;
             let pressed = self
                 .session
                 .own(input::press(self.connection, &tab.session, &press))

@@ -430,3 +430,19 @@ async fn the_limits_per_extension_answer_7000_limit() {
     );
     vault.shutdown().await;
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_call_that_finds_the_grant_is_noted() {
+    let vault = vault_with(Some("granted")).await;
+    let ctx = own(&vault);
+    assert!(!vault.host.peers.granted().contains(&vault.extension_id));
+    bridge(
+        &ctx,
+        "extension_peers_lobby_open",
+        json!({ "lobbyId": "arena", "visibility": "contacts" }),
+    )
+    .await
+    .expect("open a lobby");
+    assert!(vault.host.peers.granted().contains(&vault.extension_id));
+    vault.shutdown().await;
+}
