@@ -1,5 +1,6 @@
 [
   "alsa-lib",
+  "ast-grep",
   "cairo",
   "cargo",
   "clippy",
