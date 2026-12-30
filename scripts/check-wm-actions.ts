@@ -399,9 +399,7 @@ test('tab-bound actions name their app; targeted actions declare their target fi
   }
 })
 
-// ---------------------------------------------------------------------------
-// Catalog-wide agent policy (SC-008, FR-032)
-// ---------------------------------------------------------------------------
+// --- Catalog-wide agent policy (SC-008, FR-032) ---
 
 /** These must stay user-only; a test failure here means a guardrail left the lock. */
 const EXPECTED_GUARDRAILS = [
@@ -411,6 +409,7 @@ const EXPECTED_GUARDRAILS = [
   'settings.delegate.connectProvider',
   'settings.delegate.submitCode',
   'settings.delegate.remove',
+  'settings.delegate.removeProgram',
   'settings.privacy.screenCapture.set',
   'settings.files.deviceAccess.set',
 ]

@@ -121,3 +121,80 @@ exit 1
         .expect("submitting the code should yield a token");
     assert_eq!(token, b"sk-ant-oat01-FAKETOKEN123");
 }
+
+/// Whether the process `pid` still runs; a zombie has ended.
+fn runs(pid: &str) -> bool {
+    let out = std::process::Command::new("ps")
+        .args(["-o", "stat=", "-p", pid])
+        .output()
+        .expect("ps");
+    let state = String::from_utf8_lossy(&out.stdout);
+    let state = state.trim();
+    !state.is_empty() && !state.starts_with('Z')
+}
+
+async fn ends(pid_file: &std::path::Path) {
+    let pid = fs::read_to_string(pid_file).expect("the stub wrote its pid");
+    for _ in 0..200 {
+        if !runs(pid.trim()) {
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+    }
+    panic!("the sign-in program {} still runs", pid.trim());
+}
+
+/// Spec 128 FR-003 and T003: a cancel drops the sign-in, and its program is gone with it.
+#[tokio::test]
+async fn dropping_a_codex_sign_in_ends_its_program() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let pid = dir.path().join("pid");
+    let stub = write_stub(
+        dir.path(),
+        "waiting-codex",
+        &format!(
+            "#!/bin/sh\necho $$ > '{}'\necho '   https://auth.openai.com/codex/device'\necho '   AB12-CD34'\nexec sleep 60\n",
+            pid.display()
+        ),
+    );
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    let mut tx = Some(tx);
+    let runtime = DelegateRuntime::for_stub("codex", &stub, dir.path());
+    let children = ChildRegistry::default();
+    let sign_in = run_device_auth(&runtime, &children, move |_| {
+        if let Some(tx) = tx.take() {
+            let _ = tx.send(());
+        }
+    });
+
+    tokio::select! {
+        ended = sign_in => panic!("the stub waits, but the sign-in ended: {}", ended.is_ok()),
+        prompted = rx => prompted.expect("the prompt"),
+    }
+
+    ends(&pid).await;
+}
+
+#[tokio::test]
+async fn dropping_a_claude_sign_in_ends_its_program() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let pid = dir.path().join("pid");
+    let stub = write_stub(
+        dir.path(),
+        "waiting-claude",
+        &format!(
+            "#!/bin/sh\necho $$ > '{}'\nprintf '\\033]8;id=1;https://claude.com/fake/oauth\\007sign in\\033]8;;\\007\\n'\nexec sleep 60\n",
+            pid.display()
+        ),
+    );
+    let (session, _url) = start_claude_connect(
+        &DelegateRuntime::for_stub("claude", &stub, dir.path()),
+        ChildRegistry::default(),
+    )
+    .await
+    .expect("the stub reports a url");
+
+    drop(session);
+
+    ends(&pid).await;
+}

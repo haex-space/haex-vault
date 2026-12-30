@@ -26,9 +26,9 @@ Implements FR-003, FR-003a, FR-022, SC-006, SC-007. Component: `src/components/w
 
 ## Scroll (FR-003a)
 
-- The grid is the scroll container (`overflow-y: auto`, `overscroll-behavior: contain`) with a bounded height from its
-  host (the overlay: the content area; the launcher: the drawer region above the fixed strip). The header and the tab
-  button never scroll away. It opens at the top; no scroll bar when everything fits.
+- The hosting modal's body (the region above the fixed strip) is the scroll container; the grid is not one itself, or the
+  mouse wheel stops at it. The header and the strip never scroll away. It opens at the top; no scroll bar when
+  everything fits.
 - Columns: `gridColumns(width, {compact})` (from the width alone, 1 to 7, at most 2 compact, `GAP` 12, `MIN_TILE_WIDTH`
   112); a `ResizeObserver` recomputes it, so a window made smaller or larger re-flows live. Tiles are never shrunk to fit.
 - Keyboard: roving `tabindex` over every tile (an unavailable app is an `aria-disabled` tile the focus still reaches, so

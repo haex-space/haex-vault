@@ -32,6 +32,8 @@ pub(crate) mod delete_cleanup;
 mod delete_cleanup_tests;
 pub mod local;
 #[cfg(test)]
+mod older_version_tests;
+#[cfg(test)]
 mod openai_compatible_tests;
 pub(crate) mod provider_models;
 #[cfg(test)]

@@ -57,6 +57,10 @@ pub struct Paused {
     pub has_body: bool,
 }
 
+/// Why a page's request is blocked when its call is over: nobody is told, so that the next call
+/// of the tab does not fail for it.
+pub(super) const ABANDONED: &str = "abandoned";
+
 /// Decides about a held request; may ask the user, so it may take minutes.
 pub type Guard = Arc<dyn Fn(Paused) -> BoxFuture<'static, Verdict> + Send + Sync>;
 

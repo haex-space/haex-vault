@@ -25,6 +25,10 @@
         {
           "name": "Debian 13",
           "image": "debian:13"
+        },
+        {
+          "name": "Ubuntu 26.04",
+          "image": "ubuntu:26.04"
         }
       ]
     },
@@ -34,7 +38,7 @@
       "kind": "repository",
       "recommended": true,
       "commands": {
-        "install": "# 1. Trust the repo signing key\nsudo rpm --import https://rpm.haex.space/pubkey.gpg\n\n# 2. Add the repository\nsudo tee /etc/yum.repos.d/haex-vault.repo > /dev/null <<'EOF'\n[haex-vault]\nname=Haex Vault\nbaseurl=https://rpm.haex.space/\nenabled=1\ngpgcheck=1\nrepo_gpgcheck=1\ngpgkey=https://rpm.haex.space/pubkey.gpg\nEOF\n\n# 3. Install\nsudo dnf install haex-vault",
+        "install": "# 1. Trust the repo signing key\nsudo rpm --import https://rpm.haex.space/pubkey.gpg\n\n# 2. Add the repository\nsudo tee /etc/yum.repos.d/haex-vault.repo > /dev/null <<'EOF'\n[haex-vault]\nname=Haex Vault\nbaseurl=https://rpm.haex.space/\nenabled=1\ngpgcheck=1\nrepo_gpgcheck=1\ngpgkey=https://rpm.haex.space/pubkey.gpg\nEOF\n\n# 3. RHEL, Rocky and Alma 10 only: add EPEL, which has WebKitGTK\nif [ -n \"$(rpm -E '%{?rhel}')\" ]; then\n  sudo dnf install \"https://dl.fedoraproject.org/pub/epel/epel-release-latest-$(rpm -E %rhel).noarch.rpm\"\nfi\n\n# 4. Install\nsudo dnf install haex-vault",
         "update": "sudo dnf upgrade haex-vault"
       },
       "candidate": [
@@ -47,6 +51,22 @@
         {
           "name": "Fedora 43",
           "image": "fedora:43"
+        },
+        {
+          "name": "Fedora 44",
+          "image": "fedora:44"
+        },
+        {
+          "name": "Fedora 45",
+          "image": "fedora:45"
+        },
+        {
+          "name": "AlmaLinux 10",
+          "image": "almalinux:10"
+        },
+        {
+          "name": "Rocky Linux 10",
+          "image": "rockylinux/rockylinux:10"
         }
       ]
     },
@@ -69,6 +89,10 @@
         {
           "name": "openSUSE Tumbleweed",
           "image": "opensuse/tumbleweed"
+        },
+        {
+          "name": "openSUSE Leap 16.0",
+          "image": "opensuse/leap:16.0"
         }
       ]
     },
@@ -107,6 +131,10 @@
         {
           "name": "Debian 13",
           "image": "debian:13"
+        },
+        {
+          "name": "Ubuntu 26.04",
+          "image": "ubuntu:26.04"
         }
       ]
     },
@@ -123,6 +151,14 @@
         {
           "name": "openSUSE Tumbleweed",
           "image": "opensuse/tumbleweed"
+        },
+        {
+          "name": "Fedora 44",
+          "image": "fedora:44"
+        },
+        {
+          "name": "Fedora 45",
+          "image": "fedora:45"
         }
       ]
     },
@@ -139,6 +175,14 @@
         {
           "name": "Ubuntu 24.04",
           "image": "ubuntu:24.04"
+        },
+        {
+          "name": "Ubuntu 26.04",
+          "image": "ubuntu:26.04"
+        },
+        {
+          "name": "Fedora 45",
+          "image": "fedora:45"
         }
       ]
     },

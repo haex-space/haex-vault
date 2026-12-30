@@ -120,6 +120,35 @@ fn windows_path_forms_are_read() {
     );
 }
 
+#[test]
+fn words_between_a_shell_and_its_script_are_checked() {
+    check(
+        &[
+            "cat -- cmd /etc/passwd -c true",
+            "bash -c -- 'cat $HOME/x'",
+            "bash -c -x 'cat $HOME/x'",
+        ],
+        false,
+        false,
+    );
+    check(&["cat -- powershell /etc/passwd -c dir"], true, false);
+}
+
+#[test]
+fn further_forms_of_inline_code_and_folder_changes_are_refused() {
+    check(
+        &[
+            "python3.12 -c 'print(1)'",
+            "node --print 1",
+            "php -R 'x();'",
+            "php -B 'x();'",
+            "pushd sub && popd && cat ../x",
+        ],
+        false,
+        false,
+    );
+}
+
 #[cfg(unix)]
 #[test]
 fn a_link_that_points_out_is_followed() {

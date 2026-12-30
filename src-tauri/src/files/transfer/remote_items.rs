@@ -10,6 +10,7 @@ use super::{soon, Place, Run, Side, Stop};
 use crate::files::encrypted::format::is_folder_prefix;
 use crate::files::local::edit::check_copied_name;
 use crate::files::local::ops::io_error;
+use crate::files::storage_source::StorageFiles;
 use crate::files::transfer::entries::sync_folder;
 use crate::files::transfer::remote_plan::{Item, Plan};
 use crate::files::transfer::{ConflictChoice, TransferOp};
@@ -176,14 +177,18 @@ impl Run<'_, '_> {
             self.job.target.trim_end_matches('/').to_owned(),
             |path, part| format!("{path}/{part}"),
         );
-        self.retried(
-            || match self.handle.block_on(files.named_encrypted(&path)) {
-                Err(error) if error.code == FilesErrorCode::Unreachable => {
-                    Err(crate::remote_storage::StorageError::Network)
-                }
-                result => Ok(result),
-            },
-        )?
+        self.named_encrypted(files, &path)
+    }
+
+    /// Whether an encrypted folder has `path` or a name on the way to it; an unreachable storage
+    /// is asked again, like for every other call.
+    pub(super) fn named_encrypted(&self, files: &StorageFiles, path: &str) -> Result<bool, Stop> {
+        self.retried(|| match self.handle.block_on(files.named_encrypted(path)) {
+            Err(error) if error.code == FilesErrorCode::Unreachable => {
+                Err(crate::remote_storage::StorageError::Network)
+            }
+            result => Ok(result),
+        })?
         .map_err(Stop::Failed)
     }
 

@@ -11,7 +11,7 @@
       resolves equal names (R5). Cases: gap after a removal, equal `created_at`, a person's own name ending in a number.
 - [x] T002 [US1] `connect.rs`: move `DelegateConnectState` into `connect/state.rs` (500-line limit). One open sign-in per vendor
       with session id and target; a second is refused; `is_connecting` for a provider and for a vendor.
-- [ ] T003 [US1] `cancel_cli_delegate_connect` ends Claude (drop the session) and Codex (cancel the process) as well. Test: after
+- [x] T003 [US1] `cancel_cli_delegate_connect` ends Claude (drop the session) and Codex (cancel the process) as well. Test: after
       a cancel a new sign-in of the same vendor starts, and the program of the old one is gone.
 - [x] T004 [US1] `connect/provider_row.rs`: write to the target. Tests: a new account leaves the first row byte for byte
       unchanged; a removed target fails and creates nothing; a target of another vendor is refused.
@@ -22,33 +22,33 @@
 - [x] T007 [US1] `abacus/run_files.rs`, `abacus/spawn.rs`, `abacus_models.rs`: read the credential of the adapter's `provider_id`; error
       detail with the id (R7).
 - [x] T008 [US3] `cli_tools/uses.rs`, `runtime.rs`: the lease carries the account; query per account and per vendor (R4).
-- [ ] T009 [US3] `sign_out.rs`: one provider id. `mod.rs`: `delete_provider_in` deletes the entries of that account and is refused while
+- [x] T009 [US3] `sign_out.rs`: one provider id. `mod.rs`: `delete_provider_in` deletes the entries of that account and is refused while
       the account is in use. Tests with two accounts for all three vendors (SC-002).
 - [x] T010 [US2] `list_providers` returns resolved names; they are stored in `storage/maintenance.rs` at open and before a removal.
 - [x] T011 [US4] Delete `find_cli_delegate_provider`, `reduce_cli_delegate_duplicates` and the tests that demand one row. Check by grep
       that no lookup by vendor is left except those that mean all accounts.
-- [ ] T012 [US4] Tests that replay the writes of the older version (sign in, sign out, remove) on a vault with two accounts, as in the
+- [x] T012 [US4] Tests that replay the writes of the older version (sign in, sign out, remove) on a vault with two accounts, as in the
       table of `data-model.md`.
-- [ ] T013 [US1] Test for SC-001: stub programs record the sign-in they were given; alternating and parallel requests of two accounts,
+- [x] T013 [US1] Test for SC-001: stub programs record the sign-in they were given; alternating and parallel requests of two accounts,
       for all three vendors. Also check that the session of each run resolves the profile of its own account.
-- [ ] T013a [US4] Upgrade test for SC-003: rows and entries as the present version writes them, one account per vendor; a request
+- [x] T013a [US4] Upgrade test for SC-003: rows and entries as the present version writes them, one account per vendor; a request
       of each vendor gets its sign-in without a new one.
 - [x] T014 Frontend kept working: `useProviders.ts`, `useDelegateVendor.ts`, `settingsActionHandlers.ts` pass the id of the account they
       show; regenerate the bindings; existing e2e `abacus-connect` and `provider-views` stay green.
 
 ## Stage B: the settings (`feat/128-b-accounts-ui`)
 
-- [ ] T015 [P] [US1] `src/lib/providers/rowState.ts` (`providerListEntries`) and `addChoices.ts`, with `check-provider-rows.ts` and
+- [x] T015 [P] [US1] `src/lib/providers/rowState.ts` (`providerListEntries`) and `addChoices.ts`, with `check-provider-rows.ts` and
       `check-provider-search.ts`: a row per account, a vendor row without an account, every vendor offered.
-- [ ] T016 [US1] `useDelegateVendor.ts`: optional provider id; the open sign-in keeps its target; closing the dialog or leaving the view cancels for
-      all vendors; after a sign-in for a new account the view is replaced by the account's.
-- [ ] T017 [US1] `ProviderRoute.vue`, `VendorView.vue`, `ProvidersView.vue`, `AddSection.vue`: route by id or vendor key; show
+- [x] T016 [US1] `useDelegateVendor.ts`: optional provider id; the open sign-in keeps its target; an open Claude Code or Codex sign-in is kept, the
+      Abacus one is cancelled with its dialog or view (research R1); after a sign-in for a new account the view is replaced by the account's.
+- [x] T017 [US1] `ProviderRoute.vue`, `VendorView.vue`, `ProvidersView.vue`, `AddSection.vue`: route by id or vendor key; show
       `provider.name`. An id that no longer exists leads back to the list.
-- [ ] T018 [US3] `StatusSection.vue`: account actions apart from program actions, the note, both questions; texts in `de.json` and `en.json`.
-- [ ] T019 [US3] `settingsActions.ts`, `settingsProviderActions.ts`, `settingsActionHandlers.ts`: the actions of the contract; `actions.*`
+- [x] T018 [US3] `StatusSection.vue`: account actions apart from program actions, the note, both questions; texts in `de.json` and `en.json`.
+- [x] T019 [US3] `settingsActions.ts`, `settingsProviderActions.ts`, `settingsActionHandlers.ts`: the actions of the contract; `actions.*`
       titles; the check that they stay user only.
-- [ ] T020 [P] [US2] `useProviderSearchEntries.ts`, `searchEntries.ts`: one hit per account.
-- [ ] T021 [US1] [US3] e2e `provider-accounts` with the Abacus stand-in handing out a code per e-mail address: connect two, cancel a third,
+- [x] T020 [P] [US2] `useProviderSearchEntries.ts`, `searchEntries.ts`: one hit per account.
+- [x] T021 [US1] [US3] e2e `provider-accounts` with the Abacus stand-in handing out a code per e-mail address: connect two, cancel a third,
       sign out of one, remove one; the other keeps its row and entry; the program stays.
 
 ## Stage C: the names everywhere (`feat/128-c-account-names`)

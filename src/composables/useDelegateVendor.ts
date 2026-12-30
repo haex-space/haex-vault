@@ -16,7 +16,14 @@ interface DelegateSignInState {
   signInOpen: boolean
   emailOpen: boolean
   emailInput: string
+  /** The accounts there were when a sign-in for a new one began. */
+  before: string[]
+  /** The account this device reported as signed in by that sign-in. */
+  finishedId?: string
 }
+
+/** Per vendor, what listens for the account of a new sign-in while its view may be closed. */
+const newAccountListeners = new Map<DelegateVendor, UnlistenFn>()
 
 /**
  * Everything one CLI vendor's view needs (spec 121 research R3), drawn out of the old list component
@@ -25,11 +32,14 @@ interface DelegateSignInState {
  * models and remove. The tools of the vault come with it (`cliTools`, spec 094) so that the view
  * reads the install and the connection from one place.
  *
+ * With `accountId` the view is that account's; without it the view is the vendor's, where a sign-in
+ * adds an account and the view is then replaced by the new account's.
+ *
  * Call it once per open view: it listens to the connect progress of the app while it is mounted and
  * cancels a waiting Abacus sign-in when the view goes away. A failed step is a toast; the new state
  * is the feedback of a success (there is no success line).
  */
-export function useDelegateVendor(vendor: DelegateVendor) {
+export function useDelegateVendor(vendor: DelegateVendor, accountId?: string) {
   const { t } = useI18n()
   const { errString } = useErrorString()
   const {
@@ -44,14 +54,19 @@ export function useDelegateVendor(vendor: DelegateVendor) {
   const connect = useActionOrThrow('settings.delegate.connectProvider')
   const submitCode = useActionOrThrow('settings.delegate.submitCode')
   const removeDelegate = useActionOrThrow('settings.delegate.remove')
+  const removeProgram = useActionOrThrow('settings.delegate.removeProgram')
   const signOut = useActionOrThrow('settings.provider.signOut')
 
-  /** The stored provider of this vendor, when the vault has one. */
-  const provider = ref<Provider | null>(null)
+  const router = useTabRouter()
+  /** The accounts of this vendor the vault holds, and the one of this view. */
+  const accounts = ref<Provider[]>([])
+  const provider = computed(
+    () => accounts.value.find((account) => account.id === accountId) ?? null,
+  )
   const loading = ref(true)
   // Keep the active challenge when the person leaves and reopens this vendor's route.
   const signIn = useState<DelegateSignInState>(
-    `delegate-sign-in:${vendor}`,
+    `delegate-sign-in:${vendor}:${accountId ?? 'new'}`,
     () => ({
       connecting: false,
       submitting: false,
@@ -62,6 +77,7 @@ export function useDelegateVendor(vendor: DelegateVendor) {
       signInOpen: false,
       emailOpen: false,
       emailInput: '',
+      before: [],
     }),
   )
   const connecting = toRef(signIn.value, 'connecting')
@@ -99,15 +115,50 @@ export function useDelegateVendor(vendor: DelegateVendor) {
   async function reloadAsync(quiet = false) {
     if (!quiet) loading.value = true
     try {
-      provider.value =
-        (await listAsync()).find(
-          (p) => p.kind === 'cli_delegate' && p.adapter === vendor,
-        ) ?? null
+      accounts.value = (await listAsync()).filter(
+        (p) => p.kind === 'cli_delegate' && p.adapter === vendor,
+      )
     } catch (e) {
       toast.error(`${t('errors.prefLoadFailed')}: ${errString(e)}`)
     } finally {
       loading.value = false
     }
+  }
+
+  /**
+   * Remembers which account a sign-in for a new one writes, also when it finishes after the view
+   * was left. Only this device's own report counts, not a row that a sync brings. An account that
+   * was there before the sign-in began is a late report of an earlier one.
+   */
+  async function watchNewAccountAsync() {
+    if (accountId) return
+    const state = signIn.value
+    state.before = accounts.value.map((account) => account.id)
+    state.finishedId = undefined
+    newAccountListeners.get(vendor)?.()
+    newAccountListeners.delete(vendor)
+    const stop = await onDelegateConnectProgress((event) => {
+      if (event.vendor !== vendor || event.status !== 'success') return
+      if (event.providerId && !state.before.includes(event.providerId)) {
+        state.finishedId = event.providerId
+      }
+    })
+    newAccountListeners.set(vendor, stop)
+  }
+
+  /** The new account of a sign-in that finished while no view was open: its page replaces this one. */
+  function openFinishedSignIn() {
+    const { connecting: open, finishedId } = signIn.value
+    if (!accountId && open && finishedId) finishNewAccount(finishedId)
+  }
+
+  function finishNewAccount(id: string) {
+    signIn.value.finishedId = undefined
+    newAccountListeners.get(vendor)?.()
+    newAccountListeners.delete(vendor)
+    resetSignIn()
+    connecting.value = false
+    router.replace(`/ai/providers/${id}`)
   }
 
   function resetSignIn() {
@@ -165,10 +216,11 @@ export function useDelegateVendor(vendor: DelegateVendor) {
     }
     connecting.value = true
     try {
+      await watchNewAccountAsync()
       const result = (await connect({
         vendor,
         name: label.value,
-        providerId: provider.value?.id,
+        providerId: accountId,
       })) as {
         status: string
       }
@@ -191,10 +243,11 @@ export function useDelegateVendor(vendor: DelegateVendor) {
     emailOpen.value = false
     connecting.value = true
     try {
+      await watchNewAccountAsync()
       await connect({
         vendor,
         name: label.value,
-        providerId: provider.value?.id,
+        providerId: accountId,
         email,
       })
       await reloadAsync()
@@ -250,17 +303,30 @@ export function useDelegateVendor(vendor: DelegateVendor) {
     }
   }
 
-  /** Removes the vendor's program from this vault and cuts its connection. */
+  /** Removes this account: its sign-in and its models. The program stays. */
   async function onRemove() {
+    if (!accountId) return
     removing.value = true
     try {
-      await removeDelegate({ vendor })
+      await removeDelegate({ providerId: accountId })
+      router.replace('/ai/providers')
+    } catch (e) {
+      toast.error(errString(e), { id: `cli-delegate-remove-${vendor}` })
       await reloadAsync(true)
-      await cliTools.refreshAsync()
+    } finally {
+      removing.value = false
+    }
+  }
+
+  /** Removes the vendor's program from this vault. The accounts stay. */
+  async function onRemoveProgram() {
+    removing.value = true
+    try {
+      await removeProgram({ vendor })
     } catch (e) {
       toast.error(errString(e), { id: `cli-tool-remove-${vendor}` })
-      await Promise.all([reloadAsync(true), cliTools.refreshAsync()])
     } finally {
+      await cliTools.refreshAsync()
       removing.value = false
     }
   }
@@ -281,6 +347,15 @@ export function useDelegateVendor(vendor: DelegateVendor) {
 
   async function onProgress(event: DelegateConnectProgressEvent) {
     if (event.vendor !== vendor) return
+    // The sign-in of a new account names its account only once it has succeeded.
+    if (!accountId && event.status === 'success') {
+      const id = event.providerId
+      if (signIn.value.connecting && id && !signIn.value.before.includes(id)) {
+        finishNewAccount(id)
+      }
+      return
+    }
+    if (event.providerId !== accountId) return
     if (
       event.status === 'awaiting_browser' ||
       event.status === 'awaiting_code'
@@ -348,10 +423,17 @@ export function useDelegateVendor(vendor: DelegateVendor) {
 
     await reloadAsync()
     if (disposed) return
+    openFinishedSignIn()
     await loadUnverifiedAsync()
   })
 
-  onVaultTablesChanged(['providers'], () => reloadAsync(true))
+  onVaultTablesChanged(['providers'], async () => {
+    await reloadAsync(true)
+    // Removed elsewhere, on another device say: there is nothing left to show.
+    if (accountId && !disposed && !provider.value) {
+      router.replace('/ai/providers')
+    }
+  })
 
   onBeforeUnmount(() => {
     disposed = true
@@ -369,6 +451,7 @@ export function useDelegateVendor(vendor: DelegateVendor) {
     label,
     cliTools,
     provider,
+    accounts,
     loading,
     connecting,
     submitting,
@@ -390,5 +473,6 @@ export function useDelegateVendor(vendor: DelegateVendor) {
     onRefreshModels,
     onSignOut,
     onRemove,
+    onRemoveProgram,
   }
 }

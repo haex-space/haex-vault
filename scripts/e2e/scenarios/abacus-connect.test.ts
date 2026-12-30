@@ -1,9 +1,6 @@
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
-import { createServer } from 'node:http'
-import type { AddressInfo } from 'node:net'
 import type { InvokeResult } from '../lib/platform/host.ts'
-import { reachFromDevice } from '../lib/platform/reach.ts'
+import { startAbacusStandIn } from '../lib/abacus-stand-in.ts'
 import { scenario } from '../lib/scenario.ts'
 import { createAndUnlock, unwrap } from '../lib/flows.ts'
 
@@ -16,11 +13,7 @@ import { createAndUnlock, unwrap } from '../lib/flows.ts'
 // program is the integration test `cli_delegate_abacus_run` (this suite has no delegate chat).
 // Written for the manual dispatch of the suite; it was not run locally.
 
-const VERSION = '9.9.9'
-const PROGRAM = `#!/bin/sh\necho "Abacus.AI CLI version ${VERSION}"\n`
 const EMAIL = 'someone@example.invalid'
-const USER_CODE = 'ABCD-1234'
-const DEVICE_CODE = 'placeholder-device-code-of-the-e2e-scenario'
 
 /** The command answered and refused. */
 function refused(result: InvokeResult): boolean {
@@ -39,104 +32,9 @@ scenario('abacus-connect', { timeoutMs: 240_000 }, async (ctx) => {
   const instance = await ctx.startInstance()
   await createAndUnlock(instance, { name: 'abacus-vault' })
 
-  const calls: string[] = []
-  const bodies: string[] = []
-  const server = createServer((request, response) => {
-    const url = request.url ?? ''
-    calls.push(`${request.method} ${url}`)
-    if (request.method === 'GET' && url === '/abacusai') {
-      response.writeHead(200, { 'content-type': 'application/octet-stream' })
-      response.end(PROGRAM)
-      return
-    }
-    let body = ''
-    request.on('data', (chunk) => (body += String(chunk)))
-    request.on('end', () => {
-      bodies.push(body)
-      response.writeHead(200, { 'content-type': 'application/json' })
-      if (url === '/api/_authenticateDeviceForCodeLlm') {
-        response.end(
-          JSON.stringify({
-            success: true,
-            result: {
-              verificationUri: 'https://example.invalid/device',
-              userCode: USER_CODE,
-              pollingInterval: 1,
-            },
-          }),
-        )
-      } else if (url === '/api/_pollDeviceCode') {
-        response.end(
-          JSON.stringify({
-            success: true,
-            result: {
-              deviceCode: DEVICE_CODE,
-              chatWebUrl: 'https://example.invalid/chat',
-            },
-          }),
-        )
-      } else {
-        response.end(JSON.stringify({ success: false }))
-      }
-    })
-  })
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
-  const { port } = server.address() as AddressInfo
-  reachFromDevice(port)
+  const standIn = await startAbacusStandIn(instance)
+  const { calls, bodies } = standIn
   try {
-    const artifact = {
-      url: `http://127.0.0.1:${port}/abacusai`,
-      sha256: createHash('sha256').update(PROGRAM).digest('hex'),
-      size: PROGRAM.length,
-      kind: 'file',
-    }
-    const catalog = {
-      schema: 1,
-      vendors: [
-        {
-          vendor: 'abacusai',
-          display_name: 'Abacus AI',
-          download_hosts: ['static.abacus.ai'],
-          executable: {
-            'linux-x64': 'abacusai',
-            'linux-x64-baseline': 'abacusai',
-            'linux-arm64': 'abacusai',
-            'darwin-x64': 'abacusai',
-            'darwin-arm64': 'abacusai',
-            'win32-x64': 'abacusai.exe',
-            'win32-arm64': 'abacusai.exe',
-          },
-          env_set: [{ name: 'ABACUS_AUTO_UPDATE', value: 'off' }],
-          env_remove_prefixes: ['ABACUS_', 'ABACUSAI_', 'CODELLM_'],
-          config_env: 'ABACUSAI_CODING_AGENT_DIR',
-          versions: [
-            {
-              version: VERSION,
-              platforms: {
-                'linux-x64': artifact,
-                'linux-x64-baseline': artifact,
-                'linux-arm64': artifact,
-                'darwin-x64': artifact,
-                'darwin-arm64': artifact,
-              },
-            },
-          ],
-        },
-      ],
-    }
-    unwrap(
-      'e2e_stand_in_cli_tools',
-      await instance.invoke('e2e_stand_in_cli_tools', {
-        catalogJson: JSON.stringify(catalog),
-      }),
-    )
-    unwrap(
-      'e2e_stand_in_abacus_signin',
-      await instance.invoke('e2e_stand_in_abacus_signin', {
-        baseUrl: `http://127.0.0.1:${port}`,
-      }),
-    )
-
     // Connecting needs the tool in this vault first: the flow ends before any request goes out.
     const early = await instance.invoke('connect_cli_delegate', {
       args: { vendor: 'abacusai', name: 'Abacus AI', email: EMAIL },
@@ -180,7 +78,7 @@ scenario('abacus-connect', { timeoutMs: 240_000 }, async (ctx) => {
     )
     assert.equal(rows.length, 1, 'exactly one Abacus row')
     assert.ok(
-      !JSON.stringify(rows[0]).includes(DEVICE_CODE),
+      !JSON.stringify(rows[0]).includes(standIn.deviceCode(EMAIL)),
       'the provider row holds no secret',
     )
     ctx.step('one provider row, and the device code is not in it')
@@ -241,6 +139,6 @@ scenario('abacus-connect', { timeoutMs: 240_000 }, async (ctx) => {
     )
     ctx.step('disconnecting removes the row')
   } finally {
-    await new Promise<void>((resolve) => server.close(() => resolve()))
+    await standIn.close()
   }
 })

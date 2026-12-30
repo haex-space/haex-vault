@@ -215,8 +215,10 @@ run sync-cask.yml -R haex-space/homebrew-vault` with `HOMEBREW_TAP_DISPATCH_TOKE
 - [x] T033 [US4] Update the header comment of `.github/workflows/release.yml` and README "Releases" with the new order,
       what a failure in each part means, and what to do after a failure in `published` (a fix release),
       research R7
-- [ ] T034 [US4] Run quickstart R2 (throwaway PR without the ALSA dependency, expect "Ubuntu 24.04, deb" to fail
-      naming `libasound.so.2`), then close the PR and delete its branch
+- [x] T034 [US4] Run quickstart R2 (throwaway PR without the ALSA dependency, expect "Ubuntu 24.04, deb" to fail
+      naming `libasound.so.2`), then close the PR and delete its branch - Done 2026-12-29 (run https://github.com/haex-space/haex-vault/actions/runs/52528468478, attempt 2, PR 1661):
+      the deb jobs on Ubuntu 24.04 and Debian 13 failed with `libasound.so.2 => not found`; rpm, AppImage and
+      Windows passed. The two dmg jobs got no hosted macOS runner and were cancelled, which R2 does not depend on
 
 **Checkpoint**: a release reaches users only through the gate.
 
@@ -228,15 +230,17 @@ run sync-cask.yml -R haex-space/homebrew-vault` with `HOMEBREW_TAP_DISPATCH_TOKE
 
 **Independent Test**: quickstart L3; every snippet on https://haex.space/de/install equals the latest release's file.
 
-- [ ] T035 [US5] `site: server/api/releases/install-methods.get.ts`: serve the mirrored `install-methods.json` of the
-      latest stable release from `server/utils/release-storage.ts` (asset must be in the release metadata, as the
-      download route does); ignore a file whose `version` is not 1 and answer with the last good copy
-- [ ] T036 [US5] `site: app/composables/useInstallMethods.ts` and `app/pages/install/index.vue`: take snippets,
+- [x] T035 [US5] `site: server/api/releases/install-methods.get.ts`: serve the `install-methods.json` of the latest
+      stable release, read from the release's download address on GitHub (`server/utils/install-methods.ts`, kept for
+      5 minutes); ignore a file whose `version` is not 1 and answer with the last good copy (held in memory only).
+      Changed from the plan's release mirror: downloads go through GitHub on purpose, so the server stores no release
+      files, and the mirror was removed from the website (haex-space PR 91)
+- [x] T036 [US5] `site: app/composables/useInstallMethods.ts` and `app/pages/install/index.vue`: take snippets,
       update commands and the brew commands from that route by method `id`; texts stay in
-      `i18n/locales/*/installMethods.json`; remove the hard-coded snippets once a release with the asset is mirrored
-      (no second source left)
-- [ ] T037 [P] [US5] `site: tests/`: a test that the page renders exactly the commands of a fixture
-      `install-methods.json`, and keeps the last good copy for a file with an unknown `version`
+      `i18n/locales/*/installMethods.json`; no hard-coded snippet is left (haex-space PR 90, live with website 1.15.0)
+- [x] T037 [P] [US5] `site: tests/install-methods.test.ts`: the last good copy stays for a file with an unknown
+      `version`, and the page and its composable hold no install command of their own. There is no test that renders
+      the page; the rendered commands were compared on the live page instead (quickstart L3, T038)
 
 **Checkpoint**: page and tests read the same file.
 
@@ -244,11 +248,15 @@ run sync-cask.yml -R haex-space/homebrew-vault` with `HOMEBREW_TAP_DISPATCH_TOKE
 
 ## Phase 8: Polish & Cross-Cutting
 
-- [ ] T038 Run quickstart L1-L3 and R1 on the first release after PR F and G, and record the run's address in this
-      file
+- [x] T038 Run quickstart L1-L3 and R1 on the first release after PR F and G, and record the run's address in this
+      file - R1: release v3.3.1, https://github.com/haex-space/haex-vault/actions/runs/52090799211, green in attempt 4:
+      download, candidate and published tests passed and the release became Latest (2026-12-28). L1 and L2 ran as
+      the download and published jobs of that run (same probe scripts), not again by hand; `apt.haex.space/pubkey.gpg`
+      has the fingerprint the page shows - L3, 2026-12-29: `check-install-methods.py` passes and fails for a method without systems; the apt, dnf,
+      zypper, pacman and Homebrew commands on https://haex.space/de/install equal those of v3.3.1
 - [ ] T039 [P] Quickstart M1 on real machines (Fedora workstation, Ubuntu desktop, Windows 11, Apple Silicon Mac,
       Android phone), noting the time to a running app (SC-002)
-- [ ] T040 [P] Set spec.md `Status` to Done once T038 passed; update `research.md` R4/R5 with what the first runs
+- [x] T040 [P] Set spec.md `Status` to Done once T038 passed; update `research.md` R4/R5 with what the first runs
       showed
 
 ---

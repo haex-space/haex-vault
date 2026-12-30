@@ -54,6 +54,16 @@ let
     '';
   };
 
+  # Opens a link in the host's browser. The app started from the devShell inherits its
+  # LD_LIBRARY_PATH, and a host browser that inherits it loads Nix libraries against the host's older
+  # libc and exits at once, while the app's `xdg-open` call still succeeds. So this `xdg-open` stands
+  # in front of the host's one, drops the variable and hands over to the next `xdg-open` on PATH.
+  haex-xdg-open = pkgs.writeShellScriptBin "xdg-open" ''
+    unset LD_LIBRARY_PATH
+    PATH=''${PATH//"''${0%/*}:"/}
+    exec xdg-open "$@"
+  '';
+
   # The Android SDK for `tauri android init/build`: one platform, the build tools Gradle asks for,
   # the platform tools and one NDK; the emulator is a separate SDK below. Adopting this molecule
   # accepts the Android SDK license, as `sdkmanager --licenses` would.
@@ -194,7 +204,7 @@ let
   );
 in
 # WebKitGTK, Mesa and Xvfb are Linux-only; the other platforms have their own drivers.
-pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [ tauri-driver haex-nix-gl ]
+pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [ tauri-driver haex-nix-gl haex-xdg-open ]
 ++ pkgs.lib.optionals androidHost [ androidSdk android-env ]
 ++ pkgs.lib.optionals emulatorHost [ haex-emulator chromedriver ]
 ++ pkgs.lib.optionals cudaHost [ cuda-env ]

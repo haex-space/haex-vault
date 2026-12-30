@@ -26,10 +26,16 @@ const modelCounts = ref<Record<string, number>>({})
 const unverified = ref<DelegateVendor[]>([])
 const loading = ref(true)
 
-function stored(vendor: string): Provider | undefined {
-  return providers.value.find(
-    (p) => p.kind === 'cli_delegate' && p.adapter === vendor,
-  )
+const accounts = computed(() =>
+  providers.value.flatMap((p) =>
+    p.kind === 'cli_delegate' && p.adapter
+      ? [{ id: p.id, vendor: p.adapter, createdAt: p.createdAt }]
+      : [],
+  ),
+)
+
+function stored(id: string): Provider | undefined {
+  return providers.value.find((p) => p.id === id)
 }
 
 const delegatesBlocked = computed(
@@ -41,28 +47,33 @@ const entries = computed(() =>
     vendors: CLI_TOOL_VENDORS,
     vendorListed: (vendor) =>
       Boolean(cliTools.statusOf(vendor)) ||
-      Boolean(stored(vendor)) ||
       (cliTools.statusFailed.value && !delegatesBlocked.value),
+    accounts: accounts.value,
     endpoints: providers.value
       .filter((p) => p.adapter === OPENAI_COMPATIBLE)
       .map((p) => ({ id: p.id, name: p.name })),
   }),
 )
 
-/** The vendors the list shows, in list order: what the "Add provider" row may offer. */
-const vendorKeys = computed(() =>
-  entries.value.flatMap((entry) =>
-    entry.kind === 'vendor' ? [entry.key] : [],
+/** The vendors the list shows, in list order: what the "Add provider" row offers. */
+const vendorKeys = computed(() => [
+  ...new Set(
+    entries.value.flatMap((entry) => {
+      if (entry.kind === 'vendor') return [entry.key]
+      return entry.kind === 'account' ? [entry.vendor] : []
+    }),
   ),
-)
+])
 
-function vendorFacts(vendor: string) {
+/** How a vendor's row stands, or that of its account `id`. */
+function vendorFacts(vendor: string, id?: string) {
   const status = cliTools.statusOf(vendor)
+  const account = id ? stored(id) : undefined
   return vendorState({
     status,
     progress: cliTools.progress[vendor],
-    enabled: stored(vendor)?.enabled,
-    connected: Boolean(stored(vendor)?.hasCredentials),
+    enabled: account?.enabled,
+    connected: Boolean(account?.hasCredentials),
     connecting: false,
     approvalsUnverified:
       unverified.value.includes(vendor as DelegateVendor) &&
@@ -80,11 +91,8 @@ function endpointFacts(id: string) {
   })
 }
 
-/** The name of a vendor's row: the one the person chose, else the vendor's. */
 function vendorTitle(vendor: string): string {
-  return (
-    stored(vendor)?.displayName?.trim() || t(`chat.model.delegate.${vendor}`)
-  )
+  return t(`chat.model.delegate.${vendor}`)
 }
 
 async function reloadAsync() {
@@ -138,6 +146,15 @@ onBeforeUnmount(() => cliTools.stop())
           :data-testid="`settings-row-cli-tool-${entry.key}`"
         />
         <SettingsProviderRow
+          v-else-if="entry.kind === 'account'"
+          :vendor="entry.vendor"
+          :title="stored(entry.key)?.name ?? vendorTitle(entry.vendor)"
+          :state="vendorFacts(entry.vendor, entry.key)"
+          :to="`/ai/providers/${entry.key}`"
+          :data-testid="`settings-row-cli-tool-${entry.vendor}`"
+          :data-provider-id="entry.key"
+        />
+        <SettingsProviderRow
           v-else-if="entry.kind === 'endpoint'"
           vendor="endpoint"
           :title="entry.name"
@@ -158,7 +175,6 @@ onBeforeUnmount(() => cliTools.stop())
     <SettingsProviderAddSection
       v-if="!loading"
       :vendors="vendorKeys"
-      :connected="(vendor: string) => Boolean(stored(vendor)?.hasCredentials)"
       :vendor-title="vendorTitle"
     />
   </div>

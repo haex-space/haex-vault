@@ -121,6 +121,23 @@ if ($output -notmatch "missing the agent's slug") {
   Fail ("$name did not start (exit {0} / 0x{1:X8})" -f $run.ExitCode, $run.ExitCode)
 }
 
+# That start ends before any window exists, so the app is also started as a user does. It must still
+# run after 30 s, with the WebView2 process that draws its window.
+$app = Start-Process -FilePath $program -PassThru
+Start-Sleep -Seconds 30
+if ($app.HasExited) {
+  Fail ("$name ended within 30 s (exit {0} / 0x{1:X8})" -f $app.ExitCode, $app.ExitCode)
+}
+$webviews = @(Get-CimInstance Win32_Process -Filter "Name = 'msedgewebview2.exe'" |
+  Where-Object { $_.ParentProcessId -eq $app.Id })
+& taskkill.exe /T /F /PID $app.Id | Write-Output
+$app.WaitForExit()
+Start-Sleep -Seconds 2
+if ($webviews.Count -eq 0) {
+  Fail "$name runs, but it started no WebView2 process"
+}
+Write-Output "window: WebView2 runs"
+
 # --- uninstall -----------------------------------------------------------------------------------
 if ($isMsi) {
   $removal = Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/x', "`"$File`"", '/qn', '/l*v', "`"$installLog.remove`"") -Wait -PassThru
@@ -143,4 +160,4 @@ if ($left.Count -gt 0) {
   Fail "uninstalling left the entry $($left.PSChildName -join ', ') behind"
 }
 
-Write-Output "OK: $name installs, starts and uninstalls on $($os.Caption)"
+Write-Output "OK: $name installs, starts, opens its window and uninstalls on $($os.Caption)"

@@ -261,6 +261,7 @@ export function lineText(
 
 export type ListEntry =
   | { kind: 'vendor'; key: string }
+  | { kind: 'account'; key: string; vendor: string }
   | { kind: 'endpoint'; key: string; name: string }
   | { kind: 'local'; key: 'local' }
 
@@ -269,18 +270,27 @@ export interface ListInput {
   vendors: readonly string[]
   /** Whether a status read for the vendor, a stored provider or a failed read makes it listed. */
   vendorListed: (vendor: string) => boolean
+  /** The stored accounts of the subscription vendors. */
+  accounts: readonly { id: string; vendor: string; createdAt: number }[]
   endpoints: readonly { id: string; name: string }[]
 }
 
 /**
- * The rows of the list in order: the vendors that apply on this device, the endpoints by name, then
- * the local models. A vendor is listed when `vendorListed` says so (a status read, a stored
- * connection, or a failed read on a device that can run delegates).
+ * The rows of the list in order: per vendor that applies on this device its accounts, oldest first,
+ * or one row for the vendor while it has none; then the endpoints by name and the local models. A
+ * vendor is listed when it has an account or `vendorListed` says so (a status read, or a failed
+ * read on a device that can run delegates).
  */
 export function providerListEntries(input: ListInput): ListEntry[] {
-  const entries: ListEntry[] = input.vendors
-    .filter((vendor) => input.vendorListed(vendor))
-    .map((vendor) => ({ kind: 'vendor', key: vendor }) as const)
+  const entries: ListEntry[] = input.vendors.flatMap((vendor): ListEntry[] => {
+    const accounts = input.accounts
+      .filter((account) => account.vendor === vendor)
+      .sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id))
+    if (accounts.length > 0) {
+      return accounts.map(({ id }) => ({ kind: 'account', key: id, vendor }))
+    }
+    return input.vendorListed(vendor) ? [{ kind: 'vendor', key: vendor }] : []
+  })
   const endpoints = [...input.endpoints].sort((a, b) =>
     a.name.localeCompare(b.name),
   )

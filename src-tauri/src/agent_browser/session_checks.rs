@@ -14,7 +14,7 @@ use crate::agent_browser::prompts::{
 };
 use crate::agent_browser::sites::{check_document, is_blocked, Site, Verdict};
 use crate::agent_browser::submit;
-use crate::agent_browser::tab::{Guard, Paused};
+use crate::agent_browser::tab::{Guard, Paused, ABANDONED};
 use crate::chat::tools::permission::PermissionMode;
 use crate::locks::lock_or_recover;
 use crate::mcp_server::grants::{RequestRule, SiteLevel};
@@ -42,7 +42,9 @@ impl Session {
     /// browser, the user acts, and every request goes.
     pub async fn check_request(&self, tab: &str, paused: Paused) -> Verdict {
         let subject = self.tab_subject(tab);
-        crate::chat::tools::agent_task::with_subject(subject, async {
+        // Of the call that has the pages when the request comes, not of a later one.
+        let halted = self.page_halted();
+        let verdict = crate::chat::tools::agent_task::with_subject(subject, async {
             if self.is_paused() {
                 if paused.document && paused.main {
                     self.loaded_while_paused(tab, &paused.url);
@@ -61,7 +63,11 @@ impl Session {
             }
             self.check_send(tab, &paused).await
         })
-        .await
+        .await;
+        match verdict {
+            Verdict::Refuse(_) if halted.is_cancelled() => Verdict::Refuse(ABANDONED),
+            verdict => verdict,
+        }
     }
 
     /// The verdict for a held request of a shared or service worker, which no tab owns and no

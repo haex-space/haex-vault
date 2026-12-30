@@ -9,7 +9,7 @@ import { useHuggingFace } from '~/composables/useHuggingFace'
 import { useLanguage } from '~/composables/useLanguage'
 import { useModels } from '~/composables/useModels'
 import { usePreferences, type PrefScope } from '~/composables/usePreferences'
-import { useProviders, type DelegateVendor } from '~/composables/useProviders'
+import { useProviders } from '~/composables/useProviders'
 import { useSync } from '~/composables/useSync'
 import { useSttModels } from '~/composables/useSttModels'
 import { useWorkspaceBackground } from '~/composables/useWorkspaceBackground'
@@ -427,32 +427,4 @@ export function registerSettingsActionHandlers(wm: WmStore): void {
     return done
   })
   registerSettingsProviderHandlers(on, providers)
-  on('settings.delegate.connectProvider', async ({ input }) => {
-    const result = await providers.connectCliDelegateAsync({
-      vendor: input.vendor as DelegateVendor,
-      name: String(input.name),
-      providerId:
-        typeof input.providerId === 'string' ? input.providerId : undefined,
-      email: typeof input.email === 'string' ? input.email : undefined,
-    })
-    return { status: result.status }
-  })
-  on('settings.delegate.remove', async ({ input }) => {
-    const vendor = String(input.vendor)
-    // The program first: it is refused while a request of the vendor runs, and then nothing is
-    // cut. The connection is the stored provider; without the program it could not start.
-    await invoke('cli_tools_remove', { vendor })
-    const connected = (await providers.listAsync()).find(
-      (candidate) =>
-        candidate.kind === 'cli_delegate' && candidate.adapter === vendor,
-    )
-    if (connected) await providers.deleteAsync(connected.id)
-    return done
-  })
-  on('settings.delegate.submitCode', async ({ input }) => {
-    await providers.submitCliDelegateCodeAsync({
-      code: String(input.code),
-    })
-    return done
-  })
 }

@@ -172,7 +172,7 @@ export const BRAIN_ACTIONS: readonly ActionDefinition[] = [
         structured: {
           type: 'object',
           description:
-            'The claim as {"subject", "property"?, "value", "scope"?}, subject and property as {"kind", "value"}.',
+            'The claim as {"subject", "property"?, "value", "scope"?}. subject, property and each entry of scope are {"kind": "term" | "surface" | "version" | "measure", "value"}; "value" is {"kind": "measure" | "term" | "text" | "expression" | "date" | "order" | "steps", "value"}. A term is a controlled term id, a surface a phrase in the language of the source, a measure {"value": number, "unit": string}. Example: {"subject": {"kind": "surface", "value": "Pendel"}, "property": {"kind": "term", "value": "mass"}, "value": {"kind": "measure", "value": {"value": 0.5, "unit": "kg"}}}.',
         },
         position: {
           type: 'object',

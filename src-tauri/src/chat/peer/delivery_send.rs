@@ -14,7 +14,7 @@
 //! A reset (T030) is wrapped here too, once, to the Nostr-Relays of the device's vault.
 //!
 //! So is a keep-alive (T038): on the session this device sends on to a device it still addresses
-//! ([`targets::addressed_vault`]), once nothing was sent on it for [`KEEP_ALIVE_MS`]. A received
+//! ([`targets::addressed_vault`]), before nothing was sent on it for [`KEEP_ALIVE_MS`]. A received
 //! keep-alive gets one distinct response that never requests another response, so a fresh ratchet
 //! key is answered without waiting for the next daily timer.
 //!
@@ -24,7 +24,7 @@ use haex_crdt::CrdtTransaction;
 use nostr::event::Event;
 use vodozemac::Curve25519PublicKey;
 
-use super::{invalid, Delivery, Published};
+use super::{invalid, Delivery, Published, KEEP_ALIVE_CHECK};
 use crate::chat::peer::outbox::{self, Entry, FailReason};
 use crate::chat::peer::ratchet::wire::{self, Plaintext};
 use crate::chat::peer::ratchet::{reset, session, store, KEEP_ALIVE_MS, RATCHET_KIND, RESET_KIND};
@@ -358,6 +358,8 @@ impl Delivery {
     }
 }
 
+const KEEP_ALIVE_CHECK_MS: i64 = KEEP_ALIVE_CHECK.as_millis() as i64;
+
 /// The peer devices due a keep-alive, with the Nostr-Relays of their vaults.
 fn keep_alives_due(q: &mut impl Query, me: &Me, now: i64) -> Result<Vec<([u8; 32], Vec<String>)>> {
     let mut due = Vec::new();
@@ -382,14 +384,15 @@ fn keep_alives_due(q: &mut impl Query, me: &Me, now: i64) -> Result<Vec<([u8; 32
     Ok(due)
 }
 
-/// Whether the session this device sends on to `device` (hex) got nothing for [`KEEP_ALIVE_MS`];
-/// false without a session.
+/// Whether the session this device sends on to `device` (hex) has a keep-alive due: nothing was
+/// sent on it for so long that the next check would be later than [`KEEP_ALIVE_MS`] (FR-022: at
+/// least once every 24 hours). False without a session.
 fn keep_alive_due(q: &mut impl Query, me: &Me, device: &str, now: i64) -> Result<bool> {
     Ok(store::sessions(q, me.installation, device)?
         .first()
         .is_some_and(|row| {
             row.last_sent_at
-                .is_none_or(|sent| now - sent >= KEEP_ALIVE_MS)
+                .is_none_or(|sent| now - sent >= KEEP_ALIVE_MS - KEEP_ALIVE_CHECK_MS)
         }))
 }
 

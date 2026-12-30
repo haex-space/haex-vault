@@ -151,3 +151,18 @@ async fn a_link_into_the_raw_directory_is_refused() {
         "{reply:?}"
     );
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_folder_above_the_raw_objects_is_not_deleted() {
+    let (main, linked) = own_pair().await;
+    main.write(&format!("Fotos/Privat/{RAW}/h"), b"head");
+    let link = linked.link_to(&main).await.expect("link");
+    let above = crate::files::peer::serve::roots::window_of(&main.root().join("Fotos"));
+    for path in [above.clone(), format!("{above}/Privat")] {
+        let op = Op::Delete { share: None, path };
+        let (reply, _) = link.ask(Caller::User, op.clone()).await.expect("answer");
+        assert_eq!(reply, Reply::Failed(FailCode::Refused), "{op:?}");
+    }
+    let head = main.root().join("Fotos/Privat").join(RAW).join("h");
+    assert_eq!(std::fs::read(head).expect("untouched"), b"head");
+}

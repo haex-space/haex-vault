@@ -46,9 +46,15 @@ BUNDLE_EXTENSIONS = {
 # Otherwise a registry edit could label Debian checks as Ubuntu while Docker runs a different OS.
 LINUX_SYSTEM_IMAGES = {
     "Ubuntu 24.04": "ubuntu:24.04",
+    "Ubuntu 26.04": "ubuntu:26.04",
     "Debian 13": "debian:13",
     "Fedora 43": "fedora:43",
+    "Fedora 44": "fedora:44",
+    "Fedora 45": "fedora:45",
+    "AlmaLinux 10": "almalinux:10",
+    "Rocky Linux 10": "rockylinux/rockylinux:10",
     "openSUSE Tumbleweed": "opensuse/tumbleweed",
+    "openSUSE Leap 16.0": "opensuse/leap:16.0",
     "Arch": "archlinux:latest",
 }
 
