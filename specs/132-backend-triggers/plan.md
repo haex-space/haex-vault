@@ -42,6 +42,8 @@ commit id (IV); no external source is added. Passes, before and after the design
 - `backend::run_call` (`backend/mod.rs`): takes kind and an optional outside cancel; a background run takes no scheduler slot.
   Callers: `call_with`.
 - `bridge/frames.rs::FrameSession`: an `unattended` flag and a constructor that does not register.
+- `permissions/evaluate.rs` callers: an unattended session is evaluated without temporary decisions.
+- `ExtensionDevModeView.vue`: the background switch of a loaded development version (it has no detail view).
 - `bridge/dispatch.rs`: no question for an unattended session; `bridge/backend_methods.rs`: the list of R3.
 - `agent_tools/tool.rs` and `defs.rs`: a tool served by the backend; no frame is asked for.
 - `bundle/manifest.rs` (`BackendDecl`, `ManifestTool`): the two keys.

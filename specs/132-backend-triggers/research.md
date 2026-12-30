@@ -30,6 +30,9 @@ bounds every host call. No frame id can reach the session, so no extension code 
 raises no question. `call_as_backend` also refuses, for an unattended session, every method outside a fixed list
 ([contracts/unattended-methods.md](contracts/unattended-methods.md)).
 
+An unattended session also ignores the temporary decisions of the vault session (allowed without "remember"): they
+answered one frame's question, not a run nobody watches.
+
 **Why.** Questions are raised in that one place. Dialogs (file pickers, confirm) and things that outlive a call (shells,
 watches, lobbies, mail watches, model jobs, streams) are not behind it, so a list that refuses by default is needed: a new
 bridge method is then not available to unattended runs until someone adds it.

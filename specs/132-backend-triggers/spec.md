@@ -94,7 +94,8 @@ extension's settings.
 **Rights**
 
 - **FR-003**: A background run or a tool run MUST only get what the user has already confirmed. Anything else MUST be refused
-  without any question and written to the extension's log. No dialog of HaexVault may appear for such a run.
+  without any question and written to the extension's log. No dialog of HaexVault may appear for such a run. Only stored
+  permissions count: one the user allowed without having it remembered MUST NOT count for such a run.
 - **FR-004**: A tool call of the agent MUST still follow the approval mode of the tool's effect (018 FR-011). The approval
   allows the call, not additional rights of the backend.
 

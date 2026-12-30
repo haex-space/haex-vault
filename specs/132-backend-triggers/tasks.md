@@ -15,14 +15,15 @@ Tests come first and are seen to fail. Rust paths are under `src-tauri/src/`.
 - [ ] T004 Test `extensions/bundle/manifest_tests.rs`: both keys are read; absent means false
 - [ ] T005 `extensions/bundle/manifest.rs`: `BackendDecl.background`, `ManifestTool.backend`
 - [ ] T006 Test `extensions/backend/unattended_tests.rs`: a run reaches the component with its kind; a permission that would
-      prompt is refused, no question is registered or emitted, the log names it; every bridge method outside
+      prompt is refused, no question is registered or emitted, the log names it; a permission allowed only without "remember" does not count; every bridge method outside
       contracts/unattended-methods.md answers "not supported", every name in it exists; closing the vault session cancels
       a running one; disabling the extension cancels it
 - [ ] T007 `extensions/bridge/frames.rs`: the `unattended` flag and a constructor that does not register the session
 - [ ] T008 `extensions/bridge/dispatch.rs` and `backend_methods.rs`: no question for an unattended session, the list of
-      allowed methods
+      allowed methods; no temporary decisions for an unattended session where permissions are evaluated
 - [ ] T009 `extensions/backend/invoke.rs` and `mod.rs`: kind and outside cancel; adjust `run` and `call_with`
-- [ ] T010 `extensions/backend/unattended.rs`: build the context, run, end the session and what it registered
+- [ ] T010 `extensions/backend/unattended.rs`: build the context, run, write a failed run to the extension's log, end the
+      session and what it registered
 
 ## Phase 3: User Story 1 - a tool without a window (P1)
 
@@ -34,7 +35,8 @@ Tests come first and are seen to fail. Rust paths are under `src-tauri/src/`.
 - [ ] T012 [US1] `extensions/agent_tools/defs.rs` and `tool.rs`: the backend branch
 - [ ] T013 [US1] Tests `extensions/registry/install_backend_tests.rs`: an update that makes a tool backend-served, or adds
       one, is refused without `confirmed`; removing it is not
-- [ ] T014 [US1] `extensions/registry/install.rs` and `install_preview.rs`: preview fields and the rule; regenerate bindings
+- [ ] T014 [US1] `extensions/registry/install.rs` and `install_preview.rs`: preview fields (also in `dev::preview`,
+      `extensions/dev.rs`) and the rule; regenerate bindings
 - [ ] T015 [US1] `src/components/extensions/InstallDialog.vue`: the note on a backend tool, the confirmation; keys in
       `src/i18n/locales/de.json` and `en.json`
 
@@ -59,7 +61,8 @@ Tests come first and are seen to fail. Rust paths are under `src-tauri/src/`.
 - [ ] T025 [US2] `extensions/registry/install.rs`, `install_preview.rs`: the switch and the rule
 - [ ] T026 [US2] `extensions/commands/background_runs.rs`: get (declared, enabled, last runs) and set; register them; they are
       not on the bridge
-- [ ] T027 [US2] `src/components/settings/extensions/ExtensionBackgroundRunsView.vue` in `ExtensionDetailView.vue`; the line
+- [ ] T027 [US2] `src/components/settings/extensions/ExtensionBackgroundRunsView.vue` in `ExtensionDetailView.vue` and, for a development version, in
+      `ExtensionDevModeView.vue`; the line
       in `BackendResources.vue`; the kind's label in `ExtensionBackgroundActivityView.vue`; keys in both locales
 
 ## Phase 5: Polish
