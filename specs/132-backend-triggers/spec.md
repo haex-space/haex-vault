@@ -111,6 +111,8 @@ extension's settings.
   needs.
 
 **Control**
+The one background run of the device is
+therefore outside the count of spec 129: its memory comes on top of the half that the counted calls may use.
 
 - **FR-009**: Background runs MUST happen only on devices where they are switched on. Installing or updating switches them on
   for that device only; on every other device the user switches them on in the extension's settings there. Tools are not
@@ -121,6 +123,8 @@ extension's settings.
   to end one.
 - **FR-012**: A tool served by a backend MUST be offered, matched and shown in the chat like any extension tool (018 FR-005
   to FR-013).
+- **FR-013**: The arguments of a backend tool MUST be checked against its input schema before the component starts;
+  arguments that do not fit MUST be answered to the agent as an error without starting it.
 
 ### Key Entities
 

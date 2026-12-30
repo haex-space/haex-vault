@@ -24,5 +24,9 @@
 | background | `{"kind":"background","name":"background","payload":null}` |
 | tool       | `{"kind":"tool","name":"<tool>","payload":<arguments>}`    |
 
+Before a tool run starts the component, haex-vault checks the arguments against the tool's `inputSchema` (required
+arguments, types, allowed values). Arguments that do not fit are answered to the agent as a tool error and no component
+starts.
+
 The `ok` value of a tool run is JSON; a string is given to the agent as it is, anything else as JSON text. The `ok` value of a
 background run is ignored.

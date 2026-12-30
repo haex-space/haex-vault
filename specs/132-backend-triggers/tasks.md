@@ -29,8 +29,10 @@ Tests come first and are seen to fail. Rust paths are under `src-tauri/src/`.
       refusal
 - [ ] T009 `extensions/backend/invoke.rs` and `mod.rs`: kind and outside cancel; adjust `run` and `call_with`
 - [ ] T010 `extensions/backend/unattended.rs`: build the context, run, write a failed run to the extension's log, end the
-      session with `session.end()` only. Not `end_running`, which ends things of the extension's open frames; the list
-      holds no method that registers anything
+      session with `session.end()` only. Not `end_running`, which ends things of the extension's open frames; the list holds no method that
+      registers anything. The same holds for a host call that finishes after its run was stopped: the bridge of an
+      unattended session gets a late-cleanup hook that ends nothing of the extension (today `end_registered` calls
+      `end_running`), with a test that stops a run during a long call and checks that a frame's watch survives
 
 ## Phase 3: User Story 1 - a tool without a window (P1)
 
@@ -38,8 +40,10 @@ Tests come first and are seen to fail. Rust paths are under `src-tauri/src/`.
 
 - [ ] T011 [US1] Tests `extensions/agent_tools/tool_tests.rs` and `defs_tests.rs`: a backend tool runs without asking for a
       frame; arguments arrive; a result and an error reach the agent, capped; stopping the turn cancels; the time bound is
-      the smaller of run time and `CALL_TIMEOUT`; a development version runs the project's component
-- [ ] T012 [US1] `extensions/agent_tools/defs.rs` and `tool.rs`: the backend branch
+      the smaller of run time and `CALL_TIMEOUT`; a development version runs the project's component; arguments that do not fit the input schema come back as an error
+      and no component starts
+- [ ] T012 [US1] `extensions/agent_tools/defs.rs` and `tool.rs`: the backend branch; the arguments are checked against `inputSchema`
+      before the component starts
 - [ ] T013 [US1] Tests `extensions/registry/install_backend_tests.rs`: an update that makes a tool backend-served, or adds
       one, is refused without `confirmed`; removing it is not
 - [ ] T014 [US1] `extensions/registry/install.rs` and `install_preview.rs`: preview fields (also in `dev::preview`,
@@ -54,7 +58,8 @@ Tests come first and are seen to fail. Rust paths are under `src-tauri/src/`.
 
 **Independent test**: quickstart steps 4 and 5.
 
-- [ ] T016 [US2] Test `identity/migrations_background_runs_tests.rs`: both tables, not synced
+- [ ] T016 [US2] Test `identity/migrations_background_runs_tests.rs`: both tables; the switch is synced, the runs are not; a copy of the
+      vault file opened as another device reads neither table's rows
 - [ ] T017 [US2] `identity/migrations_background_runs.rs` with the next free migration number; register it, and add both tables to `TABLES` in
       `local_data/registry.rs`
 - [ ] T018 [US2] Tests `extensions/background_runs/store_tests.rs`: switch, default off, last 20 runs; a removal that arrives by sync deletes

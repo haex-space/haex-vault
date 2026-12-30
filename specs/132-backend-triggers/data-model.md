@@ -1,24 +1,28 @@
 # Data model: background runs
 
-Both tables are local to the device (`_no_sync`), added by one migration with the next free number. No foreign key: a
-development version has no row in `extensions`.
+Both tables are added by one migration with the next free number and name the device they belong to (ADR 0001), so a
+copied vault file switches nothing on. No foreign key to `extensions`: a development version has no row there.
 
-## `extension_background_no_sync`
+## `extension_background_devices`
 
-| Column         | Type         | Rule        |
-| -------------- | ------------ | ----------- |
-| `extension_id` | text         | primary key |
-| `enabled`      | integer, 0/1 | no row: 0   |
+Synced like other device preferences; each device reads only its own row.
+
+| Column              | Type         | Rule                                                |
+| ------------------- | ------------ | --------------------------------------------------- |
+| `extension_id`      | text         | primary key with `vault_device_uuid`                |
+| `vault_device_uuid` | text         | foreign key to `known_devices`, `ON DELETE CASCADE` |
+| `enabled`           | integer, 0/1 | no row: 0                                           |
 
 ## `extension_background_runs_no_sync`
 
-| Column         | Type          | Rule                                                 |
-| -------------- | ------------- | ---------------------------------------------------- |
-| `id`           | text          | primary key                                          |
-| `extension_id` | text          | indexed                                              |
-| `started_at`   | integer       | milliseconds                                         |
-| `ended_at`     | integer, null | null: still running, or the app ended during the run |
-| `outcome`      | text, null    | `ok` or the invocation error class                   |
+| Column              | Type          | Rule                                                           |
+| ------------------- | ------------- | -------------------------------------------------------------- |
+| `id`                | text          | primary key                                                    |
+| `extension_id`      | text          | indexed                                                        |
+| `vault_device_uuid` | text          | the device that ran it; only its own rows are read and counted |
+| `started_at`        | integer       | milliseconds                                                   |
+| `ended_at`          | integer, null | null: still running, or the app ended during the run           |
+| `outcome`           | text, null    | `ok` or the invocation error class                             |
 
 At most 20 rows per extension; older ones are deleted when a run is written.
 

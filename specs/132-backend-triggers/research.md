@@ -56,13 +56,14 @@ extension due once. Memory in the worst case grows by one call's ceiling (an eig
 
 ## R5. State is local to the device
 
-**Decision.** `extension_background_no_sync` (the switch) and `extension_background_runs_no_sync` (the last 20 runs per
+**Decision.** `extension_background_devices` (the switch, synced, one row per device as ADR 0001 asks) and `extension_background_runs_no_sync` (the last 20 runs per
 extension). Confirmation is the installed manifest itself; install and update compare it with the previous bundle.
 
 **Why.** FR-009 needs a switch per device that only that device reads. A development version has no row in `extensions`, so
 neither table has a foreign key to it; removal deletes the rows.
 
-**Alternative.** A synced table with a row per device, as spec 129 has: only needed to switch another device on remotely.
+**Alternative.** A `_no_sync` table for the switch: it travels with a copied vault file and would run the backend on a
+device where nobody switched it on.
 
 ## R6. Tool runs
 
