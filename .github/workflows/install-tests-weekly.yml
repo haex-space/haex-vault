@@ -2,7 +2,9 @@ name: Install tests (weekly)
 
 # The release runs the install tests once. A distribution released after it, or a change in one the
 # tests already cover, can break the install page's commands with no commit here, so the published
-# repositories and the tap are installed from again every week.
+# repositories and the tap are installed from again every week. The commands come from the release
+# asset, which is what the install page shows; the systems come from this branch, so a system the page
+# names before a release carries its commands fails here.
 
 on:
   schedule:
@@ -36,3 +38,4 @@ jobs:
       part: published
       version: ${{ needs.version.outputs.version }}
       platforms: repository,homebrew
+      commands_from_release: true
