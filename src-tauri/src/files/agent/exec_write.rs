@@ -156,7 +156,8 @@ impl<E: AgentEnv> FilesAgent<E> {
             Place::Device => {
                 let parent = self.device(&input.path, Want::Write, false).await?;
                 let own = self.env.own();
-                blocking(move || edit::create_folder(&parent, check_name(&input.name)?, &own)).await?
+                blocking(move || edit::create_folder(&parent, check_name(&input.name)?, &own))
+                    .await?
             }
             Place::Storage(storage) => {
                 let (files, paths) = self
