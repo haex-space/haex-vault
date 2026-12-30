@@ -3,12 +3,26 @@
 // `--remove` it removes them and their local branches. It runs `git fetch --prune origin` first and
 // needs `gh`; a worktree it cannot inspect is kept with the reason, the others are still listed.
 // `pnpm worktrees cargo <cargo arguments>` runs cargo in the Nix devShell on the target all reviews
-// share, without incremental builds. Why: scripts/lib/worktrees.ts.
-import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, readdirSync, readlinkSync, realpathSync } from 'node:fs'
+// share, without incremental builds. Why: scripts/lib/worktrees.ts. It waits its turn for the build
+// lock (scripts/lib/buildLock.ts). `run` gives it up when the program starts; `test` keeps it to the
+// end, because cargo starts its test binaries from the shared target one after another.
+import { execFileSync, spawn } from 'node:child_process'
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readlinkSync,
+  realpathSync,
+  rmSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import { acquireBuildLock, refreshPathCrates } from './lib/buildLock.ts'
 
 import {
   cargoEnvironment,
+  compiles,
   parseWorktreeList,
   unpublishedCommits,
   verdict,
@@ -164,23 +178,48 @@ function prune(remove: boolean): void {
   if (failed) process.exitCode = 1
 }
 
-function cargo(args: string[]): never {
+async function cargo(args: string[]): Promise<void> {
   const commonDir = run('git', [
     'rev-parse',
     '--path-format=absolute',
     '--git-common-dir',
   ]).trim()
   const env = cargoEnvironment(process.env, commonDir)
-  const result = spawnSync('nix', ['develop', '--command', 'cargo', ...args], {
+  const root = run('git', ['rev-parse', '--show-toplevel']).trim()
+  const scratch = mkdtempSync(join(tmpdir(), 'haex-cargo-'))
+  const lock = compiles(args)
+    ? await acquireBuildLock(`${root}: cargo ${args.join(' ')}`)
+    : null
+  if (lock) refreshPathCrates(root)
+  // The runner (scripts/cargo-run-linux.sh) creates this file when a program starts: cargo has
+  // finished compiling then. Only `run` starts just one.
+  if (args[0] === 'run' || args[0] === 'r')
+    env.HAEX_BUILD_DONE = join(scratch, 'built')
+  let released: Promise<void> | undefined
+  const release = () => (released ??= lock?.release())
+  const watch = setInterval(() => {
+    if (existsSync(join(scratch, 'built'))) void release()
+  }, 500)
+  const child = spawn('nix', ['develop', '--command', 'cargo', ...args], {
     env,
     stdio: 'inherit',
   })
-  process.exit(result.status ?? 1)
+  // Ctrl-C reaches cargo from the terminal; this process waits for it and only then frees the lock.
+  process.on('SIGINT', () => {})
+  process.on('SIGTERM', () => child.kill('SIGTERM'))
+  const status = await new Promise<number>((done) => {
+    child.once('error', () => done(127))
+    child.once('close', (code) => done(code ?? 1))
+  })
+  clearInterval(watch)
+  await release()
+  rmSync(scratch, { recursive: true, force: true })
+  process.exitCode = status
 }
 
 const [command, ...rest] = process.argv.slice(2)
 if (command === 'prune') prune(rest.includes('--remove'))
-else if (command === 'cargo') cargo(rest)
+else if (command === 'cargo') await cargo(rest)
 else {
   console.error(
     'usage: worktrees.ts prune [--remove] (fetches origin first) | cargo <cargo arguments>',

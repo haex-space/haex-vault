@@ -27,6 +27,14 @@ Common options:
 one. The full option and exit-status list is in
 [`specs/016-e2e-testing/contracts/cli.md`](../../specs/016-e2e-testing/contracts/cli.md).
 
+### In the shared cargo target
+
+With `CARGO_TARGET_DIR` set to `.worktrees/.targets/shared`, the command waits for the machine's build
+lock (`scripts/lib/buildLock.ts`, first come, first served), builds the application and the helper
+binaries, copies them into the run directory, frees the lock and runs the scenarios on the copies. Do
+not wrap the command in `flock`: it would wait for itself and never start. `pnpm worktrees cargo`
+takes the same lock; `run` frees it when the program starts, `test` keeps it to the end.
+
 ## The tools
 
 `tauri-driver`, `WebKitWebDriver` and `xvfb-run` come from the Nix dev shell (HaexVault's atoms pin,
