@@ -42,13 +42,16 @@ commit id (IV); no external source is added. Passes, before and after the design
 - `backend::run_call` (`backend/mod.rs`): takes kind and an optional outside cancel; a background run takes no scheduler slot.
   Callers: `call_with`.
 - `bridge/frames.rs::FrameSession`: an `unattended` flag and a constructor that does not register.
-- `permissions/evaluate.rs` callers: an unattended session is evaluated without temporary decisions.
+- `CallContext`: one accessor for temporary decisions; an unattended session gets the denials only.
+- `backend/host_call.rs`: an unattended run logs what was refused.
+- `local_data/registry.rs`: the two tables.
+- `instances/session_services.rs`: starts the task.
 - `ExtensionDevModeView.vue`: the background switch of a loaded development version (it has no detail view).
 - `bridge/dispatch.rs`: no question for an unattended session; `bridge/backend_methods.rs`: the list of R3.
 - `agent_tools/tool.rs` and `defs.rs`: a tool served by the backend; no frame is asked for.
 - `bundle/manifest.rs` (`BackendDecl`, `ManifestTool`): the two keys.
 - `registry/install.rs`, `install_preview.rs`: switch on at install, ask again when an update adds background runs or a
-  backend tool. `registry/remove.rs`: delete the rows.
+  backend tool. `registry/purge.rs`, `dev.rs`, `dev_unload.rs`: delete the rows.
 - `extensions/background.rs::ActivityKind`: `BackgroundRun`, never keepable.
 
 **New**
@@ -65,8 +68,7 @@ commit id (IV); no external source is added. Passes, before and after the design
 **Reused as it is**: `SettingsGroup`, `SettingsRow`, `ShadcnSwitch` (on or off, applies at once), the toast of a failed
 command.
 
-**Extended**: `components/extensions/BackendResources.vue`: a line "runs in the background";
-`components/extensions/InstallDialog.vue`: a tool served by the backend says it needs no window, and the existing
+**Extended**: `components/extensions/InstallDialog.vue`: a line "runs in the background", a tool served by the backend says it needs no window, and the existing
 confirmation covers a new one; `ExtensionBackgroundActivityView.vue`: the label of the new kind.
 
 **New**: `ExtensionBackgroundRunsView.vue`, a settings part of one extension, not a shared building block; no line in

@@ -31,7 +31,10 @@ raises no question. `call_as_backend` also refuses, for an unattended session, e
 ([contracts/unattended-methods.md](contracts/unattended-methods.md)).
 
 An unattended session also ignores the temporary decisions of the vault session (allowed without "remember"): they
-answered one frame's question, not a run nobody watches.
+answered one frame's question, not a run nobody watches. Temporary denials still count.
+
+Unattended runs end their session with `session.end()` and nothing else: the extension-wide teardown would end things of
+open frames.
 
 **Why.** Questions are raised in that one place. Dialogs (file pickers, confirm) and things that outlive a call (shells,
 watches, lobbies, mail watches, model jobs, streams) are not behind it, so a list that refuses by default is needed: a new

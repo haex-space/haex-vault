@@ -4,7 +4,7 @@ Each method keeps its own permission check. A method not listed answers "not sup
 
 | Area            | Methods                                                                                                                                   |
 | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Database        | `extension_database_query`, `_execute`, `_transaction`                                                                                    |
+| Database        | `extension_database_query`, `_execute`, `_transaction`, `_register_migrations`                                                            |
 | Extension store | `extension_web_storage_get_item`, `_set_item`, `_remove_item`, `_keys`, `_clear`                                                          |
 | Web             | `extension_web_fetch`                                                                                                                     |
 | Files           | `extension_filesystem_exists`, `_stat`, `_read_dir`, `_read_file`, `_write_file`, `_mkdir`, `_remove`, `_rename`, `_copy`, `_known_paths` |

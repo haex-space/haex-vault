@@ -28,4 +28,5 @@ At most 20 rows per extension; older ones are deleted when a run is written.
   declare it. An existing row is kept otherwise.
 - Sync brings such a version to another device: no row, so off.
 - Development version: off until the user switches it on.
-- Removal of the extension: both tables' rows are deleted.
+- Removal of the extension, on every device that learns of it, and unloading a development version: both tables' rows are
+  deleted.

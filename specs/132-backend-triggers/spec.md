@@ -46,7 +46,7 @@ no window open, and read the result in the chat.
 1. **Given** an installed extension with a confirmed backend tool, **When** the agent calls it, **Then** the result is in the
    chat and no frame of the extension exists.
 2. **Given** the backend asks for something the user has not confirmed, **When** the tool runs, **Then** it is refused without
-   a question, the tool call reports the refusal, and the extension's log names what was refused.
+   a question and the extension's log names what was refused; a tool call that cannot finish without it reports an error.
 
 ### User Story 2 - A backend runs in the background (Priority: P2)
 
