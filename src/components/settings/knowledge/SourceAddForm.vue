@@ -2,6 +2,7 @@
 /**
  * An own address for the permitted sources (spec 130 US2): for a web address the user chooses how
  * much of the site it permits and sees the pattern before adding it. Rust says what is no pattern.
+ * The slot takes the rows of the own addresses already permitted.
  */
 import { invoke } from '@tauri-apps/api/core'
 import { toast } from 'vue-sonner'
@@ -61,6 +62,7 @@ async function addAsync() {
 <template>
   <div class="flex flex-col gap-3">
     <SettingsGroup :label="t('settings.knowledge.sources.own')">
+      <slot />
       <li class="flex flex-col gap-2 p-4">
         <div class="flex flex-wrap items-end gap-2">
           <UiInput

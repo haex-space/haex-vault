@@ -2572,13 +2572,11 @@
       "invalidCount": "Gib eine ganze Zahl ab 1 ein.",
       "sources": {
         "title": "Erlaubte Quellen",
-        "none": "Keine Quelle erlaubt",
-        "noneHint": "Die Wissensbasis ruft nichts ab, bis du eine Quelle erlaubst.",
         "add": "Adresse der Quelle",
         "addButton": "Erlauben",
         "remove": "{source} entfernen",
-        "hint": "Eine erlaubte Quelle darf die Wissensbasis abrufen, um Aussagen mit Zitaten zu belegen. Erlauben ruft noch nichts ab. „*.“ vor dem Namen erlaubt alle Subdomains, „/*“ am Ende alles unter diesem Pfad; ohne beides gilt genau die eine Adresse. Gilt für die ganze Vault, auf allen Geräten.",
-        "own": "Eigene Adresse",
+        "hint": "Die Wissensbasis ruft nur Quellen ab, die du hier erlaubst, um Aussagen mit Zitaten zu belegen. Erlauben allein ruft noch nichts ab. „*.“ vor dem Namen erlaubt alle Subdomains, „/*“ am Ende alles unter diesem Pfad; ohne beides gilt genau die eine Adresse. Gilt für die ganze Vault, auf allen Geräten.",
+        "own": "Eigene Adressen",
         "preview": "Erlaubt wird: {pattern}",
         "reach": {
           "label": "Wie viel soll erlaubt sein?",
@@ -2594,7 +2592,6 @@
           "misplaced_wildcard": "Im Namen der Website darf * nur als „*.“ am Anfang stehen.",
           "public_suffix": "Dieser Platzhalter würde Websites verschiedener Betreiber erlauben."
         },
-        "added": "Hinzugefügt",
         "addSuggestion": "{name} erlauben",
         "addTopic": "Alle aus diesem Thema",
         "addTopicNamed": "Alle Quellen aus {topic} erlauben",

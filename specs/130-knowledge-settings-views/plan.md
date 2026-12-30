@@ -78,5 +78,6 @@ change: a permitted source stays one string of the settings.
 ## Design
 
 The chooser only builds a string from what was typed; whether it is a pattern is decided in Rust.
-A typed wildcard is taken as typed. A refusal stands under the field. "Added" means the list holds
-exactly the suggestion's address.
+A typed wildcard is taken as typed. A refusal stands under the field. A suggestion is permitted when
+the list holds exactly its address; it is then removed in its row. The other permitted addresses are
+listed as own ones above the address field (`ownSources`).

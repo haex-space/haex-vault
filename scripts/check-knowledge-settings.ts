@@ -7,6 +7,7 @@ import { test } from 'node:test'
 import { ALL_ACTIONS } from '../src/lib/actions/catalog.ts'
 import {
   addSources,
+  ownSources,
   parseCount,
   reachPattern,
   takesReach,
@@ -30,6 +31,15 @@ test('sources are added once, trimmed, and blank ones are not added', () => {
   assert.equal(addSources(sources, ['https://example.org']), null)
   assert.equal(addSources(sources, ['   ']), null)
   assert.deepEqual(sources, ['https://example.org'], 'the list is not changed')
+})
+
+test('a permitted suggestion is not listed again among the own addresses', () => {
+  const topics = [{ sources: [{ address: 'https://a.org/*' }] }]
+  assert.deepEqual(
+    ownSources(['https://a.org/*', 'https://a.org/b', 'https://c.org'], topics),
+    ['https://a.org/b', 'https://c.org'],
+  )
+  assert.deepEqual(ownSources([], topics), [])
 })
 
 test('the chosen reach is written as an address pattern', () => {

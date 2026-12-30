@@ -22,3 +22,4 @@
 - [x] T009 [US2] Tests and code of `addSources` and `reachPattern` in `src/lib/settings/knowledge.ts`
 - [x] T010 [US2] `SourceAddForm.vue` and `SourceSuggestions.vue`, used by `SourcesView.vue`, with texts in `de.json` and `en.json`
 - [x] T011 [US2] Run the Rust and window checks
+- [x] T012 [US2] List each permitted source once: remove a suggestion in its row, own addresses beside the form (`ownSources` in `src/lib/settings/knowledge.ts`)
