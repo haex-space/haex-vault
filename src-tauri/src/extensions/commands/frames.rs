@@ -180,9 +180,14 @@ pub(crate) fn reload_frame(host: &ExtensionHost, frame: &str) {
     host.shells.frame_reloaded(frame);
     // The new page knows no handle of the old one, and its window counts afresh.
     host.sockets.end_frame(frame);
+    let session = host.frames.get(frame);
+    // Before the drop: a request of the old page that registers late sees the new page.
+    if let Some(session) = &session {
+        session.next_page();
+    }
     // The new page did not ask: a folder taken now would go to it.
     host.folder_requests.drop_of(frame);
-    if let Some(session) = host.frames.get(frame) {
+    if let Some(session) = session {
         host.fs.frame_reloaded(frame);
         // The new page runs a new MCP server; the agent's next call connects to it.
         session.mcp.reset();

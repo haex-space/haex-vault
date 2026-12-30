@@ -154,8 +154,8 @@ pub const SHIM: &str = r#"(() => {
   // the pad of a connection event reads its state anew each time, so no pad object kept from before
   // tells what is pressed. After the dialog they stay at rest until every button is up, so the
   // press that answered it never arrives. A new document of the extension's frame rests until
-  // haex-vault says whether a dialog is open; a frame inside it (development pages only) never
-  // hears from haex-vault and so does not rest.
+  // haex-vault says whether a dialog is open. A frame inside it (development pages only) hears
+  // it from the frame around it, asks for it when it loads, and rests only once it was told.
   const readPads = typeof navigator.getGamepads === 'function'
     ? navigator.getGamepads.bind(navigator) : null;
   let padsHeld = window.parent === window.top;
@@ -214,6 +214,18 @@ pub const SHIM: &str = r#"(() => {
     }
   }
 
+  const HELD = 'haex:frame:held';
+  const ASK_HELD = 'haex:frame:held?';
+  const inner = () => Array.from({ length: window.length || 0 }, (_, i) => window[i]);
+  const tell = (child, held) => child.postMessage({ type: HELD, held }, '*');
+  const setHeld = (held) => {
+    if (padsHeld && !held) padsDraining = true;
+    padsHeld = held;
+    // Nothing to wait for when no button is down now.
+    if (readPads) atRest();
+    for (const child of inner()) tell(child, held);
+  };
+
   const onHost = (event) => {
     const data = event.data || {};
     if (data.type === 'navigate' && typeof data.path === 'string') {
@@ -221,17 +233,25 @@ pub const SHIM: &str = r#"(() => {
       lastNav = data.path + '?' + query;
       window.location.hash = '#' + data.path + (query ? '?' + query : '');
     } else if (data.type === 'controller' && typeof data.held === 'boolean') {
-      if (padsHeld && !data.held) padsDraining = true;
-      padsHeld = data.held;
-      // Nothing to wait for when no button is down now.
-      if (readPads) atRest();
+      setHeld(data.held);
     } else if (data.type === 'shortcuts') {
       shortcuts = readShortcuts(data.list);
     }
   };
   listen('message', (event) => {
-    if (event.source !== host) return;
     const data = event.data;
+    if (data && data.type === ASK_HELD && inner().includes(event.source)) {
+      // One that loads while the buttons are still draining has to drain as well.
+      if (padsDraining) tell(event.source, true);
+      tell(event.source, padsHeld);
+      return;
+    }
+    if (event.source !== host) return;
+    if (data && data.type === HELD && typeof data.held === 'boolean'
+      && window.parent !== window.top) {
+      setHeld(data.held);
+      return;
+    }
     if (!data || data.type !== 'haex:frame:init' || !event.ports || !event.ports[0]) return;
     const fresh = port === null;
     if (port) port.close();
@@ -246,6 +266,7 @@ pub const SHIM: &str = r#"(() => {
     reportTitle();
     reportGuard();
   });
+  if (window.parent !== window.top) host.postMessage({ type: ASK_HELD }, '*');
 })();"#;
 
 /// The shim for the page of a development version (US12, research R16 addendum): haex-vault does not

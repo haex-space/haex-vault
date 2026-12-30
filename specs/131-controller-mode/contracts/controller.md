@@ -25,7 +25,8 @@ lock, held buttons, focus. Nested dialogs and open lists are found in the DOM; t
 Over the shim's channel (`shimChannel.post`, not the SDK port): `{ type: 'controller', held: boolean }`, sent on change and
 on every `hello` of the shim (also when not `fresh`).
 While `held`, and afterwards until all buttons are up, the shim's `navigator.getGamepads` reports every button as not
-pressed and every axis as 0. A new document of the extension's own frame counts as held until the first message arrives. The pad of a connection event
+pressed and every axis as 0. A new document of the extension's own frame counts as held until the first message arrives. A frame nested in it
+(development pages only) gets the state from the frame around it and asks for it when it loads. The pad of a connection event
 reports the same, read anew each time.
 
 ## Hint bar

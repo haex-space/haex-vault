@@ -41,7 +41,8 @@ function livePad(): Pad {
 function frame({ told = true, nested = false } = {}) {
   const pad = livePad()
   const listeners: Record<string, ((event: unknown) => void)[]> = {}
-  const host = {}
+  const sent: unknown[] = []
+  const host = { postMessage: (data: unknown) => void sent.push(data) }
   const window: Record<string, unknown> = {
     // The extension's frame sits directly in haex-vault's window; a nested one does not.
     top: nested ? {} : host,
@@ -84,6 +85,13 @@ function frame({ told = true, nested = false } = {}) {
   return {
     pad,
     listeners,
+    sent,
+    window,
+    /** What a frame receives outside the port: from the frame around it or inside it. */
+    message: (source: unknown, data: unknown) => {
+      for (const listener of listeners.message ?? []) listener({ source, data })
+    },
+    host,
     pads,
     hold: (held: boolean) =>
       port.onmessage!({ data: { type: 'controller', held } }),
@@ -180,4 +188,33 @@ test('a frame inside the extension, which haex-vault never tells, does not rest'
   const f = frame({ told: false, nested: true })
   press(f.pad, true)
   assert.deepEqual(seen(f.read()), [true, 0.8])
+})
+
+/** Without the other realm's prototypes, which `deepEqual` tells apart. */
+const plain = (value: unknown) => JSON.parse(JSON.stringify(value))
+
+test('a nested frame asks for the state and rests when the frame around it says so', () => {
+  const f = frame({ told: false, nested: true })
+  assert.deepEqual(plain(f.sent), [{ type: 'haex:frame:held?' }])
+  f.message(f.host, { type: 'haex:frame:held', held: true })
+  press(f.pad, true)
+  assert.deepEqual(seen(f.read()), [false, 0])
+  f.message(f.host, { type: 'haex:frame:held', held: false })
+  assert.deepEqual(seen(f.read()), [false, 0])
+  press(f.pad, false)
+  f.read()
+  press(f.pad, true)
+  assert.deepEqual(seen(f.read()), [true, 0.8])
+})
+
+test('a frame passes the state on to the frames inside it, also to one that asks later', () => {
+  const f = frame()
+  const told: unknown[] = []
+  const child = { postMessage: (data: unknown) => void told.push(data) }
+  Object.assign(f.window, { length: 1, 0: child })
+  f.hold(true)
+  f.message(child, { type: 'haex:frame:held?' })
+  f.message({}, { type: 'haex:frame:held?' })
+  const held = { type: 'haex:frame:held', held: true }
+  assert.deepEqual(plain(told), [held, held])
 })

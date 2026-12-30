@@ -83,6 +83,8 @@ impl Purpose {
 pub struct Asker {
     pub frame: String,
     pub extension_id: Uuid,
+    /// The page of the frame that asked (`FrameSession::page`).
+    pub page: u64,
 }
 
 struct Pending {
@@ -121,17 +123,15 @@ impl FolderRequests {
         limit: Duration,
         frame_open: impl FnOnce() -> bool,
     ) -> Option<PathBuf> {
-        if lock_or_recover(&self.patience)
-            .get(&asker.extension_id)
-            .is_some_and(|p| p.is_quiet(Instant::now()))
-        {
-            return None;
-        }
         let request_id = token::mint();
         let (sender, waiting) = mpsc::channel();
         {
+            // The quiet check under this lock: a cancel that starts the quiet time holds it too.
             let mut pending = self.pending();
-            if pending.values().any(|p| p.frame == asker.frame) {
+            let quiet = lock_or_recover(&self.patience)
+                .get(&asker.extension_id)
+                .is_some_and(|p| p.is_quiet(Instant::now()));
+            if quiet || pending.values().any(|p| p.frame == asker.frame) {
                 return None;
             }
             let entry = Pending {
@@ -171,21 +171,24 @@ impl FolderRequests {
     }
 
     fn answer(&self, request_id: &str, path: Option<PathBuf>) {
-        if let Some(pending) = self.pending().remove(request_id) {
-            let mut patience = lock_or_recover(&self.patience);
-            match &path {
-                None => patience
-                    .entry(pending.extension_id)
-                    .or_default()
-                    .cancel(Instant::now()),
-                Some(_) => {
-                    patience.remove(&pending.extension_id);
-                }
+        let mut pending = self.pending();
+        let Some(answered) = pending.remove(request_id) else {
+            return;
+        };
+        let mut patience = lock_or_recover(&self.patience);
+        if path.is_some() {
+            patience.remove(&answered.extension_id);
+        } else {
+            let now = Instant::now();
+            let extension = patience.entry(answered.extension_id).or_default();
+            extension.cancel(now);
+            if extension.is_quiet(now) {
+                // Dropping their senders ends the calls that wait with a dialog of their own.
+                pending.retain(|_, p| p.extension_id != answered.extension_id);
             }
-            drop(patience);
-            // The waiting call may have given up already.
-            let _ = pending.answer.send(path);
         }
+        // The waiting call may have given up already.
+        let _ = answered.answer.send(path);
     }
 
     /// Ends the requests of a closed frame: their calls are cancelled.

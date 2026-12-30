@@ -109,7 +109,7 @@ impl<R: Runtime> FileDialogs for TauriDialogs<R> {
     fn pick_folder(&self, request: DialogRequest) -> Option<PathBuf> {
         let host = self.0.try_state::<AppState>()?.extensions();
         let asker = request.asker?;
-        let frame = asker.frame.clone();
+        let (frame, page) = (asker.frame.clone(), asker.page);
         host.folder_requests.ask(
             &WindowEmitter(self.0.clone()),
             asker,
@@ -117,7 +117,7 @@ impl<R: Runtime> FileDialogs for TauriDialogs<R> {
             request.title.as_deref(),
             request.default_path.as_deref(),
             FOLDER_WAIT,
-            || host.frames.get(&frame).is_some_and(|s| s.is_open()),
+            || host.frames.get(&frame).is_some_and(|s| s.still_shows(page)),
         )
     }
 

@@ -26,6 +26,7 @@ fn asker(frame: &str) -> Asker {
     Asker {
         frame: frame.to_owned(),
         extension_id: Uuid::nil(),
+        page: 0,
     }
 }
 
@@ -253,4 +254,39 @@ fn the_quiet_time_passes_and_slow_cancels_never_start_it() {
     patience.cancel(second);
     assert!(patience.is_quiet(second + QUIET - Duration::from_secs(1)));
     assert!(!patience.is_quiet(second + QUIET));
+}
+
+#[test]
+fn two_cancels_end_the_waiting_requests_of_the_other_frames() {
+    let s = setup();
+    let (sent, events) = channel();
+    let (first, one) = asked(&s, &events, &sent, "f1", Purpose::Read);
+    let (second, two) = asked(&s, &events, &sent, "f2", Purpose::Read);
+    let (_, three) = asked(&s, &events, &sent, "f3", Purpose::Read);
+    resolve_choice(&s.host, &first, None).unwrap();
+    resolve_choice(&s.host, &second, None).unwrap();
+    assert_eq!(one.join().unwrap(), None);
+    assert_eq!(two.join().unwrap(), None);
+    assert_eq!(three.join().unwrap(), None);
+    assert!(!s.host.folder_requests.waits_for(&["f3".to_owned()]));
+}
+
+#[test]
+fn a_request_of_a_replaced_page_gets_no_dialog() {
+    let s = setup();
+    let (sent, events) = channel();
+    let session = s.host.frames.open(Uuid::new_v4(), Uuid::new_v4(), "tab");
+    let page = session.page();
+    crate::extensions::commands::frames::reload_frame(&s.host, &session.frame);
+    let answer = s.host.folder_requests.ask(
+        sent.as_ref(),
+        asker(&session.frame),
+        Purpose::Read,
+        None,
+        None,
+        SOON,
+        || session.still_shows(page),
+    );
+    assert_eq!(answer, None);
+    assert!(events.try_recv().is_err());
 }

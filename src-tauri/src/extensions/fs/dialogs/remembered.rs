@@ -14,6 +14,7 @@ pub(super) fn asker(ctx: &CallContext) -> Asker {
     Asker {
         frame: ctx.session.frame.clone(),
         extension_id: ctx.session.extension_id,
+        page: ctx.session.page(),
     }
 }
 

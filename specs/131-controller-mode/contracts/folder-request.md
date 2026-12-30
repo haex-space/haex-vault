@@ -21,15 +21,15 @@ stays open. The method keeps its own check; the window's answer is not trusted b
 
 ## Errors
 
-| Case                          | Extension receives                             |
-| ----------------------------- | ---------------------------------------------- |
-| cancel, frame end, wait limit | `null`                                         |
-| protected folder              | nothing; the person chooses another or cancels |
-| asked again after two cancels | `null`, no dialog                              |
+| Case                           | Extension receives                             |
+| ------------------------------ | ---------------------------------------------- |
+| cancel, frame end, wait limit  | `null`                                         |
+| protected folder               | nothing; the person chooses another or cancels |
+| asked again after two cancels  | `null`, no dialog                              |
+| platform without folder choice | "not available", as today                      |
 
 Two cancels of an extension within 10 seconds end its folder dialogs for 30 seconds, whichever frame asks; a chosen
 folder forgets the cancel before it. The dialog covers the whole app, so an extension asking in a loop would otherwise
-keep the person from closing it.
-| platform without folder choice | "not available", as today |
+keep the person from closing it. Requests of its other frames that wait at that moment end with `null` too.
 
 haex-vault's own folders and encrypted folders are not listed. Folders above its own data (home, `/`) are listed, so that one can pass through them; taking one for reading is refused. Saving checks path reach only, so a folder that merely contains a protected place can be taken.

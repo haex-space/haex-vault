@@ -4,7 +4,7 @@
 //! vault).
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
@@ -40,6 +40,8 @@ pub struct FrameSession {
     /// Serializes teardown with permission-prompt registration and emission.
     lifecycle: Mutex<()>,
     ended: AtomicBool,
+    /// Counts the page loads in this frame: what a replaced page asked for is not shown.
+    page: AtomicU64,
     /// Random id the frontend uses for bridge calls; the extension never sees it.
     pub frame: String,
     pub extension_id: Uuid,
@@ -68,6 +70,20 @@ impl FrameSession {
 
     pub(crate) fn is_open(&self) -> bool {
         !self.ended.load(Ordering::Acquire)
+    }
+
+    /// The page that is loaded now.
+    pub(crate) fn page(&self) -> u64 {
+        self.page.load(Ordering::Acquire)
+    }
+
+    /// Whether the frame is live and still shows `page`.
+    pub(crate) fn still_shows(&self, page: u64) -> bool {
+        self.is_open() && self.page() == page
+    }
+
+    pub(crate) fn next_page(&self) {
+        self.page.fetch_add(1, Ordering::AcqRel);
     }
 
     fn end(&self) {
@@ -111,6 +127,7 @@ impl FrameRegistry {
         let session = Arc::new(FrameSession {
             lifecycle: Mutex::new(()),
             ended: AtomicBool::new(false),
+            page: AtomicU64::new(0),
             frame: token::mint(),
             extension_id,
             source,
