@@ -7,6 +7,8 @@ pub enum ConsentKind {
     ToolCall,
     /// An extension asks for a permission.
     ExtensionPermission,
+    /// A contact invites the user to an extension.
+    PeerInvitation,
     BrowserSite,
     BrowserAction,
     BrowserSubmit,
@@ -46,6 +48,8 @@ pub enum Asker {
     Claimed(String),
     /// The model of the user's conversation with this id.
     Conversation(uuid::Uuid),
+    /// A contact, by the name the address book of this vault has for them.
+    Contact(String),
 }
 
 /// How long a plain yes holds.
