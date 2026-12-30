@@ -145,6 +145,17 @@ fn a_title_the_wiki_has_is_refused_and_another_wiki_may_use_it() {
 }
 
 #[test]
+fn a_page_without_a_title_or_a_wiki_is_refused() {
+    let world = World::new();
+    for (wiki, title) in [("Physik", " "), (" ", "Feder")] {
+        let answer = add_page(&world.db, wiki, title).expect("an answer");
+        assert_eq!(answer, json!({ "refused": { "kind": "name_missing" } }));
+    }
+    let wikis = contents(&world.db).expect("contents");
+    assert_eq!(wikis.as_array().expect("wikis").len(), 1);
+}
+
+#[test]
 fn a_refused_text_is_an_answer_and_stores_nothing() {
     let world = World::new();
     let page = pendulum(&world);
@@ -161,6 +172,14 @@ fn a_refused_text_is_an_answer_and_stores_nothing() {
         (
             "---\na: 1\na: 2\n---\n",
             json!({ "kind": "duplicate_property", "key": "a" }),
+        ),
+        (
+            "---\na: 1\nbroken\n---\n",
+            json!({ "kind": "not_a_property", "line": 3 }),
+        ),
+        (
+            "---\na: [b\n---\n",
+            json!({ "kind": "malformed_list", "key": "a" }),
         ),
         ("---\na: 1\n", json!({ "kind": "malformed_properties" })),
         (&"a".repeat(256 * 1024 + 1), json!({ "kind": "too_long" })),

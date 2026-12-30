@@ -34,11 +34,27 @@ mod tests;
 #[serde(tag = "kind", rename_all = "snake_case")]
 #[ts(export, export_to = "../../src/types/bindings/")]
 pub enum WikiRefusal {
+    /// A page needs the name of a wiki and a title.
+    NameMissing,
     TitleTaken,
     TooLong,
-    RawHtml { line: usize },
-    NestedProperty { key: String },
-    DuplicateProperty { key: String },
+    RawHtml {
+        line: usize,
+    },
+    NestedProperty {
+        key: String,
+    },
+    DuplicateProperty {
+        key: String,
+    },
+    /// `line` of the text is in the block of properties and holds none.
+    NotAProperty {
+        line: usize,
+    },
+    MalformedList {
+        key: String,
+    },
+    /// The block of properties starts and never ends.
     MalformedProperties,
 }
 
@@ -51,11 +67,14 @@ impl From<PageTextError> for WikiRefusal {
             PageTextError::Metadata(MetadataError::DuplicateKey { key }) => {
                 Self::DuplicateProperty { key }
             }
-            PageTextError::Metadata(
-                MetadataError::NotAKey { .. }
-                | MetadataError::MalformedList { .. }
-                | MetadataError::Unterminated,
-            ) => Self::MalformedProperties,
+            // Counted from the line after the `---` that is the first line of the text.
+            PageTextError::Metadata(MetadataError::NotAKey { line }) => {
+                Self::NotAProperty { line: line + 1 }
+            }
+            PageTextError::Metadata(MetadataError::MalformedList { key }) => {
+                Self::MalformedList { key }
+            }
+            PageTextError::Metadata(MetadataError::Unterminated) => Self::MalformedProperties,
         }
     }
 }
@@ -137,6 +156,9 @@ fn search(db: &impl Transactions, env: &Env<'_>, terms: &str, language: &str) ->
 
 /// Adds a page; a wiki that has no page yet is created with its expert.
 fn add_page(db: &impl Transactions, wiki: &str, title: &str) -> KbResult<Value> {
+    if wiki.trim().is_empty() || title.trim().is_empty() {
+        return Ok(refused(&WikiRefusal::NameMissing));
+    }
     db.write(|tx| {
         if let Some(expert) = wiki_repo::find_expert(tx, wiki.trim())? {
             if wiki_repo::find_page(tx, expert.wiki_id, title.trim())?.is_some() {

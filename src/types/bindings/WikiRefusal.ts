@@ -3,4 +3,4 @@
 /**
  * Why a page or its text was not stored.
  */
-export type WikiRefusal = { "kind": "title_taken" } | { "kind": "too_long" } | { "kind": "raw_html", line: number, } | { "kind": "nested_property", key: string, } | { "kind": "duplicate_property", key: string, } | { "kind": "malformed_properties" };
+export type WikiRefusal = { "kind": "name_missing" } | { "kind": "title_taken" } | { "kind": "too_long" } | { "kind": "raw_html", line: number, } | { "kind": "nested_property", key: string, } | { "kind": "duplicate_property", key: string, } | { "kind": "not_a_property", line: number, } | { "kind": "malformed_list", key: string, } | { "kind": "malformed_properties" };
