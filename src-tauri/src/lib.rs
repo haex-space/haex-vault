@@ -158,8 +158,8 @@ use extensions::commands::dev::{
 };
 use extensions::commands::frames::{
     extension_bridge_call, extension_dialog_resolve, extension_encrypted_folder_choose_resolve,
-    extension_frame_close, extension_frame_open, extension_frame_reloaded,
-    extension_host_context_set,
+    extension_folder_resolve, extension_frame_close, extension_frame_open,
+    extension_frame_reloaded, extension_host_context_set,
 };
 use extensions::commands::install::{extension_install, extension_install_preview};
 use extensions::commands::manage::{

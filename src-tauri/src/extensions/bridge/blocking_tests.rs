@@ -61,3 +61,15 @@ fn a_wait_in_a_scope_is_recorded_and_outside_one_it_is_not() {
     assert_eq!(scope.take_recorded(), Duration::ZERO, "taken once");
     assert!(scope.waiting_since().is_none());
 }
+
+#[test]
+fn a_wait_inside_a_wait_counts_once() {
+    let scope = WaitScope::new(Arc::new(AtomicBool::new(false)));
+    let _guard = scope.enter();
+    let began = Instant::now();
+    user_wait(|| {
+        user_wait(|| thread::sleep(Duration::from_millis(50)));
+        assert!(scope.waiting_since().is_some(), "still waiting");
+    });
+    assert!(scope.take_recorded() <= began.elapsed());
+}
