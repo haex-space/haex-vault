@@ -175,12 +175,14 @@
   background-color: color-mix(in oklab, var(--ring) 30%, transparent);
 }
 
-/* The body of a `UiDrawerModal` scrolls, so it also cuts off the outline of a control at its edge.
-   As a dialog that body has no side padding: give it the outline's room and take it back outside,
-   so nothing moves. The drawer has padding already. */
-:root[data-controller-mode] [data-slot='dialog-content'] > .overflow-y-auto {
+/* The body of a `UiDrawerModal` scrolls, so it also cuts off the focus ring of a control at its edge.
+   As a dialog that body has no padding at the sides and the bottom: give it the ring's room and take
+   it back outside, so nothing moves. The drawer has padding already. */
+[data-slot='dialog-content'] > .overflow-y-auto {
   margin-inline: -0.25rem;
+  margin-block-end: -0.25rem;
   padding-inline: 0.25rem;
+  padding-block-end: 0.25rem;
 }
 
 /* A drawer (the dialogs of a small screen, `UiDrawerModal`) sits on the bottom edge, where the

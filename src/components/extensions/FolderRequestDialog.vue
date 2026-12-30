@@ -6,7 +6,7 @@
  * its row and taken with the button below. haex-vault's own and encrypted folders are not listed;
  * a protected folder is refused by the host and the dialog stays. Mounted once in the desktop.
  */
-import { useVirtualList } from '@vueuse/core'
+import { useEventListener, useVirtualList } from '@vueuse/core'
 import type { Entry } from '@bindings/Entry'
 import type { Sources } from '@bindings/Sources'
 import { asFilesError } from '~/composables/useFiles'
@@ -148,6 +148,18 @@ function up() {
   void openAsync(parentFolder(from, roots), from)
 }
 
+/** The mouse's back button goes up a folder, as in a window it goes back (spec 020 FR-018). */
+useEventListener(
+  window,
+  ['mousedown', 'mouseup', 'auxclick'],
+  (event: MouseEvent) => {
+    if (!shown.value || (event.button !== 3 && event.button !== 4)) return
+    // Without this the webview navigates on its own.
+    event.preventDefault()
+    if (event.type === 'mouseup' && event.button === 3) up()
+  },
+)
+
 async function answerAsync(path: string | null) {
   const request = shown.value
   if (!request || swapping.value) return
@@ -249,66 +261,68 @@ useControllerDialog({
           </label>
         </div>
 
-        <div
-          v-if="loading"
-          class="flex h-[min(16rem,35dvh)] items-center justify-center"
-        >
-          <Icon
-            name="lucide:loader-circle"
-            class="size-5 animate-spin text-muted-foreground motion-reduce:animate-none"
-          />
-        </div>
-        <p
-          v-else-if="unreadable"
-          class="rounded-xl bg-muted px-3 py-2 text-sm"
-          data-testid="extension-folder-unreadable"
-        >
-          {{ unreadable }}
-        </p>
-        <p
-          v-else-if="rows.length === 0"
-          class="px-3 py-2 text-sm text-muted-foreground"
-        >
-          {{ t('files.syncRules.picker.empty') }}
-        </p>
-        <div
-          v-show="!loading && !unreadable && rows.length > 0"
-          v-bind="containerProps"
-          class="h-[min(16rem,35dvh)] rounded-md border"
-          data-controller-virtual
-          @controller-move="onControllerMove"
-          @keydown.up.prevent="onArrow('up')"
-          @keydown.down.prevent="onArrow('down')"
-        >
-          <ul v-bind="wrapperProps">
-            <li
-              v-for="{ data, index } in list"
-              :key="data.path"
-              :style="{ height: `${ROW_HEIGHT}px` }"
-            >
-              <SidebarRow
-                icon="lucide:folder"
-                :data-row="index"
-                :data-controller-initial="index === cursor ? '' : undefined"
-                data-testid="extension-folder-row"
-                @focus="cursor = index"
-                @click="openAsync(data.path)"
+        <!-- One height for loading, message and list: the dialog must not jump between folders. -->
+        <div class="h-[min(16rem,35dvh)]">
+          <div v-if="loading" class="flex h-full items-center justify-center">
+            <Icon
+              name="lucide:loader-circle"
+              class="size-5 animate-spin text-muted-foreground motion-reduce:animate-none"
+            />
+          </div>
+          <p
+            v-else-if="unreadable"
+            class="rounded-xl bg-muted px-3 py-2 text-sm"
+            data-testid="extension-folder-unreadable"
+          >
+            {{ unreadable }}
+          </p>
+          <p
+            v-else-if="rows.length === 0"
+            class="px-3 py-2 text-sm text-muted-foreground"
+          >
+            {{ t('files.syncRules.picker.empty') }}
+          </p>
+          <div
+            v-show="!loading && !unreadable && rows.length > 0"
+            v-bind="containerProps"
+            class="h-full rounded-md border"
+            data-controller-virtual
+            @controller-move="onControllerMove"
+            @keydown.up.prevent="onArrow('up')"
+            @keydown.down.prevent="onArrow('down')"
+          >
+            <ul v-bind="wrapperProps">
+              <li
+                v-for="{ data, index } in list"
+                :key="data.path"
+                :style="{ height: `${ROW_HEIGHT}px` }"
               >
-                {{ data.label }}
-              </SidebarRow>
-            </li>
-          </ul>
+                <SidebarRow
+                  icon="lucide:folder"
+                  :data-row="index"
+                  :data-controller-initial="index === cursor ? '' : undefined"
+                  data-testid="extension-folder-row"
+                  @focus="cursor = index"
+                  @click="openAsync(data.path)"
+                >
+                  {{ data.label }}
+                </SidebarRow>
+              </li>
+            </ul>
+          </div>
         </div>
 
+        <!-- Keeps its room where no folder can be created, for the same reason. -->
         <form
-          v-if="here !== null && !unreadable"
           class="flex items-center gap-2"
+          :class="{ invisible: here === null || unreadable }"
           @submit.prevent="createAsync"
         >
           <UiInput
             v-model="newName"
             class="flex-1"
             :placeholder="t('extensions.folderRequest.newName')"
+            :disabled="here === null || Boolean(unreadable)"
             data-testid="extension-folder-new-name"
           />
           <UiButton
