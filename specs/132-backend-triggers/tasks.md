@@ -1,0 +1,76 @@
+# Tasks: Background runs and agent tools for extension backends
+
+Tests come first and are seen to fail. Rust paths are under `src-tauri/src/`.
+
+## Phase 1: vault-sdk (blocks everything else)
+
+- [ ] T001 In vault-sdk `crates/haex-bundle/src/backend.rs` and `tools.rs`: tests, then `backend.background` and
+      `tools[].backend` as optional booleans; a backend tool in a manifest without a `backend` block is refused
+      (contracts/manifest-background.md)
+- [ ] T002 In vault-sdk: the same two keys in the TypeScript manifest types and the manifest documentation; a changeset
+- [ ] T003 In haex-vault: pin the merged vault-sdk revision by its full commit id in `src-tauri/Cargo.toml`
+
+## Phase 2: Foundational
+
+- [ ] T004 Test `extensions/bundle/manifest_tests.rs`: both keys are read; absent means false
+- [ ] T005 `extensions/bundle/manifest.rs`: `BackendDecl.background`, `ManifestTool.backend`
+- [ ] T006 Test `extensions/backend/unattended_tests.rs`: a run reaches the component with its kind; a permission that would
+      prompt is refused, no question is registered or emitted, the log names it; every bridge method outside
+      contracts/unattended-methods.md answers "not supported", every name in it exists; closing the vault session cancels
+      a running one; disabling the extension cancels it
+- [ ] T007 `extensions/bridge/frames.rs`: the `unattended` flag and a constructor that does not register the session
+- [ ] T008 `extensions/bridge/dispatch.rs` and `backend_methods.rs`: no question for an unattended session, the list of
+      allowed methods
+- [ ] T009 `extensions/backend/invoke.rs` and `mod.rs`: kind and outside cancel; adjust `run` and `call_with`
+- [ ] T010 `extensions/backend/unattended.rs`: build the context, run, end the session and what it registered
+
+## Phase 3: User Story 1 - a tool without a window (P1)
+
+**Independent test**: quickstart steps 2 and 3.
+
+- [ ] T011 [US1] Tests `extensions/agent_tools/tool_tests.rs` and `defs_tests.rs`: a backend tool runs without asking for a
+      frame; arguments arrive; a result and an error reach the agent, capped; stopping the turn cancels; the time bound is
+      the smaller of run time and `CALL_TIMEOUT`; a development version runs the project's component
+- [ ] T012 [US1] `extensions/agent_tools/defs.rs` and `tool.rs`: the backend branch
+- [ ] T013 [US1] Tests `extensions/registry/install_backend_tests.rs`: an update that makes a tool backend-served, or adds
+      one, is refused without `confirmed`; removing it is not
+- [ ] T014 [US1] `extensions/registry/install.rs` and `install_preview.rs`: preview fields and the rule; regenerate bindings
+- [ ] T015 [US1] `src/components/extensions/InstallDialog.vue`: the note on a backend tool, the confirmation; keys in
+      `src/i18n/locales/de.json` and `en.json`
+
+## Phase 4: User Story 2 - background runs (P2)
+
+**Independent test**: quickstart steps 4 and 5.
+
+- [ ] T016 [US2] Test `identity/migrations_background_runs_tests.rs`: both tables, not synced
+- [ ] T017 [US2] `identity/migrations_background_runs.rs` with the next free migration number; register it
+- [ ] T018 [US2] Tests `extensions/background_runs/store_tests.rs`: switch, default off, last 20 runs, removal deletes
+- [ ] T019 [US2] `extensions/background_runs/store.rs`; delete the rows in `extensions/registry/remove.rs`
+- [ ] T020 [US2] Tests `extensions/background_runs/due_tests.rs` with a given clock: once after opening, again 15 minutes
+      after the last start, never two of one extension, one run after a sleep, off means never, disabled, removed or not
+      ready means never
+- [ ] T021 [US2] `extensions/background_runs/mod.rs`: the due rule and the session task, started after open in
+      `instances/open.rs` and `instances/import.rs`, ended by the gate's close token
+- [ ] T022 [US2] Tests: a running background run is listed, is not keepable and can be ended
+      (`extensions/background_tests.rs`); closing the last frame does not end it
+- [ ] T023 [US2] `extensions/background.rs`: `ActivityKind::BackgroundRun` and its registry
+- [ ] T024 [US2] Tests in `install_backend_tests.rs`: installing with `background` switches it on for this device; an update
+      that adds it needs `confirmed`; an update that keeps it leaves the switch as the user set it
+- [ ] T025 [US2] `extensions/registry/install.rs`, `install_preview.rs`: the switch and the rule
+- [ ] T026 [US2] `extensions/commands/background_runs.rs`: get (declared, enabled, last runs) and set; register them; they are
+      not on the bridge
+- [ ] T027 [US2] `src/components/settings/extensions/ExtensionBackgroundRunsView.vue` in `ExtensionDetailView.vue`; the line
+      in `BackendResources.vue`; the kind's label in `ExtensionBackgroundActivityView.vue`; keys in both locales
+
+## Phase 5: Polish
+
+- [ ] T028 [P] Update `specs/110-wasm-extension-backend/contracts/manifest-backend.md` and "Phases" in
+      `docs/plans/2026-12-04-wasm-backend-design.md`
+- [ ] T029 `extensions::` tests, clippy `--all-targets -- -D warnings`, `cargo fmt --check`, type check, ESLint, format
+      check, `python3 .code-checks/check.py`
+- [ ] T030 Walk quickstart.md in the app, with a bundle whose component really is called
+
+## Dependencies and delivery
+
+T001 to T003 first. Phase 2 before both stories. US1 and US2 are separate pull requests; US1 alone is useful. Both stories
+touch `install.rs` and `install_preview.rs`, so they are not built at the same time.
