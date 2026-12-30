@@ -3,7 +3,7 @@
  * What the workspace asks on a first open (spec 104): the name on the own contact card, on the very
  * first open of a vault and skippable, then a name for this device, on every device that has none
  * and not skippable. One page per question over the workspace (spec 127); they leave by themselves
- * when nothing is left.
+ * when nothing is left. In the onboarding a last page follows, with the way into the vault.
  */
 import { toast } from 'vue-sonner'
 import type { FirstOpenStep } from '~/lib/onboarding/firstOpen'
@@ -22,16 +22,29 @@ const { t } = useI18n()
 const { errString } = useErrorString()
 const fieldLabels = useFieldLabels()
 const firstOpen = useFirstOpen()
+const onboarding = useOnboarding()
+const wm = useWindowManagerStore()
 
 /** Reading what is known failed: the page stays up with a retry, so an unnamed device never slips by. */
 const loadFailed = ref(false)
 const loading = ref(false)
-const step = computed<'loadFailed' | FirstOpenStep | null>(() =>
-  loadFailed.value ? 'loadFailed' : (firstOpen.steps.value[0] ?? null),
-)
-watch(step, (current) => (covering.value = current !== null), {
-  immediate: true,
+/** The names were read, so it is known what is left. */
+const loaded = ref(false)
+const step = computed<'loadFailed' | FirstOpenStep | 'finish' | null>(() => {
+  if (loadFailed.value) return 'loadFailed'
+  const open = firstOpen.steps.value[0]
+  if (open) return open
+  return loaded.value && onboarding.running.value ? 'finish' : null
 })
+watch(
+  step,
+  (current) => {
+    covering.value = current !== null
+    onboarding.covering.value = current !== null
+  },
+  { immediate: true },
+)
+onUnmounted(() => (onboarding.covering.value = false))
 
 /** The pages as they were when the names were read, so an answer does not change their number. */
 const pages = ref<OnboardingPageId[]>([])
@@ -51,8 +64,8 @@ async function loadAsync() {
   try {
     await firstOpen.loadAsync()
     pages.value = onboardingPages({
-      onboarding: false,
-      hasPermissions: false,
+      onboarding: onboarding.running.value,
+      hasPermissions: onboarding.hasPermissions.value,
       openSteps: firstOpen.steps.value,
     })
     deviceName.value =
@@ -60,7 +73,8 @@ async function loadAsync() {
     givenName.value = firstOpen.contactNameParts.value.givenName
     familyName.value = firstOpen.contactNameParts.value.familyName
     loadFailed.value = false
-    if (firstOpen.steps.value.length === 0) emit('done')
+    loaded.value = true
+    if (step.value === null) emit('done')
   } catch (e) {
     loadFailed.value = true
     toast.error(`${t('errors.deviceInfoFailed')}: ${errString(e)}`, {
@@ -77,7 +91,7 @@ async function runAsync(action: () => Promise<void>, failed: string) {
   submitting.value = true
   try {
     await action()
-    if (firstOpen.steps.value.length === 0) emit('done')
+    if (step.value === null) emit('done')
   } catch (e) {
     toast.error(`${failed}: ${errString(e)}`, { id: 'first-open-save' })
   } finally {
@@ -108,6 +122,18 @@ async function saveDeviceAsync() {
     () => firstOpen.saveDeviceNameAsync(deviceName.value),
     t('errors.aliasSaveFailed'),
   )
+}
+
+/** The vault is there: the onboarding is over, and the pages leave. */
+// action-exempt: see above.
+async function finishAsync() {
+  await onboarding.leaveAsync()
+  emit('done')
+}
+// action-exempt: see above.
+async function setUpAiAsync() {
+  await finishAsync()
+  wm.openApp('system.settings', '/ai')
 }
 </script>
 
@@ -187,6 +213,15 @@ async function saveDeviceAsync() {
           {{ t('onboarding.firstOpen.contact.next') }}
         </UiButton>
         <UiButton
+          v-else-if="step === 'finish'"
+          type="button"
+          class="w-full"
+          data-testid="onboarding-finish"
+          @click="finishAsync"
+        >
+          {{ t('onboarding.firstOpen.finish.open') }}
+        </UiButton>
+        <UiButton
           v-else
           form="first-open-device-form"
           type="submit"
@@ -194,11 +229,26 @@ async function saveDeviceAsync() {
           class="w-full"
           data-testid="first-open-device-save"
         >
-          {{ t('onboarding.firstOpen.device.submit') }}
+          {{
+            onboarding.running.value
+              ? t('onboarding.firstOpen.device.next')
+              : t('onboarding.firstOpen.device.submit')
+          }}
         </UiButton>
       </template>
-      <template v-if="step === 'contact'" #second>
+      <template v-if="step === 'contact' || step === 'finish'" #second>
         <UiButton
+          v-if="step === 'finish'"
+          type="button"
+          variant="ghost"
+          class="w-full"
+          data-testid="onboarding-setup-ai"
+          @click="setUpAiAsync"
+        >
+          {{ t('onboarding.firstOpen.finish.setupAi') }}
+        </UiButton>
+        <UiButton
+          v-else
           type="button"
           variant="ghost"
           :disabled="submitting"

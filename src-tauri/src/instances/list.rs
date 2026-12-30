@@ -36,7 +36,7 @@ pub async fn list_instances(app: AppHandle) -> Result<Vec<InstanceInfo>> {
 }
 
 /// The vaults in `dir`, newest first.
-fn scan(dir: &Path) -> Result<Vec<InstanceInfo>> {
+pub(super) fn scan(dir: &Path) -> Result<Vec<InstanceInfo>> {
     if !dir.exists() {
         return Ok(vec![]);
     }

@@ -14,6 +14,7 @@ use crate::agent_host::host::store::FOLDER as AGENT_HOST_FOLDER;
 use crate::chat::pasted_attachments::STAGING_FOLDER;
 use crate::files::thumbnails::CACHE_FOLDER;
 use crate::identity::installation_id_path;
+use crate::instances::onboarding::DONE_MARK;
 use crate::instances::vault_paths::VaultPaths;
 use crate::models::paths::MODELS_DIRECTORY;
 use crate::shared_files::DIRECTORY as SHARED_FILES_DIRECTORY;
@@ -97,13 +98,15 @@ pub enum LocalFolder {
     SelfTestReports,
     /// `<AppLocalData>/installation id`: the identity of this device to its own vaults.
     InstallationId,
+    /// `<AppLocalData>/onboarding-done`: this device has had the onboarding (spec 127).
+    OnboardingDone,
     /// `<AppLocalData>/agent-host/`: the store of the remote agent host (spec 114).
     AgentHost,
 }
 
 impl LocalFolder {
     /// Every folder, in the order of data-model.md.
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 13] = [
         Self::VaultLogs,
         Self::Models,
         Self::Thumbnails,
@@ -115,6 +118,7 @@ impl LocalFolder {
         Self::SelfTestScratch,
         Self::SelfTestReports,
         Self::InstallationId,
+        Self::OnboardingDone,
         Self::AgentHost,
     ];
 
@@ -132,7 +136,7 @@ impl LocalFolder {
             // Scratch files live in the shared cache and are not part of the vault-local reports.
             Self::SelfTestScratch => "cache",
             Self::SelfTestReports => "self-test",
-            Self::InstallationId => "installation",
+            Self::InstallationId | Self::OnboardingDone => "installation",
             Self::AgentHost => "agent-host",
         }
     }
@@ -160,6 +164,7 @@ impl LocalFolder {
             | Self::SelfTestReports
             | Self::Models
             | Self::InstallationId
+            | Self::OnboardingDone
             | Self::AgentHost => None,
         }
     }
@@ -194,6 +199,7 @@ impl LocalFolder {
                 .map(|name| roots.vaults.subfolder(name, SELF_TEST_REPORTS_FOLDER)),
             Self::Models => Some(roots.vaults.root().join(MODELS_DIRECTORY)),
             Self::InstallationId => Some(installation_id_path(roots.vaults.root())),
+            Self::OnboardingDone => Some(roots.vaults.root().join(DONE_MARK)),
             Self::AgentHost => Some(roots.vaults.root().join(AGENT_HOST_FOLDER)),
             // Under the cache folder: answered by `cache_name` above.
             Self::Thumbnails

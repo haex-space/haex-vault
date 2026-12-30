@@ -42,6 +42,7 @@ export default defineNuxtPlugin((nuxtApp) => {
   // The decision logic behind `wm.system.back` is covered by `pnpm check:wm-navigation`, the
   // gesture itself by the e2e scenario `android-back-gesture`.
   const { readyAsync } = useDeviceCapabilities()
+  const onboarding = useOnboarding()
   void (async () => {
     // A failed read of the table is asked again for a few seconds: without it the handler would
     // never be registered, and the system's own back would send the app to the background.
@@ -56,7 +57,7 @@ export default defineNuxtPlugin((nuxtApp) => {
       // one the window manager handled differently.
       const marks = document.documentElement.dataset
       marks.backPresses = String(Number(marks.backPresses ?? 0) + 1)
-      void wm.runAction('wm.system.back')
+      if (!onboarding.backPressed()) void wm.runAction('wm.system.back')
     })
     // The e2e scenario presses the key only once it sees this mark.
     document.documentElement.dataset.backGesture = 'ready'

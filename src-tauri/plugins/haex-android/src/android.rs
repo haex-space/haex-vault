@@ -302,6 +302,13 @@ impl<R: Runtime> HaexAndroid<R> {
             .map_err(|error| error.to_string())
     }
 
+    /// Puts the app in the background without ending it (spec 127, research R12).
+    pub fn leave_app(&self) -> Result<(), String> {
+        self.0
+            .run_mobile_plugin::<()>("leaveApp", ())
+            .map_err(|error| error.to_string())
+    }
+
     /// Opens haex-vault's page in the system's settings; the person comes back by themselves.
     pub fn open_app_settings(&self) -> Result<(), String> {
         self.0

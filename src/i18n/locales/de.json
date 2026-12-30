@@ -140,8 +140,33 @@
         "label": "Gerätename",
         "defaultName": "Neues Gerät",
         "required": "Bitte einen Namen eingeben.",
-        "submit": "Fertig"
+        "submit": "Fertig",
+        "next": "Weiter"
+      },
+      "finish": {
+        "title": "Alles bereit",
+        "description": "Deine Vault ist eingerichtet.",
+        "open": "HaexVault öffnen",
+        "setupAi": "KI einrichten"
       }
+    },
+    "welcome": {
+      "title": "Willkommen bei HaexVault",
+      "description": "Deine Daten bleiben auf deinen Geräten, in einer Vault, die nur du öffnen kannst.",
+      "next": "Weiter"
+    },
+    "permissions": {
+      "title": "Berechtigungen",
+      "description": "Du entscheidest, was HaexVault nutzen darf. Ändern kannst du das jederzeit in den Einstellungen.",
+      "allowRecommended": "Empfohlene erlauben",
+      "next": "Weiter",
+      "skip": "Ohne weitermachen"
+    },
+    "vault": {
+      "title": "Deine Vault",
+      "description": "Die Vault ist dein verschlüsselter Speicher. Die Passphrase kann niemand zurücksetzen, merke sie dir gut.",
+      "openFile": "Vault-Datei öffnen",
+      "otherDevice": "Ich nutze HaexVault schon auf einem anderen Gerät"
     }
   },
   "link": {
