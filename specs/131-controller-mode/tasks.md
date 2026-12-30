@@ -113,7 +113,7 @@ non-granting control.
 
 **Independent test**: open a dialog, press a controller button, then click.
 
-- [ ] T030 [P] [US3] Add the focus treatment for `[data-controller-mode] :focus` with the ring token to
+- [X] T030 [P] [US3] Add the focus treatment for `[data-controller-mode] :focus` with the ring token to
       `src/assets/css/tailwind.css`; the composable of T006 sets the attribute
 - [ ] T031 [P] [US3] Build `src/components/controller/HintBar.vue`: directions, A, B with what they do, symbols by maker
       (a pure function in `src/lib/controller/symbols.ts`, tested in `scripts/check-controller-symbols.ts`), "typing needs a

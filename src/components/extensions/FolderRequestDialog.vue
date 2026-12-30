@@ -232,7 +232,10 @@ useControllerDialog({
           </label>
         </div>
 
-        <div v-if="loading" class="flex h-64 items-center justify-center">
+        <div
+          v-if="loading"
+          class="flex h-[min(16rem,35dvh)] items-center justify-center"
+        >
           <Icon
             name="lucide:loader-circle"
             class="size-5 animate-spin text-muted-foreground motion-reduce:animate-none"
@@ -254,7 +257,7 @@ useControllerDialog({
         <div
           v-show="!loading && !unreadable && rows.length > 0"
           v-bind="containerProps"
-          class="h-64 rounded-md border"
+          class="h-[min(16rem,35dvh)] rounded-md border"
           data-controller-virtual
           @controller-move="onControllerMove"
           @keydown.up.prevent="onArrow('up')"

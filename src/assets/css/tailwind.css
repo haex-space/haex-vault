@@ -150,6 +150,41 @@
   padding-inline-end: calc(var(--spacing) * 3);
 }
 
+/* Controller mode (spec 131, FR-007): the selection has to be seen from across the room, also where
+   the browser draws no `:focus-visible` because the focus was moved by script. A list clips its rows,
+   so there the outline sits inside and the row is tinted. Not in a layer, so it wins over the
+   utilities. */
+:root[data-controller-mode] :focus:not(iframe, [role='dialog']) {
+  outline: 3px solid var(--ring);
+  outline-offset: 1px;
+}
+
+/* A field with addons is drawn by its group, which is rounded; the control in it is not. */
+:root[data-controller-mode] [data-slot='input-group-control']:focus {
+  outline: none;
+}
+
+:root[data-controller-mode]
+  [data-slot='input-group']:has([data-slot='input-group-control']:focus) {
+  outline: 3px solid var(--ring);
+  outline-offset: 1px;
+}
+
+:root[data-controller-mode] [data-controller-virtual] :focus {
+  outline-offset: -3px;
+  background-color: color-mix(in oklab, var(--ring) 30%, transparent);
+}
+
+/* The body of a `UiDrawerModal` scrolls, so it also cuts off the outline of a control at its edge.
+   From `md` up it is a dialog whose body has no side padding: give it the outline's room and take
+   it back outside, so nothing moves. The drawer below `md` has padding already. */
+@media (min-width: 48rem) {
+  :root[data-controller-mode] [role='dialog'] > .overflow-y-auto {
+    margin-inline: -0.25rem;
+    padding-inline: 0.25rem;
+  }
+}
+
 /* A drawer (the dialogs of a small screen, `UiDrawerModal`) sits on the bottom edge, where the
    system's gesture bar is: its last row gets room below it, and the more the taller that bar is. */
 [data-slot='drawer-content'][data-vaul-drawer-direction='bottom'] {
