@@ -111,8 +111,9 @@ extension's settings.
 
 **Control**
 
-- **FR-009**: Background runs MUST happen only on devices where they are switched on. Confirming them at install or update
-  switches them on for that device only; the user switches further devices on or off. Tools are not bound to this.
+- **FR-009**: Background runs MUST happen only on devices where they are switched on. Installing or updating switches them on
+  for that device only; on every other device the user switches them on in the extension's settings there. Tools are not
+  bound to this.
 - **FR-010**: The extension's settings MUST show whether it runs in the background on this device, let the user switch that,
   and show the last runs with time and outcome.
 - **FR-011**: The list of background activity (110 FR-031) MUST include running background runs, and the user MUST be able
