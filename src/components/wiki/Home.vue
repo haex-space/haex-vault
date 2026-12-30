@@ -8,32 +8,46 @@ import { pagePath } from '~/lib/wiki/registry'
 import { WIKI_TABLES } from '~/stores/wiki'
 import type { WikiHits } from '~/lib/wiki/types'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const { errString } = useErrorString()
 const router = useTabRouter()
 const store = useWikiStore()
 
 const query = computed(() => (router.route.query.q ?? '').trim())
 const hits = shallowRef<WikiHits | null>(null)
+const failed = ref(false)
+/** The search `hits` belong to. */
+let found = ''
 let latest = 0
 
 /** Reads the hits; an answer that a later search overtook is dropped. */
 async function searchAsync() {
   const run = ++latest
-  if (!query.value) {
+  const wanted = query.value
+  if (!wanted) {
     hits.value = null
+    failed.value = false
     return
   }
   try {
-    const found = await store.searchAsync(query.value)
-    if (run === latest) hits.value = found
+    const read = await store.searchAsync(wanted)
+    if (run !== latest) return
+    hits.value = read
+    found = wanted
+    failed.value = false
   } catch (error) {
-    if (run === latest) toast.error(errString(error))
+    if (run !== latest) return
+    toast.error(errString(error))
+    // What the same search found before stays; the hits of another one go.
+    if (found !== wanted) hits.value = null
+    failed.value = !hits.value
   }
 }
 
 watchDebounced(query, searchAsync, { debounce: 200 })
 onMounted(searchAsync)
+// The words of claims come in the language they were asked for.
+watch(locale, searchAsync)
 onVaultTablesChanged([...WIKI_TABLES], searchAsync)
 
 const nothing = computed(
@@ -47,6 +61,7 @@ const nothing = computed(
     data-testid="wiki-home-view"
   >
     <template v-if="query">
+      <WikiLoadFailed v-if="failed" @retry="searchAsync" />
       <p
         v-if="nothing"
         class="text-sm text-muted-foreground"
@@ -81,6 +96,10 @@ const nothing = computed(
       </section>
     </template>
 
+    <WikiLoadFailed
+      v-else-if="!store.loaded && store.lastError"
+      @retry="store.reloadAsync"
+    />
     <div
       v-else-if="store.empty"
       class="flex flex-col gap-2"

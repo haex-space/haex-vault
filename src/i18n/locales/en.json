@@ -6627,7 +6627,9 @@
         "disputed": "Disputed: another claim contradicts it.",
         "expired": "Out of date since {date}.",
         "recheck": "Needs to be checked against its source again."
-      }
+      },
+      "otherUnreadable": "The other claim cannot be shown here.",
+      "against": "Set against it:"
     },
     "page": {
       "missing": "This page does not exist.",
@@ -6643,8 +6645,12 @@
       "author": {
         "user": "you",
         "model": "an agent",
-        "code": "haex-vault"
+        "code": "HaexVault"
       }
+    },
+    "loadFailed": {
+      "title": "This could not be loaded.",
+      "retry": "Try again"
     }
   }
 }

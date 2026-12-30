@@ -8,42 +8,13 @@ import { toast } from 'vue-sonner'
 import { claimEntries } from '~/lib/wiki/claims'
 import { pagePath } from '~/lib/wiki/registry'
 import { propertyRows, pageParts } from '~/lib/wiki/text'
-import { WIKI_TABLES } from '~/stores/wiki'
-import type { WikiHead, WikiPage } from '~/lib/wiki/types'
+import type { WikiHead } from '~/lib/wiki/types'
 
 const { t, d } = useI18n()
-const { errString } = useErrorString()
 const router = useTabRouter()
-const store = useWikiStore()
 
 const root = useTemplateRef<HTMLElement>('root')
-const id = computed(() => router.route.params.id ?? '')
-/** `undefined` while loading, `null` when there is no such page. */
-const page = shallowRef<WikiPage | null>()
-
-let latest = 0
-
-/** Reads the page; an answer that a later reading overtook is dropped. */
-async function loadAsync() {
-  const run = ++latest
-  if (!id.value) return
-  try {
-    const read = await store.pageAsync(id.value)
-    if (run === latest) page.value = read
-  } catch (error) {
-    if (run === latest) toast.error(errString(error))
-  }
-}
-
-watch(
-  id,
-  () => {
-    page.value = undefined
-    void loadAsync()
-  },
-  { immediate: true },
-)
-onVaultTablesChanged([...WIKI_TABLES], loadAsync)
+const { page, failed, loadAsync } = useWikiPage()
 
 const entries = computed(() =>
   claimEntries(page.value?.heads ?? [], page.value?.claims ?? []),
@@ -53,7 +24,7 @@ const entries = computed(() =>
 const listed = computed(() => {
   const inText = new Set(
     (page.value?.heads ?? [])
-      .flatMap((head) => pageParts(head, entries.value, () => ''))
+      .flatMap((head) => pageParts(head, entries.value))
       .flatMap((part) => (part.kind === 'claim' ? [part.id] : [])),
   )
   return [...entries.value.values()].filter((entry) => !inText.has(entry.id))
@@ -93,6 +64,7 @@ function showMissing(title: string) {
     >
       {{ t('wiki.page.missing') }}
     </p>
+    <WikiLoadFailed v-else-if="!page && failed" @retry="loadAsync" />
     <template v-else-if="page">
       <header class="flex flex-col gap-1">
         <p v-if="page.wiki" class="text-sm text-muted-foreground">

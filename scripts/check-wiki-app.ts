@@ -40,6 +40,9 @@ test('every text whose key is built exists in both languages', () => {
     ...['unrated', 'low', 'medium', 'high'].map(
       (level) => `chat.permission.knowledge.level.${level}`,
     ),
+    ...['different_values', 'opposite_statements', 'suggested', 'unclear'].map(
+      (reason) => `chat.permission.knowledge.reason.${reason}`,
+    ),
   ]
   for (const locale of ['de', 'en'] as const) {
     for (const key of keys)

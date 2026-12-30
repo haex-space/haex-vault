@@ -6627,7 +6627,9 @@
         "disputed": "Umstritten: Eine andere Aussage widerspricht ihr.",
         "expired": "Nicht mehr aktuell seit {date}.",
         "recheck": "Muss erneut an der Quelle geprüft werden."
-      }
+      },
+      "otherUnreadable": "Die andere Aussage lässt sich hier nicht anzeigen.",
+      "against": "Dagegen steht:"
     },
     "page": {
       "missing": "Diese Seite gibt es nicht.",
@@ -6643,8 +6645,12 @@
       "author": {
         "user": "dir",
         "model": "einem Agenten",
-        "code": "haex-vault"
+        "code": "HaexVault"
       }
+    },
+    "loadFailed": {
+      "title": "Das ließ sich nicht laden.",
+      "retry": "Erneut versuchen"
     }
   }
 }
