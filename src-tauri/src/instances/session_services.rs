@@ -59,6 +59,8 @@ pub async fn start(app: &AppHandle, state: &AppState, chat: &ChatState) {
     // haex-brain T070: upkeep of the knowledge base; permanent removals and the report of this
     // device's full copies follow each change, a sync included.
     crate::brain::startup::watch(app);
+    // Spec 133 (FR-008): what another device wrote is found by the search of this one.
+    crate::brain::search_index::watch(app);
 }
 
 /// The sweep of `cli_tools::open_sweep` for the vault that just opened. It runs off the async
