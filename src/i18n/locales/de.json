@@ -6629,7 +6629,9 @@
         "disputed": "Umstritten: Eine andere Aussage widerspricht ihr.",
         "expired": "Nicht mehr aktuell seit {date}.",
         "recheck": "Muss erneut an der Quelle geprüft werden."
-      }
+      },
+      "otherUnreadable": "Die andere Aussage lässt sich hier nicht anzeigen.",
+      "against": "Dagegen steht:"
     },
     "page": {
       "missing": "Diese Seite gibt es nicht.",
@@ -6644,11 +6646,12 @@
       "author": {
         "user": "dir",
         "model": "einem Agenten",
-        "code": "haex-vault"
+        "code": "HaexVault"
       },
       "edit": "Text bearbeiten",
       "merge": "Versionen zusammenführen",
-      "unsaved": "Zu dieser Seite gibt es einen ungespeicherten Entwurf. Öffne den Text, um weiterzuschreiben."
+      "unsaved": "Zu dieser Seite gibt es einen ungespeicherten Entwurf. Öffne den Text, um weiterzuschreiben.",
+      "noSuchTitle": "Die Seite „{title}“ gibt es noch nicht."
     },
     "cancel": "Abbrechen",
     "new": {
@@ -6722,6 +6725,10 @@
         "other": "Die Aussage wurde bei der Prüfung abgelehnt."
       },
       "not_integrated": "Die Aussage wurde geprüft, aber nicht aufgenommen. Prüfe, wer sie sagt und von wann sie ist."
+    },
+    "loadFailed": {
+      "title": "Das ließ sich nicht laden.",
+      "retry": "Erneut versuchen"
     }
   }
 }

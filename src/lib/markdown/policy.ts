@@ -41,7 +41,7 @@ export const MARKDOWN_TAGS = [
 /**
  * `data-memory-page` and `data-memory-missing` mark the pointers of a memory page
  * (`withPointerLinks`), the `data-wiki-*` ones the links and claim marks of a wiki page
- * (`pageParts`); the page reads them on click.
+ * (`pageParser`); the page reads them on click.
  */
 export const MARKDOWN_ATTRIBUTES = [
   'href',

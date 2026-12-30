@@ -5,7 +5,6 @@
  * `null` for a claim that is not on this device.
  */
 import { openMarkdownLink } from '~/composables/useMarkdownLinks'
-import { shownStatement } from '~/lib/brain/statement'
 import { isOpenableLink } from '~/lib/markdown/policy'
 import { claimState } from '~/lib/wiki/claims'
 import { pagePath } from '~/lib/wiki/registry'
@@ -19,16 +18,15 @@ const props = defineProps<{
   showPage?: boolean
 }>()
 
-const { t, d, locale } = useI18n()
+const { t, d } = useI18n()
+const statementOf = useShownStatement()
 const router = useTabRouter()
 
 const state = computed(() => claimState(props.claim))
 
-const statement = computed(() => {
-  // The second character of 1.5 as the language writes it.
-  const decimal = new Intl.NumberFormat(locale.value).format(1.5).charAt(1)
-  return props.claim ? shownStatement(props.claim.content, decimal) : null
-})
+const statement = computed(() =>
+  props.claim ? statementOf(props.claim.content) : null,
+)
 
 const quotes = computed(() =>
   (props.claim?.quotes ?? []).map((quote) =>
@@ -41,6 +39,14 @@ const day = (at: string) => d(new Date(at), { dateStyle: 'medium' })
 const expiredSince = computed(() => {
   const freshness = props.claim?.freshness
   return freshness?.state === 'expired' ? day(freshness.since) : ''
+})
+
+/** What to know before relying on the claim; its age is said next to anything worse. */
+const notices = computed(() => {
+  const aged = expiredSince.value && props.claim?.content
+  const said = new Set([state.value, ...(aged ? ['expired' as const] : [])])
+  said.delete('ok')
+  return [...said]
 })
 </script>
 
@@ -61,12 +67,13 @@ const expiredSince = computed(() => {
     </div>
 
     <p
-      v-if="state !== 'ok'"
+      v-for="notice in notices"
+      :key="notice"
       class="flex items-start gap-2 font-medium"
       data-testid="wiki-claim-notice"
     >
       <Icon name="lucide:triangle-alert" class="mt-0.5 size-4 shrink-0" />
-      {{ t(`wiki.claim.state.${state}`, { date: expiredSince }) }}
+      {{ t(`wiki.claim.state.${notice}`, { date: expiredSince }) }}
     </p>
 
     <template v-if="claim">
@@ -109,6 +116,13 @@ const expiredSince = computed(() => {
           {{ t('chat.permission.knowledge.quoteRemoved') }}
         </p>
       </figure>
+
+      <WikiDisagreement
+        v-for="disagreement in claim.disagreements"
+        :key="disagreement.id"
+        :claim="claim"
+        :disagreement="disagreement.id"
+      />
 
       <p class="text-xs text-muted-foreground">
         {{

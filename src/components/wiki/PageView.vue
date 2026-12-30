@@ -12,7 +12,7 @@ const { t } = useI18n()
 const router = useTabRouter()
 
 const root = useTemplateRef<HTMLElement>('root')
-const { page } = useWikiPage()
+const { page, failed, loadAsync } = useWikiPage()
 const drafts = useWikiDraftsStore()
 const versionLabel = useWikiVersionLabel()
 
@@ -32,7 +32,7 @@ const entries = computed(() =>
 const listed = computed(() => {
   const inText = new Set(
     (page.value?.heads ?? [])
-      .flatMap((head) => pageParts(head, entries.value, () => ''))
+      .flatMap((head) => pageParts(head, entries.value))
       .flatMap((part) => (part.kind === 'claim' ? [part.id] : [])),
   )
   return [...entries.value.values()].filter((entry) => !inText.has(entry.id))
@@ -66,6 +66,7 @@ function addMissing(title: string) {
     >
       {{ t('wiki.page.missing') }}
     </p>
+    <WikiLoadFailed v-else-if="!page && failed" @retry="loadAsync" />
     <template v-else-if="page">
       <header class="flex flex-col gap-1">
         <p v-if="page.wiki" class="text-sm text-muted-foreground">

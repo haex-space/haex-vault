@@ -5,7 +5,7 @@
  */
 import { openMarkdownLink } from '~/composables/useMarkdownLinks'
 import { renderMarkdown } from '~/lib/markdown/render'
-import { pageParts } from '~/lib/wiki/text'
+import { pageParser, pageParts } from '~/lib/wiki/text'
 import type { ClaimEntry, ClaimState } from '~/lib/wiki/claims'
 import type { WikiHead } from '~/lib/wiki/types'
 
@@ -32,13 +32,14 @@ function explain(number: number | null, state: ClaimState): string {
   return `${source}: ${t(`wiki.text.markState.${state}`)}`
 }
 
-const parts = computed(() =>
-  pageParts(props.head, props.entries, explain).map((part) =>
+const parts = computed(() => {
+  const parser = pageParser(props.head, props.entries, explain)
+  return pageParts(props.head, props.entries).map((part) =>
     part.kind === 'claim'
       ? { ...part, entry: props.entries.get(part.id) }
-      : { ...part, html: renderMarkdown(part.text) },
-  ),
-)
+      : { ...part, html: renderMarkdown(part.text, parser) },
+  )
+})
 
 function onClick(event: MouseEvent) {
   const target = event.target as HTMLElement | null

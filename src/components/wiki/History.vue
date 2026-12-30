@@ -13,9 +13,10 @@ const refusalText = useWikiRefusal()
 const versionLabel = useWikiVersionLabel()
 const router = useTabRouter()
 const store = useWikiStore()
-const { id, page } = useWikiPage()
+const { id, page, failed, loadAsync } = useWikiPage()
 
 const versions = shallowRef<readonly WikiVersion[]>([])
+const versionsFailed = ref(false)
 const shown = ref<string | null>(null)
 const busy = ref(false)
 
@@ -41,8 +42,11 @@ watch(page, async (loaded) => {
   const wanted = id.value
   try {
     const read = await store.historyAsync(wanted)
-    if (wanted === id.value) versions.value = read
+    if (wanted !== id.value) return
+    versions.value = read
+    versionsFailed.value = false
   } catch (error) {
+    versionsFailed.value = true
     toast.error(errString(error))
   }
 })
@@ -80,6 +84,10 @@ async function restoreAsync(version: WikiVersion) {
     <p v-if="page === null" class="text-muted-foreground" role="status">
       {{ t('wiki.page.missing') }}
     </p>
+    <WikiLoadFailed
+      v-else-if="(!page && failed) || (versionsFailed && !versions.length)"
+      @retry="loadAsync"
+    />
     <template v-else-if="page">
       <h1 class="text-2xl font-semibold break-words">{{ page.page.title }}</h1>
       <p v-if="page.conflict" class="text-sm text-muted-foreground">

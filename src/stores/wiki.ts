@@ -5,6 +5,7 @@ import type { WikiSave } from '~/lib/wiki/draft'
 import type {
   Wiki,
   WikiAnswer,
+  WikiDisagreement,
   WikiHits,
   WikiPage,
   WikiPageRef,
@@ -40,13 +41,20 @@ export const useWikiStore = defineStore('wiki', () => {
     () => loaded.value && wikis.value.every((wiki) => wiki.pages.length === 0),
   )
 
+  let latest = 0
+
+  /** Reads the wikis; an answer that a later reading overtook is dropped. */
   async function reloadAsync() {
+    const run = ++latest
+    // Cleared first, so the same error of a second try is said again.
+    lastError.value = null
     try {
-      wikis.value = await invoke<Wiki[]>('brain_wiki_contents')
+      const read = await invoke<Wiki[]>('brain_wiki_contents')
+      if (run !== latest) return
+      wikis.value = read
       loaded.value = true
-      lastError.value = null
     } catch (error) {
-      lastError.value = errString(error)
+      if (run === latest) lastError.value = errString(error)
     }
   }
 
@@ -63,6 +71,14 @@ export const useWikiStore = defineStore('wiki', () => {
   function searchAsync(terms: string) {
     return invoke<WikiHits>('brain_wiki_search', {
       terms,
+      language: locale.value,
+    })
+  }
+
+  /** `null` when there is no such disagreement any more. */
+  function disagreementAsync(id: string) {
+    return invoke<WikiDisagreement | null>('brain_disagreement_preview', {
+      id,
       language: locale.value,
     })
   }
@@ -111,6 +127,7 @@ export const useWikiStore = defineStore('wiki', () => {
     reloadAsync,
     pageAsync,
     searchAsync,
+    disagreementAsync,
     historyAsync,
     addPageAsync,
     saveAsync,

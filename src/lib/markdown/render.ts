@@ -1,5 +1,5 @@
 import DOMPurify from 'dompurify'
-import { marked } from 'marked'
+import { marked, type Marked } from 'marked'
 
 import {
   MARKDOWN_ATTRIBUTES,
@@ -7,10 +7,16 @@ import {
   MARKDOWN_TAGS,
 } from './policy'
 
-/** Markdown of a model or an agent as HTML the window may show (`./policy`). */
-export function renderMarkdown(markdown: string): string {
+/**
+ * Markdown of a model, an agent or the user as HTML the window may show (`./policy`). A `parser` of
+ * its own knows more than Markdown, as the links of a wiki page.
+ */
+export function renderMarkdown(
+  markdown: string,
+  parser: Pick<Marked, 'parse'> = marked,
+): string {
   return DOMPurify.sanitize(
-    marked.parse(markdown, { async: false, breaks: true }),
+    parser.parse(markdown, { async: false, breaks: true }),
     {
       ALLOWED_TAGS: [...MARKDOWN_TAGS],
       ALLOWED_ATTR: [...MARKDOWN_ATTRIBUTES],

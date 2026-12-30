@@ -46,6 +46,15 @@ export interface WikiClaim {
   disagreements: { id: string; other_claim: string }[]
 }
 
+/** A disagreement with both of its claims in full. */
+export interface WikiDisagreement {
+  id: string
+  reason: 'different_values' | 'opposite_statements' | 'suggested' | 'unclear'
+  /** The words of the model that found it. */
+  explanation: string | null
+  claims: WikiClaim[]
+}
+
 export interface WikiReference {
   claim_id: string
   embed: boolean

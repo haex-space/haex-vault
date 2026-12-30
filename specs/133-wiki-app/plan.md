@@ -26,8 +26,9 @@ No violation. No path, title or text of a page leaves the vault; files stay unde
   `ports::open`; `follow_changes` (`vault_events.rs`); `renderMarkdown`; `onVaultTablesChanged`;
   `useSidebarFrame`, `useTabRouter`.
 - **Extended**: `preview.rs` hands its "open the ports and run off the runtime" to the wiki
-  commands, and `in_words` serves both; `withPointerLinks` (`lib/agentMemory/pages.ts`) gives its
-  part that leaves code alone to `lib/markdown/outsideCode.ts`; `shownDisagreement`
+  commands, and `in_words` serves both; `lib/agentMemory/pages.ts` gives its `escapeHtml` to
+  `lib/markdown/escape.ts`; `renderMarkdown` takes a parser of `marked` that knows the links and
+  claim marks of a wiki page, so the parser decides what is code; `shownDisagreement`
   (`lib/brain/decisionPreview.ts`) gives its rendering of a claim in words to
   `lib/brain/statement.ts`; the markdown policy gains the wiki's data attributes; `apps.ts`,
   `appRoutes.ts`.

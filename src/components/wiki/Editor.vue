@@ -25,7 +25,7 @@ const versionLabel = useWikiVersionLabel()
 const router = useTabRouter()
 const store = useWikiStore()
 const drafts = useWikiDraftsStore()
-const { id, page } = useWikiPage()
+const { id, page, failed, loadAsync } = useWikiPage()
 
 const root = useTemplateRef<HTMLElement>('root')
 const preview = ref(false)
@@ -140,6 +140,7 @@ async function discard() {
     <p v-if="page === null" class="text-muted-foreground" role="status">
       {{ t('wiki.page.missing') }}
     </p>
+    <WikiLoadFailed v-else-if="!page && failed" @retry="loadAsync" />
     <template v-else-if="page && draft">
       <h1 class="text-2xl font-semibold break-words">{{ page.page.title }}</h1>
       <p
