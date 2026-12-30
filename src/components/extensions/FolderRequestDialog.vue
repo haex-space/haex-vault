@@ -38,6 +38,8 @@ const loading = ref(false)
 const unreadable = ref('')
 /** Why the folder was not taken. */
 const refused = ref('')
+/** Why this device's places are unknown; shown on the overview. */
+let sourcesError = ''
 const showHidden = ref(false)
 const newName = ref('')
 const cursor = ref(0)
@@ -90,7 +92,7 @@ async function openAsync(path: string | null, select?: string) {
   const mine = ++generation
   here.value = path
   entries.value = []
-  unreadable.value = ''
+  unreadable.value = path === null ? sourcesError : ''
   refused.value = ''
   if (path !== null) {
     loading.value = true
@@ -117,13 +119,24 @@ watch(
   async (id) => {
     newName.value = ''
     showHidden.value = false
+    // Nothing of the question before can be taken or still arrive while this one loads.
+    generation++
+    here.value = null
+    entries.value = []
+    unreadable.value = ''
+    refused.value = ''
+    sourcesError = ''
+    loading.value = Boolean(id)
     if (!id) return
     try {
-      sources.value = await sourcesAsync()
+      const found = await sourcesAsync()
+      if (shown.value?.requestId !== id) return
+      sources.value = found
     } catch (error) {
-      unreadable.value = errString(error)
+      if (shown.value?.requestId !== id) return
+      sourcesError = errString(error)
     }
-    if (shown.value?.requestId === id) await openAsync(shown.value.startPath)
+    await openAsync(shown.value.startPath)
   },
   { immediate: true },
 )
@@ -152,11 +165,15 @@ async function createAsync() {
   const parent = here.value
   const name = newName.value.trim()
   if (parent === null || !name) return
+  // A later folder or question keeps its own content.
+  const at = generation
   try {
     const made = await createFolderAsync(DEVICE, parent, name)
+    if (at !== generation) return
     newName.value = ''
     await openAsync(parent, made.path)
   } catch (error) {
+    if (at !== generation) return
     const code = asFilesError(error)?.code
     refused.value = code ? t(`files.error.${code}`) : errString(error)
   }

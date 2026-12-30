@@ -21,6 +21,11 @@ test('up works with Windows paths', () => {
   assert.equal(parentFolder('D:\\', ['D:\\']), null)
 })
 
+test('a backslash is part of a POSIX folder name', () => {
+  assert.equal(parentFolder('/tmp/report\\draft', []), '/tmp')
+  assert.equal(parentFolder('/tmp/a\\', []), '/tmp')
+})
+
 test('a step moves through the rows and leaves the list at its ends', () => {
   assert.equal(moveIndex(0, 'down', 3, 5), 1)
   assert.equal(moveIndex(2, 'down', 3, 5), null)

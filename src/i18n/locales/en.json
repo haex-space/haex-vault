@@ -964,7 +964,7 @@
         },
         "folder-choices": {
           "name": "Folders chosen last",
-          "purpose": "Which folder you last let each extension read on this device; the folder dialog starts there.",
+          "purpose": "The folder you last chose for each extension on this device, for reading or saving; the folder dialog starts there.",
           "loss": "The folder dialog starts at the overview again."
         },
         "agent-log": {

@@ -964,7 +964,7 @@
         },
         "folder-choices": {
           "name": "Zuletzt gewählte Ordner",
-          "purpose": "Welchen Ordner du jede Erweiterung auf diesem Gerät zuletzt hast lesen lassen; die Ordnerauswahl beginnt dort.",
+          "purpose": "Der Ordner, den du auf diesem Gerät zuletzt für jede Erweiterung gewählt hast, zum Lesen oder Speichern; der Ordnerdialog startet dort.",
           "loss": "Die Ordnerauswahl beginnt wieder bei der Übersicht."
         },
         "agent-log": {

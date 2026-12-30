@@ -108,13 +108,16 @@ impl<R: Runtime> FileDialogs for TauriDialogs<R> {
     /// 043 FR-016); `select_folder` and `save_files` answer "not available" before they get here.
     fn pick_folder(&self, request: DialogRequest) -> Option<PathBuf> {
         let host = self.0.try_state::<AppState>()?.extensions();
+        let asker = request.asker?;
+        let frame = asker.frame.clone();
         host.folder_requests.ask(
             &WindowEmitter(self.0.clone()),
-            request.asker?,
+            asker,
             request.purpose,
             request.title.as_deref(),
             request.default_path.as_deref(),
             FOLDER_WAIT,
+            || host.frames.get(&frame).is_some_and(|s| s.is_open()),
         )
     }
 

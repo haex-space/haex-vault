@@ -1,6 +1,10 @@
 /** Where the folder dialog of an extension goes from a folder or a row (spec 131). */
 
-const trimmed = (path: string) => path.replace(/(?<=[^\\/:])[\\/]+$/, '')
+/** A backslash separates only in a Windows path; elsewhere it is part of a name. */
+const windows = (path: string) => /^([A-Za-z]:|\\\\)/.test(path)
+
+const trimmed = (path: string) =>
+  path.replace(windows(path) ? /(?<=[^\\/:])[\\/]+$/ : /(?<=[^/])\/+$/, '')
 
 /**
  * The folder above `path`, or `null` for the overview: from a place or drive (`roots`), and from a
@@ -9,7 +13,10 @@ const trimmed = (path: string) => path.replace(/(?<=[^\\/:])[\\/]+$/, '')
 export function parentFolder(path: string, roots: string[]): string | null {
   const here = trimmed(path)
   if (roots.some((root) => trimmed(root) === here)) return null
-  const cut = Math.max(here.lastIndexOf('/'), here.lastIndexOf('\\'))
+  const cut = Math.max(
+    here.lastIndexOf('/'),
+    windows(here) ? here.lastIndexOf('\\') : -1,
+  )
   if (cut < 0 || cut === here.length - 1) return null
   const parent = here.slice(0, cut)
   // The root keeps its separator: `/` and `C:\`.

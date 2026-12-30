@@ -40,7 +40,7 @@ fn asked(
     let (host, sent, asker) = (s.host.clone(), sent.clone(), asker(frame));
     let call = thread::spawn(move || {
         host.folder_requests
-            .ask(sent.as_ref(), asker, purpose, None, None, SOON)
+            .ask(sent.as_ref(), asker, purpose, None, None, SOON, || true)
     });
     let (event, payload) = events.recv_timeout(SOON).unwrap();
     assert_eq!(event, FOLDER_REQUEST);
@@ -69,6 +69,7 @@ fn the_request_says_who_asks_and_for_what_and_every_end_is_announced() {
             Some("Export"),
             Some("/start"),
             SOON,
+            || true,
         )
     });
     let (_, payload) = events.recv_timeout(SOON).unwrap();
@@ -107,6 +108,7 @@ fn a_cancel_and_an_unanswered_request_end_without_a_folder() {
         None,
         None,
         Duration::from_millis(40),
+        || true,
     );
     assert_eq!(unanswered, None);
 }
@@ -130,10 +132,15 @@ fn a_second_request_of_a_frame_is_not_shown_and_an_unknown_id_is_ignored() {
     let s = setup();
     let (sent, events) = channel();
     let (id, call) = asked(&s, &events, &sent, "f1", Purpose::Read);
-    let second =
-        s.host
-            .folder_requests
-            .ask(sent.as_ref(), asker("f1"), Purpose::Read, None, None, SOON);
+    let second = s.host.folder_requests.ask(
+        sent.as_ref(),
+        asker("f1"),
+        Purpose::Read,
+        None,
+        None,
+        SOON,
+        || true,
+    );
     assert_eq!(second, None);
     assert!(events.try_recv().is_err());
     resolve_choice(&s.host, "unknown", Some(&text(&s.outside))).unwrap();
@@ -160,4 +167,22 @@ fn a_protected_folder_is_refused_to_the_window_and_the_request_stays_open() {
     assert!(resolve_choice(&s.host, &id, Some(&text(&s.protected))).is_err());
     resolve_choice(&s.host, &id, Some(&text(&s.root))).unwrap();
     assert_eq!(call.join().unwrap(), Some(s.root.clone()));
+}
+
+#[test]
+fn a_frame_that_already_closed_gets_no_dialog() {
+    let s = setup();
+    let (sent, events) = channel();
+    let answer = s.host.folder_requests.ask(
+        sent.as_ref(),
+        asker("f1"),
+        Purpose::Read,
+        None,
+        None,
+        SOON,
+        || false,
+    );
+    assert_eq!(answer, None);
+    assert!(events.try_recv().is_err());
+    assert!(!s.host.folder_requests.waits_for(&["f1".to_owned()]));
 }
