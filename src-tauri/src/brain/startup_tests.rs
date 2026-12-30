@@ -233,5 +233,32 @@ async fn the_knowledge_base_is_looked_after_on_opening_and_after_a_sync() {
     })
     .await;
 
+    // The other device removes the source of the kept copy while this vault is open.
+    write(
+        &remote,
+        &[
+            (
+                "INSERT INTO blob (sha256, size) VALUES (?1, 24)",
+                &[kept.as_str()],
+            ),
+            (
+                "INSERT INTO removed_content (id, kind, removed_at, reason)
+                 VALUES ('v2', 'source_version', '2026-01-03T00:00:00Z', 'asked')",
+                &[],
+            ),
+            (
+                "INSERT INTO removed_content_blob (id, removed_content_id, sha256)
+                 VALUES ('rb2', 'v2', ?1)",
+                &[kept.as_str()],
+            ),
+        ],
+    );
+    local.pull_from(&remote);
+    until(
+        "a removal that arrives by sync deletes and reports the copy",
+        || gone(&kept) && count(&local, "archive_location_report WHERE present = 0") == 2,
+    )
+    .await;
+
     app.state::<AppState>().gate().request_close();
 }
