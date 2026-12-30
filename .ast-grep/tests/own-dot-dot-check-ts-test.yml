@@ -1,0 +1,6 @@
+id: own-dot-dot-check-ts
+valid:
+  - import x from '..'
+invalid:
+  - if (part === '..') {}
+  - path.includes('..')

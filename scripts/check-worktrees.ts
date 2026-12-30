@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -15,6 +16,7 @@ import { test } from 'node:test'
 import { SHERPA_ONNX_VERSION } from './lib/sherpaOnnxArchives.ts'
 import {
   cargoEnvironment,
+  compiles,
   parseWorktreeList,
   realChanges,
   sharedTargetDir,
@@ -296,5 +298,34 @@ test(
     )
     mkdirSync(libraries, { recursive: true })
     assert.equal(start(), `${libraries}:/copies|--exact a b`)
+  },
+)
+
+test('cargo starts its devShell without the library path of an outer one', () => {
+  const env = cargoEnvironment({ LD_LIBRARY_PATH: '/nix/x/lib' }, '/r/.git')
+  assert.equal(env.LD_LIBRARY_PATH, undefined)
+})
+
+test('only a cargo call that compiles takes the build lock', () => {
+  for (const args of ['build', 'test -- --help', 'run x -h'])
+    assert.equal(compiles(args.split(' ')), true, args)
+  for (const args of ['fmt', '--help', '-V', 'test --help', 'run -h'])
+    assert.equal(compiles(args.split(' ')), false, args)
+})
+
+test(
+  'the runner tells that the build is done when a program starts',
+  { skip: process.platform !== 'linux' },
+  (context) => {
+    const root = mkdtempSync(join(tmpdir(), 'haex-target-'))
+    context.after(() => rmSync(root, { recursive: true }))
+    mkdirSync(join(root, 'sherpa-onnx-prebuilt'))
+    const program = join(root, 'program')
+    writeFileSync(program, '#!/bin/sh\n', { mode: 0o755 })
+    const runner = resolve(import.meta.dirname, 'cargo-run-linux.sh')
+    execFileSync(runner, [program], {
+      env: { ...process.env, HAEX_BUILD_DONE: join(root, 'built') },
+    })
+    assert.equal(existsSync(join(root, 'built')), true)
   },
 )

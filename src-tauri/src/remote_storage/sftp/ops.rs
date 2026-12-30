@@ -171,6 +171,8 @@ pub(super) async fn remove_tree(session: &Session, path: &str) -> Result<(), Sto
         };
         for entry in entries {
             let name = entry.file_name();
+            // Drops the two entries a directory listing has for itself and its parent.
+            // ast-grep-ignore: own-dot-dot-check
             if name == "." || name == ".." {
                 continue;
             }

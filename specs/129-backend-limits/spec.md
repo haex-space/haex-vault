@@ -149,7 +149,7 @@ extension's settings and change the memory or the run time for this device.
 **Ceiling**
 
 - **FR-010**: The memory ceiling per call MUST be computed from the device's total memory, so that the most calls that may
-  run at the same time use at most half of it together. It MUST NOT be lower than the default, and it is the default when
+  run at the same time use at most half of it together. The one background run of spec 132 is not counted and comes on top. It MUST NOT be lower than the default, and it is the default when
   the total cannot be determined.
 - **FR-011**: The run time MUST have no device ceiling. Its allowed range is 1 second to 1 hour for a request and for an own
   value. A request above the range MUST be refused when the bundle is installed.

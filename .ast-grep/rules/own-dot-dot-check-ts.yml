@@ -1,0 +1,16 @@
+id: own-dot-dot-check-ts
+language: typescript
+severity: error
+message: An own check for `..`. Paths are checked in the backend (`files::local::edit`).
+files:
+  - src/**/*.ts
+rule:
+  any:
+    - pattern: $PATH.includes('..')
+    - kind: string
+      regex: ^['"]\.\.['"]$
+      inside:
+        any:
+          - kind: binary_expression
+          - kind: switch_case
+          - kind: array

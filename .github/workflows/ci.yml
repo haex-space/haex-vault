@@ -134,6 +134,13 @@ jobs:
         if: needs.changes.outputs.non_docs == 'true'
         run: corepack pnpm install --frozen-lockfile --ignore-scripts
 
+      # One implementation per rule (CONTEXT.md, "Shared rules"), in the ast-grep version of the
+      # Nix lock.
+      - name: Check shared rules
+        run: |
+          pipx install ast-grep-cli==0.45.3
+          corepack pnpm check:shared-rules
+
       - name: Check chat state
         if: needs.changes.outputs.non_docs == 'true'
         run: corepack pnpm check:chat-state
@@ -288,6 +295,10 @@ jobs:
       - name: Check the file browser
         if: needs.changes.outputs.non_docs == 'true'
         run: corepack pnpm check:files
+
+      - name: Check the controller mode
+        if: needs.changes.outputs.non_docs == 'true'
+        run: corepack pnpm check:controller
 
       - name: Check the file icons
         if: needs.changes.outputs.non_docs == 'true'

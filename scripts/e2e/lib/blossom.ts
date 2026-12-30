@@ -23,6 +23,9 @@ export interface BlossomServer {
   stop(): Promise<void>
 }
 
+/** The binary the run command already built and copied (`shared-build.ts`). */
+export const BUILT_VARIABLE = 'HAEX_E2E_BLOSSOM_BINARY'
+
 let built: Promise<string> | undefined
 
 /** Builds the server once per process and returns its path. */
@@ -30,6 +33,9 @@ export function buildBlossomServer(
   logFile: string,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<string> {
+  const prebuilt = env[BUILT_VARIABLE]
+  if (prebuilt !== undefined && prebuilt !== '' && existsSync(prebuilt))
+    return Promise.resolve(prebuilt)
   built ??= (async () => {
     const binary = join(targetDirectory(REPO_ROOT, env), 'debug', 'e2e_blossom')
     const { child, closed } = spawnMarked(
