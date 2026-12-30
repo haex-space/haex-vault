@@ -71,6 +71,10 @@ trusts this one cask. The Intel check uses `brew fetch`, which does not, and run
 with `--homebrew` the probe lets Homebrew fetch the cask's Intel file and check its SHA-256 (`brew fetch --cask
 --arch=intel`) and then tests that file like `--dmg`.
 
+The weekly run (`install-tests-weekly.yml`) sets `commands_from_release`: the repository and Homebrew probes
+get the commands of the latest release's `install-methods.json`, which the install page shows, for the systems
+the branch lists.
+
 ## `android-install-probe.sh`
 
 ```
