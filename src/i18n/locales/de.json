@@ -6653,12 +6653,15 @@
       "dateForm": "Gib ein Jahr, einen Monat oder einen Tag an: 2026, 2026-12 oder 2026-12-30."
     },
     "refused": {
+      "name_missing": "Gib ein Wiki und einen Titel an.",
       "title_taken": "Dieses Wiki hat schon eine Seite mit diesem Titel.",
       "too_long": "Der Text ist zu lang (höchstens 256 KiB).",
       "raw_html": "Zeile {line}: HTML ist im Text nicht erlaubt.",
       "nested_property": "Die Eigenschaft „{key}“ ist verschachtelt. Erlaubt sind einfache Werte und Listen.",
       "duplicate_property": "Die Eigenschaft „{key}“ steht zweimal im Text.",
-      "malformed_properties": "Der Block mit den Eigenschaften am Anfang ist nicht lesbar. Er beginnt und endet mit --- und enthält Zeilen wie „status: fertig“.",
+      "not_a_property": "Zeile {line}: Hier fehlt eine Eigenschaft wie „status: fertig“.",
+      "malformed_list": "Die Liste der Eigenschaft „{key}“ ist nicht lesbar. Schreibe sie so: [eins, zwei].",
+      "malformed_properties": "Der Block mit den Eigenschaften am Anfang hört nicht auf. Schließe ihn mit einer Zeile, in der nur --- steht.",
       "source_not_permitted": "Diese Quelle ist nicht erlaubt. Du kannst sie in den Einstellungen unter KI, Wissensbasis, Erlaubte Quellen freigeben.",
       "check": {
         "source": "Die Quelle konnte nicht verwendet werden.",

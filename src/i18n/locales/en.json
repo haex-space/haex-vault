@@ -6653,12 +6653,15 @@
       "dateForm": "Enter a year, a month or a day: 2026, 2026-12 or 2026-12-30."
     },
     "refused": {
+      "name_missing": "Name a wiki and a title.",
       "title_taken": "This wiki already has a page with this title.",
       "too_long": "The text is too long (256 KiB at most).",
       "raw_html": "Line {line}: HTML is not allowed in the text.",
       "nested_property": "The property “{key}” is nested. Simple values and lists are allowed.",
       "duplicate_property": "The property “{key}” appears twice in the text.",
-      "malformed_properties": "The block of properties at the top cannot be read. It starts and ends with --- and holds lines like “status: done”.",
+      "not_a_property": "Line {line}: a property like “status: done” is expected here.",
+      "malformed_list": "The list of the property “{key}” cannot be read. Write it like this: [one, two].",
+      "malformed_properties": "The block of properties at the top never ends. Close it with a line that holds only ---.",
       "source_not_permitted": "This source is not permitted. You can permit it in the settings under AI, Knowledge base, Permitted sources.",
       "check": {
         "source": "The source could not be used.",

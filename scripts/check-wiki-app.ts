@@ -43,6 +43,9 @@ test('every text whose key is built exists in both languages', () => {
     ...['duplicate_property', 'malformed_properties'].map(
       (kind) => `wiki.refused.${kind}`,
     ),
+    ...['name_missing', 'not_a_property', 'malformed_list'].map(
+      (kind) => `wiki.refused.${kind}`,
+    ),
     'wiki.refused.source_not_permitted',
     'wiki.refused.not_integrated',
     ...['firstText', 'outdated', 'merging'].map((n) => `wiki.editor.${n}`),
