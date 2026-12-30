@@ -30,7 +30,7 @@ pub(super) fn failed(error: impl std::fmt::Display) -> HaexError {
 // opening a page is slow.
 pub(super) async fn with_ports<T: Send + 'static>(
     app: &AppHandle,
-    state: &AppState,
+    state: &State<'_, AppState>,
     work: impl FnOnce(&VaultDb, &Env<'_>) -> KbResult<T> + Send + 'static,
 ) -> Result<T> {
     let db = active_database(state)?;
