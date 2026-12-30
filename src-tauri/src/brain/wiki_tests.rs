@@ -22,16 +22,17 @@ fn pendulum(world: &World) -> PageId {
 }
 
 fn save(world: &World, page: PageId, text: &str, parent: Option<PageVersionId>) -> Value {
-    stored(page_text::save_page_text(
-        &world.db,
-        &world.env(),
-        &Actor::User,
-        page,
-        text,
-        "edited",
-        parent,
-    ))
-    .expect("an answer")
+    save_noted(world, page, text, "edited", parent)
+}
+
+fn save_noted(
+    world: &World,
+    page: PageId,
+    text: &str,
+    note: &str,
+    parent: Option<PageVersionId>,
+) -> Value {
+    super::save(&world.db, &world.env(), page, text, note, parent).expect("an answer")
 }
 
 fn version_of(saved: &Value) -> PageVersionId {
@@ -188,6 +189,17 @@ fn a_refused_text_is_an_answer_and_stores_nothing() {
         assert_eq!(answer, json!({ "refused": refusal }));
     }
     assert_eq!(open(&world, page)["heads"][0]["own_text"], "Erster Stand.");
+}
+
+#[test]
+fn a_text_is_saved_without_a_note_too() {
+    let world = World::new();
+    let page = pendulum(&world);
+    let first = save_noted(&world, page, "Eins.", "  ", None);
+    assert_eq!(first["version"]["reason"], NO_NOTE);
+    let parent = Some(version_of(&first));
+    let second = save_noted(&world, page, "Zwei.", " Tippfehler ", parent);
+    assert_eq!(second["version"]["reason"], "Tippfehler");
 }
 
 #[test]

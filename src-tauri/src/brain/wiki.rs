@@ -220,6 +220,34 @@ fn propose(db: &impl Transactions, env: &Env<'_>, statement: Value) -> KbResult<
     }))
 }
 
+/// What the store holds for a version saved without a note; it takes no empty reason. A code word,
+/// as `merge` of haex-brain is: the history shows no note for it.
+const NO_NOTE: &str = "edit";
+
+/// Saves `text` as the version after `parent`. The note on what changed may be empty.
+fn save(
+    db: &impl Transactions,
+    env: &Env<'_>,
+    id: PageId,
+    text: &str,
+    note: &str,
+    parent: Option<PageVersionId>,
+) -> KbResult<Value> {
+    let reason = match note.trim() {
+        "" => NO_NOTE,
+        note => note,
+    };
+    stored(page_text::save_page_text(
+        db,
+        env,
+        &Actor::User,
+        id,
+        text,
+        reason,
+        parent,
+    ))
+}
+
 /// The wikis of the open vault with their pages.
 #[tauri::command]
 pub async fn brain_wiki_contents(app: AppHandle, state: State<'_, AppState>) -> Result<Value> {
@@ -279,8 +307,8 @@ pub async fn brain_wiki_add_page(
     with_ports(&app, &state, move |db, _| add_page(db, &wiki, &title)).await
 }
 
-/// Saves a text as the version after `parent`, the one the editor started from. Answers
-/// `{ version }` or `{ refused }` ([`WikiRefusal`]).
+/// Saves a text as the version after `parent`, the one the editor started from; `reason`
+/// may be empty. Answers `{ version }` or `{ refused }` ([`WikiRefusal`]).
 #[tauri::command]
 pub async fn brain_wiki_save(
     app: AppHandle,
@@ -291,15 +319,14 @@ pub async fn brain_wiki_save(
     parent: Option<Uuid>,
 ) -> Result<Value> {
     with_ports(&app, &state, move |db, env| {
-        stored(page_text::save_page_text(
+        save(
             db,
             env,
-            &Actor::User,
             PageId::from_uuid(id),
             &text,
             &reason,
             parent.map(PageVersionId::from_uuid),
-        ))
+        )
     })
     .await
 }

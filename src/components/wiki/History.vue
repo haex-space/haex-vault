@@ -19,10 +19,14 @@ const versions = shallowRef<readonly WikiVersion[]>([])
 const shown = ref<string | null>(null)
 const busy = ref(false)
 
-/** haex-brain names the version that ended a conflict `merge`. */
+/** haex-brain names the version that ended a conflict `merge`; one saved without a note is `edit`. */
 function about(version: WikiVersion): string | undefined {
   const reason =
-    version.reason === 'merge' ? t('wiki.history.merged') : version.reason
+    version.reason === 'merge'
+      ? t('wiki.history.merged')
+      : version.reason === 'edit'
+        ? ''
+        : version.reason
   const now = current.value.has(version.id) ? t('wiki.history.current') : ''
   return [now, reason].filter(Boolean).join(' · ') || undefined
 }
