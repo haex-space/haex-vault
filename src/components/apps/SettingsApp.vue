@@ -18,11 +18,11 @@ import type { DeviceInfo } from '~/composables/useDevice'
 import { SETTINGS_DEVICE_KEY } from '~/components/settings/deviceContext'
 import {
   categoryOf,
-  headerBack,
   locationFor,
   parentPathOf,
   SETTINGS_CATEGORIES,
 } from '~/lib/settings/registry'
+import { headerBack } from '~/lib/settings/headerBack'
 import { searchSettings } from '~/lib/settings/search'
 
 const { t } = useI18n()
