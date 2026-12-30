@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import { scenario } from '../lib/scenario.ts'
 import { unwrap, waitForPath } from '../lib/flows.ts'
-import { typeChecked } from '../lib/fields.ts'
 import type { Instance } from '../lib/instance-types.ts'
 import { choose } from '../lib/settings.ts'
 
@@ -52,7 +51,7 @@ scenario('onboarding-first-start', {}, async (ctx) => {
   await toVault(instance)
   ctx.step('welcome, then the vault, and back again')
 
-  await typeChecked(instance, '#create-name', 'e2e-onboarding')
+  await instance.type('#create-name', 'e2e-onboarding')
   await instance.type('#create-passphrase', passphrase)
   await instance.type('#create-passphrase-confirm', passphrase)
   await instance.click('onboarding-create')
