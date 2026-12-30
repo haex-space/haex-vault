@@ -9,6 +9,12 @@ pub enum ConsentKind {
     ExtensionPermission,
     /// A contact invites the user to an extension.
     PeerInvitation,
+    /// An extension lets HaexVault ask a yes or no in the extension's own words.
+    ExtensionConfirm,
+    /// An extension wants to add, change, test or remove a storage.
+    ExtensionStorage,
+    /// A job's model failed and another one has to be chosen.
+    ModelReplacement,
     /// A copy of the vault file asks to join the vault.
     DeviceAdmission,
     /// A new device that proved the code asks to be linked.

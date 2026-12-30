@@ -32,6 +32,9 @@ use crate::remote_storage::address::{Resolver, SystemResolver};
 use crate::remote_storage::model::{CredentialsInput, ShownHostKey};
 use crate::remote_storage::{ObjectStore, TestOutcome};
 
+#[path = "remote_storage_dialog_consent.rs"]
+mod consent_entry;
+
 /// A storage dialog nobody answers ends as cancel, like a confirmation dialog.
 pub const DIALOG_WAIT: Duration = Duration::from_secs(300);
 
@@ -220,6 +223,10 @@ fn cancelled() -> BridgeError {
 pub struct Dialog<'a> {
     ctx: &'a CallContext,
     request_id: String,
+    kind: DialogKind,
+    extension_name: String,
+    /// The name of the storage the dialog is about, when the proposal has one.
+    storage_name: Option<String>,
     waiting: Receiver<Answered>,
     /// Where the result of the credentials of the last answer goes.
     trial: Option<oneshot::Sender<StorageTrial>>,
@@ -229,7 +236,17 @@ impl Dialog<'_> {
     /// The next answer; cancel, the frame's end or [`DIALOG_WAIT`] is 1002.
     pub fn answer(&mut self) -> Result<StorageAnswer, BridgeError> {
         self.end_trial(StorageTrial::Ended);
-        match recv_answer(&self.waiting, DIALOG_WAIT) {
+        // Open for this answer only: a failed test of credentials asks again.
+        let question = consent_entry::enter(
+            self.ctx,
+            &self.request_id,
+            self.kind,
+            &self.extension_name,
+            self.storage_name.clone(),
+        );
+        let answered = recv_answer(&self.waiting, DIALOG_WAIT);
+        drop(question);
+        match answered {
             Some(Answered {
                 answer: answer @ StorageAnswer::Confirm { .. },
                 trial,
@@ -291,6 +308,10 @@ pub fn open<'a>(
     let request_id = token::mint();
     let frame = &ctx.session.frame;
     let (answer, waiting) = mpsc::channel();
+    let storage_name = proposal
+        .get("name")
+        .and_then(Value::as_str)
+        .map(str::to_owned);
     if !ctx.host.storage.open(&request_id, frame, answer) {
         return Err(BridgeError::new(
             ExtensionErrorCode::LimitExceeded,
@@ -311,6 +332,9 @@ pub fn open<'a>(
     Ok(Dialog {
         ctx,
         request_id,
+        kind,
+        extension_name: extension_name.to_owned(),
+        storage_name,
         waiting,
         trial: None,
     })
