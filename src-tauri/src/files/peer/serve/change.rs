@@ -32,7 +32,7 @@ fn entry_of(at: &Located) -> Result<PathBuf, FailCode> {
 /// Refuses the name `path` would be written under, when not every system takes it.
 fn check_new_name(path: &Path) -> Result<(), FailCode> {
     let name = path.file_name().unwrap_or_default().to_string_lossy();
-    check_name(&name).map_err(|_| FailCode::Refused)
+    check_name(&name).map(drop).map_err(|_| FailCode::Refused)
 }
 
 async fn blocking<T: Send + 'static>(

@@ -871,5 +871,8 @@ check:shared-rules` (ast-grep, `.ast-grep/rules/`) refuses the copies it can rec
 | One name of a path (not empty, `.`, `..`, or `/`) | `files::local::edit::is_path_part`      |
 | A path that climbs to a parent folder             | `files::local::edit::has_parent_part`   |
 
+A function that creates an entry under a given name takes `files::local::edit::PortableName`, which
+only `check_name` makes.
+
 A check that only looks alike but means something else carries `// ast-grep-ignore: <rule>` with the
 reason on the line above.
