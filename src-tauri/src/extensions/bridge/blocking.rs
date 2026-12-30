@@ -94,6 +94,10 @@ pub fn user_wait<R>(work: impl FnOnce() -> R) -> R {
     let Some(scope) = SCOPE.with(|scope| scope.borrow().clone()) else {
         return work();
     };
+    // A wait inside a wait (a dialog that waits with `recv_answer`) counts once.
+    if lock_or_recover(&scope.waiting_since).is_some() {
+        return work();
+    }
     let began = Instant::now();
     *lock_or_recover(&scope.waiting_since) = Some(began);
     struct End(Arc<WaitScope>, Instant);

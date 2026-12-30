@@ -130,6 +130,10 @@ pub fn run(db: &VaultDb, removal: &Removal, device: Uuid) -> Result<()> {
                 "DELETE FROM extension_logs_no_sync WHERE extension_id = ?1",
                 params![ext],
             )?;
+            tx.execute(
+                "DELETE FROM extension_folder_choices_no_sync WHERE extension_id = ?1",
+                params![ext],
+            )?;
             if removal.purge_data {
                 for (kind, name) in prefixed(tx, &removal.prefix)? {
                     let kind = if kind == "view" { "VIEW" } else { "TABLE" };
