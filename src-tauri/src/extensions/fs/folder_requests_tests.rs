@@ -265,10 +265,11 @@ fn two_cancels_end_the_waiting_requests_of_the_other_frames() {
     let (_, three) = asked(&s, &events, &sent, "f3", Purpose::Read);
     resolve_choice(&s.host, &first, None).unwrap();
     resolve_choice(&s.host, &second, None).unwrap();
+    // Before the joins: a request that was left waiting would also be gone after its time limit.
+    assert!(!s.host.folder_requests.waits_for(&["f3".to_owned()]));
     assert_eq!(one.join().unwrap(), None);
     assert_eq!(two.join().unwrap(), None);
     assert_eq!(three.join().unwrap(), None);
-    assert!(!s.host.folder_requests.waits_for(&["f3".to_owned()]));
 }
 
 #[test]
