@@ -153,11 +153,12 @@ pub const SHIM: &str = r#"(() => {
   // whether or not it has the focus. The pads stay connected. `getGamepads` hands out copies, and
   // the pad of a connection event reads its state anew each time, so no pad object kept from before
   // tells what is pressed. After the dialog they stay at rest until every button is up, so the
-  // press that answered it never arrives. A new document rests until haex-vault says whether a
-  // dialog is open.
+  // press that answered it never arrives. A new document of the extension's frame rests until
+  // haex-vault says whether a dialog is open; a frame inside it (development pages only) never
+  // hears from haex-vault and so does not rest.
   const readPads = typeof navigator.getGamepads === 'function'
     ? navigator.getGamepads.bind(navigator) : null;
-  let padsHeld = true;
+  let padsHeld = window.parent === window.top;
   let padsDraining = false;
   const atRest = () => {
     if (padsDraining && !Array.from(readPads())

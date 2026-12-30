@@ -4,7 +4,7 @@
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::Mutex;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 
@@ -185,4 +185,62 @@ fn a_frame_that_already_closed_gets_no_dialog() {
     assert_eq!(answer, None);
     assert!(events.try_recv().is_err());
     assert!(!s.host.folder_requests.waits_for(&["f1".to_owned()]));
+}
+
+/// Cancels one dialog of `frame`.
+fn cancel_one(
+    s: &Setup,
+    events: &Receiver<(String, Value)>,
+    sent: &std::sync::Arc<Sent>,
+    frame: &str,
+) {
+    let (id, call) = asked(s, events, sent, frame, Purpose::Read);
+    resolve_choice(&s.host, &id, None).unwrap();
+    assert_eq!(call.join().unwrap(), None);
+    assert_eq!(events.recv_timeout(SOON).unwrap().0, FOLDER_ENDED);
+}
+
+#[test]
+fn after_two_cancels_the_extension_gets_no_dialog_from_any_frame() {
+    let s = setup();
+    let (sent, events) = channel();
+    cancel_one(&s, &events, &sent, "f1");
+    cancel_one(&s, &events, &sent, "f1");
+    let again = s.host.folder_requests.ask(
+        sent.as_ref(),
+        asker("f2"),
+        Purpose::Read,
+        None,
+        None,
+        SOON,
+        || true,
+    );
+    assert_eq!(again, None);
+    assert!(events.try_recv().is_err());
+}
+
+#[test]
+fn a_chosen_folder_forgets_the_cancel_before_it() {
+    let s = setup();
+    let (sent, events) = channel();
+    cancel_one(&s, &events, &sent, "f1");
+    let (id, call) = asked(&s, &events, &sent, "f1", Purpose::Read);
+    resolve_choice(&s.host, &id, Some(&text(&s.outside))).unwrap();
+    assert!(call.join().unwrap().is_some());
+    assert_eq!(events.recv_timeout(SOON).unwrap().0, FOLDER_ENDED);
+    cancel_one(&s, &events, &sent, "f1");
+    cancel_one(&s, &events, &sent, "f1");
+}
+
+#[test]
+fn the_quiet_time_passes_and_slow_cancels_never_start_it() {
+    let start = Instant::now();
+    let mut patience = Patience::default();
+    patience.cancel(start);
+    patience.cancel(start + CANCEL_AGAIN);
+    assert!(!patience.is_quiet(start + CANCEL_AGAIN));
+    let second = start + CANCEL_AGAIN + Duration::from_secs(1);
+    patience.cancel(second);
+    assert!(patience.is_quiet(second + QUIET - Duration::from_secs(1)));
+    assert!(!patience.is_quiet(second + QUIET));
 }

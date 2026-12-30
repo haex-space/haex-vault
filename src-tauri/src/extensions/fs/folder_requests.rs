@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Mutex, MutexGuard};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use serde_json::json;
@@ -27,6 +27,35 @@ pub const FOLDER_REQUEST: &str = "extension-folder-request";
 pub const FOLDER_ENDED: &str = "extension-folder-ended";
 /// A dialog nobody answers ends as a cancel, like a confirmation dialog.
 pub const FOLDER_WAIT: Duration = Duration::from_secs(300);
+
+/// Two cancels within this time end the questions of an extension for [`QUIET`].
+const CANCEL_AGAIN: Duration = Duration::from_secs(10);
+/// How long an extension then gets no dialog: the dialog covers the whole app, so an extension that
+/// asks again at once would otherwise keep the person from closing it.
+const QUIET: Duration = Duration::from_secs(30);
+
+/// The cancels of one extension.
+#[derive(Default)]
+struct Patience {
+    cancelled: Option<Instant>,
+    quiet_until: Option<Instant>,
+}
+
+impl Patience {
+    fn cancel(&mut self, now: Instant) {
+        if self
+            .cancelled
+            .is_some_and(|at| now.duration_since(at) < CANCEL_AGAIN)
+        {
+            self.quiet_until = Some(now + QUIET);
+        }
+        self.cancelled = Some(now);
+    }
+
+    fn is_quiet(&self, now: Instant) -> bool {
+        self.quiet_until.is_some_and(|until| now < until)
+    }
+}
 
 /// What the extension does with the folder.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
@@ -58,6 +87,7 @@ pub struct Asker {
 
 struct Pending {
     frame: String,
+    extension_id: Uuid,
     purpose: Purpose,
     answer: Sender<Option<PathBuf>>,
 }
@@ -66,6 +96,7 @@ struct Pending {
 #[derive(Default)]
 pub struct FolderRequests {
     pending: Mutex<HashMap<String, Pending>>,
+    patience: Mutex<HashMap<Uuid, Patience>>,
 }
 
 impl FolderRequests {
@@ -74,7 +105,8 @@ impl FolderRequests {
     }
 
     /// Asks the window for a folder and waits for it. `None` on cancel, the frame's end, after
-    /// `limit`, and while the frame already has a request open.
+    /// `limit`, while the frame already has a request open, and without a dialog for a while after
+    /// the person cancelled two in a row.
     ///
     /// `frame_open` is asked once the request can be dropped: a frame that closed before that
     /// gets no dialog, one that closes later is ended by [`Self::drop_of`].
@@ -89,6 +121,12 @@ impl FolderRequests {
         limit: Duration,
         frame_open: impl FnOnce() -> bool,
     ) -> Option<PathBuf> {
+        if lock_or_recover(&self.patience)
+            .get(&asker.extension_id)
+            .is_some_and(|p| p.is_quiet(Instant::now()))
+        {
+            return None;
+        }
         let request_id = token::mint();
         let (sender, waiting) = mpsc::channel();
         {
@@ -98,6 +136,7 @@ impl FolderRequests {
             }
             let entry = Pending {
                 frame: asker.frame.clone(),
+                extension_id: asker.extension_id,
                 purpose,
                 answer: sender,
             };
@@ -133,6 +172,17 @@ impl FolderRequests {
 
     fn answer(&self, request_id: &str, path: Option<PathBuf>) {
         if let Some(pending) = self.pending().remove(request_id) {
+            let mut patience = lock_or_recover(&self.patience);
+            match &path {
+                None => patience
+                    .entry(pending.extension_id)
+                    .or_default()
+                    .cancel(Instant::now()),
+                Some(_) => {
+                    patience.remove(&pending.extension_id);
+                }
+            }
+            drop(patience);
             // The waiting call may have given up already.
             let _ = pending.answer.send(path);
         }

@@ -38,12 +38,13 @@ function livePad(): Pad {
 }
 
 /** A frame with the shim in it and its port to the host, which has said that no dialog is open. */
-function frame({ told = true } = {}) {
+function frame({ told = true, nested = false } = {}) {
   const pad = livePad()
   const listeners: Record<string, ((event: unknown) => void)[]> = {}
   const host = {}
   const window: Record<string, unknown> = {
-    top: {},
+    // The extension's frame sits directly in haex-vault's window; a nested one does not.
+    top: nested ? {} : host,
     parent: host,
     location: { hash: '' },
     addEventListener: (type: string, listener: (event: unknown) => void) =>
@@ -171,6 +172,12 @@ test('a new document rests until the host says whether a dialog is open', () => 
   assert.deepEqual(seen(f.read()), [false, 0])
   press(f.pad, false)
   f.read()
+  press(f.pad, true)
+  assert.deepEqual(seen(f.read()), [true, 0.8])
+})
+
+test('a frame inside the extension, which haex-vault never tells, does not rest', () => {
+  const f = frame({ told: false, nested: true })
   press(f.pad, true)
   assert.deepEqual(seen(f.read()), [true, 0.8])
 })
