@@ -2653,7 +2653,7 @@
           "title": "Diesen Stand endgültig löschen?",
           "goes": "Wird gelöscht, auf allen deinen Geräten:",
           "fullCopy": "die Vollkopie",
-          "quotes": "keine Belege | 1 Beleg mit Zitat | {n} Belege mit ihren Zitaten",
+          "quotes": "keine Belege | 1 Beleg mit Zitat und Prüfungen | {n} Belege mit Zitaten und Prüfungen",
           "made": "was Sprachmodelle daraus erzeugt haben",
           "stays": "Bleibt bestehen:",
           "claims": "die Aussagen selbst; ihr Beleg heißt dann „entfernt“. Wiederholt eine Aussage den Inhalt, steht er dort weiter.",
@@ -2664,7 +2664,10 @@
           "confirm": "Endgültig löschen",
           "changed": "Der Stand hat sich geändert. Prüfe ihn und bestätige noch einmal.",
           "gone": "Diesen Stand gibt es nicht mehr.",
-          "filesLeft": "Gelöscht. Die Datei der Vollkopie konnte noch nicht entfernt werden; die Vault versucht es erneut."
+          "filesLeft": "Gelöscht. Die Datei der Vollkopie konnte noch nicht entfernt werden; die Vault versucht es erneut.",
+          "texts": "die ausgelesenen Texte",
+          "drafts": "die Entwürfe der Vorschläge, die sich darauf stützen",
+          "never": "Genau diesen Inhalt kann die Wissensbasis für diese Quelle danach nie wieder speichern."
         }
       }
     },

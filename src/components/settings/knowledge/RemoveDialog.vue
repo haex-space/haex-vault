@@ -59,6 +59,9 @@ async function confirmAsync() {
     emit('reload')
   } catch (error) {
     toast.error(errString(error))
+    // A part may have happened: the page shows what is there now.
+    busy.value = false
+    emit('reload')
   } finally {
     busy.value = false
   }
@@ -87,9 +90,11 @@ async function confirmAsync() {
             <li>
               {{ t('settings.knowledge.stored.dialog.quotes', version.quotes) }}
             </li>
+            <li>{{ t('settings.knowledge.stored.dialog.texts') }}</li>
             <li v-if="version.fullCopy">
               {{ t('settings.knowledge.stored.dialog.fullCopy') }}
             </li>
+            <li>{{ t('settings.knowledge.stored.dialog.drafts') }}</li>
             <li>{{ t('settings.knowledge.stored.dialog.made') }}</li>
           </ul>
         </div>
@@ -100,6 +105,7 @@ async function confirmAsync() {
             <li>{{ t('settings.knowledge.stored.dialog.source') }}</li>
           </ul>
         </div>
+        <p>{{ t('settings.knowledge.stored.dialog.never') }}</p>
         <p v-if="changed" class="text-destructive" role="alert">
           {{ t('settings.knowledge.stored.dialog.changed') }}
         </p>

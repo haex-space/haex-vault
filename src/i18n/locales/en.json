@@ -2653,7 +2653,7 @@
           "title": "Permanently delete this version?",
           "goes": "Deleted on all your devices:",
           "fullCopy": "the full copy",
-          "quotes": "no quotes | 1 quote and its excerpt | {n} quotes and their excerpts",
+          "quotes": "no quotes | 1 quote with its excerpt and checks | {n} quotes with their excerpts and checks",
           "made": "what language models made from it",
           "stays": "Stays:",
           "claims": "the claims themselves; their evidence then reads \"removed\". A claim that repeats the content still shows it.",
@@ -2664,7 +2664,10 @@
           "confirm": "Delete permanently",
           "changed": "The version has changed. Check it and confirm again.",
           "gone": "This version no longer exists.",
-          "filesLeft": "Deleted. The file of the full copy could not be removed yet; the vault tries again."
+          "filesLeft": "Deleted. The file of the full copy could not be removed yet; the vault tries again.",
+          "texts": "the extracted texts",
+          "drafts": "the drafts of the proposals that rest on it",
+          "never": "The knowledge base can never store exactly this content for this source again."
         }
       }
     },

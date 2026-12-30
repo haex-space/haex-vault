@@ -4,9 +4,10 @@
 //! repeats what the dialog named; when the version holds something else by now, nothing goes.
 
 use brain_core::actor::Actor;
-use brain_kb::removal::{removable_versions, remove_permanently};
+use brain_kb::removal::{removable_versions, remove_version_as_named};
 use brain_kb::{Env, KbError};
 use brain_store::db::Transactions;
+use brain_store::history_removal::NamedVersion;
 use brain_store::source_repo::VersionOverview;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, State, Window};
@@ -114,18 +115,18 @@ fn remove_confirmed(
     env: &Env<'_>,
     args: &BrainRemoveArgs,
 ) -> Result<BrainRemoval> {
-    let as_named = listed(db)?.into_iter().any(|version| {
-        version.id == args.id
-            && version.quotes == args.quotes
-            && version.full_copy == args.full_copy
-    });
-    if !as_named {
-        return Ok(BrainRemoval::Changed);
-    }
+    let named = NamedVersion {
+        quotes: args.quotes.into(),
+        full_copy: args.full_copy,
+    };
+    let reason = args.reason.trim();
     let outcome =
-        remove_permanently(db, env, &Actor::User, args.id, args.reason.trim()).map_err(failed)?;
-    Ok(BrainRemoval::Removed {
-        files_left: u32::try_from(outcome.files.failed.len()).unwrap_or(u32::MAX),
+        remove_version_as_named(db, env, &Actor::User, args.id, reason, named).map_err(failed)?;
+    Ok(match outcome {
+        Some(outcome) => BrainRemoval::Removed {
+            files_left: u32::try_from(outcome.files.failed.len()).unwrap_or(u32::MAX),
+        },
+        None => BrainRemoval::Changed,
     })
 }
 
