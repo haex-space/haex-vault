@@ -9,4 +9,5 @@ pub mod ports;
 pub mod preview;
 pub mod removals;
 pub mod settings;
+pub mod sources;
 pub mod tools;

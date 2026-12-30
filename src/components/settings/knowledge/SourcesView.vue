@@ -1,30 +1,24 @@
 <script setup lang="ts">
 /**
  * "KI → Wissensbasis → Erlaubte Quellen" (spec 130): the sources the knowledge base may fetch
- * from (haex-brain FR-028), one list for the whole vault. None is permitted until the user adds it.
+ * from (haex-brain FR-028), one list for the whole vault. None is permitted until the user adds
+ * it, one of the suggestions or an own address.
  */
-import { addSource } from '~/lib/settings/knowledge'
+import { addSources } from '~/lib/settings/knowledge'
 
 const { t } = useI18n()
-const fieldLabels = useFieldLabels()
 const { view, changeAsync } = useKnowledgeSettings()
 
-const sourceDraft = ref('')
-const canAdd = computed(
-  () =>
-    view.value !== null &&
-    addSource(view.value.settings.permittedSources, sourceDraft.value) !== null,
-)
-
-async function addSourceAsync() {
-  const typed = sourceDraft.value
-  if (!canAdd.value) return
-  const added = await changeAsync((settings) => ({
-    ...settings,
-    permittedSources:
-      addSource(settings.permittedSources, typed) ?? settings.permittedSources,
-  }))
-  if (added && sourceDraft.value === typed) sourceDraft.value = ''
+function permitAsync(addresses: string[]) {
+  return changeAsync(
+    (settings) => ({
+      ...settings,
+      permittedSources:
+        addSources(settings.permittedSources, addresses) ??
+        settings.permittedSources,
+    }),
+    (settings) => !addSources(settings.permittedSources, addresses),
+  )
 }
 
 function removeSource(source: string) {
@@ -41,6 +35,9 @@ function removeSource(source: string) {
     class="flex flex-col gap-3"
     data-testid="knowledge-sources-view"
   >
+    <p class="px-1 text-sm text-muted-foreground">
+      {{ t('settings.knowledge.sources.hint') }}
+    </p>
     <SettingsGroup data-testid="knowledge-sources">
       <SettingsRow
         v-if="view.settings.permittedSources.length === 0"
@@ -52,6 +49,7 @@ function removeSource(source: string) {
         v-for="source in view.settings.permittedSources"
         :key="source"
         :title="source"
+        class="break-all"
         data-testid="knowledge-source"
       >
         <UiButtonDelete
@@ -60,33 +58,15 @@ function removeSource(source: string) {
           @click="removeSource(source)"
         />
       </SettingsRow>
-      <div class="flex flex-col gap-2 p-4">
-        <div class="flex flex-wrap items-end gap-2">
-          <UiInput
-            id="knowledge-source-new"
-            v-model="sourceDraft"
-            class="min-w-0 flex-1"
-            :label="t('settings.knowledge.sources.add')"
-            :labels="fieldLabels.input.value"
-            label-bg="var(--muted)"
-            autocomplete="off"
-            placeholder="https://developer.mozilla.org"
-            data-testid="knowledge-source-new"
-            @keydown.enter.prevent="addSourceAsync"
-          />
-          <UiButton
-            type="button"
-            :disabled="!canAdd"
-            data-testid="knowledge-source-add"
-            @click="addSourceAsync"
-          >
-            {{ t('settings.knowledge.sources.addButton') }}
-          </UiButton>
-        </div>
-        <p class="text-xs text-muted-foreground">
-          {{ t('settings.knowledge.sources.hint') }}
-        </p>
-      </div>
     </SettingsGroup>
+    <SettingsKnowledgeSourceSuggestions
+      :topics="view.catalog"
+      :permitted="view.settings.permittedSources"
+      @add="permitAsync"
+    />
+    <SettingsKnowledgeSourceAddForm
+      :permitted="view.settings.permittedSources"
+      :add="(address: string) => permitAsync([address])"
+    />
   </section>
 </template>

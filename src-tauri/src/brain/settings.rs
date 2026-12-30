@@ -7,6 +7,7 @@
 //! absent, which means `brain-core`'s defaults: no source is permitted then.
 
 use brain_core::settings::Settings;
+use brain_sources::pattern::AddressPattern;
 use haex_crdt::CrdtTransaction;
 
 use crate::error::HaexError;
@@ -63,6 +64,16 @@ pub async fn set(
         .map_err(|error| HaexError::InvalidInput {
             reason: error.to_string(),
         })?;
+    // Only new entries: a stored one that is no pattern permits nothing and can be removed.
+    for added in settings
+        .permitted_sources
+        .iter()
+        .filter(|source| !base.permitted_sources.contains(source))
+    {
+        AddressPattern::parse(added).map_err(|error| HaexError::InvalidInput {
+            reason: error.to_string(),
+        })?;
+    }
     let kept = db
         .write(move |tx| {
             let mut latest = read(tx)?;
