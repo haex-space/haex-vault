@@ -75,6 +75,10 @@ impl FolderRequests {
 
     /// Asks the window for a folder and waits for it. `None` on cancel, the frame's end, after
     /// `limit`, and while the frame already has a request open.
+    ///
+    /// `frame_open` is asked once the request can be dropped: a frame that closed before that
+    /// gets no dialog, one that closes later is ended by [`Self::drop_of`].
+    #[allow(clippy::too_many_arguments)]
     pub fn ask(
         &self,
         emitter: &dyn Emit,
@@ -83,6 +87,7 @@ impl FolderRequests {
         title: Option<&str>,
         start_path: Option<&str>,
         limit: Duration,
+        frame_open: impl FnOnce() -> bool,
     ) -> Option<PathBuf> {
         let request_id = token::mint();
         let (sender, waiting) = mpsc::channel();
@@ -97,6 +102,10 @@ impl FolderRequests {
                 answer: sender,
             };
             pending.insert(request_id.clone(), entry);
+        }
+        if !frame_open() {
+            self.pending().remove(&request_id);
+            return None;
         }
         emitter.emit(
             FOLDER_REQUEST,

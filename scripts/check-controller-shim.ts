@@ -37,8 +37,8 @@ function livePad(): Pad {
   }
 }
 
-/** A frame with the shim in it and its port to the host. */
-function frame() {
+/** A frame with the shim in it and its port to the host, which has said that no dialog is open. */
+function frame({ told = true } = {}) {
   const pad = livePad()
   const listeners: Record<string, ((event: unknown) => void)[]> = {}
   const host = {}
@@ -51,7 +51,8 @@ function frame() {
     removeEventListener: () => {},
     dispatchEvent: () => true,
   }
-  const navigator = { getGamepads: () => [pad, null] }
+  const pads: (Pad | null)[] = [pad, null]
+  const navigator = { getGamepads: () => pads }
   const context = createContext({
     window,
     navigator,
@@ -78,9 +79,11 @@ function frame() {
       data: { type: 'haex:frame:init', shortcuts: [] },
       ports: [port],
     })
+  if (told) port.onmessage!({ data: { type: 'controller', held: false } })
   return {
     pad,
     listeners,
+    pads,
     hold: (held: boolean) =>
       port.onmessage!({ data: { type: 'controller', held } }),
     read: () => navigator.getGamepads()[0] as Pad,
@@ -129,12 +132,45 @@ test('a pad object the extension kept does not change under it', () => {
   assert.equal(kept.buttons[0]!.pressed, false)
 })
 
-test('the pad of a connection event is a copy, and a resting one while held', () => {
+function eventPad(f: ReturnType<typeof frame>, type: string, pad: Pad): Pad {
+  const event: { gamepad: Pad } = { gamepad: pad }
+  for (const listener of f.listeners[type] ?? []) listener(event)
+  return event.gamepad
+}
+
+test('the pad of a connection event stays live, and rests while held', () => {
   const f = frame()
-  f.hold(true)
+  const kept = eventPad(f, 'gamepadconnected', f.pad)
+  assert.notEqual(kept, f.pad)
   press(f.pad, true)
-  const event: { gamepad: Pad } = { gamepad: f.pad }
-  for (const listener of f.listeners.gamepadconnected ?? []) listener(event)
-  assert.notEqual(event.gamepad, f.pad)
-  assert.deepEqual(seen(event.gamepad), [false, 0])
+  assert.deepEqual(seen(kept), [true, 0.8])
+  f.hold(true)
+  assert.deepEqual(seen(kept), [false, 0])
+  assert.equal(kept.connected, true)
+})
+
+test('a kept pad does not report a later pad at its index', () => {
+  const f = frame()
+  const kept = eventPad(f, 'gamepadconnected', f.pad)
+  const last = eventPad(f, 'gamepaddisconnected', f.pad)
+  press(f.pad, true)
+  for (const gone of [kept, last]) {
+    assert.equal(gone.connected, false)
+    assert.deepEqual(seen(gone), [false, 0])
+  }
+  f.pads[0] = f.pad
+  assert.equal(kept.connected, false)
+})
+
+test('a new document rests until the host says whether a dialog is open', () => {
+  const f = frame({ told: false })
+  press(f.pad, true)
+  assert.deepEqual(seen(f.read()), [false, 0])
+  // No dialog: the button held across the load still has to be released first.
+  f.hold(false)
+  assert.deepEqual(seen(f.read()), [false, 0])
+  press(f.pad, false)
+  f.read()
+  press(f.pad, true)
+  assert.deepEqual(seen(f.read()), [true, 0.8])
 })
