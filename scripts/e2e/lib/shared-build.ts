@@ -32,6 +32,8 @@ export function usesSharedTarget(target: string): boolean {
   return /[\\/]\.worktrees[\\/]\.targets[\\/]shared$/.test(target)
 }
 
+type LockOptions = { signal?: AbortSignal }
+
 export interface StageOptions {
   repoRoot: string
   env: NodeJS.ProcessEnv
@@ -40,7 +42,9 @@ export interface StageOptions {
   marker: string
   /** Builds the application; not called when one was given. */
   build(): Promise<void>
-  lock?: (label: string) => Promise<BuildLock>
+  lock?: (label: string, options: LockOptions) => Promise<BuildLock>
+  /** Ctrl-C: ends the wait for the lock. */
+  signal?: AbortSignal
   buildHelpers?: (logFile: string) => Promise<void>
 }
 
@@ -55,8 +59,10 @@ export async function stageSharedBuild(options: StageOptions): Promise<Staged> {
   }
   const lock = await (options.lock ?? acquireBuildLock)(
     `${options.repoRoot}: test:e2e`,
+    { signal: options.signal },
   )
   try {
+    options.signal?.throwIfAborted()
     refreshPathCrates(options.repoRoot)
     await build()
     await (options.buildHelpers ?? ((log) => buildHelpers(options, log)))(
@@ -107,9 +113,11 @@ async function buildHelpers(
       cwd: options.repoRoot,
     },
   )
-  const code = await new Promise<number | null>((done) =>
-    child.once('exit', (exitCode) => done(exitCode)),
-  )
+  const code = await new Promise<number | null>((done) => {
+    // Without cargo there is no exit, only this error.
+    child.once('error', () => done(127))
+    child.once('exit', (exitCode) => done(exitCode))
+  })
   await closed
   if (code !== 0)
     throw new Error(

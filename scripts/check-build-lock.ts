@@ -1,11 +1,13 @@
 // `pnpm check:worktrees`: the build lock (scripts/lib/buildLock.ts).
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import {
   mkdirSync,
   mkdtempSync,
   rmSync,
   statSync,
+  symlinkSync,
+  readdirSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs'
@@ -74,3 +76,58 @@ test('path crates of this worktree get a new modification time', (t) => {
   refreshPathCrates(root)
   assert.ok(statSync(file).mtimeMs > 0)
 })
+
+test(
+  'an aborted wait leaves no ticket behind',
+  { skip: noFlock },
+  async (t) => {
+    const dir = folder()
+    t.after(() => rmSync(dir, { recursive: true, force: true }))
+    const options = { path: join(dir, 'lock'), pollMs: 60_000, print: () => {} }
+    const first = await acquireBuildLock('first', options)
+    const controller = new AbortController()
+    const second = acquireBuildLock('second', {
+      ...options,
+      signal: controller.signal,
+    })
+    setTimeout(() => controller.abort(), 50)
+    await assert.rejects(second, { name: 'AbortError' })
+    assert.deepEqual(readdirSync(`${options.path}.queue`), [])
+    await first.release()
+    assert.equal(free(options.path), true)
+  },
+)
+
+test(
+  'an abort ends the wait behind a plain flock',
+  { skip: noFlock },
+  async (t) => {
+    const dir = folder()
+    t.after(() => rmSync(dir, { recursive: true, force: true }))
+    const path = join(dir, 'lock')
+    const other = spawn('flock', [path, 'cat'], { stdio: 'pipe' })
+    t.after(() => other.stdin.end())
+    while (free(path)) await pause()
+    const controller = new AbortController()
+    const lock = acquireBuildLock('x', { path, signal: controller.signal })
+    setTimeout(() => controller.abort(), 100)
+    await assert.rejects(lock, { name: 'AbortError' })
+  },
+)
+
+test(
+  'a ticket removed while its label is read does not end the wait',
+  { skip: noFlock },
+  async (t) => {
+    const dir = folder()
+    t.after(() => rmSync(dir, { recursive: true, force: true }))
+    const path = join(dir, 'lock')
+    const gone = join(`${path}.queue`, `000000000000001-${process.pid}-0000`)
+    mkdirSync(`${path}.queue`)
+    // A name that is listed but cannot be read, as after a removal between the two.
+    symlinkSync(join(dir, 'nothing'), gone)
+    const lock = acquireBuildLock('x', { path, pollMs: 5, print: () => {} })
+    setTimeout(() => rmSync(gone), 50)
+    await (await lock).release()
+  },
+)

@@ -21,6 +21,7 @@ import { acquireBuildLock, refreshPathCrates } from './lib/buildLock.ts'
 
 import {
   cargoEnvironment,
+  compiles,
   parseWorktreeList,
   unpublishedCommits,
   verdict,
@@ -176,9 +177,6 @@ function prune(remove: boolean): void {
   if (failed) process.exitCode = 1
 }
 
-/** Cargo commands that compile nothing, so they need no lock. */
-const UNLOCKED = new Set(['fmt', 'metadata', 'tree', '--version', 'help'])
-
 async function cargo(args: string[]): Promise<void> {
   const commonDir = run('git', [
     'rev-parse',
@@ -188,9 +186,9 @@ async function cargo(args: string[]): Promise<void> {
   const env = cargoEnvironment(process.env, commonDir)
   const root = run('git', ['rev-parse', '--show-toplevel']).trim()
   const scratch = mkdtempSync(join(tmpdir(), 'haex-cargo-'))
-  const lock = UNLOCKED.has(args[0] ?? '')
-    ? null
-    : await acquireBuildLock(`${root}: cargo ${args.join(' ')}`)
+  const lock = compiles(args)
+    ? await acquireBuildLock(`${root}: cargo ${args.join(' ')}`)
+    : null
   if (lock) refreshPathCrates(root)
   // The runner (scripts/cargo-run-linux.sh) creates this file when the first program starts: cargo
   // has finished compiling then.
@@ -205,6 +203,9 @@ async function cargo(args: string[]): Promise<void> {
     env,
     stdio: 'inherit',
   })
+  // Ctrl-C reaches cargo from the terminal; this process waits for it and only then frees the lock.
+  process.on('SIGINT', () => {})
+  process.on('SIGTERM', () => child.kill('SIGTERM'))
   const status = await new Promise<number>((done) => {
     child.once('error', () => done(127))
     child.once('close', (code) => done(code ?? 1))

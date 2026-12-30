@@ -15,6 +15,7 @@ import { test } from 'node:test'
 import { SHERPA_ONNX_VERSION } from './lib/sherpaOnnxArchives.ts'
 import {
   cargoEnvironment,
+  compiles,
   parseWorktreeList,
   realChanges,
   sharedTargetDir,
@@ -303,3 +304,38 @@ test('cargo starts its devShell without the library path of an outer one', () =>
   const env = cargoEnvironment({ LD_LIBRARY_PATH: '/nix/x/lib' }, '/r/.git')
   assert.equal(env.LD_LIBRARY_PATH, undefined)
 })
+
+test('only a cargo call that compiles takes the build lock', () => {
+  for (const args of ['build', 'test -- --help', 'run x -h'])
+    assert.equal(compiles(args.split(' ')), true, args)
+  for (const args of ['fmt', '--help', '-V', 'test --help', 'run -h'])
+    assert.equal(compiles(args.split(' ')), false, args)
+})
+
+test(
+  'a test binary gets a copy of the application of its own profile',
+  { skip: process.platform !== 'linux' },
+  (context) => {
+    const root = mkdtempSync(join(tmpdir(), 'haex-target-'))
+    context.after(() => rmSync(root, { recursive: true }))
+    const debug = join(root, 'debug')
+    mkdirSync(join(debug, 'deps'), { recursive: true })
+    mkdirSync(join(root, 'sherpa-onnx-prebuilt'))
+    mkdirSync(join(root, 'copies'))
+    writeFileSync(join(debug, 'haex'), 'app', { mode: 0o755 })
+    const program = join(debug, 'deps/program')
+    writeFileSync(program, '#!/bin/sh\necho "$HAEX_TEST_APP"\n', {
+      mode: 0o755,
+    })
+    const runner = resolve(import.meta.dirname, 'cargo-run-linux.sh')
+    const out = execFileSync(runner, [program], {
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        HAEX_BUILD_DONE: join(root, 'built'),
+        HAEX_TEST_APP_DIR: join(root, 'copies'),
+      },
+    })
+    assert.equal(out.trim(), join(root, 'copies/haex'))
+  },
+)

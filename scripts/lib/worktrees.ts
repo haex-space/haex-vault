@@ -176,3 +176,16 @@ export function unpublishedCommits(cwd: string, oids: string[]): number | null {
     return null
   }
 }
+
+/** Cargo commands that compile nothing, so they need no build lock. */
+const UNLOCKED = new Set(['fmt', 'metadata', 'tree', 'help'])
+const INFORMATION = new Set(['--help', '-h', '--version', '-V'])
+
+/** Whether `cargo <args>` compiles. What follows `--` belongs to the started program. */
+export function compiles(args: string[]): boolean {
+  const end = args.indexOf('--')
+  let own = end === -1 ? args : args.slice(0, end)
+  // `cargo run` hands its trailing arguments to the program even without `--`.
+  if (own[0] === 'run' || own[0] === 'r') own = own.slice(0, 2)
+  return !UNLOCKED.has(own[0] ?? '') && !own.some((a) => INFORMATION.has(a))
+}

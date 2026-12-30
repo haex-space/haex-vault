@@ -12,6 +12,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { join } from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
 
 export const BUILD_LOCK = '/tmp/haex-cargo.lock'
 
@@ -23,6 +24,8 @@ interface Options {
   path?: string
   pollMs?: number
   print?: (line: string) => void
+  /** Ends the wait; a held lock stays until `release`. */
+  signal?: AbortSignal
 }
 
 function alive(pid: number): boolean {
@@ -45,6 +48,16 @@ export function waiting(queue: string): string[] {
     })
 }
 
+/** The label of a waiter; its owner may remove the ticket at any moment. */
+function labelOf(ticket: string): string | undefined {
+  try {
+    return readFileSync(ticket, 'utf8')
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined
+    throw error
+  }
+}
+
 let issued = 0
 
 export async function acquireBuildLock(
@@ -65,33 +78,49 @@ export async function acquireBuildLock(
   try {
     let told = -1
     for (;;) {
+      options.signal?.throwIfAborted()
       const ahead = waiting(queue).indexOf(ticket)
       if (ahead <= 0) break
       if (ahead !== told) {
-        const first = waiting(queue)[0] as string
-        print(
-          `build lock: ${ahead} ahead, first: ${readFileSync(join(queue, first), 'utf8')}`,
-        )
-        told = ahead
+        const first = labelOf(join(queue, waiting(queue)[0] as string))
+        if (first !== undefined) {
+          print(`build lock: ${ahead} ahead, first: ${first}`)
+          told = ahead
+        }
       }
-      await new Promise((done) => setTimeout(done, options.pollMs ?? 2000))
+      await sleep(options.pollMs ?? 2000, undefined, {
+        signal: options.signal,
+      }).catch(() => {})
     }
-    // The holder keeps the lock until its input closes, so it also ends with this process.
+    // The holder keeps the lock until its input closes, so it also ends with this process. It has its
+    // own process group: the terminal's Ctrl-C must not free the lock while the build still runs.
     const holder = spawn(
       'flock',
       [path, 'sh', '-c', 'echo locked; exec cat >/dev/null'],
-      { stdio: ['pipe', 'pipe', 'inherit'] },
+      { stdio: ['pipe', 'pipe', 'inherit'], detached: true },
     )
     const ended = new Promise<void>((done) =>
       holder.once('close', () => done()),
     )
-    await new Promise<void>((done, fail) => {
-      holder.stdout.once('data', () => done())
-      holder.once('error', fail)
-      holder.once('close', (code) =>
-        fail(new Error(`flock ${path} ended with ${code}`)),
-      )
-    })
+    // A plain `flock` may hold the file, so this wait can be a long one too.
+    const stop = () => {
+      if (holder.pid !== undefined) process.kill(-holder.pid, 'SIGTERM')
+    }
+    options.signal?.addEventListener('abort', stop, { once: true })
+    try {
+      await new Promise<void>((done, fail) => {
+        holder.stdout.once('data', () => done())
+        holder.once('error', fail)
+        holder.once('close', (code) =>
+          fail(new Error(`flock ${path} ended with ${code}`)),
+        )
+      })
+    } catch (error) {
+      options.signal?.throwIfAborted()
+      throw error
+    } finally {
+      options.signal?.removeEventListener('abort', stop)
+    }
     return {
       async release() {
         holder.stdin.end()

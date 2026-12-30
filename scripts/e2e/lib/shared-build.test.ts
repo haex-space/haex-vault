@@ -54,6 +54,33 @@ describe('stageSharedBuild', () => {
     assert.equal(existsSync(staged.appPath), false)
   })
 
+  it('frees the lock when the run was aborted or cargo is missing', async (t) => {
+    const root = mkdtempSync(join(tmpdir(), 'haex-stage-'))
+    t.after(() => rmSync(root, { recursive: true, force: true }))
+    const target = join(root, '.worktrees', '.targets', 'shared')
+    let released = 0
+    const options = {
+      repoRoot: root,
+      env: { CARGO_TARGET_DIR: target, PATH: join(root, 'no-programs') },
+      app: { path: join(target, 'debug', 'haex'), source: 'built' as const },
+      runDir: join(root, 'run'),
+      marker: 'm',
+      build: async () => {},
+      lock: async () => ({ release: async () => void released++ }),
+    }
+
+    await assert.rejects(
+      stageSharedBuild({
+        ...options,
+        signal: AbortSignal.abort(),
+        build: () => assert.fail('no build after an abort'),
+      }),
+      { name: 'AbortError' },
+    )
+    await assert.rejects(stageSharedBuild(options), /exit status 127/)
+    assert.equal(released, 2)
+  })
+
   it('leaves any other target alone', async () => {
     assert.equal(usesSharedTarget('/r/src-tauri/target'), false)
     let built = false

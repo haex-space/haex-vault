@@ -334,12 +334,14 @@ export async function runCli(
         app: toBuild,
         runDir,
         marker,
+        signal: controller.signal,
         build: () => deps.build(toBuild, runDir, marker),
       })
     } catch (error) {
       deps.print((error as Error).message)
       await deps.stopRun(marker)
-      return finish({ outcome: 'build-failed', application, expected: [] })
+      const outcome = interruptedBy ? 'interrupted' : 'build-failed'
+      return finish({ outcome, interruptedBy, application, expected: [] })
     }
 
     // 4. Scenarios.
