@@ -26,7 +26,7 @@ fn every_folder_belongs_to_a_kind_that_exists() {
 #[test]
 fn the_list_of_folders_is_the_list_of_the_data_model() {
     let kinds: Vec<_> = LocalFolder::ALL.iter().map(|f| (f, f.kind_id())).collect();
-    assert_eq!(kinds.len(), 12);
+    assert_eq!(kinds.len(), 13);
     let mut distinct = LocalFolder::ALL.to_vec();
     distinct.dedup();
     assert_eq!(distinct.len(), LocalFolder::ALL.len(), "no folder twice");
@@ -56,6 +56,7 @@ fn the_shared_folders_do_not_need_a_vault() {
         LocalFolder::ExtensionFileScratch,
         LocalFolder::SelfTestScratch,
         LocalFolder::InstallationId,
+        LocalFolder::OnboardingDone,
         LocalFolder::AgentHost,
     ];
     for folder in shared {
