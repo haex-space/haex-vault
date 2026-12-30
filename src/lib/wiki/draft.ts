@@ -38,13 +38,25 @@ export type WikiSave =
 /**
  * How the draft is saved. It follows the version it started from, so a version that came meanwhile
  * stands beside it as a conflict. Only a draft that was started in a conflict ends one, and only
- * between the versions the user was shown.
+ * between the versions the user was shown. A draft for a page that had no text follows the text it
+ * got since, which the editor shows below the field: a page has one first version.
  */
 export function saveOf(draft: WikiDraft, heads: readonly WikiHead[]): WikiSave {
   if (draft.parents.length > 1 && !isOutdated(draft, heads)) {
     return { kind: 'merge', heads: draft.parents }
   }
-  return { kind: 'save', parent: draft.parents[0] ?? null }
+  if (draft.parents.length === 0 && heads.length > 1) {
+    return { kind: 'merge', heads: heads.map(({ id }) => id) }
+  }
+  return { kind: 'save', parent: draft.parents[0] ?? heads[0]?.id ?? null }
+}
+
+/** The versions to show beside the draft: all but the one its text started from. */
+export function otherVersions(
+  draft: WikiDraft,
+  heads: readonly WikiHead[],
+): WikiHead[] {
+  return heads.filter(({ id }) => id !== draft.parents[0])
 }
 
 /** `text` with `added` at the cursor, and where the cursor goes. */

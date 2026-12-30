@@ -7,6 +7,7 @@ import {
   insertAt,
   isDirty,
   isOutdated,
+  otherVersions,
   saveOf,
   startDraft,
 } from '../src/lib/wiki/draft.ts'
@@ -56,6 +57,21 @@ test('a conflict ends only between the versions the draft was started from', () 
   assert.equal(saveOf(draft, third).kind, 'save')
   const single = startDraft([head('a', 'x')])
   assert.equal(saveOf(single, heads).kind, 'save')
+})
+
+test('a draft for a page without text follows the text it got since, which is shown', () => {
+  const draft = startDraft([])
+  const heads = [head('a', 'x')]
+  assert.deepEqual(saveOf(draft, heads), { kind: 'save', parent: 'a' })
+  assert.deepEqual(otherVersions(draft, heads), heads)
+  const two = [head('b', 'y'), ...heads]
+  assert.deepEqual(saveOf(draft, two), { kind: 'merge', heads: ['b', 'a'] })
+})
+
+test('the other versions are all but the one the draft started from', () => {
+  const heads = [head('b', 'y'), head('a', 'x')]
+  assert.deepEqual(otherVersions(startDraft(heads), heads), [heads[1]])
+  assert.deepEqual(otherVersions(startDraft([heads[0]!]), [heads[0]!]), [])
 })
 
 test('text is put where the cursor is', () => {

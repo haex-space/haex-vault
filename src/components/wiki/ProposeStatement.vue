@@ -4,7 +4,7 @@
  * the quote it rests on, which is looked up in the source. A refusal keeps the form as it is.
  */
 import { toast } from 'vue-sonner'
-import { STATEMENT_TYPES } from '~/lib/wiki/claims'
+import { parsePartialDate, STATEMENT_TYPES } from '~/lib/wiki/claims'
 
 const props = defineProps<{ wiki: string; page: string }>()
 const open = defineModel<boolean>('open', { required: true })
@@ -20,6 +20,8 @@ const empty = () => ({
   type: 'assessment',
   source: '',
   quote: '',
+  holder: '',
+  givenOn: '',
   language: locale.value === 'de' ? 'de' : 'en',
 })
 const form = reactive(empty())
@@ -38,8 +40,21 @@ const languages = computed(() =>
     label: t(`wiki.propose.languages.${value}`),
   })),
 )
-const ready = computed(() =>
-  [form.text, form.source, form.quote].every((text) => text.trim()),
+const givenOn = computed(() => form.givenOn.trim())
+const dateError = computed(() =>
+  givenOn.value && !parsePartialDate(givenOn.value)
+    ? t('wiki.propose.dateForm')
+    : '',
+)
+/** An assessment holds as of a date (haex-brain FR-060). */
+const needsDate = computed(() => form.type === 'assessment')
+const ready = computed(
+  () =>
+    [form.text, form.source, form.quote, form.holder].every((text) =>
+      text.trim(),
+    ) &&
+    !dateError.value &&
+    (!needsDate.value || givenOn.value !== ''),
 )
 
 watch(form, () => (error.value = ''))
@@ -56,6 +71,8 @@ async function proposeAsync() {
       source: form.source.trim(),
       quote: form.quote.trim(),
       language: form.language,
+      holder: form.holder.trim(),
+      givenOn: parsePartialDate(givenOn.value),
     })
     if (answer.refused) {
       error.value = refusalText(answer.refused)
@@ -98,6 +115,25 @@ async function proposeAsync() {
           v-model="form.type"
           :options="types"
           :label="t('wiki.propose.type')"
+        />
+        <UiInput
+          id="wiki-propose-holder"
+          v-model="form.holder"
+          type="text"
+          :label="t('wiki.propose.holder')"
+          :labels="fieldLabels.input.value"
+          data-testid="wiki-propose-holder"
+        />
+        <UiInput
+          id="wiki-propose-date"
+          v-model="form.givenOn"
+          type="text"
+          :label="
+            t(needsDate ? 'wiki.propose.date' : 'wiki.propose.dateOptional')
+          "
+          :labels="fieldLabels.input.value"
+          :error="dateError"
+          data-testid="wiki-propose-date"
         />
         <UiInput
           id="wiki-propose-source"

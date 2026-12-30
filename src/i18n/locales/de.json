@@ -6620,7 +6620,8 @@
       "claims": "Aussagen dieser Seite",
       "insertClaim": "Im Text darauf verweisen",
       "merging": "Diese Seite hat zwei Versionen. Übernimm von unten, was fehlt. Mit dem Speichern gilt dieser Text, beide Versionen bleiben im Verlauf.",
-      "outdated": "Die Seite wurde inzwischen geändert. Beim Speichern geht nichts verloren: Beide Versionen bleiben erhalten, und du kannst sie danach zusammenführen."
+      "outdated": "Die Seite wurde inzwischen geändert. Beim Speichern geht nichts verloren: Beide Versionen bleiben erhalten, und du kannst sie danach zusammenführen.",
+      "firstText": "Diese Seite hat inzwischen einen Text bekommen, er steht unten. Übernimm, was fehlt. Mit dem Speichern gilt dein Text, der andere bleibt im Verlauf."
     },
     "history": {
       "title": "Verlauf",
@@ -6629,7 +6630,8 @@
       "hide": "Schließen",
       "restore": "Diese Version wiederherstellen",
       "restored": "Version vom {at} wiederhergestellt",
-      "conflict": "Führe zuerst die beiden aktuellen Versionen zusammen. Danach kannst du eine frühere wiederherstellen."
+      "conflict": "Führe zuerst die beiden aktuellen Versionen zusammen. Danach kannst du eine frühere wiederherstellen.",
+      "merged": "Zwei Versionen zusammengeführt"
     },
     "propose": {
       "title": "Aussage hinzufügen",
@@ -6644,7 +6646,11 @@
         "en": "Englisch"
       },
       "send": "Prüfen und hinzufügen",
-      "done": "Die Aussage steht jetzt auf der Seite."
+      "done": "Die Aussage steht jetzt auf der Seite.",
+      "holder": "Wer sagt das? (Person, Organisation oder Werk)",
+      "date": "Stand (Jahr oder Datum, z. B. 2026-12-30)",
+      "dateOptional": "Stand (freiwillig, z. B. 2026 oder 2026-12-30)",
+      "dateForm": "Gib ein Jahr, einen Monat oder einen Tag an: 2026, 2026-12 oder 2026-12-30."
     },
     "refused": {
       "title_taken": "Dieses Wiki hat schon eine Seite mit diesem Titel.",
@@ -6661,7 +6667,8 @@
         "duplicate": "Diese Aussage gibt es schon.",
         "frame": "Die Aussage gilt nur in einem bestimmten Rahmen, der fehlt.",
         "other": "Die Aussage wurde bei der Prüfung abgelehnt."
-      }
+      },
+      "not_integrated": "Die Aussage wurde geprüft, aber nicht aufgenommen. Prüfe, wer sie sagt und von wann sie ist."
     }
   }
 }

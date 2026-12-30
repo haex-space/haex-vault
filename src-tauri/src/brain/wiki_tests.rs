@@ -220,11 +220,17 @@ fn statement(world: &World, served: &str, quote: &str) -> Value {
     proposal(&Statement {
         wiki: "Physik".into(),
         page: "Pendel".into(),
-        ty: "measured_value".into(),
+        ty: "assessment".into(),
         text: "Das Pendel wiegt ein halbes Kilo.".into(),
         source: "a.txt".into(),
         quote: quote.into(),
         language: "de".into(),
+        holder: "Das Labor".into(),
+        given_on: Some(PartialDate {
+            year: 2026,
+            month: Some(12),
+            day: None,
+        }),
     })
 }
 
@@ -235,9 +241,23 @@ fn a_statement_with_a_quote_from_its_source_becomes_a_claim_of_the_page() {
     let world = World::new();
     let input = statement(&world, WRITTEN, WRITTEN);
     let answer = propose(&world.db, &world.env(), input).expect("an answer");
+    let claim = answer["claim"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{answer}"));
     let shown = open(&world, pendulum(&world));
-    assert_eq!(answer["claim"], shown["claims"][0]["id"], "{answer}");
+    assert_eq!(shown["claims"].as_array().expect("claims").len(), 1);
+    assert_eq!(shown["claims"][0]["id"], claim);
     assert_eq!(answer["disagreements"], 0);
+}
+
+#[test]
+fn a_statement_that_becomes_no_claim_is_no_success() {
+    let world = World::new();
+    let mut input = statement(&world, WRITTEN, WRITTEN);
+    input["position"] = json!({ "holder": "Das Labor" });
+    let answer = propose(&world.db, &world.env(), input).expect("an answer");
+    assert_eq!(answer, json!({ "refused": { "kind": "not_integrated" } }));
+    assert_eq!(open(&world, pendulum(&world))["claims"], json!([]));
 }
 
 #[test]

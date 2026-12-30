@@ -7,7 +7,13 @@
 import { toast } from 'vue-sonner'
 import { openMarkdownLink } from '~/composables/useMarkdownLinks'
 import { renderMarkdown } from '~/lib/markdown/render'
-import { insertAt, isDirty, isOutdated, saveOf } from '~/lib/wiki/draft'
+import {
+  insertAt,
+  isDirty,
+  isOutdated,
+  otherVersions,
+  saveOf,
+} from '~/lib/wiki/draft'
 import { pagePath } from '~/lib/wiki/registry'
 import { withoutProperties } from '~/lib/wiki/text'
 
@@ -36,14 +42,22 @@ const merging = computed(
   () =>
     draft.value !== null && saveOf(draft.value, heads.value).kind === 'merge',
 )
-const others = computed(() => heads.value.slice(1))
+const others = computed(() =>
+  draft.value ? otherVersions(draft.value, heads.value) : [],
+)
+const notice = computed(() => {
+  if (outdated.value && !draft.value?.parents.length) return 'firstText'
+  if (outdated.value) return 'outdated'
+  return merging.value ? 'merging' : null
+})
 const canSave = computed(
   () => draft.value !== null && (isDirty(draft.value) || merging.value),
 )
 
+// Also when another window on this page saved or discarded the draft they share.
 watch(
-  page,
-  (shown) => {
+  [page, () => draft.value === null],
+  ([shown]) => {
     if (shown) drafts.open(shown.page.id, shown.heads)
   },
   { immediate: true },
@@ -128,13 +142,13 @@ async function discard() {
     <template v-else-if="page && draft">
       <h1 class="text-2xl font-semibold break-words">{{ page.page.title }}</h1>
       <p
-        v-if="merging || outdated"
+        v-if="notice"
         class="flex items-start gap-2 rounded-xl bg-muted p-4 text-sm"
         role="status"
         data-testid="wiki-editor-notice"
       >
         <Icon name="lucide:triangle-alert" class="mt-0.5 size-4 shrink-0" />
-        {{ t(outdated ? 'wiki.editor.outdated' : 'wiki.editor.merging') }}
+        {{ t(`wiki.editor.${notice}`) }}
       </p>
 
       <!-- eslint-disable vue/no-v-html -->

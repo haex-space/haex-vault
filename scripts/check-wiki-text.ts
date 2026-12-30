@@ -3,7 +3,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { claimEntries, claimState } from '../src/lib/wiki/claims.ts'
+import {
+  claimEntries,
+  claimState,
+  parsePartialDate,
+} from '../src/lib/wiki/claims.ts'
 import {
   pageParts,
   propertyRows,
@@ -167,6 +171,19 @@ test('the worst thing about a claim is the one that is said', () => {
   )
   assert.equal(claimState(claim(1, { recheck: true })), 'recheck')
   assert.equal(claimState(claim(1)), 'ok')
+})
+
+test('a date is a year, a month or a day', () => {
+  const date = (year: number, month: number | null, day: number | null) => ({
+    year,
+    month,
+    day,
+  })
+  assert.deepEqual(parsePartialDate('2026'), date(2026, null, null))
+  assert.deepEqual(parsePartialDate('2026-12'), date(2026, 12, null))
+  assert.deepEqual(parsePartialDate('2026-12-30'), date(2026, 12, 30))
+  for (const text of ['', '26', '2026-13', '30.12.2026', '2026-1'])
+    assert.equal(parsePartialDate(text), null, text)
 })
 
 test('claims the text does not reference follow, without a number', () => {

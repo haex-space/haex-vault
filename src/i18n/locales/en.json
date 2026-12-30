@@ -6620,7 +6620,8 @@
       "claims": "Claims of this page",
       "insertClaim": "Refer to it in the text",
       "merging": "This page has two versions. Take over what is missing from below. Saving makes this text the current one; both versions stay in the history.",
-      "outdated": "The page has changed in the meantime. Saving loses nothing: both versions are kept, and you can merge them afterwards."
+      "outdated": "The page has changed in the meantime. Saving loses nothing: both versions are kept, and you can merge them afterwards.",
+      "firstText": "This page has been given a text in the meantime; it is shown below. Take over what is missing. Saving makes your text the current one, the other stays in the history."
     },
     "history": {
       "title": "History",
@@ -6629,7 +6630,8 @@
       "hide": "Close",
       "restore": "Restore this version",
       "restored": "Restored the version of {at}",
-      "conflict": "Merge the two current versions first. Then you can restore an earlier one."
+      "conflict": "Merge the two current versions first. Then you can restore an earlier one.",
+      "merged": "Merged two versions"
     },
     "propose": {
       "title": "Add a claim",
@@ -6644,7 +6646,11 @@
         "en": "English"
       },
       "send": "Check and add",
-      "done": "The claim is now on the page."
+      "done": "The claim is now on the page.",
+      "holder": "Who says so? (person, organisation or work)",
+      "date": "As of (year or date, e.g. 2026-12-30)",
+      "dateOptional": "As of (optional, e.g. 2026 or 2026-12-30)",
+      "dateForm": "Enter a year, a month or a day: 2026, 2026-12 or 2026-12-30."
     },
     "refused": {
       "title_taken": "This wiki already has a page with this title.",
@@ -6661,7 +6667,8 @@
         "duplicate": "This claim already exists.",
         "frame": "The claim holds only within a certain frame, which is missing.",
         "other": "The claim was rejected by the checks."
-      }
+      },
+      "not_integrated": "The claim was checked but not added. Check who says it and as of when."
     }
   }
 }

@@ -19,6 +19,14 @@ const versions = shallowRef<readonly WikiVersion[]>([])
 const shown = ref<string | null>(null)
 const busy = ref(false)
 
+/** haex-brain names the version that ended a conflict `merge`. */
+function about(version: WikiVersion): string | undefined {
+  const reason =
+    version.reason === 'merge' ? t('wiki.history.merged') : version.reason
+  const now = current.value.has(version.id) ? t('wiki.history.current') : ''
+  return [now, reason].filter(Boolean).join(' · ') || undefined
+}
+
 const current = computed(
   () => new Set((page.value?.heads ?? []).map((head) => head.id)),
 )
@@ -77,14 +85,7 @@ async function restoreAsync(version: WikiVersion) {
         <template v-for="version in versions" :key="version.id">
           <SettingsRow
             :title="versionLabel(version)"
-            :description="
-              [
-                current.has(version.id) ? t('wiki.history.current') : '',
-                version.reason,
-              ]
-                .filter(Boolean)
-                .join(' · ') || undefined
-            "
+            :description="about(version)"
             data-testid="wiki-version-row"
           >
             <UiButton

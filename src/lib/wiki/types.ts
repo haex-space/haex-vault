@@ -1,6 +1,7 @@
 // What the wiki commands answer (`src-tauri/src/brain/wiki.rs`): the JSON views of `brain-kb`,
 // as far as the app reads them.
 import type { WikiRefusal } from '../../types/bindings/WikiRefusal.ts'
+import type { PartialDate } from './claims.ts'
 import type { ClaimContent } from '../brain/statement.ts'
 
 export interface WikiPageRef {
@@ -93,6 +94,10 @@ export interface WikiStatement {
   source: string
   quote: string
   language: string
+  /** Who says it. */
+  holder: string
+  /** `null` when unknown. */
+  givenOn: PartialDate | null
 }
 
 export interface WikiPage {

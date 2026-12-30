@@ -5,7 +5,7 @@
 //! keeps what was typed and says what is wrong with it.
 
 use brain_core::actor::Actor;
-use brain_core::claim::ClaimStatus;
+use brain_core::claim::{ClaimStatus, PartialDate, Position};
 use brain_core::error::PortError;
 use brain_core::ids::{PageId, PageVersionId};
 use brain_core::page_text::{MetadataError, PageTextError};
@@ -61,6 +61,8 @@ pub enum WikiRefusal {
     MalformedProperties,
     /// The user has not permitted this source.
     SourceNotPermitted,
+    /// The statement was checked but did not become a claim.
+    NotIntegrated,
     /// The intake rejected the statement; `check` names the check that failed (`quote`).
     Rejected {
         check: String,
@@ -204,8 +206,16 @@ fn propose(db: &impl Transactions, env: &Env<'_>, statement: Value) -> KbResult<
             .map_or_else(String::new, |(check, _)| check.clone());
         return Ok(refused(&WikiRefusal::Rejected { check }));
     }
+    let claim = &outcome["recorded"]["claim"];
+    if claim.is_null() {
+        log::warn!(
+            "knowledge base: a statement was not integrated: {}",
+            outcome["not_integrated"]
+        );
+        return Ok(refused(&WikiRefusal::NotIntegrated));
+    }
     Ok(json!({
-        "claim": outcome["recorded"]["claim"],
+        "claim": claim,
         "disagreements": outcome["claim"]["disagreements"].as_array().map_or(0, Vec::len),
     }))
 }
@@ -332,6 +342,10 @@ pub struct Statement {
     quote: String,
     /// The language of the source.
     language: String,
+    /// Who says it: free text is no checked fact but somebody's position (haex-brain FR-054).
+    holder: String,
+    /// The year, month or day it was said; an assessment needs one.
+    given_on: Option<PartialDate>,
 }
 
 /// Offers `statement` as knowledge: the source is fetched and the quote looked up in it. Answers
@@ -350,12 +364,17 @@ pub async fn brain_wiki_propose(
 
 /// `statement` as `brain_propose` takes it. The form asks for no frame, so it holds without one.
 fn proposal(statement: &Statement) -> Value {
+    let position = Position {
+        holder: statement.holder.clone(),
+        given_on: statement.given_on,
+    };
     json!({
         "expert": statement.wiki,
         "page": statement.page,
         "type": statement.ty,
         "free_text": statement.text,
         "frame_independent": true,
+        "position": position,
         "quotes": [{
             "source": statement.source,
             "text": statement.quote,
