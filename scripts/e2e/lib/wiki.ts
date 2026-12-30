@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 
 import { unwrap, type FlowInstance } from './flows.ts'
+import { typeInHeaderSearch } from './header.ts'
 import type { ScenarioContext } from './scenario.ts'
 import { resizeAppWindow } from './settings.ts'
 
@@ -71,7 +72,7 @@ export async function readInWiki(
   ctx.step('the text follows the change and its mark leads to the claim')
 
   await instance.click('wiki-home')
-  await instance.type('wiki-search', expected.page)
+  await typeInHeaderSearch(instance, 'wiki-search', expected.page)
   await instance.waitForDisplayed('wiki-page-hit')
   assert.ok((await textOf(instance, 'wiki-page-hit')).includes(expected.page))
   ctx.step('the search finds the page')
