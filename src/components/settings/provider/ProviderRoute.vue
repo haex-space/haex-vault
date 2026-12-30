@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { toast } from 'vue-sonner'
 import { isCliToolVendor } from '~/lib/cli-tools'
 import type { Provider } from '~/composables/useProviders'
 
@@ -9,6 +10,8 @@ import type { Provider } from '~/composables/useProviders'
  * An id that names nothing leads back to the list.
  */
 const router = useTabRouter()
+const { t } = useI18n()
+const { errString } = useErrorString()
 const { listAsync } = useProviders()
 const providerId = computed(() => String(router.route.params.providerId ?? ''))
 
@@ -23,9 +26,11 @@ watch(
     let next: Provider | null = null
     try {
       next = (await listAsync()).find((p) => p.id === id) ?? null
-    } catch {
-      // The server's view reads the list itself and reports what went wrong.
-      found.value = null
+    } catch (error) {
+      if (providerId.value !== id) return
+      // Which view the id needs is unknown: back to the list, where opening it reads again.
+      toast.error(`${t('errors.prefLoadFailed')}: ${errString(error)}`)
+      router.replace('/ai/providers')
       return
     }
     if (providerId.value !== id) return

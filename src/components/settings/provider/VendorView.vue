@@ -85,7 +85,9 @@ const showView = computed(
         :vendor-name="delegate.label.value"
         :account-names="delegate.accounts.value.map((account) => account.name)"
         :title="title"
-        :default-name="delegate.label.value"
+        :default-name="
+          delegate.provider.value?.defaultName ?? delegate.label.value
+        "
         :provider-id="delegate.provider.value?.id ?? null"
         :display-name="delegate.provider.value?.displayName ?? null"
         :enabled="delegate.provider.value?.enabled"

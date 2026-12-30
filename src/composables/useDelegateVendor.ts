@@ -18,7 +18,12 @@ interface DelegateSignInState {
   emailInput: string
   /** The accounts there were when a sign-in for a new one began. */
   before: string[]
+  /** The account this device reported as signed in by that sign-in. */
+  finishedId?: string
 }
+
+/** Per vendor, what listens for the account of a new sign-in while its view may be closed. */
+const newAccountListeners = new Map<DelegateVendor, UnlistenFn>()
 
 /**
  * Everything one CLI vendor's view needs (spec 121 research R3), drawn out of the old list component
@@ -121,18 +126,36 @@ export function useDelegateVendor(vendor: DelegateVendor, accountId?: string) {
   }
 
   /**
-   * The new account a sign-in of this view has added, when it finished while no view listened: its
-   * page replaces this one.
+   * Remembers which account a sign-in for a new one writes, also when it finishes after the view
+   * was left. Only this device's own report counts, not a row that a sync brings. An account that
+   * was there before the sign-in began is a late report of an earlier one.
    */
+  async function watchNewAccountAsync() {
+    if (accountId) return
+    const state = signIn.value
+    state.before = accounts.value.map((account) => account.id)
+    state.finishedId = undefined
+    newAccountListeners.get(vendor)?.()
+    newAccountListeners.delete(vendor)
+    const stop = await onDelegateConnectProgress((event) => {
+      if (event.vendor !== vendor || event.status !== 'success') return
+      if (event.providerId && !state.before.includes(event.providerId)) {
+        state.finishedId = event.providerId
+      }
+    })
+    newAccountListeners.set(vendor, stop)
+  }
+
+  /** The new account of a sign-in that finished while no view was open: its page replaces this one. */
   function openFinishedSignIn() {
-    if (accountId || !signIn.value.connecting) return
-    const added = accounts.value.find(
-      (account) => !signIn.value.before.includes(account.id),
-    )
-    if (added) finishNewAccount(added.id)
+    const { connecting: open, finishedId } = signIn.value
+    if (!accountId && open && finishedId) finishNewAccount(finishedId)
   }
 
   function finishNewAccount(id: string) {
+    signIn.value.finishedId = undefined
+    newAccountListeners.get(vendor)?.()
+    newAccountListeners.delete(vendor)
     resetSignIn()
     connecting.value = false
     router.replace(`/ai/providers/${id}`)
@@ -187,13 +210,13 @@ export function useDelegateVendor(vendor: DelegateVendor, accountId?: string) {
 
   async function onConnect() {
     resetSignIn()
-    signIn.value.before = accounts.value.map((account) => account.id)
     if (asksForEmail) {
       emailOpen.value = true
       return
     }
     connecting.value = true
     try {
+      await watchNewAccountAsync()
       const result = (await connect({
         vendor,
         name: label.value,
@@ -220,6 +243,7 @@ export function useDelegateVendor(vendor: DelegateVendor, accountId?: string) {
     emailOpen.value = false
     connecting.value = true
     try {
+      await watchNewAccountAsync()
       await connect({
         vendor,
         name: label.value,
@@ -325,8 +349,9 @@ export function useDelegateVendor(vendor: DelegateVendor, accountId?: string) {
     if (event.vendor !== vendor) return
     // The sign-in of a new account names its account only once it has succeeded.
     if (!accountId && event.status === 'success') {
-      if (signIn.value.connecting && event.providerId) {
-        finishNewAccount(event.providerId)
+      const id = event.providerId
+      if (signIn.value.connecting && id && !signIn.value.before.includes(id)) {
+        finishNewAccount(id)
       }
       return
     }

@@ -75,7 +75,10 @@ const removable = computed(() => {
   return (
     status !== undefined &&
     !installing(status) &&
-    (usable(status) || status.state === 'needs_reinstall')
+    (usable(status) ||
+      status.state === 'needs_reinstall' ||
+      // An unsupported device keeps the files of a program another one installed.
+      props.accountNames.length > 0)
   )
 })
 

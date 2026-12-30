@@ -114,6 +114,29 @@ scenario('provider-accounts', { timeoutMs: 240_000 }, async (ctx) => {
     const left = await accounts()
     assert.equal(left[0]?.id, work.id, 'the other account stays')
     assert.equal(left[0]?.hasCredentials, true, 'with its sign-in')
+    // The marker alone would not show a lost entry: read the device code of the one left.
+    const overview = unwrap(
+      'passwords_load_overview',
+      await instance.invoke('passwords_load_overview', {}),
+    ) as { headers: { id: string; title: string | null }[] }
+    const codes: string[] = []
+    for (const header of overview.headers) {
+      const secret = unwrap(
+        'passwords_reveal',
+        await instance.invoke('passwords_reveal', {
+          args: { itemId: header.id, field: { kind: 'password' } },
+        }),
+      ) as { value: string }
+      codes.push(secret.value)
+    }
+    assert.ok(
+      codes.includes(standIn.deviceCode(FIRST)),
+      'the entry of the account that stays',
+    )
+    assert.ok(
+      !codes.includes(standIn.deviceCode(SECOND)),
+      'the entry of the removed account is gone',
+    )
     ctx.step('removing one account keeps the other with its sign-in')
 
     unwrap(
