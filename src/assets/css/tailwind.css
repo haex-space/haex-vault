@@ -176,13 +176,11 @@
 }
 
 /* The body of a `UiDrawerModal` scrolls, so it also cuts off the outline of a control at its edge.
-   From `md` up it is a dialog whose body has no side padding: give it the outline's room and take
-   it back outside, so nothing moves. The drawer below `md` has padding already. */
-@media (min-width: 48rem) {
-  :root[data-controller-mode] [role='dialog'] > .overflow-y-auto {
-    margin-inline: -0.25rem;
-    padding-inline: 0.25rem;
-  }
+   As a dialog that body has no side padding: give it the outline's room and take it back outside,
+   so nothing moves. The drawer has padding already. */
+:root[data-controller-mode] [data-slot='dialog-content'] > .overflow-y-auto {
+  margin-inline: -0.25rem;
+  padding-inline: 0.25rem;
 }
 
 /* A drawer (the dialogs of a small screen, `UiDrawerModal`) sits on the bottom edge, where the
