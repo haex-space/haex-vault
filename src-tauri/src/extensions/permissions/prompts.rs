@@ -18,6 +18,7 @@ use ts_rs::TS;
 use uuid::Uuid;
 
 use super::{Permission, PermissionKind, PermissionStatus, VAULT_WIDE};
+use crate::consent::OpenTicket;
 use crate::extensions::protocol::token;
 use crate::locks::lock_or_recover;
 use crate::model_jobs::destinations::{ExtensionModelDestination, ExtensionModelTransfer};
@@ -135,6 +136,8 @@ struct Pending {
     context: Option<String>,
     frames: HashSet<String>,
     told: BTreeSet<String>,
+    /// Its entry in the consent register, which closes with it.
+    question_ticket: Option<OpenTicket>,
 }
 
 /// An open question taken out to be answered.
@@ -193,9 +196,21 @@ impl PermissionState {
                 context: context.map(str::to_owned),
                 frames: HashSet::from([frame.to_owned()]),
                 told: BTreeSet::from([told.to_owned()]),
+                question_ticket: None,
             },
         );
         (id, true)
+    }
+
+    /// Keeps the register's entry of an open question; one that is gone closes it at once.
+    pub fn attach(&self, request_id: &str, ticket: OpenTicket) {
+        if let Some(open) = lock_or_recover(&self.pending).get_mut(request_id) {
+            open.question_ticket = Some(ticket);
+        }
+    }
+
+    pub fn is_open(&self, request_id: &str) -> bool {
+        lock_or_recover(&self.pending).contains_key(request_id)
     }
 
     /// Takes an open question out to answer it.

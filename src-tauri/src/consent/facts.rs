@@ -5,6 +5,8 @@
 pub enum ConsentKind {
     /// A tool call of a conversation that waits for approval.
     ToolCall,
+    /// An extension asks for a permission.
+    ExtensionPermission,
     BrowserSite,
     BrowserAction,
     BrowserSubmit,

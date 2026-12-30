@@ -14,6 +14,7 @@ pub(crate) mod header_validate;
 pub mod methods;
 pub(crate) mod model_jobs;
 pub(crate) mod openers;
+mod permission_consent;
 pub mod permissions;
 
 #[cfg(test)]
