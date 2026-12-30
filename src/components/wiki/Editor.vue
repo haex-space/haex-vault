@@ -54,9 +54,10 @@ const canSave = computed(
   () => draft.value !== null && (isDirty(draft.value) || merging.value),
 )
 
-// Also when another window on this page saved or discarded the draft they share.
+// Also when another window on this page saved or discarded the draft they share. `page` is read by a
+// getter: a shallow ref in the list makes Vue call back on every run, also for the draft this sets.
 watch(
-  [page, () => draft.value === null],
+  [() => page.value, () => draft.value === null],
   ([shown]) => {
     if (shown) drafts.open(shown.page.id, shown.heads)
   },
@@ -164,7 +165,7 @@ async function discard() {
         v-else
         id="wiki-editor-text"
         v-model="draft.text"
-        rows="18"
+        class="[&_textarea]:min-h-80"
         :label="t('wiki.editor.text')"
         :error="error"
         data-testid="wiki-editor-text"
