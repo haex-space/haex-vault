@@ -125,3 +125,22 @@ test('blocking what is held keeps a first press from doing anything more', () =>
   reader.blockHeld()
   assert.deepEqual(reader.read([pad([DOWN])], 2000).actions, [])
 })
+
+test('nothing follows an answer within one look', () => {
+  const reader = createPadReader(0)
+  const second = (down: number[]) => pad(down, { index: 1 })
+  reader.read([pad(), second([])], 0)
+  assert.deepEqual(reader.read([pad([A]), second([A])], 600).actions, [
+    'activate',
+  ])
+  assert.deepEqual(reader.read([pad([A]), second([A])], 616).actions, [])
+})
+
+test('after other input a held direction counts only when pressed anew', () => {
+  const reader = ready()
+  reader.read([pad([DOWN])], 600)
+  reader.awaitRelease()
+  assert.equal(reader.read([pad([DOWN])], 616).used, false)
+  assert.equal(reader.read([pad()], 632).used, false)
+  assert.equal(reader.read([pad([DOWN])], 648).used, true)
+})

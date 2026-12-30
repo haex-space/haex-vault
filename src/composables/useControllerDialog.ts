@@ -119,19 +119,25 @@ function focusStart(layer: HTMLElement): void {
   )
 }
 
-/** The closest box around `el` inside `layer` that has more content than it shows. */
+function scrolls(box: Element): boolean {
+  return (
+    box.scrollHeight > box.clientHeight &&
+    /auto|scroll/.test(getComputedStyle(box).overflowY)
+  )
+}
+
+/**
+ * The closest box around `el` inside `layer` that has more content than it shows, else any such
+ * box of the layer: a control in the footer has the long text beside it, not around it.
+ */
 function scroller(el: Element, layer: HTMLElement): HTMLElement | null {
   for (
     let at = el.parentElement;
     at && layer.contains(at);
     at = at.parentElement
   )
-    if (
-      at.scrollHeight > at.clientHeight &&
-      /auto|scroll/.test(getComputedStyle(at).overflowY)
-    )
-      return at
-  return null
+    if (scrolls(at)) return at
+  return [...layer.querySelectorAll<HTMLElement>('*')].find(scrolls) ?? null
 }
 
 /** Offers the move to a virtual list; `true` when the list took it. */
@@ -242,6 +248,8 @@ function tick(): void {
     focusAt = null
     focusStart(top.layer)
   }
+  // A move made before the delayed focus is not taken back by it.
+  if (actions.length) focusAt = null
   for (const action of actions) act(action, top)
 }
 
@@ -258,6 +266,8 @@ function onOtherInput(event: Event): void {
   if (event instanceof PointerEvent && event.type === 'pointermove') {
     if (event.movementX === 0 && event.movementY === 0) return
   }
+  // A direction still held must not switch the mode back on.
+  if (active.value) reader.awaitRelease()
   setActive(false)
 }
 

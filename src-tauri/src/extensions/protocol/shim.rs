@@ -150,12 +150,14 @@ pub const SHIM: &str = r#"(() => {
 
   // While haex-vault operates one of its dialogs by controller, the extension must not react to the
   // same presses (spec 131 FR-004). Only code in the frame can do that: a frame reads the pads
-  // whether or not it has the focus. The pads stay connected and are handed out as copies, so a pad
-  // object kept from before tells nothing either. After the dialog they stay at rest until every
-  // button is up, so the press that answered it never arrives.
+  // whether or not it has the focus. The pads stay connected. `getGamepads` hands out copies, and
+  // the pad of a connection event reads its state anew each time, so no pad object kept from before
+  // tells what is pressed. After the dialog they stay at rest until every button is up, so the
+  // press that answered it never arrives. A new document rests until haex-vault says whether a
+  // dialog is open.
   const readPads = typeof navigator.getGamepads === 'function'
     ? navigator.getGamepads.bind(navigator) : null;
-  let padsHeld = false;
+  let padsHeld = true;
   let padsDraining = false;
   const atRest = () => {
     if (padsDraining && !Array.from(readPads())
@@ -183,10 +185,30 @@ pub const SHIM: &str = r#"(() => {
         return Array.from(readPads(), (pad) => copyPad(pad, rest));
       },
     });
+    // How often the pad at an index went away: a later pad at that index is another one.
+    const gone = [];
+    // The pad of a connection event, as live as the browser's own object, but never past the rest.
+    const viewOf = (first, since) => {
+      const now = () => {
+        const pad = (gone[first.index] || 0) === since && Array.from(readPads())[first.index];
+        return pad && pad.id === first.id
+          ? copyPad(pad, atRest())
+          : { ...copyPad(first, true), connected: false };
+      };
+      const view = { id: first.id, index: first.index, mapping: first.mapping };
+      for (const name of ['connected', 'timestamp', 'vibrationActuator', 'axes', 'buttons']) {
+        Object.defineProperty(view, name, { enumerable: true, get: () => now()[name] });
+      }
+      return view;
+    };
     for (const type of ['gamepadconnected', 'gamepaddisconnected']) {
       listen(type, (event) => {
-        const pad = copyPad(event.gamepad, atRest());
-        Object.defineProperty(event, 'gamepad', { configurable: true, get: () => pad });
+        const first = event.gamepad;
+        if (!first) return;
+        const since = gone[first.index] || 0;
+        if (type === 'gamepaddisconnected') gone[first.index] = since + 1;
+        const view = viewOf(first, since);
+        Object.defineProperty(event, 'gamepad', { configurable: true, get: () => view });
       }, true);
     }
   }
@@ -200,6 +222,8 @@ pub const SHIM: &str = r#"(() => {
     } else if (data.type === 'controller' && typeof data.held === 'boolean') {
       if (padsHeld && !data.held) padsDraining = true;
       padsHeld = data.held;
+      // Nothing to wait for when no button is down now.
+      if (readPads) atRest();
     } else if (data.type === 'shortcuts') {
       shortcuts = readShortcuts(data.list);
     }
