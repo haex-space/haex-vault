@@ -14,6 +14,7 @@ import type { Entry } from '@bindings/Entry'
 import type { SourceRef } from '@bindings/SourceRef'
 import type { Sources } from '@bindings/Sources'
 import { asFilesError } from '~/composables/useFiles'
+import { devicePlaces as devicePlacesOf } from '~/lib/files/devicePlaces'
 import { childPath, lastName, type PickedPlace } from '~/lib/files/syncRules'
 
 export type PickedFolder = PickedPlace
@@ -72,31 +73,9 @@ const origins = computed<Origin[]>(() => {
 const devicePlaces = computed<Row[]>(() => {
   const sources = props.sources
   if (!sources) return []
-  return [
-    ...sources.known.map((place) => ({
-      key: `known:${place.path}`,
-      name: place.name,
-      label: t(`files.places.${place.name}`),
-      encrypted: false,
-      path: place.path,
-      isFile: false,
-    })),
-    // Only mounted drives have a folder to pick (spec 064).
-    ...sources.drives.flatMap((drive) =>
-      drive.path === null
-        ? []
-        : [
-            {
-              key: `drive:${drive.id}`,
-              name: drive.label ?? drive.path,
-              label: drive.label ?? drive.path,
-              encrypted: false,
-              path: drive.path,
-              isFile: false,
-            },
-          ],
-    ),
-  ]
+  return devicePlacesOf(sources, (name) => t(`files.places.${name}`)).map(
+    (place) => ({ ...place, encrypted: false, isFile: false }),
+  )
 })
 
 const originOptions = computed(() =>

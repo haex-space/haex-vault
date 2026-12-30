@@ -12,11 +12,11 @@ Each phase is one pull request. Tests come with the code they test and are writt
 
 ## Phase 2: User Story 1 - Browse the wiki
 
-- [ ] T006 [US1] `src/lib/markdown/outsideCode.ts` out of `src/lib/agentMemory/pages.ts`; `src/lib/brain/statement.ts` and `BrainStatement` out of the decision preview
-- [ ] T007 [US1] `src/lib/wiki/`: places of the app; page text to parts for rendering (links, marks, embeds, properties left out), with `scripts/check-wiki-*.ts` and `check:wiki`
-- [ ] T008 [US1] Register `system.wiki` with icon, texts and routes; frame, sidebar with search, header
-- [ ] T009 [US1] Page view with claim cards, marks, backlinks and mentions; empty state; following changes
-- [ ] T010 [US1] `DESIGN.md` lines; end-to-end scenario: a claim made in the chat is read in the app
+- [x] T006 [US1] `src/lib/markdown/outsideCode.ts` out of `src/lib/agentMemory/pages.ts`; `src/lib/brain/statement.ts` and `BrainStatement` out of the decision preview
+- [x] T007 [US1] `src/lib/wiki/`: places of the app; page text to parts for rendering (links, marks, embeds, properties left out), with `scripts/check-wiki-*.ts` and `check:wiki`
+- [x] T008 [US1] Register `system.wiki` with icon, texts and routes; frame, sidebar with search, header
+- [x] T009 [US1] Page view with claim cards, marks, backlinks and mentions; empty state; following changes
+- [x] T010 [US1] `DESIGN.md` lines; end-to-end scenario: a claim made in the chat is read in the app
 
 ## Phase 3: User Story 2 - Write and maintain pages
 

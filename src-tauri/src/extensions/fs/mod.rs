@@ -8,6 +8,7 @@
 //! path and watching answer "not available" (8001).
 
 pub mod dialogs;
+pub mod folder_requests;
 pub mod ops;
 pub mod resolve;
 pub mod streams;

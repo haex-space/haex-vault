@@ -24,15 +24,19 @@ use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 use tauri_plugin_dialog::DialogExt;
 
+use super::folder_requests::{Asker, Purpose, FOLDER_WAIT};
 use super::{resolve, touches_denied, Access, FsEnvironment, Reach};
 use crate::extensions::bridge::blocking::user_wait;
 use crate::extensions::bridge::dispatch::CallContext;
+use crate::extensions::commands::frames::WindowEmitter;
 use crate::extensions::error::{BridgeError, ExtensionErrorCode};
 use crate::files::picked::{self, PickedFile};
 use crate::shared_files::{self, Incoming, SharedFiles};
+use crate::state::AppState;
 
 mod names;
 mod picking;
+mod remembered;
 mod viewer;
 
 use names::{free_name, safe_name, within_budget, MAX_SAVE_FILES};
@@ -50,6 +54,9 @@ pub struct DialogRequest {
     /// File type filters: a name and its extensions.
     pub filters: Vec<(String, Vec<String>)>,
     pub multiple: bool,
+    /// Who asks for a folder, and what for: haex-vault's own folder dialog names both.
+    pub asker: Option<Asker>,
+    pub purpose: Purpose,
 }
 
 /// The system's file dialogs and viewer. haex-vault's own is [`TauriDialogs`]; tests use a fake.
@@ -97,20 +104,21 @@ impl<R: Runtime> FileDialogs for TauriDialogs<R> {
         Some(PickedFile(builder.blocking_save_file()?.to_string()))
     }
 
-    #[cfg(desktop)]
+    /// haex-vault's own dialog in its window (spec 131). Mobile systems have no folder choice (spec
+    /// 043 FR-016); `select_folder` and `save_files` answer "not available" before they get here.
     fn pick_folder(&self, request: DialogRequest) -> Option<PathBuf> {
-        let mut builder = self.builder(&request);
-        if let Some(dir) = &request.default_path {
-            builder = builder.set_directory(dir);
-        }
-        builder.blocking_pick_folder()?.into_path().ok()
-    }
-
-    /// Mobile systems have no folder picker (spec 043 FR-016); `select_folder` answers "not
-    /// available" before it gets here.
-    #[cfg(mobile)]
-    fn pick_folder(&self, _request: DialogRequest) -> Option<PathBuf> {
-        None
+        let host = self.0.try_state::<AppState>()?.extensions();
+        let asker = request.asker?;
+        let (frame, page) = (asker.frame.clone(), asker.page);
+        host.folder_requests.ask(
+            &WindowEmitter(self.0.clone()),
+            asker,
+            request.purpose,
+            request.title.as_deref(),
+            request.default_path.as_deref(),
+            FOLDER_WAIT,
+            || host.frames.get(&frame).is_some_and(|s| s.still_shows(page)),
+        )
     }
 
     fn pick_files(&self, request: DialogRequest) -> Option<Vec<PickedFile>> {
@@ -271,6 +279,7 @@ pub fn save_file(ctx: &CallContext, params: &Value) -> Result<Value, BridgeError
         default_path: text(params, "defaultPath"),
         filters,
         multiple: false,
+        ..DialogRequest::default()
     };
     let Some(chosen) = user_wait(|| environment.dialogs.save(request)) else {
         return Ok(Value::Null);
@@ -365,6 +374,11 @@ pub fn save_files(ctx: &CallContext, params: &Value) -> Result<Value, BridgeErro
     }
     let request = DialogRequest {
         title: text(params, "title"),
+        default_path: remembered::start_folder(ctx, &environment, None),
+        asker: Some(remembered::asker(ctx)),
+        purpose: Purpose::Save {
+            count: decoded.len(),
+        },
         ..DialogRequest::default()
     };
     let Some(chosen) = user_wait(|| environment.dialogs.pick_folder(request)) else {
@@ -375,6 +389,7 @@ pub fn save_files(ctx: &CallContext, params: &Value) -> Result<Value, BridgeErro
     if touches_denied(&environment, &folder, Reach::Path) {
         return Err(super::protected());
     }
+    remembered::remember(ctx, &folder);
     // Lowercase, so a name differing only in case counts as taken (macOS and Windows).
     let mut used = HashSet::new();
     if let Ok(entries) = std::fs::read_dir(&folder) {

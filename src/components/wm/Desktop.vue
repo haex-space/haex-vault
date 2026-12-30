@@ -85,6 +85,7 @@ const backgroundStyle = computed(() =>
     <WmCloseConfirm />
     <AssistantNoticeDialog />
     <ExtensionsPermissionRequestDialog />
+    <ExtensionsFolderRequestDialog />
     <ExtensionsModelReplacementDialog />
     <ExtensionsPeerInvitationDialog />
     <BrowserBridgePrompts />

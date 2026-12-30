@@ -172,6 +172,7 @@ fn invoke_handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + 
         opener_mail_open,
         extension_dialog_resolve,
         extension_encrypted_folder_choose_resolve,
+        extension_folder_resolve,
         extension_peer_invitation_answer,
         extension_peers_frame_overflow,
         extension_permissions_list,
