@@ -293,7 +293,8 @@
       "files": "Files",
       "contacts": "Contacts",
       "marketplace": "Marketplace",
-      "wallet": "Wallet"
+      "wallet": "Wallet",
+      "wiki": "Wiki"
     },
     "launcher": {
       "alreadyOpen": "Already open",
@@ -364,6 +365,10 @@
       "history": "History",
       "trash": "Trash",
       "folder": "Folder"
+    },
+    "wiki": {
+      "home": "Wiki",
+      "page": "Wiki page"
     }
   },
   "chat": {
@@ -6523,6 +6528,73 @@
       "label": "Name of the shortcut",
       "defaultLabel": "Card or ticket",
       "pinNow": "Pin"
+    }
+  },
+  "wiki": {
+    "title": "Wiki",
+    "sidebar": {
+      "show": "Show page list",
+      "hide": "Hide page list",
+      "all": "All pages"
+    },
+    "search": {
+      "label": "Search the wiki",
+      "placeholder": "Search pages and claims",
+      "none": "Nothing found.",
+      "pages": "Pages",
+      "claims": "Claims",
+      "inOwnText": "Found in your own text"
+    },
+    "empty": {
+      "title": "No pages yet",
+      "what": "A wiki page collects what you know about a topic: your own text, and claims backed by a quote from a source.",
+      "how": "Ask the assistant in the chat to create a page or to add a claim with its source."
+    },
+    "text": {
+      "mark": "Show claim {number}",
+      "markState": {
+        "missing": "not on this device",
+        "removed": "content removed",
+        "retired": "no longer valid",
+        "disputed": "disputed",
+        "expired": "out of date",
+        "recheck": "needs a check"
+      },
+      "unnumbered": "Show claim"
+    },
+    "claim": {
+      "unreadable": "This claim cannot be shown here in full.",
+      "withheld": "The license of the source does not allow showing the quote.",
+      "pageNumber": "page {page}",
+      "retrieved": "retrieved {date}",
+      "credibility": "Credibility: {level}",
+      "sources": "no independent source | {count} independent source | {count} independent sources",
+      "page": "Go to the page “{title}”",
+      "state": {
+        "missing": "This claim is not on this device. It may not have been synchronised yet.",
+        "removed": "The content of this claim is no longer available.",
+        "retired": "This claim is no longer valid.",
+        "disputed": "Disputed: another claim contradicts it.",
+        "expired": "Out of date since {date}.",
+        "recheck": "Needs to be checked against its source again."
+      }
+    },
+    "page": {
+      "missing": "This page does not exist.",
+      "noText": "This page has no text yet.",
+      "textRemoved": "The text of this version was removed.",
+      "ownNotes": "Sentences without a number are your own notes. A number leads to the claim behind it.",
+      "claims": "Claims",
+      "backlinks": "Pages that link here",
+      "mentions": "Pages that name the title without a link",
+      "noSuchTitle": "There is no page “{title}” yet.",
+      "conflict": "This page was changed in two places at the same time. Both versions are kept and shown here one after the other.",
+      "version": "Version by {author}, {at}",
+      "author": {
+        "user": "you",
+        "model": "an agent",
+        "code": "haex-vault"
+      }
     }
   }
 }

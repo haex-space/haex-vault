@@ -2,6 +2,8 @@
 // which tables they live in, how a refused write is named, and how `[[Title]]` in a page's text
 // becomes a link. Pure, relative `.ts` imports only, so `scripts/check-agent-memory.ts` loads it.
 
+import { escapeHtml, mapOutsideCode } from '../markdown/outsideCode.ts'
+
 /** The tables a view of the memory reloads on (`vault-data-changed`). */
 export const AGENT_MEMORY_TABLES = ['haex_agent_memory_pages'] as const
 
@@ -62,15 +64,6 @@ export interface MemoryPointer {
   id: string | null
 }
 
-function escapeHtml(text: string): string {
-  return text
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;')
-}
-
 function titleKey(title: string): string {
   return title.trim().toLowerCase()
 }
@@ -88,39 +81,6 @@ function pointerHtml(inner: string, ids: Map<string, string>): string | null {
   return `<a href="#memory-missing" data-memory-missing="${escapeHtml(title)}">${shown}</a>`
 }
 
-function linkLine(line: string, ids: Map<string, string>): string {
-  const linkPointers = (part: string) =>
-    part.replace(/\[\[([^\]\n]*)\]\]/g, (whole, inner: string) => {
-      return pointerHtml(inner, ids) ?? whole
-    })
-  const ticks = [...line.matchAll(/`+/g)]
-  let output = ''
-  let outsideStart = 0
-  let cursor = 0
-  while (cursor < ticks.length) {
-    const opening = ticks[cursor]!
-    const length = opening[0].length
-    let closingIndex = cursor + 1
-    while (
-      closingIndex < ticks.length &&
-      ticks[closingIndex]![0].length !== length
-    )
-      closingIndex++
-    if (closingIndex === ticks.length) {
-      cursor++
-      continue
-    }
-    const closing = ticks[closingIndex]!
-    const openingAt = opening.index ?? 0
-    const closingAt = closing.index ?? openingAt
-    output += linkPointers(line.slice(outsideStart, openingAt))
-    output += line.slice(openingAt, closingAt + closing[0].length)
-    outsideStart = closingAt + closing[0].length
-    cursor = closingIndex + 1
-  }
-  return output + linkPointers(line.slice(outsideStart))
-}
-
 /**
  * `markdown` with every pointer outside code turned into HTML, as the backend reads them
  * (`agent_memory::links`): a link carries the id of its page in `data-memory-page`, a pointer to
@@ -134,30 +94,12 @@ export function withPointerLinks(
   for (const pointer of pointers) {
     if (pointer.id) ids.set(titleKey(pointer.title), pointer.id)
   }
-  let fence: { marker: string; length: number } | null = null
-  return markdown
-    .split('\n')
-    .map((line) => {
-      const trimmed = line.trimStart()
-      const marker = trimmed[0] ?? ''
-      let length = 0
-      if (marker === '`' || marker === '~') {
-        while (trimmed[length] === marker) length++
-      }
-      if (length >= 3) {
-        if (
-          fence &&
-          fence.marker === marker &&
-          length >= fence.length &&
-          trimmed.slice(length).trim() === ''
-        )
-          fence = null
-        else if (!fence) fence = { marker, length }
-        return line
-      }
-      return fence ? line : linkLine(line, ids)
-    })
-    .join('\n')
+  return mapOutsideCode(markdown, (part) =>
+    part.replace(
+      /\[\[([^\]\n]*)\]\]/g,
+      (whole, inner: string) => pointerHtml(inner, ids) ?? whole,
+    ),
+  )
 }
 
 /** Raised by the backend after an agent wrote to the memory (Rust `EVENT_MEMORY_WRITTEN`). */

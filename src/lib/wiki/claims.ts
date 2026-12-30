@@ -1,0 +1,53 @@
+// The claims of a wiki page as the app shows them: which card stands where, its number, and what is
+// wrong with it. Pure.
+import type { WikiClaim, WikiHead, WikiReference } from './types.ts'
+
+/** What a reader has to know before relying on a claim; the worst one counts. */
+export type ClaimState =
+  'missing' | 'removed' | 'retired' | 'disputed' | 'expired' | 'recheck' | 'ok'
+
+export function claimState(claim: WikiClaim | null): ClaimState {
+  if (!claim) return 'missing'
+  if (!claim.content) return 'removed'
+  if (claim.status === 'retired') return 'retired'
+  if (claim.disagreements.length > 0) return 'disputed'
+  if (claim.freshness.state === 'expired') return 'expired'
+  return claim.recheck ? 'recheck' : 'ok'
+}
+
+export interface ClaimEntry {
+  id: string
+  /** The number its marks in the text carry; `null` for a claim the text does not reference. */
+  number: number | null
+  claim: WikiClaim | null
+}
+
+/** Every referenced claim with its number, in the order of the text; an embed has none. */
+function numbered(references: readonly WikiReference[]): Map<string, number> {
+  const numbers = new Map<string, number>()
+  for (const { claim_id: id, embed } of references) {
+    if (!embed && !numbers.has(id)) numbers.set(id, numbers.size + 1)
+  }
+  return numbers
+}
+
+/** Every claim of a page and its text by id: referenced ones first, by number, then the rest. */
+export function claimEntries(
+  heads: readonly WikiHead[],
+  claims: readonly WikiClaim[],
+): Map<string, ClaimEntry> {
+  const references = heads.flatMap((head) => head.references)
+  const entries = new Map<string, ClaimEntry>()
+  const known = new Map(claims.map((claim) => [claim.id, claim]))
+  for (const { claim_id: id, claim } of references) {
+    if (claim) known.set(id, claim)
+  }
+  for (const [id, number] of numbered(references)) {
+    entries.set(id, { id, number, claim: known.get(id) ?? null })
+  }
+  for (const id of [...references.map((r) => r.claim_id), ...known.keys()]) {
+    if (entries.has(id)) continue
+    entries.set(id, { id, number: null, claim: known.get(id) ?? null })
+  }
+  return entries
+}

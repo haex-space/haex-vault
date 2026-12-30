@@ -12,11 +12,12 @@ import {
 } from '../lib/flows.ts'
 import type { Provider, ScriptStep } from '../lib/provider.ts'
 import { scenario, type ScenarioContext } from '../lib/scenario.ts'
+import { readInWiki } from '../lib/wiki.ts'
 
 // The knowledge base of haex-brain through the chat (its evals/vault-pilot): a claim with its quote
 // and a gap, a contradicting second source, and the user's decision, each in a chat of its own. The
 // model is scripted, so this covers the tools, the approvals and the stored results, not whether a
-// model picks the right calls.
+// model picks the right calls. The page is then read in the wiki app (spec 133, US1).
 
 const QUOTE_A = 'Das Pendel hat die Masse 0,50 kg.'
 const QUOTE_B = 'Das Pendel hat die Masse 0,70 kg.'
@@ -244,6 +245,12 @@ scenario('brain-pilot', { timeoutMs: 420_000 }, async (ctx) => {
     for (const part of [REASON, QUOTE_A, QUOTE_B])
       assert.ok(settled.includes(part), `${part} is missing in ${settled}`)
     ctx.step('the decision, its reason and both quotes stay')
+
+    await readInWiki(ctx, instance, {
+      page: 'Pendel',
+      claim: claimB,
+      quote: QUOTE_B,
+    })
   } finally {
     files.remove()
   }
