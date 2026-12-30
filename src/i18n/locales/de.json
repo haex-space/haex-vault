@@ -962,6 +962,11 @@
           "purpose": "Was Erweiterungen auf diesem Gerät in ihre Protokolle geschrieben haben.",
           "loss": "Die Protokolle der Erweiterungen sind weg."
         },
+        "folder-choices": {
+          "name": "Zuletzt gewählte Ordner",
+          "purpose": "Welchen Ordner du jede Erweiterung auf diesem Gerät zuletzt hast lesen lassen; die Ordnerauswahl beginnt dort.",
+          "loss": "Die Ordnerauswahl beginnt wieder bei der Übersicht."
+        },
         "agent-log": {
           "name": "Aufzeichnung der Agenten-Aktionen",
           "purpose": "Was Agenten auf diesem Gerät getan haben.",
@@ -4352,6 +4357,16 @@
       "allowRead": "Lesen erlauben",
       "allowReadWrite": "Lesen und Schreiben erlauben",
       "deny": "Ablehnen"
+    },
+    "folderRequest": {
+      "protected": "Dieser Ordner enthält Daten von haex-vault und kann nicht gewählt werden. Wähle einen Ordner darin oder einen anderen.",
+      "title": "Ordner wählen",
+      "read": "{name} darf den gewählten Ordner und alles darin lesen.",
+      "save": "{name} speichert eine Datei in den gewählten Ordner. | {name} speichert {count} Dateien in den gewählten Ordner.",
+      "hidden": "Versteckte",
+      "newName": "Neuer Ordner",
+      "create": "Ordner anlegen",
+      "cancel": "Abbrechen"
     },
     "permissionRequest": {
       "title": "„{name}“ bittet um eine Berechtigung",

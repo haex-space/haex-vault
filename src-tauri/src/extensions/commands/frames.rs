@@ -221,6 +221,18 @@ pub async fn extension_encrypted_folder_choose_resolve(
     Ok(())
 }
 
+/// haex-vault's window answers its folder dialog for an extension (spec 131): `None` is cancel. Only
+/// haex-vault's window reaches this command. A protected folder is an error and the dialog stays.
+#[tauri::command]
+pub async fn extension_folder_resolve(
+    state: State<'_, AppState>,
+    request_id: String,
+    path: Option<String>,
+) -> std::result::Result<(), BridgeError> {
+    let host = state.extensions();
+    crate::extensions::fs::folder_requests::resolve_choice(&host, &request_id, path.as_deref())
+}
+
 #[cfg(test)]
 #[path = "frames_close_tests.rs"]
 mod frames_close_tests;

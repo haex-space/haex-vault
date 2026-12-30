@@ -962,6 +962,11 @@
           "purpose": "What extensions wrote to their own logs on this device.",
           "loss": "The logs of the extensions are gone."
         },
+        "folder-choices": {
+          "name": "Folders chosen last",
+          "purpose": "Which folder you last let each extension read on this device; the folder dialog starts there.",
+          "loss": "The folder dialog starts at the overview again."
+        },
         "agent-log": {
           "name": "Record of agent actions",
           "purpose": "What agents did on this device.",
@@ -4352,6 +4357,16 @@
       "allowRead": "Allow reading",
       "allowReadWrite": "Allow reading and writing",
       "deny": "Refuse"
+    },
+    "folderRequest": {
+      "protected": "This folder holds data of haex-vault and cannot be chosen. Choose a folder inside it or another one.",
+      "title": "Choose a folder",
+      "read": "{name} may read the chosen folder and everything in it.",
+      "save": "{name} saves one file into the chosen folder. | {name} saves {count} files into the chosen folder.",
+      "hidden": "Hidden",
+      "newName": "New folder",
+      "create": "Create folder",
+      "cancel": "Cancel"
     },
     "permissionRequest": {
       "title": "“{name}” asks for a permission",
