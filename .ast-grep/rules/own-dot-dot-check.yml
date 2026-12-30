@@ -1,0 +1,31 @@
+id: own-dot-dot-check
+language: rust
+severity: error
+message: An own check for `..`. The path rules are in `files::local::edit`.
+note: >-
+  Call `is_path_part` (one name of a path), `has_parent_part` (does a path climb up) or
+  `check_name`. A check that means something else says so:
+  `// ast-grep-ignore: own-dot-dot-check` with the reason on the line above.
+files:
+  - src-tauri/**/*.rs
+ignores:
+  - src-tauri/src/files/local/edit.rs
+  - '**/*_tests.rs'
+  - '**/tests.rs'
+  - '**/tests/**'
+rule:
+  any:
+    - kind: binary_expression
+      regex: (==|!=)
+      has: { kind: string_literal, regex: '^"\.\."$' }
+    - kind: string_literal
+      regex: ^"\.\."$
+      inside:
+        any:
+          - kind: match_pattern
+          - kind: or_pattern
+          - kind: array_expression
+        stopBy: { kind: match_block }
+    - pattern: $PATH.contains("..")
+    - kind: macro_invocation
+      regex: (?s)^matches!\(.*"\.\.".*\)$

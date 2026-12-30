@@ -857,3 +857,19 @@ localized strings. Locale files under `src/i18n/locales/de.json` and
 for every user-visible string introduced by a feature.
 _Avoid_: hardcoded German strings in `.vue` files or in backend
 event payloads.
+
+## Shared rules
+
+Each of these rules has one implementation. Call it; do not write a second one. `pnpm
+check:shared-rules` (ast-grep, `.ast-grep/rules/`) refuses the copies it can recognise, in CI too.
+
+| Rule                                              | Where                                   |
+| ------------------------------------------------- | --------------------------------------- |
+| A name HaexVault writes works on every system     | `files::local::edit::check_name`        |
+| A stored name stays readable and deletable        | `files::local::edit::check_stored_name` |
+| A foreign name made portable                      | `files::local::edit::portable_name`     |
+| One name of a path (not empty, `.`, `..`, or `/`) | `files::local::edit::is_path_part`      |
+| A path that climbs to a parent folder             | `files::local::edit::has_parent_part`   |
+
+A check that only looks alike but means something else carries `// ast-grep-ignore: <rule>` with the
+reason on the line above.

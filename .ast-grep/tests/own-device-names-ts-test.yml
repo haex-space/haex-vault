@@ -1,0 +1,5 @@
+id: own-device-names-ts
+valid:
+  - const a = 'common'
+invalid:
+  - const reserved = ['con', 'prn']
