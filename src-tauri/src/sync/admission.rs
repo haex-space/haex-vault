@@ -252,6 +252,8 @@ pub fn settled(list: &SignedList) -> HashSet<[u8; 32]> {
 mod decision;
 #[path = "admission_store.rs"]
 mod store_impl;
+#[path = "admission_consent.rs"]
+pub(crate) mod consent_questions;
 pub use decision::{decide, enroll_as_main, Decided};
 pub use store_impl::{load_open, store, sweep, sweep_now, OpenRequest};
 

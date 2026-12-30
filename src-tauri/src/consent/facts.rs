@@ -9,6 +9,10 @@ pub enum ConsentKind {
     ExtensionPermission,
     /// A contact invites the user to an extension.
     PeerInvitation,
+    /// A copy of the vault file asks to join the vault.
+    DeviceAdmission,
+    /// A new device that proved the code asks to be linked.
+    DeviceLink,
     BrowserSite,
     BrowserAction,
     BrowserSubmit,
