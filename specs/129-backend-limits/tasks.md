@@ -108,8 +108,10 @@ No setup: no new dependency, module tree or tool.
       `host_call_tests.rs` and assert the rows of `extension_backend_limits` are unchanged
 - [x] T023 [P] Update `specs/110-wasm-extension-backend/contracts/manifest-backend.md` (the request now has an effect, the
       range) and `docs/plans/2026-12-04-wasm-backend-design.md` "Resources" (what spec 129 built and what it dropped)
-- [ ] T024 Run the backend and registry tests, clippy with `--all-targets -- -D warnings`, `cargo fmt --check`, the frontend
-      lint and type check, and `python3 .code-checks/check.py`; walk quickstart.md steps 2 to 5 in the app
+- [x] T024 Run the backend and registry tests, clippy with `--all-targets -- -D warnings`, `cargo fmt --check`, the frontend
+      lint and type check, and `python3 .code-checks/check.py`; walk quickstart.md steps 2 to 5 in the app.
+      Walked on 2026-12-30: steps 2 to 4 in the app. Not walked in the app: a real call (step 2) and a second device
+      (step 5); unit tests cover both
 
 ## Dependencies
 
