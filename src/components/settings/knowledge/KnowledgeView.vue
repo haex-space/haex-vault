@@ -2,14 +2,14 @@
 /**
  * "KI → Wissensbasis" (haex-brain T069): the settings of the knowledge base, one set for the whole
  * vault (the project of haex-brain FR-028 is the vault): how often a rejected proposal is revised
- * and after how many days the archive report is stale. The permitted sources and the validity per
- * claim type have views of their own (spec 130). A wrong number says why under its field.
+ * and after how many days the archive report is stale. The permitted sources, the validity per
+ * claim type (spec 130) and what is stored have views of their own. A wrong number says why under its field.
  */
 import { parseCount } from '~/lib/settings/knowledge'
 import type { KnowledgeSettingsView } from '~/types/bindings/KnowledgeSettingsView'
 
 /** The views below this one. */
-const PAGES = ['sources', 'validity'] as const
+const PAGES = ['sources', 'validity', 'stored'] as const
 
 /** The number fields of the limits and the setting each one writes. */
 const COUNT_FIELDS = {

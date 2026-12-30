@@ -1400,6 +1400,11 @@
             "title": "Validity per claim type",
             "description": "When a claim is checked again",
             "keywords": "validity freshness claims claim type days expired"
+          },
+          "stored": {
+            "title": "Stored sources",
+            "description": "View fetched versions and remove them permanently",
+            "keywords": "sources versions stored delete remove permanently quotes evidence full copy"
           }
         },
         "profiles": {
@@ -2639,6 +2644,36 @@
         "procedure": "Procedure",
         "assessment": "Assessment",
         "opinion": "Opinion"
+      },
+      "stored": {
+        "hint": "What the knowledge base has fetched, by address and version. Everything is kept until you remove it here for good.",
+        "empty": "Nothing stored yet. A source appears here once the knowledge base has fetched it.",
+        "version": "Version of {date}",
+        "commit": "Commit {commit}",
+        "quotes": "No quotes | 1 quote | {n} quotes",
+        "fullCopy": "Full copy",
+        "remove": "Permanently delete the version of {date}",
+        "title": "Stored sources",
+        "dialog": {
+          "title": "Permanently delete this version?",
+          "goes": "Deleted on all your devices:",
+          "fullCopy": "the full copy",
+          "quotes": "no quotes | 1 quote with its excerpt and checks | {n} quotes with their excerpts and checks",
+          "made": "what language models made from it",
+          "stays": "Stays:",
+          "claims": "the claims themselves; their evidence then reads \"removed\". A claim that repeats the content still shows it.",
+          "source": "the address and rating of the source",
+          "reason": "Reason (required)",
+          "reasonHint": "The reason stays stored. Do not put the content into it.",
+          "cancel": "Cancel",
+          "confirm": "Delete permanently",
+          "changed": "The version has changed. Check it and confirm again.",
+          "gone": "This version no longer exists.",
+          "filesLeft": "Deleted. The file of the full copy could not be removed yet; the vault tries again.",
+          "texts": "the extracted texts",
+          "drafts": "the drafts of the proposals that rest on it",
+          "never": "The knowledge base can never store exactly this content for this source again."
+        }
       }
     },
     "messageHistory": {
