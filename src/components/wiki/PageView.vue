@@ -21,14 +21,17 @@ const id = computed(() => router.route.params.id ?? '')
 /** `undefined` while loading, `null` when there is no such page. */
 const page = shallowRef<WikiPage | null>()
 
+let latest = 0
+
+/** Reads the page; an answer that a later reading overtook is dropped. */
 async function loadAsync() {
-  const wanted = id.value
-  if (!wanted) return
+  const run = ++latest
+  if (!id.value) return
   try {
-    const read = await store.pageAsync(wanted)
-    if (wanted === id.value) page.value = read
+    const read = await store.pageAsync(id.value)
+    if (run === latest) page.value = read
   } catch (error) {
-    if (wanted === id.value) toast.error(errString(error))
+    if (run === latest) toast.error(errString(error))
   }
 }
 
