@@ -17,7 +17,8 @@ use super::reach::{blocking, cancelled, entry_json, files_error, Place};
 use crate::chat::tools::native_action::NativeError;
 use crate::files::access::Want;
 use crate::files::local::drives::space;
-use crate::files::local::{edit, OwnPlaces};
+use crate::files::local::edit::{self, check_name};
+use crate::files::local::OwnPlaces;
 use crate::files::transfer::local::{self, prepare, touches_own, Hooks, Job, Outcome, Removal};
 use crate::files::transfer::remote::{prepare_remote, run_remote, RemoteJob, Side, RETRIES};
 use crate::files::transfer::{same_device, ConflictChoice, TransferOp, TransferProgress};
@@ -155,7 +156,8 @@ impl<E: AgentEnv> FilesAgent<E> {
             Place::Device => {
                 let parent = self.device(&input.path, Want::Write, false).await?;
                 let own = self.env.own();
-                blocking(move || edit::create_folder(&parent, &input.name, &own)).await?
+                blocking(move || edit::create_folder(&parent, check_name(&input.name)?, &own))
+                    .await?
             }
             Place::Storage(storage) => {
                 let (files, paths) = self
@@ -183,7 +185,7 @@ impl<E: AgentEnv> FilesAgent<E> {
                 refuse_own_trees(&own, std::slice::from_ref(&real))?;
                 self.gate_device_below(std::slice::from_ref(&real), cancel)
                     .await?;
-                blocking(move || edit::rename(&real, &input.new_name, &own)).await?
+                blocking(move || edit::rename(&real, check_name(&input.new_name)?, &own)).await?
             }
             Place::Storage(storage) => {
                 let (files, paths) = self

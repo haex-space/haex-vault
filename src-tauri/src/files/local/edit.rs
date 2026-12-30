@@ -9,25 +9,14 @@ use crate::files::local::ops::{io_error, stat};
 use crate::files::local::OwnPlaces;
 use crate::files::{Entry, FilesError, FilesErrorCode};
 
+pub use crate::files::local::name::{check_name, PortableName};
+
 /// The longest name most file systems take, in bytes.
 const MAX_NAME: usize = 255;
 
 /// Characters Windows refuses in a name; refused everywhere, as a folder made here may later be
 /// copied to a Windows drive or a storage.
 pub(crate) const FORBIDDEN: &[char] = &['/', '\\', ':', '*', '?', '"', '<', '>', '|', '\0'];
-
-/// Whether `name` may name an entry haex-vault writes: the one rule for every system, whichever
-/// one runs.
-pub fn check_name(name: &str) -> Result<(), FilesError> {
-    check_stored_name(name)?;
-    if is_device_name(name) {
-        return Err(FilesError::new(
-            FilesErrorCode::InvalidName,
-            "Windows keeps this name for a device",
-        ));
-    }
-    Ok(())
-}
 
 /// [`check_name`] without the device names: the rule an entry stored before they were refused
 /// satisfies, so it stays readable, renamable and deletable.
@@ -49,7 +38,7 @@ pub(crate) fn check_stored_name(name: &str) -> Result<(), FilesError> {
 }
 
 /// [`check_name`] for a file that is copied or moved: the reason names the way out.
-pub(crate) fn check_copied_name(name: &str) -> Result<(), FilesError> {
+pub(crate) fn check_copied_name(name: &str) -> Result<PortableName<'_>, FilesError> {
     check_name(name).map_err(|error| {
         let reason = format!(
             "the name does not work on every system ({}); rename it first",
@@ -69,7 +58,7 @@ pub(crate) fn check_new_path(path: &str, exists: impl Fn(&str) -> bool) -> Resul
             check_copied_name(&name_of(folder))?;
         }
     }
-    check_copied_name(&name_of(path))
+    check_copied_name(&name_of(path)).map(drop)
 }
 
 /// Whether `part` can be one name of a path at all, portable or not.
@@ -83,7 +72,7 @@ pub(crate) fn has_parent_part(path: &str) -> bool {
 }
 
 /// Whether Windows takes `name` for a device (`CON`, `NUL.txt`, `COM1`, ...).
-fn is_device_name(name: &str) -> bool {
+pub(crate) fn is_device_name(name: &str) -> bool {
     let stem = name.split('.').next().unwrap_or_default().trim_end();
     let stem = stem.to_uppercase();
     matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
@@ -168,8 +157,11 @@ fn exists(path: &Path) -> bool {
 }
 
 /// Creates the folder `name` in `parent`.
-pub fn create_folder(parent: &Path, name: &str, own: &OwnPlaces) -> Result<Entry, FilesError> {
-    check_name(name)?;
+pub fn create_folder(
+    parent: &Path,
+    name: PortableName<'_>,
+    own: &OwnPlaces,
+) -> Result<Entry, FilesError> {
     let target = parent.join(name);
     refuse_own(&target, own)?;
     if exists(&target) {
@@ -185,8 +177,11 @@ pub fn create_folder(parent: &Path, name: &str, own: &OwnPlaces) -> Result<Entry
 }
 
 /// Creates the empty file `name` in `parent`; a name that is taken is refused.
-pub fn create_file(parent: &Path, name: &str, own: &OwnPlaces) -> Result<Entry, FilesError> {
-    check_name(name)?;
+pub fn create_file(
+    parent: &Path,
+    name: PortableName<'_>,
+    own: &OwnPlaces,
+) -> Result<Entry, FilesError> {
     let target = parent.join(name);
     refuse_own(&target, own)?;
     std::fs::OpenOptions::new()
@@ -204,8 +199,11 @@ pub fn create_file(parent: &Path, name: &str, own: &OwnPlaces) -> Result<Entry, 
 
 /// Renames the entry `path` to `new_name` in the same folder. A name that is taken is refused,
 /// unless it is the entry itself (a change of case on a file system that ignores case).
-pub fn rename(path: &Path, new_name: &str, own: &OwnPlaces) -> Result<Entry, FilesError> {
-    check_name(new_name)?;
+pub fn rename(
+    path: &Path,
+    new_name: PortableName<'_>,
+    own: &OwnPlaces,
+) -> Result<Entry, FilesError> {
     let parent = path
         .parent()
         .ok_or_else(|| FilesError::invalid_path("path must name an entry"))?;

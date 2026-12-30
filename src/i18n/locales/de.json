@@ -1402,6 +1402,11 @@
             "title": "Gültigkeit je Aussageart",
             "description": "Wann eine Aussage erneut geprüft wird",
             "keywords": "Gültigkeit Frische Aussagen Aussageart Tage abgelaufen"
+          },
+          "stored": {
+            "title": "Gespeicherte Quellen",
+            "description": "Abgerufene Stände ansehen und endgültig löschen",
+            "keywords": "Quellen Stände gespeichert löschen entfernen endgültig Zitate Belege Vollkopie"
           }
         },
         "profiles": {
@@ -2641,6 +2646,36 @@
         "procedure": "Vorgehen",
         "assessment": "Bewertung",
         "opinion": "Meinung"
+      },
+      "stored": {
+        "hint": "Was die Wissensbasis abgerufen hat, je Adresse und Stand. Alles bleibt erhalten, bis du es hier endgültig löschst.",
+        "empty": "Noch nichts gespeichert. Sobald die Wissensbasis eine Quelle abruft, erscheint sie hier.",
+        "version": "Stand {date}",
+        "commit": "Commit {commit}",
+        "quotes": "Keine Belege | 1 Beleg | {n} Belege",
+        "fullCopy": "Vollkopie",
+        "remove": "Stand vom {date} endgültig löschen",
+        "title": "Gespeicherte Quellen",
+        "dialog": {
+          "title": "Diesen Stand endgültig löschen?",
+          "goes": "Wird gelöscht, auf allen deinen Geräten:",
+          "fullCopy": "die Vollkopie",
+          "quotes": "keine Belege | 1 Beleg mit Zitat und Prüfungen | {n} Belege mit Zitaten und Prüfungen",
+          "made": "was Sprachmodelle daraus erzeugt haben",
+          "stays": "Bleibt bestehen:",
+          "claims": "die Aussagen selbst; ihr Beleg heißt dann „entfernt“. Wiederholt eine Aussage den Inhalt, steht er dort weiter.",
+          "source": "Adresse und Bewertung der Quelle",
+          "reason": "Grund (Pflicht)",
+          "reasonHint": "Der Grund bleibt gespeichert. Schreibe den Inhalt nicht hinein.",
+          "cancel": "Abbrechen",
+          "confirm": "Endgültig löschen",
+          "changed": "Der Stand hat sich geändert. Prüfe ihn und bestätige noch einmal.",
+          "gone": "Diesen Stand gibt es nicht mehr.",
+          "filesLeft": "Gelöscht. Die Datei der Vollkopie konnte noch nicht entfernt werden; die Vault versucht es erneut.",
+          "texts": "die ausgelesenen Texte",
+          "drafts": "die Entwürfe der Vorschläge, die sich darauf stützen",
+          "never": "Genau diesen Inhalt kann die Wissensbasis für diese Quelle danach nie wieder speichern."
+        }
       }
     },
     "messageHistory": {

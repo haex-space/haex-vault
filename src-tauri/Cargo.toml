@@ -239,11 +239,11 @@ haex-passgen = { git = "https://github.com/haex-space/vault-sdk", rev = "7e2ea0c
 # chat tools serve (haex-brain T067, T068). brain-run asks a language model to help with an intake; the
 # vault gives it the model of the running turn (haex-brain T088). The vault is the brain's only host.
 # The five crates share one revision of haexhub/haex-brain.
-brain-sources = { git = "https://github.com/haexhub/haex-brain", rev = "4d0be5fe6d523e5c5507a28435191c665cea72f1" }
-brain-core = { git = "https://github.com/haexhub/haex-brain", rev = "4d0be5fe6d523e5c5507a28435191c665cea72f1" }
-brain-store = { git = "https://github.com/haexhub/haex-brain", rev = "4d0be5fe6d523e5c5507a28435191c665cea72f1" }
-brain-kb = { git = "https://github.com/haexhub/haex-brain", rev = "4d0be5fe6d523e5c5507a28435191c665cea72f1" }
-brain-run = { git = "https://github.com/haexhub/haex-brain", rev = "4d0be5fe6d523e5c5507a28435191c665cea72f1" }
+brain-sources = { git = "https://github.com/haexhub/haex-brain", rev = "a6da213aa2bdb0705616e299132ab74c21cc333d" }
+brain-core = { git = "https://github.com/haexhub/haex-brain", rev = "a6da213aa2bdb0705616e299132ab74c21cc333d" }
+brain-store = { git = "https://github.com/haexhub/haex-brain", rev = "a6da213aa2bdb0705616e299132ab74c21cc333d" }
+brain-kb = { git = "https://github.com/haexhub/haex-brain", rev = "a6da213aa2bdb0705616e299132ab74c21cc333d" }
+brain-run = { git = "https://github.com/haexhub/haex-brain", rev = "a6da213aa2bdb0705616e299132ab74c21cc333d" }
 # Versions of bundles, compared as the format parses them (effective bundle = highest, R11).
 semver = "1"
 # Verifies the vendor's signature of a CLI tool release before it is installed (spec 122 research R2).

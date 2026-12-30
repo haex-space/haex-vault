@@ -17,7 +17,7 @@ fn own() -> OwnPlaces {
 #[test]
 fn a_new_folder_is_created_and_described() {
     let (_dir, real) = folder();
-    let entry = create_folder(&real, "Fotos", &own()).unwrap();
+    let entry = create_folder(&real, check_name("Fotos").unwrap(), &own()).unwrap();
     assert_eq!(entry.name, "Fotos");
     assert_eq!(entry.kind, EntryKind::Dir);
     assert!(real.join("Fotos").is_dir());
@@ -27,7 +27,7 @@ fn a_new_folder_is_created_and_described() {
 fn a_name_that_is_there_is_refused_for_a_new_folder() {
     let (_dir, real) = folder();
     std::fs::write(real.join("Fotos"), "x").unwrap();
-    let error = create_folder(&real, "Fotos", &own()).unwrap_err();
+    let error = create_folder(&real, check_name("Fotos").unwrap(), &own()).unwrap_err();
     assert_eq!(error.code, FilesErrorCode::Exists);
 }
 
@@ -35,7 +35,7 @@ fn a_name_that_is_there_is_refused_for_a_new_folder() {
 fn a_rename_keeps_the_content() {
     let (_dir, real) = folder();
     std::fs::write(real.join("a.txt"), "inhalt").unwrap();
-    let entry = rename(&real.join("a.txt"), "b.txt", &own()).unwrap();
+    let entry = rename(&real.join("a.txt"), check_name("b.txt").unwrap(), &own()).unwrap();
     assert_eq!(entry.path, real.join("b.txt").to_string_lossy());
     assert_eq!(
         std::fs::read_to_string(real.join("b.txt")).unwrap(),
@@ -49,7 +49,7 @@ fn a_rename_onto_a_name_that_is_there_is_refused_and_changes_nothing() {
     let (_dir, real) = folder();
     std::fs::write(real.join("a.txt"), "a").unwrap();
     std::fs::write(real.join("b.txt"), "b").unwrap();
-    let error = rename(&real.join("a.txt"), "b.txt", &own()).unwrap_err();
+    let error = rename(&real.join("a.txt"), check_name("b.txt").unwrap(), &own()).unwrap_err();
     assert_eq!(error.code, FilesErrorCode::Exists);
     assert_eq!(std::fs::read_to_string(real.join("b.txt")).unwrap(), "b");
     assert_eq!(std::fs::read_to_string(real.join("a.txt")).unwrap(), "a");
@@ -59,18 +59,15 @@ fn a_rename_onto_a_name_that_is_there_is_refused_and_changes_nothing() {
 fn renaming_to_the_same_name_changes_nothing() {
     let (_dir, real) = folder();
     std::fs::write(real.join("a.txt"), "a").unwrap();
-    let entry = rename(&real.join("a.txt"), "a.txt", &own()).unwrap();
+    let entry = rename(&real.join("a.txt"), check_name("a.txt").unwrap(), &own()).unwrap();
     assert_eq!(entry.name, "a.txt");
 }
 
 #[test]
 fn invalid_names_are_refused() {
-    let (_dir, real) = folder();
-    std::fs::write(real.join("a.txt"), "a").unwrap();
+    // No writer takes a plain `&str`, so a refused name never reaches one.
     for name in ["", " ", ".", "..", "a/b", "a\0b", &"x".repeat(256)] {
-        let error = create_folder(&real, name, &own()).unwrap_err();
-        assert_eq!(error.code, FilesErrorCode::InvalidName, "{name:?}");
-        let error = rename(&real.join("a.txt"), name, &own()).unwrap_err();
+        let error = check_name(name).unwrap_err();
         assert_eq!(error.code, FilesErrorCode::InvalidName, "{name:?}");
     }
 }
@@ -93,9 +90,14 @@ fn nothing_changes_in_haexs_own_places() {
     std::fs::create_dir(real.join("eigen")).unwrap();
     std::fs::write(real.join("eigen/a.txt"), "a").unwrap();
     let own = OwnPlaces::new(vec![real.join("eigen")]);
-    let error = create_folder(&real.join("eigen"), "neu", &own).unwrap_err();
+    let error = create_folder(&real.join("eigen"), check_name("neu").unwrap(), &own).unwrap_err();
     assert_eq!(error.code, FilesErrorCode::HaexOwned);
-    let error = rename(&real.join("eigen/a.txt"), "b.txt", &own).unwrap_err();
+    let error = rename(
+        &real.join("eigen/a.txt"),
+        check_name("b.txt").unwrap(),
+        &own,
+    )
+    .unwrap_err();
     assert_eq!(error.code, FilesErrorCode::HaexOwned);
     assert!(real.join("eigen/a.txt").exists());
 }
@@ -105,7 +107,7 @@ fn renaming_a_folder_that_holds_haexs_data_is_refused() {
     let (_dir, real) = folder();
     std::fs::create_dir_all(real.join("share/haex-vault")).unwrap();
     let own = OwnPlaces::new(vec![real.join("share/haex-vault")]);
-    let error = rename(&real.join("share"), "weg", &own).unwrap_err();
+    let error = rename(&real.join("share"), check_name("weg").unwrap(), &own).unwrap_err();
     assert_eq!(error.code, FilesErrorCode::HaexOwned);
     assert!(real.join("share/haex-vault").is_dir());
 }

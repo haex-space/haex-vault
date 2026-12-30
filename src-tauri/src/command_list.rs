@@ -128,6 +128,8 @@ macro_rules! command_list_with {
         brain::commands::brain_check_source,
         brain::preview::brain_disagreement_preview,
         brain::preview::brain_source_preview,
+        brain::removal::brain_removable_versions,
+        brain::removal::brain_remove_permanently,
         brain::wiki::brain_wiki_contents,
         brain::wiki::brain_wiki_page,
         brain::wiki::brain_wiki_search,

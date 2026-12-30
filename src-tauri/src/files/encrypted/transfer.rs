@@ -25,7 +25,7 @@ use super::source::{EncryptedFile, WINDOW};
 use super::tree::{facts, Item, Version};
 use super::{damaged, new_id, OpenFolder};
 use crate::files::kind::mime_for;
-use crate::files::local::edit::{check_name, check_stored_name};
+use crate::files::local::edit::{check_name, check_stored_name, PortableName};
 use crate::files::storage_source::{storage_error, StorageFiles};
 use crate::files::{Entry, FilesError, FilesErrorCode};
 
@@ -369,9 +369,9 @@ pub async fn put_file(files: &StorageFiles, at: &Located, data: &[u8]) -> Result
 pub async fn create_file(
     files: &StorageFiles,
     at: &Located,
-    name: &str,
+    name: PortableName<'_>,
 ) -> Result<Entry, FilesError> {
-    check_name(name)?;
+    let name = name.as_str();
     let mut rest = at.rest.clone();
     rest.push(name.to_owned());
     let target = Located {
