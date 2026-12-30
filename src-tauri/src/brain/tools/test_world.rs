@@ -27,7 +27,7 @@ pub const MASS: &str = r#"{"subject":{"kind":"surface","value":"Pendel"},
     "value":{"kind":"measure","value":{"value":0.5,"unit":"kg"}}}"#;
 
 pub struct World {
-    _dir: tempfile::TempDir,
+    pub dir: tempfile::TempDir,
     pub db: VaultDb,
     pub device: String,
     pub permit: FakePermit,
@@ -68,7 +68,7 @@ impl World {
             .expect("read")
             .expect("this device is registered");
         let world = Self {
-            _dir: dir,
+            dir,
             db,
             device,
             permit: FakePermit::new(),

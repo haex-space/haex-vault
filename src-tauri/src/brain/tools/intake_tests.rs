@@ -6,7 +6,6 @@ use std::sync::Arc;
 use async_trait::async_trait;
 
 use brain_core::actor::Actor;
-use brain_core::lang::Vocabulary;
 use brain_core::ports::Timestamp;
 use brain_core::ports_fakes::FixedClock;
 use brain_core::settings::Settings;
@@ -15,7 +14,7 @@ use futures::future::BoxFuture;
 use serde_json::{json, Value};
 use tokio_util::sync::CancellationToken;
 
-use super::{parse_op, run};
+use super::parse_op;
 use crate::adapters::types::{AdapterStream, ChatRequest};
 use crate::adapters::{AdapterError, ProviderAdapter, ProviderModel};
 use crate::agent_profiles::resolve::profile_rights;
