@@ -1136,6 +1136,9 @@
       }
     },
     "cliTools": {
+      "program": "Programm",
+      "programNote": "Version, Aktualisierung und Entfernen gelten für alle Accounts von {name}.",
+      "removeAccounts": "Ohne das Programm lassen sich diese Accounts auf diesem Gerät nicht verwenden: {accounts}.",
       "title": "{name}-Programm",
       "install": "Installieren",
       "update": "Aktualisieren",
@@ -1148,7 +1151,7 @@
       "statusUnavailable": "Programmstatus nicht verfügbar",
       "remove": "Entfernen",
       "removeTitle": "{name} entfernen?",
-      "removeBody": "Das Programm wird aus diesem Vault gelöscht und die Verbindung zu deinem Abo getrennt. Du kannst es jederzeit wieder installieren und dich neu anmelden.",
+      "removeBody": "Das Programm wird aus diesem Vault gelöscht. Deine Accounts bleiben, und du kannst es jederzeit wieder installieren.",
       "line": {
         "notInstalled": "Nicht installiert",
         "notInstalledSize": "Nicht installiert · {download} Download, {disk} in diesem Vault",
@@ -1217,6 +1220,9 @@
       "refreshing": "Wird aktualisiert…",
       "refreshFailed": "Modelle konnten nicht aktualisiert werden",
       "signOut": "Abmelden",
+      "removeAccount": "Account entfernen",
+      "removeAccountTitle": "{name} entfernen?",
+      "removeAccountBody": "Die Anmeldung und die Modelle dieses Accounts werden gelöscht, samt allem, was auf sie verweist. Das Programm bleibt installiert.",
       "signOutTitle": "Von {name} abmelden?",
       "signOutBody": "Die gespeicherte Anmeldung wird aus diesem Vault entfernt. Programm, Modelle, Favoriten, Freigaben und Agentenprofile bleiben erhalten; bis zur nächsten Anmeldung sind die Modelle nicht nutzbar."
     },
@@ -3313,7 +3319,8 @@
         "refreshModels": "Anbieter-Modelle aktualisieren",
         "connectProvider": "Anbieter verbinden",
         "submitCode": "Anmeldecode senden",
-        "remove": "Abo-Anbieter entfernen",
+        "remove": "Abo-Account entfernen",
+        "removeProgram": "Programm eines Abo-Anbieters entfernen",
         "setDenyRules": "Deny-Regeln setzen"
       },
       "autonomy": {
