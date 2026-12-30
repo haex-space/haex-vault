@@ -341,12 +341,13 @@ test('the composable hides cancellation and gives other install errors a fixed t
   )
 
   // Only the confirmation dialog names a version (spec 122 FR-008).
-  const view = read('src/components/settings/provider/StatusSection.vue')
+  const view = read('src/components/settings/provider/ProgramSection.vue')
   assert.equal(view.match(/emit\('install', /g)?.length, 1)
 })
 
 test('the provider view offers the install, its size is in the state line, and there is no inline success text', () => {
-  const row = read('src/components/settings/provider/StatusSection.vue')
+  // The program's controls are a section of their own (spec 128 US3).
+  const row = read('src/components/settings/provider/ProgramSection.vue')
   assert.match(read('src/lib/providers/rowState.ts'), /line\.notInstalledSize/)
   assert.match(row, /settings\.cliTools\.install/)
   assert.match(row, /settings\.cliTools\.cancel/)
@@ -393,7 +394,7 @@ test('going back is offered exactly while there is a version to go back to', () 
 })
 
 test('the update, the way back and the notes are in the view and the composable, and nothing is silent', () => {
-  const row = read('src/components/settings/provider/StatusSection.vue')
+  const row = read('src/components/settings/provider/ProgramSection.vue')
   assert.match(row, /updatable\(status\)/)
   assert.match(row, /revertible\(status\)/)
   assert.match(row, /settings\.cliTools\.update/)
@@ -417,7 +418,7 @@ test('the chat picker and the connect flow use the same readiness as the view', 
 })
 
 test('the view says how far the tool is kept in the vault, and the two levels differ', () => {
-  const row = read('src/components/settings/provider/StatusSection.vue')
+  const row = read('src/components/settings/provider/ProgramSection.vue')
   assert.match(row, /isolationKey\(status\)/)
   assert.notEqual(
     isolationKey({ isolation: 'best_effort' }),
@@ -435,22 +436,13 @@ test('a provider is one list row that opens its view with the program and its si
     !/<UiButton/.test(list.split('<SettingsProviderAddSection')[0] ?? ''),
   )
   assert.match(view, /<SettingsDelegateSignInDialog/)
-  // Without the program the sign-in is not offered; the install and the way out are.
+  // Without the program the sign-in is not offered; the program's section below installs it.
+  assert.match(status, /usable\(props\.status\)/)
+  assert.match(status, /<SettingsProviderProgramSection/)
   assert.match(
-    status,
-    /usable\(props\.status\)[\s\S]*cli-tool-install-[\s\S]*cli-tool-remove-/,
+    read('src/components/settings/provider/ProgramSection.vue'),
+    /cli-tool-install-[\s\S]*cli-tool-remove-/,
   )
-})
-
-test('removing a provider takes the program and the connection, and only the user can ask', () => {
-  const actions = read('src/lib/actions/settingsActions.ts')
-  assert.match(
-    actions,
-    /id: 'settings\.delegate\.remove'[\s\S]*?scope: 'guardrails'/,
-  )
-  const handlers = read('src/stores/settingsActionHandlers.ts')
-  assert.match(handlers, /'cli_tools_remove'/)
-  assert.match(handlers, /providers\.deleteAsync\(connected\.id\)/)
 })
 
 // ---- scripts/cli-tools/add-version.ts, Abacus AI (spec 096 T012) ---------------------------

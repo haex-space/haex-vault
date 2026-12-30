@@ -323,5 +323,33 @@ test('a version that is not started is neither offered in the picker nor for sig
     'utf8',
   )
   assert.match(row, /startable\(props\.status\.rating\)/)
-  assert.match(row, /status\.rating !== 'tested' && tested/)
+  const program = readFileSync(
+    new URL(
+      '../src/components/settings/provider/ProgramSection.vue',
+      import.meta.url,
+    ),
+    'utf8',
+  )
+  assert.match(program, /status\.rating !== 'tested' && tested/)
+})
+
+test('removing an account and removing the program are two actions, both for the user only (spec 128)', () => {
+  const actions = readFileSync(
+    new URL('../src/lib/actions/settingsDelegateActions.ts', import.meta.url),
+    'utf8',
+  )
+  assert.match(actions, /id: 'settings\.delegate\.remove'/)
+  assert.match(actions, /id: 'settings\.delegate\.removeProgram'/)
+  assert.match(actions, /scope: 'guardrails',\n {4}agentCallable: false,/)
+  const handlers = readFileSync(
+    new URL('../src/stores/settingsProviderHandlers.ts', import.meta.url),
+    'utf8',
+  )
+  const remove = handlers.split("on('settings.delegate.remove',")[1] ?? ''
+  assert.match(remove.split("on('")[0]!, /providers\.deleteAsync/)
+  assert.ok(!remove.split("on('")[0]!.includes('cli_tools_remove'))
+  assert.match(
+    handlers,
+    /on\('settings\.delegate\.removeProgram'[\s\S]*?'cli_tools_remove'/,
+  )
 })

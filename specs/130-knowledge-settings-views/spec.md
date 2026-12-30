@@ -36,14 +36,14 @@ A new user sees what a permitted source is and adds suggestions by topic.
 
 1. **Given** a new vault, **When** the user opens "Erlaubte Quellen", **Then** nothing is permitted, a short explanation says what the agent may do with a permitted source, and suggestions are listed by topic.
 2. **Given** a suggestion, **When** the user looks at it, **Then** name, address pattern, language, kind of publisher and a verified license (or "unbekannt") are visible.
-3. **Given** a suggestion or a topic, **When** the user adds it, **Then** the sources appear as permitted and nothing is fetched.
+3. **Given** a suggestion or a topic, **When** the user adds it, **Then** its button to permit becomes the button to remove, it is not listed a second time, and nothing is fetched.
 4. **Given** an added suggestion, **When** the user removes it, **Then** it is no longer permitted and is offered again.
 5. **Given** an own address, **When** the user enters it, **Then** they choose "this page" (preselected), "this path" or "whole website", optionally "with subdomains", and see the resulting pattern before adding it.
 6. **Given** a typed pattern with `*.` at the start of the host or `/*` at the end of the path, **When** the user adds it, **Then** it is taken as typed; another wildcard in the host, or one on a public suffix, is refused with the reason. A `*` elsewhere in a path is an ordinary character.
 
 ### Edge Cases
 
-- An address added by hand equals a suggestion: the suggestion shows as added.
+- An address added by hand equals a suggestion: the suggestion shows as permitted and the address is not listed among the own ones.
 - A source permitted before this change keeps permitting exactly that address.
 - `*.example.org` does not include `example.org`; the view says so when "with subdomains" is chosen.
 - The knowledge base fetches by itself; no browser right of an agent profile applies to it.

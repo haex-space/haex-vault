@@ -2,12 +2,19 @@
 /**
  * "KI → Wissensbasis → Erlaubte Quellen" (spec 130): the sources the knowledge base may fetch
  * from (haex-brain FR-028), one list for the whole vault. None is permitted until the user adds
- * it, one of the suggestions or an own address.
+ * it. A permitted suggestion is removed where it was permitted, an own address beside the form, so
+ * no source is listed twice.
  */
-import { addSources } from '~/lib/settings/knowledge'
+import { addSources, ownSources } from '~/lib/settings/knowledge'
 
 const { t } = useI18n()
 const { view, changeAsync } = useKnowledgeSettings()
+
+const own = computed(() =>
+  view.value
+    ? ownSources(view.value.settings.permittedSources, view.value.catalog)
+    : [],
+)
 
 function permitAsync(addresses: string[]) {
   return changeAsync(
@@ -38,16 +45,20 @@ function removeSource(source: string) {
     <p class="px-1 text-sm text-muted-foreground">
       {{ t('settings.knowledge.sources.hint') }}
     </p>
-    <SettingsGroup data-testid="knowledge-sources">
+    <SettingsKnowledgeSourceSuggestions
+      :topics="view.catalog"
+      :permitted="view.settings.permittedSources"
+      @add="permitAsync"
+      @remove="removeSource"
+    />
+    <SettingsKnowledgeSourceAddForm
+      :permitted="view.settings.permittedSources"
+      :add="(address: string) => permitAsync([address])"
+    >
       <SettingsRow
-        v-if="view.settings.permittedSources.length === 0"
-        :title="t('settings.knowledge.sources.none')"
-        :description="t('settings.knowledge.sources.noneHint')"
-        data-testid="knowledge-sources-none"
-      />
-      <SettingsRow
-        v-for="source in view.settings.permittedSources"
+        v-for="source in own"
         :key="source"
+        inline
         :title="source"
         class="break-all"
         data-testid="knowledge-source"
@@ -58,15 +69,6 @@ function removeSource(source: string) {
           @click="removeSource(source)"
         />
       </SettingsRow>
-    </SettingsGroup>
-    <SettingsKnowledgeSourceSuggestions
-      :topics="view.catalog"
-      :permitted="view.settings.permittedSources"
-      @add="permitAsync"
-    />
-    <SettingsKnowledgeSourceAddForm
-      :permitted="view.settings.permittedSources"
-      :add="(address: string) => permitAsync([address])"
-    />
+    </SettingsKnowledgeSourceAddForm>
   </section>
 </template>

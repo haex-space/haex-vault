@@ -41,27 +41,24 @@ const extras = providerSearchEntries({
     keywords: t(`settings.providers.search.vendor.${key}`),
   })),
   endpoints: [{ id: 'id-1', name: 'Schulserver' }],
+  accounts: [{ id: 'acc-1', title: 'Arbeit', keywords: 'claude' }],
   endpointKeywords: t('settings.providers.search.endpoint'),
 })
 
-test('"Add provider" offers the vendors that are not connected, then the endpoint (FR-025)', () => {
-  assert.deepEqual(
-    addChoices({ vendors: VENDORS, connected: (v) => v === 'codex' }),
-    [
-      { kind: 'vendor', vendor: 'claude' },
-      { kind: 'vendor', vendor: 'abacusai' },
-      { kind: 'endpoint' },
-    ],
-  )
+test('"Add provider" offers every vendor, connected or not, then the endpoint (spec 128)', () => {
+  assert.deepEqual(addChoices({ vendors: VENDORS }), [
+    { kind: 'vendor', vendor: 'claude' },
+    { kind: 'vendor', vendor: 'codex' },
+    { kind: 'vendor', vendor: 'abacusai' },
+    { kind: 'endpoint' },
+  ])
+  assert.deepEqual(addChoices({ vendors: [] }), [{ kind: 'endpoint' }])
 })
 
-test('with every vendor connected, or none listed, only the endpoint is offered', () => {
-  assert.deepEqual(addChoices({ vendors: VENDORS, connected: () => true }), [
-    { kind: 'endpoint' },
-  ])
-  assert.deepEqual(addChoices({ vendors: [], connected: () => false }), [
-    { kind: 'endpoint' },
-  ])
+test('every account is its own hit and opens its view (spec 128)', () => {
+  const hit = searchSettings('arbeit', t, false, extras)[0]
+  assert.equal(hit?.path, '/ai/providers/acc-1')
+  assert.equal(hit?.label, 'Arbeit')
 })
 
 test('the search finds a provider by its name and opens its view (US6)', () => {

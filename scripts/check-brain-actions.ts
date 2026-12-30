@@ -80,3 +80,12 @@ test('no knowledge-base action removes content permanently', () => {
     )
   }
 })
+
+// A model cannot guess the nested shape of a structured claim, so the schema shows one in full.
+test('brain_propose shows a structured claim by example', () => {
+  const propose = BRAIN_ACTIONS.find((action) => action.id === 'brain.propose')
+  const text = propose?.input.properties?.structured?.description ?? ''
+  const example = JSON.parse(text.slice(text.indexOf('Example: ') + 9, -1))
+  assert.equal(example.value.kind, 'measure')
+  assert.deepEqual(example.value.value, { value: 0.5, unit: 'kg' })
+})
