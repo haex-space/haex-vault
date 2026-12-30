@@ -26,7 +26,7 @@ fn open_approval(chat: &ChatState, turn_id: Uuid) -> (Uuid, oneshot::Receiver<Ap
     chat.pending_tool_approvals
         .lock()
         .unwrap()
-        .insert(id, sender);
+        .insert(id, sender.into());
     chat.turns.own_prompt(turn_id, id);
     (id, receiver)
 }
@@ -180,7 +180,7 @@ async fn aborting_every_turn_drops_even_prompts_no_slot_owns() {
     chat.pending_tool_approvals
         .lock()
         .unwrap()
-        .insert(orphan, sender);
+        .insert(orphan, sender.into());
 
     chat.abort_all_turns();
 

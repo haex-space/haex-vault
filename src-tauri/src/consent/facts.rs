@@ -3,6 +3,8 @@
 /// One per kind of question; each has its own wording.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ConsentKind {
+    /// A tool call of a conversation that waits for approval.
+    ToolCall,
     BrowserSite,
     BrowserAction,
     BrowserSubmit,
@@ -40,6 +42,8 @@ pub enum Asker {
     Agent(String),
     /// Only the name it gives itself, never checked.
     Claimed(String),
+    /// The model of the user's conversation with this id.
+    Conversation(uuid::Uuid),
 }
 
 /// How long a plain yes holds.

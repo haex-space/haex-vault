@@ -6,6 +6,7 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::adapters::types::{ToolCall as LlmToolCall, ToolSpec};
+use crate::chat::approvals;
 use crate::chat::events::{
     risk_class_str, ToolPermissionRequestEvent, EVENT_TOOL_PERMISSION_REQUEST,
 };
@@ -216,8 +217,14 @@ impl TurnRunner<'_> {
                         .model
                     });
                     let request_id = Uuid::new_v4();
-                    let (tx, rx) = tokio::sync::oneshot::channel();
-                    lock_or_recover(&self.chat_state.pending_tool_approvals).insert(request_id, tx);
+                    let facts = approvals::facts(
+                        self.thread_id,
+                        &call.name,
+                        tool.risk_class(),
+                        memory_page.is_some(),
+                    );
+                    let rx =
+                        approvals::open(&self.chat_state.pending_tool_approvals, request_id, facts);
                     // Owned by this turn, so stopping another conversation's turn leaves it open.
                     self.chat_state
                         .turns
