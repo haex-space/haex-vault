@@ -128,6 +128,16 @@ fn the_end_of_the_frame_ends_its_request_only() {
 }
 
 #[test]
+fn a_reload_of_the_page_ends_its_request() {
+    let s = setup();
+    let (sent, events) = channel();
+    let (_, call) = asked(&s, &events, &sent, "f1", Purpose::Read);
+    crate::extensions::commands::frames::reload_frame(&s.host, "f1");
+    assert_eq!(call.join().unwrap(), None);
+    assert!(!s.host.folder_requests.waits_for(&["f1".to_owned()]));
+}
+
+#[test]
 fn a_second_request_of_a_frame_is_not_shown_and_an_unknown_id_is_ignored() {
     let s = setup();
     let (sent, events) = channel();

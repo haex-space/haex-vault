@@ -11,7 +11,7 @@ import type { Entry } from '@bindings/Entry'
 import type { Sources } from '@bindings/Sources'
 import { asFilesError } from '~/composables/useFiles'
 import { devicePlaces } from '~/lib/files/devicePlaces'
-import { moveIndex, parentFolder } from '~/lib/files/folderTrail'
+import { moveIndex, parentFolder, splitName } from '~/lib/files/folderTrail'
 
 type Row = { path: string; label: string }
 
@@ -45,6 +45,11 @@ const newName = ref('')
 const cursor = ref(0)
 const root = ref<HTMLElement | null>(null)
 let generation = 0
+
+/** The open folder, with its own name apart: that part must never be cut off. */
+const trail = computed(() =>
+  splitName(here.value ?? t('files.syncRules.picker.thisDevice')),
+)
 
 const places = computed(() =>
   sources.value
@@ -163,9 +168,12 @@ useEventListener(
 async function answerAsync(path: string | null) {
   const request = shown.value
   if (!request || swapping.value) return
+  // A later folder or question keeps its own message.
+  const at = generation
   try {
     await resolveAsync(request.requestId, path)
   } catch (error) {
+    if (at !== generation) return
     refused.value =
       (error as { code?: number }).code === PROTECTED
         ? t('extensions.folderRequest.protected')
@@ -248,10 +256,13 @@ useControllerDialog({
             ><Icon name="lucide:arrow-up" class="size-4"
           /></UiButtonIcon>
           <span
-            class="min-w-0 flex-1 truncate font-medium"
+            class="flex min-w-0 flex-1 font-medium"
+            :title="here ?? undefined"
             data-testid="extension-folder-path"
-            >{{ here ?? t('files.syncRules.picker.thisDevice') }}</span
           >
+            <span class="truncate">{{ trail.head }}</span>
+            <span class="max-w-full shrink-0 break-all">{{ trail.name }}</span>
+          </span>
           <label class="flex shrink-0 items-center gap-2 text-xs">
             <ShadcnSwitch
               v-model="showHidden"

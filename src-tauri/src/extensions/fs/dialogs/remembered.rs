@@ -41,7 +41,8 @@ pub(super) fn start_folder(
     asked.into_iter().chain(remembered(ctx)).find_map(|path| {
         let path = resolve(&path).ok()?;
         (path.is_dir() && !touches_denied(environment, &path, Reach::Path))
-            .then(|| path.to_string_lossy().into_owned())
+            // Without Windows' `\\?\` prefix, which the dialog's places do not have either.
+            .then(|| dunce::simplified(&path).to_string_lossy().into_owned())
     })
 }
 

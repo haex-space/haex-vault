@@ -1,7 +1,11 @@
 // Part of `pnpm check:controller` (spec 131): up and row moves of the folder dialog.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { moveIndex, parentFolder } from '../src/lib/files/folderTrail.ts'
+import {
+  moveIndex,
+  parentFolder,
+  splitName,
+} from '../src/lib/files/folderTrail.ts'
 
 test('up goes to the parent until a place or drive, then to the overview', () => {
   const roots = ['/home/u', '/media/stick']
@@ -19,6 +23,22 @@ test('up works with Windows paths', () => {
   assert.equal(parentFolder('C:\\Users', ['D:\\']), 'C:\\')
   assert.equal(parentFolder('C:\\', ['D:\\']), null)
   assert.equal(parentFolder('D:\\', ['D:\\']), null)
+})
+
+test('up from the root of a network share goes to the overview', () => {
+  assert.equal(parentFolder('\\\\server\\share', []), null)
+  assert.equal(parentFolder('\\\\server\\share\\', []), null)
+  assert.equal(parentFolder('\\\\?\\UNC\\server\\share', []), null)
+  assert.equal(parentFolder('\\\\server\\share\\a', []), '\\\\server\\share')
+  assert.equal(parentFolder('\\\\?\\C:\\', []), null)
+})
+
+test('the shown path keeps the name of the folder apart', () => {
+  assert.deepEqual(splitName('/home/u/a'), { head: '/home/u', name: '/a' })
+  assert.deepEqual(splitName('C:\\Users'), { head: 'C:', name: '\\Users' })
+  assert.deepEqual(splitName('/'), { head: '', name: '/' })
+  assert.deepEqual(splitName('/opt'), { head: '', name: '/opt' })
+  assert.deepEqual(splitName('This device'), { head: '', name: 'This device' })
 })
 
 test('a backslash is part of a POSIX folder name', () => {
