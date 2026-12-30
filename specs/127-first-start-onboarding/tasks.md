@@ -91,13 +91,13 @@ No setup: the feature adds no dependency and no project structure.
 
 ### PR D: the onboarding
 
-- [ ] T022 [P] [US1] `onboarding_due` and `onboarding_leave` in `rs/instances/onboarding.rs`, the marker `onboarding-done` in `rs/local_data/folders.rs`. Tests: each row of the table in `data-model.md`; a mark that cannot be written changes no answer.
-- [ ] T023 [P] [US1] `show` in `src/composables/useColorScheme.ts`; `loadAsync` stores a scheme chosen before the vault was open when the vault has none. Extend `scripts/check-appearance.ts`.
-- [ ] T024 [P] [US1] `src/composables/useVaultOpening.ts`, drawn out of `src/pages/index.vue`, and `src/components/onboarding/CreateForm.vue`, drawn out of `CreateSheet.vue`. Adapt `scripts/check-vault-passphrase-lifetime.ts`.
-- [ ] T025 [US1] `src/composables/useOnboarding.ts`, which keeps the list of pages made at vault open, and `src/pages/onboarding.vue` with the pages welcome and vault; `src/pages/index.vue` goes there when `onboarding_due` says so (needs T019 to T024). The quiet way to the start page calls `onboarding_leave`.
-- [ ] T026 [US1] The finish page in `FirstOpenPages.vue`, with "KI einrichten" as the second way to `/ai` (needs T025).
-- [ ] T027 [US1] Back: `leaveApp` in `plugin/` and `platform_leave_app` in `rs/platform/commands.rs`; `src/plugins/actions.client.ts` asks the onboarding first (needs T025).
-- [ ] T028 [US1] `openStartPage` in `scripts/e2e/lib/flows.ts` for every scenario that uses the start page, and the scenario `scripts/e2e/scenarios/onboarding-first-start.test.ts` (needs T026).
+- [x] T022 [P] [US1] `onboarding_due` and `onboarding_leave` in `rs/instances/onboarding.rs`, the marker `onboarding-done` in `rs/local_data/folders.rs`. Tests: each row of the table in `data-model.md`; a mark that cannot be written changes no answer.
+- [x] T023 [P] [US1] `show` in `src/composables/useColorScheme.ts`; `loadAsync` stores a scheme chosen before the vault was open when the vault has none. Extend `scripts/check-appearance.ts`.
+- [x] T024 [P] [US1] `src/composables/useVaultOpening.ts`, drawn out of `src/pages/index.vue`, and `src/components/onboarding/CreateForm.vue`, drawn out of `CreateSheet.vue`. Adapt `scripts/check-vault-passphrase-lifetime.ts`.
+- [x] T025 [US1] `src/composables/useOnboarding.ts`, which keeps the list of pages made at vault open, and `src/pages/onboarding.vue` with the pages welcome and vault; `src/pages/index.vue` goes there when `onboarding_due` says so (needs T019 to T024). The quiet way to the start page calls `onboarding_leave`.
+- [x] T026 [US1] The finish page in `FirstOpenPages.vue`, with "KI einrichten" as the second way to `/ai` (needs T025).
+- [x] T027 [US1] Back: `leaveApp` in `plugin/` and `platform_leave_app` in `rs/platform/commands.rs`; `src/plugins/actions.client.ts` asks the onboarding first (needs T025).
+- [x] T028 [US1] `openStartPage` in `scripts/e2e/lib/flows.ts` for every scenario that uses the start page, and the scenario `scripts/e2e/scenarios/onboarding-first-start.test.ts` (needs T026).
 
 ---
 
@@ -107,7 +107,7 @@ No setup: the feature adds no dependency and no project structure.
 
 **Independent test**: quickstart, phone steps 1 and 2.
 
-- [ ] T029 [US2] The page `permissions` in `src/pages/onboarding.vue` with `PermissionsList` and the main button "Empfohlene erlauben", which becomes "Weiter" (needs T016, T025). Extend `android-permissions.test.ts`: refusing one does not stop the rest, and no page shows on a desktop.
+- [x] T029 [US2] The page `permissions` in `src/pages/onboarding.vue` with `PermissionsList` and the main button "Empfohlene erlauben", which becomes "Weiter" (needs T016, T025). Extend `android-permissions.test.ts`: refusing one does not stop the rest, and no page shows on a desktop.
 
 ---
 
