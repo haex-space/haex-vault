@@ -127,9 +127,9 @@ export async function waitForPath(
 }
 
 /**
- * Answers the first-open drawer (spec 104) the way a person does: "Später" on the contact card, the
- * suggested name for the device. A device without a name always gets the drawer, which covers the
- * workspace until it is answered, so every scenario that opens a vault goes through here. Does
+ * Answers the first-open pages (spec 104) the way a person does: "Später" on the contact card, the
+ * suggested name for the device. A device without a name always gets the pages, which cover the
+ * workspace until they are answered, so every scenario that opens a vault goes through here. Does
  * nothing on a device that has a name.
  */
 export async function answerFirstOpen(
@@ -153,8 +153,8 @@ export async function answerFirstOpen(
       )
       .catch(() => null)
     if (shown !== null) {
-      // A share that waited for the vault opens its dialog over the drawer (a person answers that
-      // dialog first), and a pointer click then lands on the dialog. The drawer answers to a click
+      // A share that waited for the vault opens its dialog over the pages (a person answers that
+      // dialog first), and a pointer click then lands on the dialog. The page answers to a click
       // event all the same, so after a short wait for the pointer the button is pressed by the DOM.
       await instance.click(shown, 2_000).catch(async () => {
         await instance.exec(
@@ -165,7 +165,7 @@ export async function answerFirstOpen(
     }
     if (Date.now() >= end) {
       throw new Error(
-        `timed out after ${deadlineMs} ms answering the first-open drawer`,
+        `timed out after ${deadlineMs} ms answering the first-open pages`,
       )
     }
     await new Promise((resolve) => setTimeout(resolve, 300))

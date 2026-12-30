@@ -261,6 +261,15 @@ impl PermissionState {
             .unwrap_or_default()
     }
 
+    /// Extensions with a session-held decision of `kind`, including ones without open resources.
+    pub fn held_extensions(&self, kind: PermissionKind) -> BTreeSet<Uuid> {
+        lock_or_recover(&self.temporary)
+            .iter()
+            .filter(|(_, decisions)| decisions.iter().any(|decision| decision.kind == kind))
+            .map(|(extension_id, _)| *extension_id)
+            .collect()
+    }
+
     /// Drops every decision held for an extension: it was unloaded or removed, and its id comes
     /// back when the same key and name are loaded or installed again.
     pub fn forget_extension(&self, extension_id: Uuid) {

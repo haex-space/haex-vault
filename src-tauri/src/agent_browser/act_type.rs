@@ -60,6 +60,7 @@ impl Acting<'_> {
                 .map_err(browser_error)?,
             Some(presses) => {
                 for press in presses {
+                    self.still_running()?;
                     self.session
                         .own(input::press(self.connection, &tab.session, press))
                         .await
@@ -96,6 +97,7 @@ impl Acting<'_> {
             )
             .await?;
             self.arm(tab, submits);
+            self.still_running()?;
             let entered = self
                 .session
                 .own(input::enter(self.connection, &tab.session))

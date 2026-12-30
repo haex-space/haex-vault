@@ -42,6 +42,7 @@ fn blocked_wins_over_minimum_and_both_win_over_the_list() {
 
 #[test]
 fn a_vendor_without_an_update_source_refuses_no_version() {
-    let codex = Catalog::shipped().vendor("codex").unwrap().clone();
+    let mut codex = Catalog::shipped().vendor("codex").unwrap().clone();
+    codex.updates = None;
     assert_eq!(rate(&codex, "0.0.1", None), Rating::Untested);
 }

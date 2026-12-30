@@ -224,7 +224,7 @@ pub struct ReviewPlan {
 }
 
 /// The person's decision on an uncertain pair; a pair without one stays apart.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(
     export,
     export_to = "../../src/types/bindings/",

@@ -45,3 +45,39 @@ says which number fields it edits, so a remote change still keeps what is being 
 address field of the sources view is its own ref, which a reload does not touch.
 
 Research, data model and contracts: none, no data or interface changes.
+
+---
+
+# Plan: User Story 2 (2026-12-29)
+
+## Summary
+
+haex-brain ships FR-113 and FR-114 (PR haexhub/haex-brain#95). The vault bumps the five brain
+crates to that revision, hands the catalog to the view, checks a new entry with
+`AddressPattern::parse` and offers suggestions and a reach chooser on the sources view. No storage
+change: a permitted source stays one string of the settings.
+
+## Reuse
+
+- **Reused as it is**: `Catalog::builtin` and `AddressPattern::parse` (`brain-sources`);
+  `useKnowledgeSettings`; the action `settings.knowledge.set`.
+- **Extended**: `KnowledgeSettingsView` (`brain/commands.rs`) gains `catalog`; `settings::set`
+  refuses a new entry that is no pattern; `addSource` (`src/lib/settings/knowledge.ts`) becomes
+  `addSources`, for one source or a topic; `scripts/check-knowledge-settings.ts`.
+- **New**: `src-tauri/src/brain/sources.rs` (catalog and refusal as the window sees them, command
+  `brain_check_source`); `reachPattern` in `src/lib/settings/knowledge.ts`; `SourceAddForm.vue`
+  and `SourceSuggestions.vue` in `src/components/settings/knowledge/`.
+
+## UI Building Blocks
+
+- **Reused as it is**: `SettingsGroup` (with `radio`), `SettingsRow`, `SettingsOptionRow`,
+  `UiInput`, `UiButton`, `UiButtonDelete`.
+- **Extended**: none.
+- **New**: none. The two new components arrange these.
+
+## Design
+
+The chooser only builds a string from what was typed; whether it is a pattern is decided in Rust.
+A typed wildcard is taken as typed. A refusal stands under the field. A suggestion is permitted when
+the list holds exactly its address; it is then removed in its row. The other permitted addresses are
+listed as own ones above the address field (`ownSources`).

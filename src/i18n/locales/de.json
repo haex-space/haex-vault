@@ -118,6 +118,10 @@
         "unreadable": "Die Datei lässt sich nicht lesen."
       }
     },
+    "page": {
+      "back": "Zurück",
+      "progress": "Schritt {step} von {total}"
+    },
     "firstOpen": {
       "loadFailed": {
         "title": "Etwas ist schiefgelaufen",
@@ -554,7 +558,7 @@
         "next": "Neue Entscheidung",
         "rating": "Neue Einstufung:",
         "expert": "Experte:",
-        "unreadable": "Was bestätigt werden soll, lässt sich nicht vollständig anzeigen. Lehne ab.",
+        "unreadable": "Was bestätigt werden soll, lässt sich nicht vollständig anzeigen. Lade es erneut oder lehne ab.",
         "reason": {
           "different_values": "Sie nennen verschiedene Werte.",
           "opposite_statements": "Sie sagen das Gegenteil.",
@@ -1132,6 +1136,9 @@
       }
     },
     "cliTools": {
+      "program": "Programm",
+      "programNote": "Version, Aktualisierung und Entfernen gelten für alle Accounts von {name}.",
+      "removeAccounts": "Ohne das Programm lassen sich diese Accounts auf diesem Gerät nicht verwenden: {accounts}.",
       "title": "{name}-Programm",
       "install": "Installieren",
       "update": "Aktualisieren",
@@ -1144,7 +1151,7 @@
       "statusUnavailable": "Programmstatus nicht verfügbar",
       "remove": "Entfernen",
       "removeTitle": "{name} entfernen?",
-      "removeBody": "Das Programm wird aus diesem Vault gelöscht und die Verbindung zu deinem Abo getrennt. Du kannst es jederzeit wieder installieren und dich neu anmelden.",
+      "removeBody": "Das Programm wird aus diesem Vault gelöscht. Deine Accounts bleiben, und du kannst es jederzeit wieder installieren.",
       "line": {
         "notInstalled": "Nicht installiert",
         "notInstalledSize": "Nicht installiert · {download} Download, {disk} in diesem Vault",
@@ -1213,6 +1220,9 @@
       "refreshing": "Wird aktualisiert…",
       "refreshFailed": "Modelle konnten nicht aktualisiert werden",
       "signOut": "Abmelden",
+      "removeAccount": "Account entfernen",
+      "removeAccountTitle": "{name} entfernen?",
+      "removeAccountBody": "Die Anmeldung und die Modelle dieses Accounts werden gelöscht, samt allem, was auf sie verweist. Das Programm bleibt installiert.",
       "signOutTitle": "Von {name} abmelden?",
       "signOutBody": "Die gespeicherte Anmeldung wird aus diesem Vault entfernt. Programm, Modelle, Favoriten, Freigaben und Agentenprofile bleiben erhalten; bis zur nächsten Anmeldung sind die Modelle nicht nutzbar."
     },
@@ -2568,12 +2578,37 @@
       "invalidCount": "Gib eine ganze Zahl ab 1 ein.",
       "sources": {
         "title": "Erlaubte Quellen",
-        "none": "Keine Quelle erlaubt",
-        "noneHint": "Die Wissensbasis ruft nichts ab, bis du eine Quelle erlaubst.",
         "add": "Adresse der Quelle",
         "addButton": "Erlauben",
         "remove": "{source} entfernen",
-        "hint": "Die Wissensbasis ruft nur die hier aufgeführten Adressen ab: Eine erlaubte Seite erlaubt weder ihre Nachbarn noch die Seiten darunter. Gilt für die ganze Vault, auf allen Geräten."
+        "hint": "Die Wissensbasis ruft nur Quellen ab, die du hier erlaubst, um Aussagen mit Zitaten zu belegen. Erlauben allein ruft noch nichts ab. „*.“ vor dem Namen erlaubt alle Subdomains, „/*“ am Ende alles unter diesem Pfad; ohne beides gilt genau die eine Adresse. Gilt für die ganze Vault, auf allen Geräten.",
+        "own": "Eigene Adressen",
+        "preview": "Erlaubt wird: {pattern}",
+        "reach": {
+          "label": "Wie viel soll erlaubt sein?",
+          "page": "Diese Seite",
+          "path": "Dieser Pfad und alles darunter",
+          "site": "Die ganze Website"
+        },
+        "subdomains": "Mit Subdomains",
+        "subdomainsHint": "Gilt für die Subdomains, nicht für die Domain selbst: *.example.org enthält example.org nicht.",
+        "refusal": {
+          "blank": "Die Adresse ist leer.",
+          "unreadable": "Die Adresse lässt sich nicht lesen.",
+          "misplaced_wildcard": "Im Namen der Website darf * nur als „*.“ am Anfang stehen.",
+          "public_suffix": "Dieser Platzhalter würde Websites verschiedener Betreiber erlauben."
+        },
+        "addSuggestion": "{name} erlauben",
+        "addTopic": "Alle aus diesem Thema",
+        "addTopicNamed": "Alle Quellen aus {topic} erlauben",
+        "license": "Lizenz: {license}",
+        "licenseUnknown": "unbekannt",
+        "kinds": {
+          "reference_work": "Nachschlagewerk",
+          "standards_body": "Standardisierung",
+          "official_documentation": "Offizielle Dokumentation",
+          "legal_publication": "Amtliche Gesetzestexte"
+        }
       },
       "revisions": {
         "title": "Überarbeitungen",
@@ -3284,7 +3319,8 @@
         "refreshModels": "Anbieter-Modelle aktualisieren",
         "connectProvider": "Anbieter verbinden",
         "submitCode": "Anmeldecode senden",
-        "remove": "Abo-Anbieter entfernen",
+        "remove": "Abo-Account entfernen",
+        "removeProgram": "Programm eines Abo-Anbieters entfernen",
         "setDenyRules": "Deny-Regeln setzen"
       },
       "autonomy": {
@@ -5555,6 +5591,7 @@
       "replacesOne": "Ersetzt: {value}",
       "replaceHint": "Ersetzt die gespeicherten haex-Adressen dieser Vault durch die aus dieser Weitergabe.",
       "addresses": "Vault {npub} · {devices} Geräte, {relays} Relays, davon neu: {newDevices} Geräte, {newRelays} Relays",
+      "addressesUpdated": "Vault {npub} · {devices} Geräte, {relays} Relays. Die Angaben, wie diese Geräte erreichbar sind, sind neuer",
       "summary": "{added} hinzufügen, {updated} aktualisieren, {skipped} nicht übernehmen",
       "accept": "Übernehmen",
       "stale": "Der Kontakt hat sich seit der Vorschau geändert. Die Vorschau ist neu geladen, bitte noch einmal wählen.",

@@ -66,7 +66,7 @@ echo "under test: $subject"
 install_desktop_base() {
   local sonames=(libasound.so.2 libpipewire-0.3.so.0 libxkbcommon.so.0 libexpat.so.1 libfontconfig.so.1 libfreetype.so.6 libfribidi.so.0
     libharfbuzz.so.0 libX11.so.6 libX11-xcb.so.1 libxcb.so.1 libdrm.so.2 libgbm.so.1
-    libwayland-client.so.0 libGL.so.1 libEGL.so.1)
+    libwayland-client.so.0 libGL.so.1 libEGL.so.1 libGLESv2.so.2)
   if command -v dnf > /dev/null; then
     dnf install -y "${sonames[@]/%/()(64bit)}" || return
   elif command -v zypper > /dev/null; then
@@ -75,7 +75,7 @@ install_desktop_base() {
     apt-get update -o Acquire::Retries=3 || return
     DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends libasound2t64 libpipewire-0.3-0t64 libxkbcommon0 \
       libexpat1 libfontconfig1 libfreetype6 libfribidi0 libharfbuzz0b libx11-6 libx11-xcb1 \
-      libxcb1 libdrm2 libgbm1 libwayland-client0 libgl1 libegl1 || return
+      libxcb1 libdrm2 libgbm1 libwayland-client0 libgl1 libegl1 libgles2 || return
   fi
 }
 
@@ -111,6 +111,9 @@ install_package() {
 
 # --- Repository methods --------------------------------------------------------------------------
 
+# RHEL and its rebuilds; Fedora leaves the macro empty.
+is_rhel() { [ -n "$(rpm -E '%{?rhel}')" ]; }
+
 # What a desktop installation of the distribution has and its container image lacks, and nothing the
 # package itself needs: that has to come from the package's own dependencies.
 prepare_system() {
@@ -121,7 +124,10 @@ prepare_system() {
       # No terminal for debconf's questions; packages take their defaults.
       echo 'debconf debconf/frontend select Noninteractive' | debconf-set-selections
       ;;
-    dnf) dnf install -y sudo ;;
+    dnf)
+      dnf install -y sudo || return
+      if is_rhel; then dnf install -y /usr/bin/script; fi
+      ;;
     zypper) zypper --non-interactive install sudo ;;
     pacman)
       # An installed Arch has a pacman keyring with a local signing key, the image ships without one.
@@ -132,15 +138,15 @@ prepare_system() {
 
 # Runs a file of page commands, stopping at the first that fails. The answers come through standard
 # input: "y" where the default is no or a question has no default, an empty line (the default) for
-# pacman, which asks for a number when several packages provide a dependency. zypper refuses answers
-# that do not come from a terminal, so it gets one, with an answer every second until the commands end
+# pacman, which asks for a number when several packages provide a dependency. zypper, and dnf 4 (RHEL)
+# when it imports a signing key, refuse answers that do not come from a terminal, so they get one, with an answer every second until the commands end
 # (`script` does not stop while its input goes on, and does not pass the commands' status on).
 run_commands() { # <file>
   local answer=y
   [ "$method" = pacman ] && answer=""
   echo "+ $(basename "$1"):"
   sed 's/^/    /' "$1"
-  if [ "$method" = zypper ]; then
+  if [ "$method" = zypper ] || { [ "$method" = dnf ] && is_rhel; }; then
     local result
     result=$(mktemp -u)
     TERM=dumb script -qc "stty -echo; bash -e -o pipefail '$1'; echo \$? > '$result'" /dev/null \
@@ -171,7 +177,7 @@ require_version() { # <version> <after what>
 install_previous() {
   case "$method" in
     apt) apt-get install -y --allow-downgrades "haex-vault=$previous" ;;
-    dnf) dnf install -y --allow-downgrade "haex-vault-$previous" ;;
+    dnf) dnf downgrade -y "haex-vault-$previous" ;;
     zypper) zypper --non-interactive install --oldpackage "haex-vault=$previous" ;;
     pacman)
       # The database names only the newest package; the earlier files stay beside it.
@@ -241,6 +247,24 @@ install_from_repository() {
   if [ "$method" = pacman ]; then check_trusted_key; fi
 }
 
+# A display without a screen. It comes after the library checks, so that what it pulls in cannot hide a
+# library the package misses there. RHEL 10 has no Xvfb; EPEL, which the package needs anyway, has weston.
+install_display() {
+  if command -v apt-get > /dev/null; then
+    apt-get update -o Acquire::Retries=3 || return
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends xvfb dbus
+  elif command -v zypper > /dev/null; then
+    zypper --non-interactive install xorg-x11-server-Xvfb dbus-1-daemon
+  elif command -v pacman > /dev/null; then
+    pacman -S --noconfirm --needed xorg-server-xvfb dbus
+  else
+    local server=xorg-x11-server-Xvfb
+    local repos=()
+    if is_rhel; then server=weston repos=(--enablerepo=crb); fi
+    dnf install -y "${repos[@]}" "$server" /usr/bin/dbus-run-session /usr/bin/dbus-daemon
+  fi
+}
+
 if [ -n "$method" ]; then
   install_from_repository
 else
@@ -286,4 +310,38 @@ grep -q "missing the agent's slug" <<< "$output" \
   || fail "$subject on $PRETTY_NAME did not start (exit $status): $(head -n 3 <<< "$output")"
 [[ $status -eq 1 ]] \
   || fail "$subject exited with status $status after the expected startup diagnostic"
-echo "OK: $subject installs and starts on $PRETTY_NAME"
+
+# That start ends before any window exists, so the app is also started as a user does. It must still
+# run after 30 s, with the WebKit process that draws its window.
+step "installing a display" install_display
+chmod -R a+rX /tmp
+useradd -m probe
+cat > /tmp/session.sh <<'SESSION'
+export HOME=/home/probe XDG_RUNTIME_DIR=/home/probe/run
+mkdir -m 700 "$XDG_RUNTIME_DIR"
+cd "$HOME"
+if command -v Xvfb > /dev/null; then
+  Xvfb :99 > display.log 2>&1 &
+  export DISPLAY=:99
+else
+  weston --backend=headless --socket=probe > display.log 2>&1 &
+  export WAYLAND_DISPLAY=probe
+fi
+sleep 3
+dbus-run-session -- "$@" > app.log 2>&1 &
+app=$!
+sleep 30
+result=0
+if ! kill -0 "$app" 2> /dev/null; then
+  echo "the app ended within 30 s"
+  result=1
+elif ! grep -qs '^WebKitWebProces' /proc/[0-9]*/comm; then
+  echo "the app runs, but no WebKit web process does"
+  result=1
+fi
+[ "$result" -eq 0 ] || cat display.log app.log
+exit "$result"
+SESSION
+setpriv --reuid=probe --regid="$(id -g probe)" --init-groups bash /tmp/session.sh "${start[@]}" \
+  || fail "$subject on $PRETTY_NAME opens no window (log above)"
+echo "OK: $subject installs, starts and opens its window on $PRETTY_NAME"

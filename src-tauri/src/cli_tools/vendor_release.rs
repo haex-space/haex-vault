@@ -2,16 +2,14 @@
 //!
 //! Two questions, each only on the person's action: the check asks which version is newest (one
 //! request, kept for an hour in the vendor's folder of the vault), and an install of a version
-//! that is not listed reads the release manifest, whose detached signature must be the pinned
-//! key's. Requests carry nothing about the vault, the account or the device, and follow
+//! that is not listed finds what its download will be checked against ([`Verifier`]): a signed
+//! manifest, a GitHub release's two checksums, or a bundle inside the archive. Requests carry nothing about the vault, the account or the device, and follow
 //! redirects only to hosts of the vendor's definition.
 
-use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use pgp::composed::{Deserializable, DetachedSignature};
 use reqwest::{redirect, Client};
 use semver::Version;
 use serde::{Deserialize, Serialize};
@@ -20,14 +18,20 @@ use uuid::Uuid;
 use super::catalog::{check_url, Artifact, ArtifactKind, VendorDefinition};
 use super::install::InstallError;
 use super::platform::PlatformKey;
-use super::update_source::UpdateSource;
+use super::update_source::Verifier;
+
+mod github;
+mod openpgp;
+mod sigstore;
+
+pub use sigstore::verify_bundle;
 
 /// Where the last answer of the check is kept, in the vendor's folder of the vault.
 const ANSWER_FILE: &str = "latest.json";
 /// How long an answer is used before the vendor is asked again, unless the person asks.
 const ANSWER_LIFETIME: Duration = Duration::from_secs(60 * 60);
-/// A manifest, a signature or a version is small; anything larger is not one.
-const ANSWER_LIMIT: usize = 1 << 20;
+/// A manifest, a signature or a release description is small; anything larger is not one.
+const ANSWER_LIMIT: usize = 4 << 20;
 const VERSION_LIMIT: usize = 32;
 
 /// The vendor's newest version and when it was asked (seconds since 1970).
@@ -69,10 +73,7 @@ pub async fn check(
         }
     }
     let body = fetch(&client(vendor)?, &updates.latest_url).await?;
-    let version = std::str::from_utf8(&body)
-        .ok()
-        .and_then(|text| plain_version(text.trim()))
-        .ok_or(InstallError::BadAnswer)?;
+    let version = newest(&updates.verifier, &body).ok_or(InstallError::BadAnswer)?;
     let answer = Answer {
         version,
         checked_at: now,
@@ -95,6 +96,15 @@ pub async fn check(
     Ok(Some(answer))
 }
 
+/// The version a vendor's answer to "what is newest" names.
+fn newest(verifier: &Verifier, body: &[u8]) -> Option<String> {
+    match verifier {
+        Verifier::OpenpgpManifest { .. } => plain_version(std::str::from_utf8(body).ok()?.trim()),
+        Verifier::GithubRelease { tag_prefix, .. } => github::newest(body, tag_prefix),
+        Verifier::SigstoreBundle { .. } => sigstore::newest(body),
+    }
+}
+
 /// A release version: semver without a pre-release, of a length a version has.
 fn plain_version(text: &str) -> Option<String> {
     let version = Version::parse(text).ok()?;
@@ -102,19 +112,7 @@ fn plain_version(text: &str) -> Option<String> {
         .then(|| text.to_string())
 }
 
-#[derive(Debug, Deserialize)]
-struct Manifest {
-    version: String,
-    platforms: BTreeMap<String, ManifestPlatform>,
-}
-
-#[derive(Debug, Deserialize)]
-struct ManifestPlatform {
-    checksum: String,
-    size: u64,
-}
-
-/// The program of `version` for a device of key `host`, from the vendor's signed manifest.
+/// The program of `version` for a device of key `host`, with what it will be checked against.
 pub async fn verified_artifact(
     vendor: &VendorDefinition,
     version: &str,
@@ -127,60 +125,16 @@ pub async fn verified_artifact(
         .ok_or(InstallError::UnknownVersion)?;
     // The version goes into an address: only a plain one.
     let version = plain_version(version).ok_or(InstallError::UnknownVersion)?;
-    let client = client(vendor)?;
-    let address = updates.manifest_url(&version);
-    let body = fetch(&client, &address).await?;
-    let signature = fetch(&client, &format!("{address}.sig")).await?;
-    let manifest = verified_manifest(updates, &body, &signature, &version)?;
-    artifact_from(vendor, updates, &manifest, host, avx2)
-}
-
-/// The manifest, only when the pinned key signed these very bytes and it is about `version`.
-fn verified_manifest(
-    updates: &UpdateSource,
-    body: &[u8],
-    signature: &[u8],
-    version: &str,
-) -> Result<Manifest, InstallError> {
-    let key = updates
-        .release_key()
-        .map_err(|_| InstallError::SignatureInvalid)?;
-    let (signature, _) = DetachedSignature::from_reader_single(signature)
-        .map_err(|_| InstallError::SignatureInvalid)?;
-    signature
-        .verify(&key, body)
-        .map_err(|_| InstallError::SignatureInvalid)?;
-    let manifest: Manifest = serde_json::from_slice(body).map_err(|_| InstallError::BadAnswer)?;
-    if manifest.version != version {
-        return Err(InstallError::SignatureInvalid);
-    }
-    Ok(manifest)
-}
-
-fn artifact_from(
-    vendor: &VendorDefinition,
-    updates: &UpdateSource,
-    manifest: &Manifest,
-    host: PlatformKey,
-    avx2: bool,
-) -> Result<(PlatformKey, Artifact), InstallError> {
-    // As for a listed version: the device's own key, else the one it falls back to. A listed
-    // program that needs AVX2 says the same of the vendor's unlisted ones.
-    let found = host.candidates().into_iter().find_map(|key| {
-        let platform = manifest.platforms.get(key.as_str())?;
-        (avx2 || !needs_avx2(vendor, key)).then_some((key, platform))
-    });
-    let (key, platform) = found.ok_or(InstallError::UnsupportedPlatform)?;
-    let executable = vendor
-        .executable_for(key)
-        .ok_or(InstallError::UnsupportedPlatform)?;
-    let artifact = Artifact {
-        url: updates.download_url(&manifest.version, key.as_str(), executable),
-        sha256: platform.checksum.clone(),
-        size: platform.size,
-        kind: ArtifactKind::File,
-        unpacked_size: None,
-        requires_avx2: needs_avx2(vendor, key),
+    let (key, artifact) = match &updates.verifier {
+        Verifier::OpenpgpManifest { .. } => {
+            openpgp::artifact(vendor, updates, &version, host, avx2).await?
+        }
+        Verifier::GithubRelease { .. } => {
+            github::artifact(vendor, updates, &version, host, avx2).await?
+        }
+        Verifier::SigstoreBundle { .. } => {
+            sigstore::artifact(vendor, updates, &version, host, avx2)?
+        }
     };
     check_url(
         &artifact.url,
@@ -191,13 +145,46 @@ fn artifact_from(
     Ok((key, artifact))
 }
 
-/// Whether the newest listed program of `key` needs AVX2.
-pub fn needs_avx2(vendor: &VendorDefinition, key: PlatformKey) -> bool {
+/// The device's own key among `available`, else the one it falls back to. A listed program that
+/// needs AVX2 says the same of the vendor's unlisted ones.
+fn platform_among(
+    vendor: &VendorDefinition,
+    host: PlatformKey,
+    avx2: bool,
+    available: impl Fn(&str) -> bool,
+) -> Result<PlatformKey, InstallError> {
+    host.candidates()
+        .into_iter()
+        .find(|key| available(key.as_str()) && (avx2 || !needs_avx2(vendor, *key)))
+        .ok_or(InstallError::UnsupportedPlatform)
+}
+
+/// The newest listed artifact of `key`.
+fn listed(vendor: &VendorDefinition, key: PlatformKey) -> Option<&Artifact> {
     vendor
         .versions
         .iter()
         .find_map(|entry| entry.platforms.get(key.as_str()))
-        .is_some_and(|artifact| artifact.requires_avx2)
+}
+
+/// An unlisted package does not say what it unpacks to: twice the newest listed one (R12).
+fn unpacked_estimate(vendor: &VendorDefinition, key: PlatformKey) -> Option<u64> {
+    listed(vendor, key)?
+        .unpacked_size
+        .map(|size| size.saturating_mul(2))
+}
+
+fn kind_of(asset: &str) -> ArtifactKind {
+    if asset.ends_with(".zip") {
+        ArtifactKind::Zip
+    } else {
+        ArtifactKind::TarGz
+    }
+}
+
+/// Whether the newest listed program of `key` needs AVX2.
+pub fn needs_avx2(vendor: &VendorDefinition, key: PlatformKey) -> bool {
+    listed(vendor, key).is_some_and(|artifact| artifact.requires_avx2)
 }
 
 /// A client that follows redirects only to hosts of this vendor, under a generic name.
@@ -244,6 +231,9 @@ async fn fetch(client: &Client, address: &str) -> Result<Vec<u8>, InstallError> 
     Ok(body)
 }
 
+#[cfg(test)]
+#[path = "vendor_release_kinds_tests.rs"]
+mod kinds_tests;
 #[cfg(test)]
 #[path = "vendor_release_tests.rs"]
 mod tests;

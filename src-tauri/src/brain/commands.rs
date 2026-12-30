@@ -12,6 +12,7 @@ use tauri::State;
 use ts_rs::TS;
 
 use super::settings;
+use super::sources::{self, SourceRefusal, SourceTopic};
 use crate::error::Result;
 use crate::state::AppState;
 use crate::state_utils::active_database;
@@ -71,13 +72,15 @@ pub struct ClaimTypeValidity {
     pub default_days: Option<u32>,
 }
 
-/// The settings as they count, and every claim type with its default validity.
+/// The settings as they count, every claim type with its default validity and the suggested
+/// sources.
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "../../src/types/bindings/")]
 pub struct KnowledgeSettingsView {
     pub settings: KnowledgeSettings,
     pub claim_types: Vec<ClaimTypeValidity>,
+    pub catalog: Vec<SourceTopic>,
 }
 
 impl KnowledgeSettingsView {
@@ -95,6 +98,7 @@ impl KnowledgeSettingsView {
         Self {
             settings: settings.into(),
             claim_types,
+            catalog: sources::suggestions(),
         }
     }
 }
@@ -125,4 +129,10 @@ pub async fn brain_settings_set(
     Ok(KnowledgeSettingsView::of(
         settings::set(&db, args.base.into(), args.settings.into()).await?,
     ))
+}
+
+/// Why `address` cannot be permitted, for the field it was typed into.
+#[tauri::command]
+pub fn brain_check_source(address: String) -> Option<SourceRefusal> {
+    sources::refusal(&address)
 }

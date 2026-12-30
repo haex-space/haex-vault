@@ -47,7 +47,10 @@ fn check_permission(ctx: &CallContext) -> Result<(), BridgeError> {
             .temporary(extension_id, PermissionKind::Peers),
     );
     let code = match permission_decision(&grants, device) {
-        Decision::Allow => return Ok(()),
+        Decision::Allow => {
+            ctx.host.peers.note_grant(extension_id);
+            return Ok(());
+        }
         Decision::Deny => ExtensionErrorCode::PermissionDenied,
         Decision::Prompt => ExtensionErrorCode::PermissionPromptRequired,
     };

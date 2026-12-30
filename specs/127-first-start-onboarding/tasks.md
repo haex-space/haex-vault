@@ -85,9 +85,9 @@ No setup: the feature adds no dependency and no project structure.
 
 ### PR C: the page frame and the names
 
-- [ ] T019 [P] [US1] `onboardingPages` in `src/lib/onboarding/pages.ts`, by the table in `data-model.md`, with tests in `scripts/check-onboarding-pages.ts`, part of `check:onboarding`: among them, the list made at vault open keeps `contact` after the name was saved or skipped.
-- [ ] T020 [US1] `src/components/onboarding/Page.vue` with its line in `DESIGN.md`, as in `contracts/ui.md`: progress, back, one main button, at most one quiet second way, always reachable.
-- [ ] T021 [US1] `src/components/onboarding/FirstOpenPages.vue` over `src/pages/workspace/[instance].vue`, `inert` below, in place of `FirstOpenSheet.vue`, which goes (needs T019, T020). The list of pages is made once, when the names were read, and not from the current `steps` of `useFirstOpen`, which drop a saved name (research R8). The `done` event of #1591 for the local network stays. Adapt `scripts/check-first-open.ts` and `answerFirstOpen` in `scripts/e2e/lib/flows.ts`.
+- [x] T019 [P] [US1] `onboardingPages` in `src/lib/onboarding/pages.ts`, by the table in `data-model.md`, with tests in `scripts/check-onboarding-pages.ts`, part of `check:onboarding`: among them, the list made at vault open keeps `contact` after the name was saved or skipped.
+- [x] T020 [US1] `src/components/onboarding/Page.vue` with its line in `DESIGN.md`, as in `contracts/ui.md`: progress, back, one main button, at most one quiet second way, always reachable.
+- [x] T021 [US1] `src/components/onboarding/FirstOpenPages.vue` over `src/pages/workspace/[instance].vue`, `inert` below, in place of `FirstOpenSheet.vue`, which goes (needs T019, T020). The list of pages is made once, when the names were read, and not from the current `steps` of `useFirstOpen`, which drop a saved name (research R8). The `done` event of #1591 for the local network stays. Adapt `scripts/check-first-open.ts` and `answerFirstOpen` in `scripts/e2e/lib/flows.ts`.
 
 ### PR D: the onboarding
 

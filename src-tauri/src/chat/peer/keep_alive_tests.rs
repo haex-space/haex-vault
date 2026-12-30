@@ -207,16 +207,16 @@ async fn keep_alives_end_a_copied_key_state_within_48_hours_and_come_once_a_day(
         anna.clock.advance(STEP_MS);
         ben.clock.advance(STEP_MS);
         passed += STEP_MS;
+        // Ben answers Anna before his own check: his new ratchet key then waits for her next
+        // keep-alive, the longest way to a renewal.
         let anna_sent = anna_check.send_keep_alives().await.expect("Anna's check");
+        let mut to_ben = settle(&archive, &ben, &mut seen_by_ben, anna_sent).await;
+        settle(&archive, &anna, &mut seen_by_anna, anna_sent).await;
         let ben_sent = ben_check.send_keep_alives().await.expect("Ben's check");
+        settle(&archive, &anna, &mut seen_by_anna, ben_sent).await;
+        to_ben.extend(settle(&archive, &ben, &mut seen_by_ben, ben_sent).await);
         from_anna += anna_sent;
         from_ben += ben_sent;
-        if anna_sent + ben_sent == 0 {
-            continue;
-        }
-        // Each side gets the other's requests and the replies to its own.
-        let to_ben = settle(&archive, &ben, &mut seen_by_ben, anna_sent + ben_sent).await;
-        settle(&archive, &anna, &mut seen_by_anna, ben_sent + anna_sent).await;
         for rumor in to_ben {
             let decrypted = copy.decrypts(&rumor);
             if renewed_after.is_some() {
@@ -247,12 +247,11 @@ async fn keep_alives_end_a_copied_key_state_within_48_hours_and_come_once_a_day(
         "before the renewal the copy still decrypts, so the test would see one claimed too early"
     );
     assert!(after_renewal > 0, "a keep-alive after the renewal");
-    for (who, sent) in [("Anna", from_anna), ("Ben", from_ben)] {
-        assert!(
-            (2..=3).contains(&sent),
-            "{who} sent {sent} keep-alives in 72 hours"
-        );
-    }
+    assert!(
+        (2..=3).contains(&from_anna),
+        "Anna sent {from_anna} keep-alives in 72 hours"
+    );
+    assert_eq!(from_ben, 1, "Ben's replies keep him from asking again");
 
     // A closed vault sends none: Ben opens again after two days and sends one at the start, Anna
     // stays closed and sends nothing.

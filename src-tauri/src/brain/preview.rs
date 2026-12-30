@@ -4,6 +4,7 @@
 
 use brain_core::actor::Actor;
 use brain_core::ids::{DisagreementId, SourceId};
+use brain_core::lang::{TermTable, Vocabulary};
 use brain_kb::{json, read, Env, KbResult};
 use brain_store::db::Transactions;
 use brain_store::source_repo;
@@ -39,19 +40,51 @@ pub(crate) fn disagreement(
     Ok(found)
 }
 
-/// The disagreement `brain_decide` is about to settle.
+/// Puts the word of each controlled term (`{"kind": "term", "value": "mass"}`) in the place of its
+/// id; a term the table does not know keeps it.
+pub(crate) fn in_words(value: &mut Value, terms: &TermTable) {
+    if value["kind"] == "term" {
+        let word = value["value"]
+            .as_str()
+            .and_then(|id| terms.find(id))
+            .and_then(|term| term.forms.first());
+        if let Some(word) = word {
+            value["value"] = Value::from(word.as_str());
+            return;
+        }
+    }
+    match value {
+        Value::Object(fields) => fields.values_mut().for_each(|v| in_words(v, terms)),
+        Value::Array(items) => items.iter_mut().for_each(|v| in_words(v, terms)),
+        _ => {}
+    }
+}
+
+/// The disagreement `brain_decide` is about to settle, its terms in the words of `language`, or in
+/// English where the vocabulary does not have that language.
 #[tauri::command]
 pub async fn brain_disagreement_preview(
     app: AppHandle,
     state: State<'_, AppState>,
     id: Uuid,
+    language: String,
 ) -> Result<Option<Value>> {
     let db = active_database(&state)?;
     let vault = state.active_name()?.ok_or(HaexError::VaultClosed)?;
     let ports = ports::open(&app, &db, &vault).await.map_err(failed)?;
     // The ports hold a blocking client: they are used and dropped off the async runtime.
     tauri::async_runtime::spawn_blocking(move || {
-        disagreement(&db, &ports.env(), DisagreementId::from_uuid(id)).map_err(failed)
+        let mut shown =
+            disagreement(&db, &ports.env(), DisagreementId::from_uuid(id)).map_err(failed)?;
+        let vocabulary = Vocabulary::builtin().map_err(failed)?;
+        let data = vocabulary
+            .language(&language)
+            .or_else(|_| vocabulary.language("en"))
+            .map_err(failed)?;
+        if let Some(claims) = shown.as_mut().and_then(|view| view.get_mut("claims")) {
+            in_words(claims, &data.terms);
+        }
+        Ok(shown)
     })
     .await
     .map_err(failed)?

@@ -3,4 +3,8 @@
 /**
  * The confirmed haex-vault addresses of a share against what the target has.
  */
-export type ContactShareAddresses = { npub: string, devices: number, relays: number, newDevices: number, newRelays: number, };
+export type ContactShareAddresses = { npub: string, devices: number, relays: number, newDevices: number, newRelays: number,
+/**
+ * A later card than the stored ones says something else about reaching the known devices.
+ */
+updated: boolean, };

@@ -1,0 +1,41 @@
+name: Install tests (weekly)
+
+# The release runs the install tests once. A distribution released after it, or a change in one the
+# tests already cover, can break the install page's commands with no commit here, so the published
+# repositories and the tap are installed from again every week. The commands come from the release
+# asset, which is what the install page shows; the systems come from this branch, so a system the page
+# names before a release carries its commands fails here.
+
+on:
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    name: Read the latest release
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.latest.outputs.version }}
+    steps:
+      - id: latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag=$(gh release view --json tagName --jq .tagName)
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+
+  install-tests:
+    name: Published
+    needs: version
+    uses: ./.github/workflows/install-tests.yml
+    with:
+      part: published
+      version: ${{ needs.version.outputs.version }}
+      platforms: repository,homebrew
+      commands_from_release: true

@@ -28,23 +28,33 @@ export function useProviderSearchEntries(): ComputedRef<SearchExtra[]> {
   onMounted(loadAsync)
   onVaultTablesChanged(['providers'], loadAsync)
 
-  return computed(() =>
-    providerSearchEntries({
-      vendors:
-        capabilities.value?.cliDelegates === false
-          ? []
-          : CLI_TOOL_VENDORS.map((key) => ({
-              key,
-              title:
-                providers.value
-                  .find((p) => p.kind === 'cli_delegate' && p.adapter === key)
-                  ?.displayName?.trim() || t(`chat.model.delegate.${key}`),
-              keywords: `${t(`chat.model.delegate.${key}`)} ${t(`settings.providers.search.vendor.${key}`)}`,
-            })),
+  const words = (vendor: string) =>
+    `${t(`chat.model.delegate.${vendor}`)} ${t(`settings.providers.search.vendor.${vendor}`)}`
+
+  return computed(() => {
+    const runs = capabilities.value?.cliDelegates !== false
+    const accounts = runs
+      ? providers.value.filter((p) => p.kind === 'cli_delegate' && p.adapter)
+      : []
+    return providerSearchEntries({
+      vendors: runs
+        ? CLI_TOOL_VENDORS.filter(
+            (key) => !accounts.some((account) => account.adapter === key),
+          ).map((key) => ({
+            key,
+            title: t(`chat.model.delegate.${key}`),
+            keywords: words(key),
+          }))
+        : [],
+      accounts: accounts.map((account) => ({
+        id: account.id,
+        title: account.name,
+        keywords: words(String(account.adapter)),
+      })),
       endpoints: providers.value
         .filter((p) => p.adapter === OPENAI_COMPATIBLE)
         .map((p) => ({ id: p.id, name: p.name })),
       endpointKeywords: t('settings.providers.search.endpoint'),
-    }),
-  )
+    })
+  })
 }

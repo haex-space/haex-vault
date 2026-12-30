@@ -285,6 +285,14 @@ fn a_disagreement_is_listed_until_the_user_settles_it() {
         shown["claims"][0]["quotes"][0]["source"]["locator"].is_string(),
         "{shown}"
     );
+    // A term reads as its word; the other atoms stay as they are.
+    let vocabulary = brain_core::lang::Vocabulary::builtin().expect("the vocabulary");
+    let mut claims = shown["claims"].clone();
+    let german = &vocabulary.language("de").expect("german").terms;
+    crate::brain::preview::in_words(&mut claims, german);
+    let content = &claims[0]["content"]["structured"];
+    assert_eq!(content["property"]["value"], "Masse", "{claims}");
+    assert_eq!(content["subject"]["value"], "Pendel", "{claims}");
 }
 
 #[test]

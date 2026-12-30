@@ -395,7 +395,9 @@ wird nach 5 Sekunden getrennt.
 - **FR-008**: Verweigern oder Entziehen der Berechtigung, Deaktivieren oder Entfernen der Erweiterung,
   das Schließen ihres letzten Rahmens auf dem Gerät und das Schließen der Vault MÜSSEN alle Kanäle und
   Lobbys der Erweiterung auf diesem Gerät schließen und ihre offenen Einladungen zurückziehen; die
-  Gegenseiten MÜSSEN das Ende erfahren.
+  Gegenseiten MÜSSEN das Ende erfahren. Entzogen ist auch eine erteilte Berechtigung, die entfernt
+  oder auf „nachfragen“ gesetzt wird. Ein durch Einladung geöffneter Kanal, für den noch nie eine
+  Entscheidung getroffen wurde, bleibt.
 
 **Einladungen**
 

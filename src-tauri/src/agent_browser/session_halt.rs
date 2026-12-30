@@ -72,6 +72,11 @@ impl Session {
         lock_or_recover(&self.page_call)
     }
 
+    /// Fires when the call that has the pages now was cancelled.
+    pub(super) fn page_halted(&self) -> CancellationToken {
+        self.page_call().halted.clone()
+    }
+
     pub(in crate::agent_browser) fn call_starts(self: &Arc<Self>) -> RunningCall {
         let id = {
             let mut call = self.page_call();
