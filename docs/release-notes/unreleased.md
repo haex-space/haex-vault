@@ -27,3 +27,18 @@ these lines into the notes and deletes the entry here.
 An older HaexVault does not know the address class and ignores such a permission row. A remembered
 denial for a class is then not applied on that device, and the extension is checked by name only,
 as before this update.
+
+## Several accounts per provider (spec 128)
+
+- A vault can hold several accounts of Claude Code, Codex and Abacus AI. "Add provider" offers a
+  vendor also when it has an account already. Each account has its own name, models, favorites and
+  sign-in; a second account is shown with a number until you give it a name.
+- HaexVault never switches to another account by itself: on a usage limit the chat shows the error,
+  and you pick a model of another account.
+- Signing out and removing are about one account. The program is removed separately, for all accounts.
+
+### Devices with an older version
+
+Update every linked device before you add a second account. An older HaexVault shows one of the
+accounts only, and signing in, signing out or removing there acts on several: with Abacus AI, signing
+in there deletes the other accounts.

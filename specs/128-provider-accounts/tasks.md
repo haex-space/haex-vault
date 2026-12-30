@@ -53,13 +53,13 @@
 
 ## Stage C: the names everywhere (`feat/128-c-account-names`)
 
-- [ ] T022 [US2] `MessageList.vue`: "answered by" with the account's name. `useErrorString.ts`: the account of a run's error.
-- [ ] T023 [US2] `useModelInventory.ts`, the favorites and search results of the picker: the account's name on each entry when a vendor has
+- [x] T022 [US2] `MessageList.vue`: "answered by" with the account's name. `useErrorString.ts`: the account of a run's error.
+- [x] T023 [US2] `useModelInventory.ts`, the favorites and search results of the picker: the account's name on each entry when a vendor has
       more than one.
-- [ ] T024 [US2] Go through every use of `chat.model.delegate.*` and every list of providers (extension grants, replacement
+- [x] T024 [US2] Go through every use of `chat.model.delegate.*` and every list of providers (extension grants, replacement
       question, agent profiles, usage of voice and task models) and show the account's name. Record the result in the pull request.
-- [ ] T025 [US4] e2e with two devices: each connects an account before they sync; both list both, with different names and each with its own entry.
-- [ ] T026 [P] `DESIGN.md` (view of a provider account), help texts, spec 121 FR-010, FR-025 and spec 096 FR-006 with a pointer to this spec;
+- [x] T025 [US4] e2e with two devices: each connects an account before they sync; both list both, with different names and each with its own entry.
+- [x] T026 [P] `DESIGN.md` (view of a provider account), help texts, spec 121 FR-010, FR-025 and spec 096 FR-006 with a pointer to this spec;
       release note about older versions.
 - [ ] T027 Manual run of [quickstart.md](./quickstart.md) with real accounts.
 

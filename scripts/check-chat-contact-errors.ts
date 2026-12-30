@@ -96,6 +96,7 @@ test('a cause the chat names by a language key is shown as its text', () => {
         unavailableTool: () => null,
       },
       '~/lib/marketplace/errors': { reasonKey: () => null },
+      '~/lib/providers/accountNames': { accountName: () => undefined },
     }),
     {
       useI18n: () => ({

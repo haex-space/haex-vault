@@ -6,6 +6,7 @@
  * group below the list adds a provider (stage F): a vendor not connected yet, or an endpoint.
  */
 import { toast } from 'vue-sonner'
+import { addableVendors } from '~/lib/providers/addChoices'
 import { CLI_TOOL_VENDORS, usable } from '~/lib/cli-tools'
 import {
   endpointState,
@@ -56,14 +57,9 @@ const entries = computed(() =>
 )
 
 /** The vendors the list shows, in list order: what the "Add provider" row offers. */
-const vendorKeys = computed(() => [
-  ...new Set(
-    entries.value.flatMap((entry) => {
-      if (entry.kind === 'vendor') return [entry.key]
-      return entry.kind === 'account' ? [entry.vendor] : []
-    }),
-  ),
-])
+const vendorKeys = computed(() =>
+  addableVendors(entries.value, delegatesBlocked.value),
+)
 
 /** How a vendor's row stands, or that of its account `id`. */
 function vendorFacts(vendor: string, id?: string) {

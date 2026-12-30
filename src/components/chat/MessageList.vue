@@ -91,7 +91,7 @@ function delegateAnsweredByLabel(modelId: string | null): string | null {
   if (vendor !== 'claude' && vendor !== 'codex' && vendor !== 'abacusai')
     return null
   return t('chat.model.answeredByDelegate', {
-    name: t(`chat.model.delegate.${vendor}`),
+    name: provider.name,
   })
 }
 

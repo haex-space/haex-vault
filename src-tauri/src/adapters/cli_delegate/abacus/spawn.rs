@@ -4,10 +4,10 @@ use super::super::autonomy::{AutonomyMode, AutonomyUnavailable};
 use super::super::process::{configure_process_group, map_spawn_error, ChildLifecycle};
 use super::super::{build_transcript_prompt, haex_mcp, DelegateChatContext, DelegateVendor};
 use super::{
-    build_command, drive, fatal_reason, permission_mode, read_credential, read_stderr_tail,
-    startup_error, user_line, write_attachments, write_line, write_run_settings, Outcome,
-    CREDENTIAL_REFUSED, DEVICE_CODE_ENV, READ_ONLY_TOOLS_REACH_APPROVAL_BRIDGE,
-    STARTUP_PROBE_TIMEOUT,
+    build_command, drive, fatal_reason, for_account, permission_mode, read_credential,
+    read_stderr_tail, reason_for_account, startup_error, user_line, write_attachments, write_line,
+    write_run_settings, Outcome, CREDENTIAL_REFUSED, DEVICE_CODE_ENV,
+    READ_ONLY_TOOLS_REACH_APPROVAL_BRIDGE, STARTUP_PROBE_TIMEOUT,
 };
 use crate::adapters::types::StreamError;
 use crate::adapters::{AdapterError, AdapterStream, ChatRequest};
@@ -56,7 +56,10 @@ pub(super) async fn spawn_abacus_invocation_with_coverage(
     if asks && !(approval_coverage_verified && runtime.approvals_verified) {
         return Err(super::super::approvals_unverified(DelegateVendor::Abacus));
     }
-    let credential = read_credential(context.database.as_ref(), runtime.account()).await?;
+    let account = runtime.account();
+    let credential = read_credential(context.database.as_ref(), account)
+        .await
+        .map_err(|error| for_account(error, account))?;
     let run = runtime.run_folder().map_err(|error| AdapterError::Http {
         reason: format!("failed to create the run folder for abacusai: {error}"),
     })?;
@@ -126,7 +129,7 @@ pub(super) async fn spawn_abacus_invocation_with_coverage(
         Ok(Ok(None) | Err(_)) => {
             child.terminate_and_reap().await;
             let stderr = stderr_task.await.unwrap_or_default();
-            return Err(startup_error(&stderr));
+            return Err(for_account(startup_error(&stderr), account));
         }
         Err(_) => {
             child.terminate_and_reap().await;
@@ -172,7 +175,7 @@ pub(super) async fn spawn_abacus_invocation_with_coverage(
             let reason = fatal_reason(&String::from_utf8_lossy(&stderr));
             let _ = tx.send(Err(match reason.as_deref() {
                 Some("not_authenticated" | "access_denied") => {
-                    StreamError::Model(CREDENTIAL_REFUSED.to_owned())
+                    StreamError::Model(reason_for_account(CREDENTIAL_REFUSED, account))
                 }
                 Some(reason) => StreamError::Internal(format!("abacusai: {reason}")),
                 None => StreamError::UnexpectedEnd,
