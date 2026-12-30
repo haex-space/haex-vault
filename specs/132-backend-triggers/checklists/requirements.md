@@ -1,4 +1,4 @@
-# Specification Quality Checklist: Background triggers and agent tools for extension backends
+# Specification Quality Checklist: Background runs and agent tools for extension backends
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
 **Created**: 2026-12-30
@@ -31,4 +31,4 @@
 
 ## Notes
 
-- FR-010 (devices) and FR-011 (events) decided by the user on 2026-12-30.
+- Scope reduced and devices decided by the user on 2026-12-30.

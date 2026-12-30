@@ -1,4 +1,4 @@
-# Feature Specification: Background triggers and agent tools for extension backends
+# Feature Specification: Background runs and agent tools for extension backends
 
 **Feature Branch**: `docs/132-backend-triggers`
 
@@ -6,19 +6,27 @@
 
 **Status**: Draft
 
-**Input**: Issue #1623, deferred from spec 110 (T062): a backend can be started by a schedule, by an event of the vault and by
-an agent's tool call, without a window of its extension.
+**Input**: Issue #1623, deferred from spec 110 (T062): a backend can run in the background and serve an agent's tool call, without
+a window of its extension.
 
 ## Relation to other specs
 
 - [110-wasm-extension-backend](../110-wasm-extension-backend/spec.md): a backend runs only when a frame of its extension
-  calls it. This spec adds starts without a frame. The end of the vault session still ends everything (110 FR-027).
+  calls it. This spec adds runs without a frame. The end of the vault session still ends everything (110 FR-027).
 - [129-backend-limits](../129-backend-limits/spec.md): the run time and memory limits apply to every run, however it started.
 - [018-extension-agent-tools](../018-extension-agent-tools/spec.md): tools are declared in the manifest, confirmed by the
   user and offered to the agent. Today a frame serves them, started hidden when none is open (018 FR-012). This spec lets a
   backend serve them instead.
-- [Design of 2026-12-04](../../docs/plans/2026-12-04-wasm-backend-design.md), "Invocation model", "Permissions" and
-  "Resources": phase 3.
+- [Design of 2026-12-04](../../docs/plans/2026-12-04-wasm-backend-design.md), "Invocation model" and "Permissions": phase 3.
+  This spec does not build the design's schedules in the manifest, event subscriptions or background budget.
+
+## Clarifications
+
+### Session 2026-12-30
+
+- Q: Does an extension name a schedule or events in its manifest? → A: no; it only says that it may run in the background,
+  and HaexVault starts it at a fixed interval. The limits of a run bound it; there is no budget over time.
+- Q: On which devices does it run in the background? → A: only on devices where it is switched on
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -27,8 +35,8 @@ an agent's tool call, without a window of its extension.
 The user asks the agent for something an extension can do. The extension's backend does it. No frame of the extension is
 started, not even a hidden one.
 
-**Why this priority**: tools are confirmed, offered and approved already; only who serves them is new. It works without a
-schedule, a budget or a decision about devices.
+**Why this priority**: tools are confirmed, offered and approved already; only who serves them is new. It needs no decision
+about devices.
 
 **Independent Test**: install an extension whose manifest declares a tool served by its backend, let the agent call it with
 no window open, and read the result in the chat.
@@ -40,49 +48,37 @@ no window open, and read the result in the chat.
 2. **Given** the backend asks for something the user has not confirmed, **When** the tool runs, **Then** it is refused without
    a question, the tool call reports the refusal, and the extension's log names what was refused.
 
-### User Story 2 - A backend works on a schedule (Priority: P2)
+### User Story 2 - A backend runs in the background (Priority: P2)
 
-An extension declares that its backend runs every so often, for example to fetch new entries. The user sees the schedule at
-install, confirms it, and can switch it off later.
+An extension says it needs to run in the background, for example to fetch new entries. The user sees that at install,
+confirms it, and can switch it off per device.
 
-**Why this priority**: it is the main reason for background work, and it needs the budget and the settings.
+**Why this priority**: it is the second half of the issue and needs the settings.
 
-**Independent Test**: install an extension with a schedule, keep the vault open without a window of it, and see the runs in
-the extension's settings.
-
-**Acceptance Scenarios**:
-
-1. **Given** a confirmed schedule and an open vault, **When** the time has come, **Then** the backend runs and the settings
-   show when and how it ended.
-2. **Given** a run that is still going, **When** the next one is due, **Then** no second run starts.
-3. **Given** the background budget is used up, **When** a run is due, **Then** it is not started, and the settings say why.
-4. **Given** the vault was closed over several due times, **When** it is opened, **Then** at most one run makes up for them.
-5. **Given** the extension was confirmed on another device, **When** the time has come on this one, **Then** nothing runs until
-   the user switches it on here.
-
-### User Story 3 - A backend reacts to an event of the vault (Priority: P3)
-
-**Why this priority**: it saves polling.
-
-**Independent Test**: install an extension subscribed to synced changes of its data, sync a change from a second device, and see one run.
+**Independent Test**: install such an extension, keep the vault open without a window of it, and see the runs in the
+extension's settings.
 
 **Acceptance Scenarios**:
 
-1. **Given** a confirmed subscription, **When** the event happens while the vault is open, **Then** the backend runs once with
-   the kind of the event.
-2. **Given** the event happens many times in a short while, **When** runs are due, **Then** they are joined, not stacked.
+1. **Given** background runs switched on, **When** the vault is opened, **Then** the backend runs, and the settings show when
+   and how the run ended.
+2. **Given** an open vault, **When** 15 minutes have passed since the last run started, **Then** the backend runs again.
+3. **Given** a run that is still going, **When** the next one is due, **Then** no second run starts.
+4. **Given** the extension was confirmed on another device, **When** the vault is opened on this one, **Then** nothing runs
+   until the user switches it on here.
+5. **Given** background runs switched off, **When** time passes, **Then** nothing runs.
 
 ### Edge Cases
 
-- The vault is locked, closed or the app ends during a background run: the run is cancelled, nothing is made up later
-  beyond the one run of the next opening.
-- The extension is disabled, updated or removed: its schedules and subscriptions end at once, running runs as in 110 FR-033
-  and FR-020.
-- A background run would change what another run is changing: the extension sees what two calls from a frame would see.
-- A phone puts the app to sleep: nothing runs while it sleeps; this spec adds no service that keeps it awake.
-- A development version (developer mode): tools work as for an installed one; schedules and subscriptions run only while
-  the user has switched them on for this project.
-- A run fails again and again: it keeps its schedule, and the settings show the failures.
+- The vault is locked, closed or the app ends during a background run: the run is cancelled.
+- The extension is disabled, updated or removed: its background runs stop at once, running ones as in 110 FR-033 and FR-020.
+- A phone puts the app to sleep: nothing runs while it sleeps; after waking, at most one run is due. This spec adds no
+  service that keeps the phone awake.
+- A development version (developer mode): tools work as for an installed one; background runs only while the user has
+  switched them on for this project.
+- A run fails again and again: it keeps running at the same interval, and the settings show the failures.
+- The user has confirmed a long run time: background runs may then keep the device busy for most of the time. The user can
+  switch them off or lower the run time (spec 129).
 
 ## Requirements _(mandatory)_
 
@@ -90,15 +86,15 @@ the extension's settings.
 
 **Declaration and consent**
 
-- **FR-001**: The manifest MUST be able to declare a schedule, subscriptions to events, and for each tool that the backend
+- **FR-001**: The manifest MUST be able to declare that the backend runs in the background, and for each tool that the backend
   serves it. A declaration without a backend, or one that cannot be understood, MUST be refused at install.
-- **FR-002**: The install dialog MUST show schedules, subscriptions and backend tools together with the permissions. An
-  update that adds one, or makes a schedule more frequent, MUST ask again. One that removes or slows MUST NOT ask.
+- **FR-002**: The install dialog MUST show both together with the permissions. An update that adds background runs or a
+  backend tool MUST ask again. One that removes them MUST NOT ask.
 
 **Rights**
 
-- **FR-003**: A run started by a schedule, an event or a tool call MUST only get what the user has already confirmed. Anything
-  else MUST be refused without any question and written to the extension's log. No dialog of HaexVault may appear for such a run.
+- **FR-003**: A background run or a tool run MUST only get what the user has already confirmed. Anything else MUST be refused
+  without any question and written to the extension's log. No dialog of HaexVault may appear for such a run.
 - **FR-004**: A tool call of the agent MUST still follow the approval mode of the tool's effect (018 FR-011). The approval
   allows the call, not additional rights of the backend.
 
@@ -106,55 +102,43 @@ the extension's settings.
 
 - **FR-005**: Background runs MUST happen only while the vault is open on the device, MUST end with the vault session and
   MUST NOT keep a locked vault reachable.
-- **FR-006**: A schedule MUST NOT be more frequent than once in 15 minutes. A schedule asking for more MUST be refused at
-  install.
-- **FR-007**: Of one extension, at most one background run MUST be going at a time. Runs that become due meanwhile are
-  joined into one.
-- **FR-008**: Due times missed while the vault was closed or the device slept MUST lead to at most one run.
-- **FR-009**: Background runs MUST NOT delay calls a user is waiting for: they take no place that a frame call or a tool call
+- **FR-006**: An extension that is switched on MUST be run once after the vault is opened, and again 15 minutes after its last
+  background run started.
+- **FR-007**: Of one extension, at most one background run MUST be going at a time. Runs that become due meanwhile, or while
+  the device slept, MUST lead to at most one run.
+- **FR-008**: Background runs MUST NOT delay calls a user is waiting for: they take no place that a frame call or a tool call
   needs.
-- **FR-010**: A schedule or subscription MUST run only on devices where it is switched on. Confirming it at install or
-  update switches it on for that device only; the user switches further devices on or off in the extension's settings. Tools
-  are not bound to this.
-- **FR-011**: A subscription MUST be one of two events: the vault was opened on this device; a sync brought changes of the
-  extension's own data. Neither needs a permission of its own. Any other event MUST be refused at install.
-
-**Budget**
-
-- **FR-012**: Each extension MUST have a budget of background run time per hour on each device, 120 seconds by default, which
-  the user can change. When it is used up, scheduled and event runs MUST be skipped until time is free again. Tool calls do
-  not count.
 
 **Control**
 
-- **FR-013**: The extension's settings MUST show its schedules and subscriptions, let the user switch each on or off for this
-  device, show the budget and what of it is used, and show the last runs with time, cause and outcome.
-- **FR-014**: The list of background activity (110 FR-031) MUST include running background runs, and the user MUST be able
+- **FR-009**: Background runs MUST happen only on devices where they are switched on. Confirming them at install or update
+  switches them on for that device only; the user switches further devices on or off. Tools are not bound to this.
+- **FR-010**: The extension's settings MUST show whether it runs in the background on this device, let the user switch that,
+  and show the last runs with time and outcome.
+- **FR-011**: The list of background activity (110 FR-031) MUST include running background runs, and the user MUST be able
   to end one.
-- **FR-015**: A tool served by a backend MUST be offered, matched and shown in the chat like any extension tool (018 FR-005
+- **FR-012**: A tool served by a backend MUST be offered, matched and shown in the chat like any extension tool (018 FR-005
   to FR-013).
 
 ### Key Entities
 
-- **Schedule**: belongs to one extension; how often; confirmed or not; switched on or off per device.
-- **Subscription**: an extension's interest in one kind of event.
-- **Background budget**: per extension and device, run time per hour.
-- **Run record**: per device; extension, cause, start, end, outcome.
+- **Background consent**: per extension; confirmed by the user; switched on or off per device.
+- **Run record**: per device; extension, start, end, outcome.
 
 ## Success Criteria _(mandatory)_
 
 ### Measurable Outcomes
 
 - **SC-001**: An agent's call of a backend tool with no window open returns its result without any frame being created.
-- **SC-002**: No background run, however it was started, leads to a question on screen.
-- **SC-003**: With default settings, one extension uses at most 120 seconds of background run time in any hour on a device.
+- **SC-002**: No background run or tool run leads to a question from the backend on screen.
+- **SC-003**: One extension starts at most 5 background runs within any hour on a device with the vault open once.
 - **SC-004**: After the vault is locked, no run of any extension is still going.
-- **SC-005**: The user can see for every extension when its backend last ran without them and why, and can stop it from doing
-  so in two steps from the extension's settings.
+- **SC-005**: The user can see for every extension when its backend last ran in the background, and can switch that off in
+  two steps from the extension's settings.
 
 ## Assumptions
 
 - No operating-system service and no wake-up of a closed app. Work while the vault is closed is not part of this spec.
+- Events of the vault (for example synced changes) can be added later; until then an extension sees changes at its next run.
 - Model jobs started by a background run are not part of this spec (issue #1625).
-- A sync that only brings what the extension's own backend wrote on this device is not a change that starts it again.
 - A run record stays on the device and is bounded like the extension's log.
