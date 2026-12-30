@@ -346,7 +346,7 @@ useControllerDialog({
       </div>
     </template>
     <template #footer>
-      <div class="flex justify-end gap-2">
+      <div class="flex justify-end gap-2" @keydown.esc="answerAsync(null)">
         <UiButton
           size="sm"
           variant="outline"
