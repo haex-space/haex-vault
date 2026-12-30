@@ -7,7 +7,7 @@ use ts_rs::TS;
 use super::interrupted::kept_in;
 use super::{blocking, device_entry, device_path, ends_of, place_of, Ends, Place};
 use crate::files::access::Want;
-use crate::files::local::edit;
+use crate::files::local::edit::{self, check_name};
 use crate::files::state::FilesState;
 use crate::files::transfer::local::{prepare, touches_own, Job};
 use crate::files::transfer::remote::{prepare_remote, RemoteJob};
@@ -38,7 +38,7 @@ pub async fn files_create_folder(
     }
     let parent = device_path(&files, &source, &path, Want::Write)?;
     let own = files.own.clone();
-    blocking(move || edit::create_folder(&parent, &name, &own)).await
+    blocking(move || edit::create_folder(&parent, check_name(&name)?, &own)).await
 }
 
 /// Creates an empty file.
@@ -62,7 +62,7 @@ pub async fn files_create_file(
     }
     let parent = device_path(&files, &source, &path, Want::Write)?;
     let own = files.own.clone();
-    blocking(move || edit::create_file(&parent, &name, &own)).await
+    blocking(move || edit::create_file(&parent, check_name(&name)?, &own)).await
 }
 
 /// Renames an entry in its folder (FR-017).
@@ -86,7 +86,7 @@ pub async fn files_rename(
     }
     let entry = device_entry(&files, &source, &path, Want::Write)?;
     let own = files.own.clone();
-    blocking(move || edit::rename(&entry, &new_name, &own)).await
+    blocking(move || edit::rename(&entry, check_name(&new_name)?, &own)).await
 }
 
 /// Where a copy or move goes.
