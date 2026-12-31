@@ -22,6 +22,7 @@ use crate::mcp_server::grants::{DesktopLevel, Rights};
 struct Fake {
     rights: Arc<Mutex<Rights>>,
     reader: Arc<Mutex<Reader>>,
+    turn: Arc<Mutex<String>>,
 }
 
 #[async_trait]
@@ -32,6 +33,14 @@ impl LookEnv for Fake {
 
     fn reader(&self) -> Reader {
         lock_or_recover(&self.reader).clone()
+    }
+
+    fn turn(&self) -> String {
+        lock_or_recover(&self.turn).clone()
+    }
+
+    async fn provider_name(&self, _: &Reader) -> String {
+        String::new()
     }
 }
 
@@ -72,7 +81,9 @@ fn rig(level: DesktopLevel, yes: bool) -> Rig {
         reader: Arc::new(Mutex::new(Reader {
             model: "eyes".into(),
             cloud: false,
+            provider: None,
         })),
+        turn: Arc::new(Mutex::new("turn-1".into())),
     };
     let tools = LookTools {
         env: env.clone(),
@@ -80,6 +91,7 @@ fn rig(level: DesktopLevel, yes: bool) -> Rig {
         prompts,
         register: register.clone(),
         agreed: Default::default(),
+        shown_in: Default::default(),
     };
     Rig {
         tools,
@@ -99,7 +111,14 @@ impl Rig {
             .await
     }
 
+    /// Starts a session; the window covers at once what it hides.
     async fn start(&self) -> Result<NativeReply, NativeError> {
+        let started = self.start_uncovered().await;
+        self.tools.sessions.covered();
+        started
+    }
+
+    async fn start_uncovered(&self) -> Result<NativeReply, NativeError> {
         self.call(SESSION_START, json!({ "purpose": "look" })).await
     }
 
@@ -208,4 +227,53 @@ async fn an_external_agent_is_refused() {
         .run(LOOK, json!({}), &call, &CancellationToken::new())
         .await;
     assert_eq!(code(refused), "forbidden_for_agents");
+}
+
+#[tokio::test(start_paused = true)]
+async fn no_picture_is_taken_before_the_window_covers_the_passwords() {
+    let rig = rig(DesktopLevel::Look, true);
+    rig.start_uncovered().await.expect("started");
+    assert_eq!(code(rig.call(LOOK, json!({})).await), "cover_not_ready");
+    rig.tools.sessions.covered();
+    assert!(!rig
+        .call(LOOK, json!({}))
+        .await
+        .expect("look")
+        .images
+        .is_empty());
+}
+
+#[tokio::test]
+async fn every_turn_gets_a_picture_first_and_the_provider_is_part_of_the_yes() {
+    let rig = rig(DesktopLevel::Look, true);
+    rig.start().await.expect("started");
+    assert!(!rig
+        .call(LOOK, json!({}))
+        .await
+        .expect("look")
+        .images
+        .is_empty());
+    assert!(rig
+        .call(LOOK, json!({}))
+        .await
+        .expect("look")
+        .images
+        .is_empty());
+    *lock_or_recover(&rig.env.turn) = "turn-2".into();
+    assert!(!rig
+        .call(LOOK, json!({}))
+        .await
+        .expect("look")
+        .images
+        .is_empty());
+    lock_or_recover(&rig.env.reader).provider = Some(uuid::Uuid::new_v4());
+    assert_eq!(code(rig.call(LOOK, json!({})).await), "no_session");
+}
+
+#[tokio::test]
+async fn a_revoked_right_ends_the_running_session() {
+    let rig = rig(DesktopLevel::Look, true);
+    rig.start().await.expect("started");
+    rig.tools.sessions.rights_changed(&Rights::default());
+    assert!(rig.tools.sessions.screens().is_none());
 }

@@ -15,6 +15,7 @@ import { toast } from 'vue-sonner'
 import { getAppRoutes } from '~/components/wm/appRoutes'
 import { useWmTab } from '~/composables/useWmTab'
 import { ROUTER_DEPTH_KEY, useTabRouter } from '~/composables/useTabRouter'
+import { coveredForAgent } from '~/lib/desktop/cover'
 import { matchRoute } from '~/lib/wm/routeMatch'
 
 const depth = inject(ROUTER_DEPTH_KEY, 0)
@@ -29,13 +30,13 @@ const match = computed(() =>
 )
 const component = computed(() => match.value?.chain[depth]?.component)
 
-// Spec 126 FR-017: the password window stays covered while an agent without that right sees the
+// Spec 126 FR-017: the password and wallet windows stay covered while an agent without that right sees the
 // screen. The page under the cover stays mounted, so nothing typed is lost.
 const { session } = useDesktopSession()
 const covered = computed(
   () =>
     depth === 0 &&
-    tab.appId === 'passwords' &&
+    coveredForAgent(tab.appId) &&
     session.value?.hidesPasswords === true,
 )
 

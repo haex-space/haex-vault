@@ -7,6 +7,7 @@ use serde::Serialize;
 use ts_rs::TS;
 
 use crate::consent::{Asker, Consent, ConsentKind, Effect, Facts, Lasts, Parked, Yes};
+use crate::mcp_server::grants::Rights;
 use crate::prompt_park::PromptPark;
 
 /// Event the start question goes out on.
@@ -24,6 +25,8 @@ pub struct DesktopQuestion {
     pub purpose: String,
     /// The model that gets the pictures.
     pub model: String,
+    /// The account the pictures are sent through; empty for a model of this device.
+    pub provider: String,
     /// Whether it runs elsewhere, so that the pictures leave this device.
     pub cloud: bool,
 }
@@ -43,7 +46,11 @@ impl Parked<bool> for DesktopQuestion {
             effect,
         );
         facts.action = Some("desktop.session.start".to_owned());
-        facts.to = vec![self.model.clone()];
+        facts.to = vec![if self.provider.is_empty() {
+            self.model.clone()
+        } else {
+            format!("{} ({})", self.model, self.provider)
+        }];
         facts.claim = Some(self.purpose.clone());
         Some(Consent {
             facts,
@@ -73,6 +80,10 @@ pub trait Running: Send + Sync {
     fn view(&self) -> Option<DesktopSessionView>;
     /// Ends the session at once.
     fn stop(&self);
+    /// The window covered what the session hides.
+    fn covered(&self);
+    /// The built-in agent's rights changed: a session they no longer allow ends (FR-015).
+    fn rights_changed(&self, rights: &Rights);
     /// The user lets a paused session go on.
     fn resume(&self) -> Result<(), String>;
 }

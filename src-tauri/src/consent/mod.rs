@@ -9,6 +9,7 @@
 
 mod facts;
 
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, LazyLock, Mutex};
 
 use tokio::sync::watch;
@@ -98,6 +99,7 @@ struct Inner {
     /// How many are open.
     open: watch::Sender<usize>,
     closed: Mutex<Option<ClosedNotice>>,
+    opened: AtomicU64,
 }
 
 /// The open questions. Cheap to clone.
@@ -110,6 +112,7 @@ impl Default for ConsentRegister {
             entries: Mutex::new(Vec::new()),
             open: watch::Sender::new(0),
             closed: Mutex::new(None),
+            opened: AtomicU64::new(0),
         }))
     }
 }
@@ -131,6 +134,7 @@ impl ConsentRegister {
         missing: Option<Missing>,
         decide: Decide,
     ) -> OpenTicket {
+        self.0.opened.fetch_add(1, Ordering::SeqCst);
         self.change(|entries| {
             entries.push(Entry {
                 id: id.to_owned(),
@@ -155,6 +159,11 @@ impl ConsentRegister {
                 missing: entry.missing,
             })
             .collect()
+    }
+
+    /// How many were ever entered: who compares two readings also sees one that closed in between.
+    pub fn opened(&self) -> u64 {
+        self.0.opened.load(Ordering::SeqCst)
     }
 
     pub fn is_open(&self) -> bool {

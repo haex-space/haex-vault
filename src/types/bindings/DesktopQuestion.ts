@@ -13,6 +13,10 @@ purpose: string,
  */
 model: string,
 /**
+ * The account the pictures are sent through; empty for a model of this device.
+ */
+provider: string,
+/**
  * Whether it runs elsewhere, so that the pictures leave this device.
  */
 cloud: boolean, };

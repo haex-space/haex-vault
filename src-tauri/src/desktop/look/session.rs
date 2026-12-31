@@ -3,6 +3,7 @@
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use haex_desktop_control::{
     AccessOptions, Backend, Error, Event, Look, LookResult, ScreenInfo, Session, SessionOptions,
@@ -10,8 +11,13 @@ use haex_desktop_control::{
 };
 use tokio::sync::broadcast::error::RecvError;
 
+use crate::chat::tools::action_tool::ActionEffect;
 use crate::desktop::control::{DesktopSessionView, Running};
 use crate::locks::lock_or_recover;
+use crate::mcp_server::grants::{covers_whole_area, DesktopLevel, Rights};
+
+/// How long a picture waits for the window to cover what it hides.
+const COVER_WAIT: Duration = Duration::from_secs(3);
 
 /// A picture is made to fit into this, which the models read without scaling it down again.
 const FIT: (u32, u32) = (1568, 1568);
@@ -27,6 +33,8 @@ struct Active {
     session: Arc<Session>,
     purpose: String,
     hides_passwords: bool,
+    /// The window said it shows the cover.
+    covered: bool,
 }
 
 #[derive(Default)]
@@ -100,9 +108,18 @@ impl Sessions {
                 session: Arc::new(session),
                 purpose: purpose.to_owned(),
                 hides_passwords,
+                covered: false,
             });
         }
         self.watch(id, events);
+        // What ended it before the events were followed is only in the state.
+        if self
+            .running()
+            .is_some_and(|s| s.state() == SessionState::Ended)
+        {
+            self.end_if(id);
+            return Err(Error::Stopped);
+        }
         self.tell();
         Ok(screens)
     }
@@ -127,6 +144,44 @@ impl Sessions {
         }
         if !matches!(ended, Slot::Idle) {
             self.tell();
+        }
+    }
+
+    /// Ends the session `id` and no later one.
+    fn end_if(&self, id: u64) {
+        let ended = {
+            let mut slot = lock_or_recover(&self.0.slot);
+            match &*slot {
+                Slot::Running(active) if active.id == id => std::mem::take(&mut *slot),
+                _ => return,
+            }
+        };
+        if let Slot::Running(active) = &ended {
+            active.session.stop();
+        }
+        self.tell();
+    }
+
+    /// Waits for the cover of a session that hides something; `false` when none came.
+    pub async fn wait_for_cover(&self) -> bool {
+        let ready = || match &*lock_or_recover(&self.0.slot) {
+            Slot::Running(active) => !active.hides_passwords || active.covered,
+            _ => true,
+        };
+        tokio::time::timeout(COVER_WAIT, async {
+            while !ready() {
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+        })
+        .await
+        .is_ok()
+    }
+
+    /// Which session runs: two equal readings mean the same one.
+    pub fn current(&self) -> Option<u64> {
+        match &*lock_or_recover(&self.0.slot) {
+            Slot::Running(active) => Some(active.id),
+            _ => None,
         }
     }
 
@@ -160,7 +215,7 @@ impl Sessions {
                 }
                 match event {
                     Event::ScreenLocked | Event::SharingEnded | Event::Stopped => {
-                        sessions.end();
+                        sessions.end_if(id);
                         break;
                     }
                     _ => sessions.tell(),
@@ -188,6 +243,20 @@ impl Running for Sessions {
 
     fn stop(&self) {
         self.end();
+    }
+
+    fn covered(&self) {
+        if let Slot::Running(active) = &mut *lock_or_recover(&self.0.slot) {
+            active.covered = true;
+        }
+    }
+
+    fn rights_changed(&self, rights: &Rights) {
+        let may_see_passwords = covers_whole_area(rights, "passwords", ActionEffect::Read);
+        let allowed = rights.desktop != DesktopLevel::Off;
+        if !allowed || (!may_see_passwords && !self.hides_passwords()) {
+            self.end();
+        }
     }
 
     fn resume(&self) -> Result<(), String> {

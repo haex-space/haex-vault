@@ -6670,7 +6670,7 @@
       "title": "Let the agent see the screen?",
       "purpose": "The agent says it is for",
       "local": "The model {model} runs on this device, the pictures stay here.",
-      "cloud": "The model {model} does not run on this device: the pictures go to its provider.",
+      "cloud": "For the model {model}, the pictures are sent to the provider “{provider}”.",
       "covers": "With \"Allow\" the agent may look again and again until you stop it, in every program. Everything visible is on the pictures.",
       "allow": "Allow",
       "deny": "Deny"

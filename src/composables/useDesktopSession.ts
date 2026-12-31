@@ -10,13 +10,17 @@ const session = shallowRef<DesktopSessionView | null>(null)
 let listening: Promise<void> | null = null
 
 async function listenAsync() {
+  let heard = false
   await listen<DesktopSessionView | null>(
     'desktop-session-changed',
-    ({ payload }) => (session.value = payload),
+    ({ payload }) => {
+      heard = true
+      session.value = payload
+    },
   )
-  session.value = await invoke<DesktopSessionView | null>(
-    'desktop_session_state',
-  )
+  const now = await invoke<DesktopSessionView | null>('desktop_session_state')
+  // A change heard meanwhile is newer than this answer.
+  if (!heard) session.value = now
 }
 
 export function useDesktopSession() {

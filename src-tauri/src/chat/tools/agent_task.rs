@@ -23,6 +23,8 @@ pub struct AgentTask {
     /// The model's name as the user knows it.
     pub model: String,
     pub locality: Locality,
+    /// The account the model is used through; `None` for a model of this device.
+    pub provider: Option<uuid::Uuid>,
     /// The model as an agent profile sees it (spec 083); `None` for a delegate, which is judged
     /// over MCP as itself.
     pub subject: Option<Subject>,
@@ -40,6 +42,7 @@ impl AgentTask {
             id: turn_id.to_owned(),
             model: model_name(&session.model_id),
             locality,
+            provider: session.provider_id,
             subject: crate::agent_profiles::local::subject_of_session(session),
         }
     }
@@ -66,6 +69,7 @@ pub async fn with_subject<F: Future>(subject: Option<Subject>, work: F) -> F::Ou
         id: String::new(),
         model: String::new(),
         locality: Locality::Cloud,
+        provider: None,
         subject: None,
     });
     task.subject = subject;
@@ -85,6 +89,7 @@ pub async fn with_origin<F: Future>(
             id: uuid::Uuid::new_v4().to_string(),
             model: model.unwrap_or_default(),
             locality,
+            provider: None,
             subject,
         },
         work,

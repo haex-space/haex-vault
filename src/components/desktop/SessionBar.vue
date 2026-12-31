@@ -10,6 +10,17 @@ const { t } = useI18n()
 const { errString } = useErrorString()
 const { session } = useDesktopSession()
 
+// The agent gets no picture until the cover over the passwords is painted.
+watch(
+  session,
+  async (now) => {
+    if (!now?.hidesPasswords) return
+    await nextTick()
+    setTimeout(() => void runAsync('desktop_session_covered'), 150)
+  },
+  { immediate: true },
+)
+
 async function runAsync(command: string): Promise<void> {
   await invoke(command).catch((error: unknown) => {
     toast.error(t('desktop.bar.failed'), {
@@ -25,7 +36,7 @@ async function runAsync(command: string): Promise<void> {
     v-if="session"
     role="status"
     data-testid="desktop-session-bar"
-    class="bg-card text-card-foreground border-destructive fixed top-2 left-1/2 z-[100] flex max-w-[calc(100%-1rem)] -translate-x-1/2 items-center gap-3 rounded-lg border-2 px-3 py-2 text-sm shadow-lg"
+    class="bg-card text-card-foreground border-destructive pointer-events-auto fixed top-2 left-1/2 z-[100] flex max-w-[calc(100%-1rem)] -translate-x-1/2 items-center gap-3 rounded-lg border-2 px-3 py-2 text-sm shadow-lg"
   >
     <span class="min-w-0 truncate">
       {{ session.paused ? t('desktop.bar.paused') : t('desktop.bar.running') }}

@@ -6670,7 +6670,7 @@
       "title": "Bildschirm ansehen lassen?",
       "purpose": "Der Agent sagt, wofür",
       "local": "Das Modell {model} läuft auf diesem Gerät, die Bilder bleiben hier.",
-      "cloud": "Das Modell {model} läuft nicht auf diesem Gerät: Die Bilder gehen an seinen Anbieter.",
+      "cloud": "Die Bilder gehen für das Modell {model} an den Anbieter „{provider}“.",
       "covers": "Mit „Erlauben“ darf der Agent bis zum Stopp immer wieder hinsehen, in jedem Programm. Alles Sichtbare ist auf den Bildern.",
       "allow": "Erlauben",
       "deny": "Ablehnen"

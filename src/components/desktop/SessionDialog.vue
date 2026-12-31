@@ -43,7 +43,10 @@ async function answerAsync(yes: boolean): Promise<void> {
         <ShadcnAlertDialogDescription>
           {{
             current.cloud
-              ? t('desktop.question.cloud', { model: current.model })
+              ? t('desktop.question.cloud', {
+                  model: current.model,
+                  provider: current.provider,
+                })
               : t('desktop.question.local', { model: current.model })
           }}
         </ShadcnAlertDialogDescription>

@@ -6,7 +6,7 @@
 //! `name_empty`, `standard_fixed`, `profile_missing`, `profile_rights_changed`, `subject_unknown`.
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter, Runtime, State};
+use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 use ts_rs::TS;
 use uuid::Uuid;
 
@@ -246,7 +246,23 @@ pub async fn agent_profile_rights_set<R: Runtime>(
         Some(true) => {}
     }
     changed(&app);
+    tell_desktop_session(&app, &state).await;
     Ok(())
+}
+
+/// A right taken from the built-in agent ends its running look at the screen at once (spec 126
+/// FR-015). Every other change of its rights is still seen at its next call.
+async fn tell_desktop_session<R: Runtime>(app: &AppHandle<R>, state: &State<'_, AppState>) {
+    let controls = app.try_state::<crate::desktop::control::DesktopControls>();
+    let Some(running) = controls.as_ref().and_then(|c| c.running.get()) else {
+        return;
+    };
+    let Ok(db) = state.database() else { return };
+    let subject = super::local::builtin_subject();
+    let rights = db
+        .read(move |q| super::local::rights_for(q, subject.as_ref()))
+        .await;
+    running.rights_changed(&rights.unwrap_or_default());
 }
 
 fn set_rights_if_current(

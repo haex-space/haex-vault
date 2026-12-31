@@ -38,12 +38,32 @@ impl LookEnv for AppEnv {
             Some(task) => Reader {
                 cloud: task.locality == Locality::Cloud,
                 model: task.model,
+                provider: task.provider,
             },
             None => Reader {
                 model: String::new(),
                 cloud: true,
+                provider: None,
             },
         }
+    }
+
+    fn turn(&self) -> String {
+        agent_task::current()
+            .map(|task| task.id)
+            .unwrap_or_default()
+    }
+
+    async fn provider_name(&self, reader: &Reader) -> String {
+        let (Some(id), Ok(db)) = (reader.provider, self.0.state::<AppState>().database()) else {
+            return String::new();
+        };
+        db.read(|q| crate::storage::providers::list_providers(q))
+            .await
+            .ok()
+            .and_then(|all| all.into_iter().find(|p| p.id == id))
+            .map(|p| p.name)
+            .unwrap_or_default()
     }
 }
 
@@ -74,5 +94,6 @@ pub fn register(app: &AppHandle, controls: &DesktopControls, executors: &NativeE
         prompts: controls.prompts.clone(),
         register: crate::consent::register().clone(),
         agreed: Default::default(),
+        shown_in: Default::default(),
     }));
 }

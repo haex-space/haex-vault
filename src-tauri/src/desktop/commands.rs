@@ -33,3 +33,11 @@ pub fn desktop_session_continue(controls: State<'_, DesktopControls>) -> Result<
 pub fn desktop_session_answer(controls: State<'_, DesktopControls>, request_id: String, yes: bool) {
     controls.prompts.answer(&request_id, yes);
 }
+
+/// The window has covered what the running session hides: pictures may be taken.
+#[tauri::command]
+pub fn desktop_session_covered(controls: State<'_, DesktopControls>) {
+    if let Some(running) = controls.running.get() {
+        running.covered();
+    }
+}

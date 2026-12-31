@@ -111,6 +111,7 @@ macro_rules! command_list_with {
         desktop::commands::desktop_session_stop,
         desktop::commands::desktop_session_continue,
         desktop::commands::desktop_session_answer,
+        desktop::commands::desktop_session_covered,
         agent_browser::commands::agent_browser_prompt_answer,
         agent_browser::commands::agent_browser_sessions,
         agent_browser::commands::agent_browser_control,
