@@ -55,6 +55,10 @@ test('build and run arguments are split at the first --', () => {
     run: ['name', '--', 'x'],
   })
   assert.deepEqual(splitArguments(['-p', 'haex', '--test', 'a']).run, [])
+  assert.deepEqual(
+    splitArguments(['--color', 'never', '-P', 'ci', '--build-jobs', '4']).run,
+    [],
+  )
   assert.throws(() => splitArguments(['--lib', 'name']), /after --/)
 })
 

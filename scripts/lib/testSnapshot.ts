@@ -29,7 +29,7 @@ export interface BinariesList {
 
 /** The options of the build that take their value as the next argument. */
 const WITH_VALUE = new Set(
-  '-p --package --exclude --test --bin --example --bench --features -F -j --jobs --cargo-profile --target --config -Z'.split(
+  '-p --package --exclude --test --bin --example --bench --features -F -j --jobs --cargo-profile --target --config -Z --color --target-dir --build-jobs --profile -P --message-format --lockfile-path'.split(
     ' ',
   ),
 )

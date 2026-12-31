@@ -265,6 +265,8 @@ async function testWithoutLock(args: string[]): Promise<void> {
   const runs = join(env.CARGO_TARGET_DIR as string, '..', 'runs')
   const folder = join(runs, String(process.pid))
   removeAbandoned(runs)
+  // A killed run with the same process id may have left one.
+  rmSync(folder, { recursive: true, force: true })
   mkdirSync(folder, { recursive: true })
   // Ctrl-C reaches the running command from the terminal too; this process ends a wait for the
   // lock, starts nothing more and cleans up.
