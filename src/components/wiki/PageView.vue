@@ -219,16 +219,18 @@ function addMissing(title: string) {
           data-testid="wiki-mention"
         />
       </SettingsGroup>
-      <WikiNewPage
-        v-model:open="adding"
-        :preset-title="missingTitle"
-        :preset-wiki="page.wiki ?? undefined"
-      />
       <WikiProposeStatement
         v-model:open="proposing"
         :wiki="page.wiki ?? ''"
         :page="page.page"
       />
     </template>
+
+    <!-- Apart from the page: one that is gone meanwhile must not close it. -->
+    <WikiNewPage
+      v-model:open="adding"
+      :preset-title="missingTitle"
+      :preset-wiki="page?.wiki ?? undefined"
+    />
   </div>
 </template>

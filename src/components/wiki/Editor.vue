@@ -114,8 +114,8 @@ async function saveAsync() {
     )
     if (answer.refused) {
       const said = refusalText(answer.refused)
-      if (router.route.path === from) {
-        // It is said at the field.
+      if (router.route.path === from && written.text === text) {
+        // It is said at the field, which still shows the refused text.
         preview.value = false
         error.value = said
       } else {
