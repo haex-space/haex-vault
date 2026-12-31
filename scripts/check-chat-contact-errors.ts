@@ -108,3 +108,50 @@ test('a cause the chat names by a language key is shown as its text', () => {
   for (const [reason, text] of Object.entries(texts))
     assert.equal(errString({ kind: 'InvalidInput', reason }), text)
 })
+
+test('a delegate code that ends a run part way is worded with the account', () => {
+  const { errString } = runComposable(
+    composablePath('useErrorString'),
+    sandbox({
+      '~/lib/agents/profiles': { profileErrorCode: () => null },
+      '~/lib/cli-tools': {
+        cliToolErrorCode: () => null,
+        unavailableTool: () => null,
+      },
+      '~/lib/marketplace/errors': { reasonKey: () => null },
+      '~/lib/providers/accountNames': {
+        accountName: (id: string) => (id === 'a-2' ? 'Abacus AI 2' : undefined),
+      },
+    }),
+    {
+      useI18n: () => ({
+        t: (key: string, params?: { name?: string }) =>
+          params?.name ? `${key} ${params.name}` : key,
+        te: (key: string) => key === 'errors.delegate.credential_refused',
+      }),
+    },
+  ).useErrorString()
+  const lastError = ref<string | null>(null)
+  const { useChatTranscript } = runComposable(
+    composablePath('useChatTranscript'),
+    sandbox({ '~/lib/chat/messageQueue': { NEW_CONVERSATION: 'new' } }),
+  )
+  const none = ref(null)
+  const { applyError } = useChatTranscript(
+    {},
+    ref({}),
+    ref('t'),
+    ...[none, none, none, none, none, none, none],
+    lastError,
+    ...[none, new Map(), none, none],
+    errString,
+  )
+  const reason = 'model error: delegate.credential_refused: abacusai: a-2'
+  applyError({ threadId: 't', messageId: 'm', reason })
+  assert.equal(
+    lastError.value,
+    'errors.delegate.credential_refused Abacus AI 2',
+  )
+  applyError({ threadId: 't', messageId: 'm', reason: 'model error: no' })
+  assert.equal(lastError.value, 'model error: no')
+})
