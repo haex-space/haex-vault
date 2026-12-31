@@ -26,7 +26,7 @@ use super::ops::{child_named, now_ms, stat, write_version};
 use super::route::{forget_level, open, vault_error, view, Located};
 use super::tree::{facts, Item, Version};
 use super::{damaged, format_error, new_id, OpenFolder};
-use crate::files::local::edit::check_name;
+use crate::files::local::edit::PortableName;
 use crate::files::storage_source::{storage_error, StorageFiles};
 use crate::files::{Entry, FilesError, FilesErrorCode};
 
@@ -46,8 +46,12 @@ fn cancelled() -> FilesError {
 }
 
 /// Renames the encrypted folder at `at` (its head) or the entry at `at` (its sidecar).
-pub async fn rename(files: &StorageFiles, at: &Located, name: &str) -> Result<Entry, FilesError> {
-    check_name(name)?;
+pub async fn rename(
+    files: &StorageFiles,
+    at: &Located,
+    name: PortableName<'_>,
+) -> Result<Entry, FilesError> {
+    let name = name.as_str();
     if at.rest.is_empty() {
         return rename_folder(files, at, name).await;
     }

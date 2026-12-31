@@ -5,6 +5,7 @@ import type {
   DelegateVendor,
   Provider,
 } from '~/composables/useProviders'
+import { signInEnd } from '~/lib/providers/signInEnd'
 
 interface DelegateSignInState {
   connecting: boolean
@@ -22,8 +23,8 @@ interface DelegateSignInState {
   finishedId?: string
 }
 
-/** Per vendor, what listens for the account of a new sign-in while its view may be closed. */
-const newAccountListeners = new Map<DelegateVendor, UnlistenFn>()
+/** Per account (or the new one of a vendor), what listens for the end of its sign-in while its view may be closed. */
+const signInListeners = new Map<string, UnlistenFn>()
 
 /**
  * Everything one CLI vendor's view needs (spec 121 research R3), drawn out of the old list component
@@ -125,25 +126,32 @@ export function useDelegateVendor(vendor: DelegateVendor, accountId?: string) {
     }
   }
 
+  const listenerKey = `${vendor}:${accountId ?? 'new'}`
+
+  function stopListening() {
+    signInListeners.get(listenerKey)?.()
+    signInListeners.delete(listenerKey)
+  }
+
   /**
-   * Remembers which account a sign-in for a new one writes, also when it finishes after the view
-   * was left. Only this device's own report counts, not a row that a sync brings. An account that
-   * was there before the sign-in began is a late report of an earlier one.
+   * Follows a sign-in to its end, also when it ends after the view was left. For a new account it
+   * remembers which one was written. Only this device's own report counts, not a synced row.
    */
-  async function watchNewAccountAsync() {
-    if (accountId) return
+  async function watchSignInAsync() {
     const state = signIn.value
     state.before = accounts.value.map((account) => account.id)
     state.finishedId = undefined
-    newAccountListeners.get(vendor)?.()
-    newAccountListeners.delete(vendor)
+    stopListening()
     const stop = await onDelegateConnectProgress((event) => {
-      if (event.vendor !== vendor || event.status !== 'success') return
-      if (event.providerId && !state.before.includes(event.providerId)) {
-        state.finishedId = event.providerId
+      if (event.vendor !== vendor) return
+      const end = signInEnd(event, accountId, state.before)
+      if (end?.kind === 'added') state.finishedId = end.id
+      else if (end) {
+        resetSignIn()
+        connecting.value = false
       }
     })
-    newAccountListeners.set(vendor, stop)
+    signInListeners.set(listenerKey, stop)
   }
 
   /** The new account of a sign-in that finished while no view was open: its page replaces this one. */
@@ -154,8 +162,7 @@ export function useDelegateVendor(vendor: DelegateVendor, accountId?: string) {
 
   function finishNewAccount(id: string) {
     signIn.value.finishedId = undefined
-    newAccountListeners.get(vendor)?.()
-    newAccountListeners.delete(vendor)
+    stopListening()
     resetSignIn()
     connecting.value = false
     router.replace(`/ai/providers/${id}`)
@@ -216,7 +223,7 @@ export function useDelegateVendor(vendor: DelegateVendor, accountId?: string) {
     }
     connecting.value = true
     try {
-      await watchNewAccountAsync()
+      await watchSignInAsync()
       const result = (await connect({
         vendor,
         name: label.value,
@@ -243,7 +250,7 @@ export function useDelegateVendor(vendor: DelegateVendor, accountId?: string) {
     emailOpen.value = false
     connecting.value = true
     try {
-      await watchNewAccountAsync()
+      await watchSignInAsync()
       await connect({
         vendor,
         name: label.value,
@@ -349,9 +356,9 @@ export function useDelegateVendor(vendor: DelegateVendor, accountId?: string) {
     if (event.vendor !== vendor) return
     // The sign-in of a new account names its account only once it has succeeded.
     if (!accountId && event.status === 'success') {
-      const id = event.providerId
-      if (signIn.value.connecting && id && !signIn.value.before.includes(id)) {
-        finishNewAccount(id)
+      const end = signInEnd(event, accountId, signIn.value.before)
+      if (signIn.value.connecting && end?.kind === 'added') {
+        finishNewAccount(end.id)
       }
       return
     }

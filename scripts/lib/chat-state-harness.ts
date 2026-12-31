@@ -327,27 +327,13 @@ export function createChatState(
       const override = dependencyOverrides[name]
       return override ? { ...real, [name]: override } : real
     }
-    // Pure TS shared with the check scripts (the names of the topics an agent profile gives).
-    if (specifier === '~/lib/agents/rights')
-      return runComposable(
-        resolvePath(repoRoot, 'src/lib/agents/rights.ts'),
-        req,
+    // Pure modules run as they are: what useErrorString, useProviders and useChat import.
+    const pure =
+      /^~\/lib\/(agents\/rights|cli-tools|marketplace\/errors|assistant\/wire|providers\/accountNames)$/.exec(
+        specifier,
       )
-    // What the tool manager's errors say (spec 094): pure, imported by useErrorString.
-    if (specifier === '~/lib/cli-tools')
-      return runComposable(resolvePath(repoRoot, 'src/lib/cli-tools.ts'), req)
-    // Marketplace error keys are a pure helper imported by useErrorString.
-    if (specifier === '~/lib/marketplace/errors')
-      return runComposable(
-        resolvePath(repoRoot, 'src/lib/marketplace/errors.ts'),
-        req,
-      )
-    // The window's offset from UTC that `useChat` sends with a message: pure, runs as it is.
-    if (specifier === '~/lib/assistant/wire')
-      return runComposable(
-        resolvePath(repoRoot, 'src/lib/assistant/wire.ts'),
-        req,
-      )
+    if (pure)
+      return runComposable(resolvePath(repoRoot, `src/lib/${pure[1]}.ts`), req)
     // Used only inside an action handler (`chat.messages.list`), which these tests never call.
     if (specifier === '~/lib/actions/agentTools')
       return { agentSafeMessages: () => ({ messages: [] }) }

@@ -40,7 +40,10 @@ different version than CI uses. The agent SHOULD run them through
    `CARGO_PROFILE_DEV_DEBUG=line-tables-only`. Do not copy or reflink the primary checkout's
    `src-tauri/target` into a worktree for such a run, and do not put `CARGO_INCREMENTAL=0`
    in `.cargo/config.toml` (`tauri dev` wants incremental builds). Only a worktree in which
-   someone runs `tauri dev` gets its own target.
+   someone runs `tauri dev` gets its own target. Run tests with
+   `nix develop --command pnpm worktrees test [<build arguments>] [-- <nextest run arguments>]`:
+   it holds the build lock only while it builds, while `cargo test` holds it until the last test
+   ended. Do not wrap either command in `flock`.
 7. The shared target still grows, because the workspace crate's hash includes its path: every
    worktree and feature set links its own copy of each integration test, 0.5 to 3.7 GB each
    with full debug info. When the disk runs low, delete the test executables in

@@ -101,13 +101,15 @@ fn cancelled_error<E: From<StoreError>>() -> E {
 
 mod grant;
 mod input;
-mod ops;
+pub(super) mod ops;
 
 pub use grant::granted;
 use grant::GrantedPermit;
 
 use crate::locks::lock_or_recover;
 
+#[cfg(test)]
+pub(crate) mod test_world;
 #[cfg(test)]
 #[path = "tools_tests.rs"]
 mod tests;

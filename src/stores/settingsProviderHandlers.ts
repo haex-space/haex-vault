@@ -127,7 +127,14 @@ export function registerSettingsProviderHandlers(
     return done
   })
   on('settings.delegate.remove', async ({ input }) => {
-    await providers.deleteAsync(String(input.providerId))
+    const providerId = String(input.providerId)
+    const provider = (await providers.listAsync()).find(
+      (candidate) => candidate.id === providerId,
+    )
+    if (provider?.kind !== 'cli_delegate') {
+      throw new Error('the provider is not an account of a subscription')
+    }
+    await providers.deleteAsync(providerId)
     return done
   })
   on('settings.delegate.removeProgram', async ({ input }) => {

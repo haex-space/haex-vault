@@ -3,15 +3,18 @@ import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { scenario } from '../lib/scenario.ts'
 import {
-  fixture,
   inFrame,
-  install,
   openFromLauncher,
   probeRequest,
   reachableFromDevice,
   type BridgeAnswer,
 } from '../lib/extensions.ts'
-import { WALL_CLOCK_MS, classOf, ready } from '../lib/extension-backend.ts'
+import {
+  WALL_CLOCK_MS,
+  classOf,
+  installBackend,
+  ready,
+} from '../lib/extension-backend.ts'
 
 // Spec 110, T057 part 3 (quickstart §4 steps 7 and 8): a backend fetches from the web with the
 // permission question a frame would get, and a question to the user answered after the wall clock
@@ -38,7 +41,7 @@ scenario('extension-backend-host', { timeoutMs: 240_000 }, async (ctx) => {
   const refused = await serve(ctx, 'never read')
   const group = await ctx.group({ users: { anna: ['laptop'] } })
   const page = group.device('anna/laptop').page
-  const backend = await install(page, fixture('e2e', 'backend-test'))
+  const backend = await installBackend(page)
   await openFromLauncher(page, backend)
   await ready(page, backend)
 

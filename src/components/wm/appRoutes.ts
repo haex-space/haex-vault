@@ -5,6 +5,7 @@ import { marketplaceRoutePatterns } from '~/lib/marketplace/registry'
 import { passwordsRoutePatterns } from '~/lib/passwords/registry'
 import { settingsRoutePatterns } from '~/lib/settings/registry'
 import { walletRoutePatterns } from '~/lib/wallet/registry'
+import { WIKI_LOCATIONS, type WikiLocation } from '~/lib/wiki/registry'
 import { getAppDefinition } from '~/lib/wm/apps'
 import { locationTitle, type RoutePattern } from '~/lib/wm/routeMatch'
 
@@ -44,6 +45,10 @@ const WalletApp = defineAsyncComponent(
 )
 const MarketplaceApp = defineAsyncComponent(
   () => import('~/components/apps/MarketplaceApp.vue'),
+)
+
+const WikiApp = defineAsyncComponent(
+  () => import('~/components/apps/WikiApp.vue'),
 )
 
 /** The view of each settings location (spec 023-settings-app, contracts §1). */
@@ -140,6 +145,9 @@ const SETTINGS_VIEWS: Record<string, Component> = {
   ),
   'ai.knowledge.validity': defineAsyncComponent(
     () => import('~/components/settings/knowledge/ValidityView.vue'),
+  ),
+  'ai.knowledge.stored': defineAsyncComponent(
+    () => import('~/components/settings/knowledge/StoredSourcesView.vue'),
   ),
   storage: defineAsyncComponent(
     () => import('~/components/settings/storage/StorageListView.vue'),
@@ -341,6 +349,14 @@ function marketplaceRoutes(): AppRouteRecord[] {
   }))
 }
 
+/** The view of each place of the wiki (spec 133). */
+const WIKI_VIEWS: Record<WikiLocation['id'], Component> = {
+  home: defineAsyncComponent(() => import('~/components/wiki/Home.vue')),
+  page: defineAsyncComponent(() => import('~/components/wiki/PageView.vue')),
+  edit: defineAsyncComponent(() => import('~/components/wiki/Editor.vue')),
+  history: defineAsyncComponent(() => import('~/components/wiki/History.vue')),
+}
+
 const APP_ROUTES: Record<string, readonly AppRouteRecord[]> = {
   // Chat (research R10): one mounted root; children only carry the location.
   'system.chat': [
@@ -360,6 +376,17 @@ const APP_ROUTES: Record<string, readonly AppRouteRecord[]> = {
   'system.contacts': contactsRoutes(),
   'system.wallet': walletRoutes(),
   'system.marketplace': marketplaceRoutes(),
+  'system.wiki': [
+    {
+      path: '/',
+      component: WikiApp,
+      children: WIKI_LOCATIONS.map((location) => ({
+        path: location.pattern,
+        titleKey: location.titleKey,
+        component: WIKI_VIEWS[location.id],
+      })),
+    },
+  ],
   // File browser (spec 044, research R13): one mounted root; children only carry the location.
   'system.files': [
     { path: '/', component: FilesApp, children: [...FILES_ROUTE_CHILDREN] },

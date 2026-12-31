@@ -2,6 +2,8 @@
 // which tables they live in, how a refused write is named, and how `[[Title]]` in a page's text
 // becomes a link. Pure, relative `.ts` imports only, so `scripts/check-agent-memory.ts` loads it.
 
+import { escapeHtml } from '../markdown/escape.ts'
+
 /** The tables a view of the memory reloads on (`vault-data-changed`). */
 export const AGENT_MEMORY_TABLES = ['haex_agent_memory_pages'] as const
 
@@ -60,15 +62,6 @@ export function memoryRefusal(error: unknown): MemoryRefusal | null {
 export interface MemoryPointer {
   title: string
   id: string | null
-}
-
-function escapeHtml(text: string): string {
-  return text
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;')
 }
 
 function titleKey(title: string): string {

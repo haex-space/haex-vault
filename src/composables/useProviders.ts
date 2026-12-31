@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import type { ModelCapabilities } from '~/composables/useModels'
+import { rememberAccountNames } from '~/lib/providers/accountNames'
 
 export type ProviderKind = 'local' | 'api_key' | 'cli_delegate'
 
@@ -124,7 +125,9 @@ export interface DelegateConnectProgressEvent {
 export function useProviders() {
   /** Lists every provider configured for the active instance. */
   async function listAsync(): Promise<Provider[]> {
-    return await invoke<Provider[]>('list_providers')
+    const providers = await invoke<Provider[]>('list_providers')
+    rememberAccountNames(providers)
+    return providers
   }
 
   /** Adds a provider to the active instance. */

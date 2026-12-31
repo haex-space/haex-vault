@@ -6,6 +6,7 @@ use super::{
 };
 use crate::files::encrypted::route::{route, Route};
 use crate::files::encrypted::{manage, ops};
+use crate::files::local::edit::check_name;
 use crate::files::{Entry, EntryKind, FilesError, FilesErrorCode};
 use crate::remote_storage::ObjectInfo;
 use tokio::time::Instant;
@@ -65,7 +66,7 @@ impl StorageFiles {
     /// Creates the folder `name` in `folder` (its marker object).
     pub async fn create_folder(&self, folder: &str, name: &str) -> Result<Entry, FilesError> {
         if let Route::Encrypted(at) = route(self, folder).await? {
-            return ops::create_folder(self, &at, name).await;
+            return ops::create_folder(self, &at, check_name(name)?).await;
         }
         check_storage_name(name)?;
         let prefix = format!("{}{name}/", folder_prefix(folder)?);
@@ -84,7 +85,8 @@ impl StorageFiles {
     /// Creates the empty file `name` in `folder`.
     pub async fn create_file(&self, folder: &str, name: &str) -> Result<Entry, FilesError> {
         if let Route::Encrypted(at) = route(self, folder).await? {
-            return crate::files::encrypted::transfer::create_file(self, &at, name).await;
+            return crate::files::encrypted::transfer::create_file(self, &at, check_name(name)?)
+                .await;
         }
         check_storage_name(name)?;
         let key = format!("{}{name}", folder_prefix(folder)?);
@@ -114,7 +116,7 @@ impl StorageFiles {
     /// folder object by object.
     pub async fn rename(&self, path: &str, new_name: &str) -> Result<Entry, FilesError> {
         if let Route::Encrypted(at) = route(self, path).await? {
-            return manage::rename(self, &at, new_name).await;
+            return manage::rename(self, &at, check_name(new_name)?).await;
         }
         check_storage_name(new_name)?;
         self.rename_plain(path, new_name).await
@@ -128,7 +130,7 @@ impl StorageFiles {
         old_name: &str,
     ) -> Result<Entry, FilesError> {
         if let Route::Encrypted(at) = route(self, path).await? {
-            return manage::rename(self, &at, old_name).await;
+            return manage::rename(self, &at, check_name(old_name)?).await;
         }
         self.rename_plain(path, old_name).await
     }

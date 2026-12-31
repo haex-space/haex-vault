@@ -92,6 +92,18 @@ export const WM_APPS: readonly AppDefinition[] = [
     multiInstance: true,
     tabTitle: 'app',
   },
+  // Spec 133: the wiki of haex-brain; several windows may be open side by side, the tab shows the
+  // app's name, never the title of a page.
+  {
+    id: 'system.wiki',
+    titleKey: 'wm.apps.wiki',
+    icon: 'lucide:book-open',
+    iconUrl: '/app-icons/wiki.svg',
+    defaultSize: { width: 960, height: 640 },
+    minSize: { width: 360, height: 360 },
+    multiInstance: true,
+    tabTitle: 'app',
+  },
   // Spec 069: the catalog of the extension marketplaces; one window, it shows the same catalog in
   // every tab, so re-opening activates the open one.
   {

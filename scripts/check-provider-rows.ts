@@ -12,6 +12,12 @@ import {
   type Msg,
   type VendorFacts,
 } from '../src/lib/providers/rowState.ts'
+import { addableVendors } from '../src/lib/providers/addChoices.ts'
+import {
+  accountName,
+  rememberAccountNames,
+} from '../src/lib/providers/accountNames.ts'
+import { signInEnd } from '../src/lib/providers/signInEnd.ts'
 
 function status(overrides: Partial<CliToolStatusLike> = {}): CliToolStatusLike {
   return {
@@ -382,4 +388,42 @@ test('a provider that is switched off says so first and keeps the rest of its li
   })
   assert.equal(endpoint.tone, 'off')
   assert.equal(render(endpoint.lead[0]!), 'settings.providers.state.off')
+})
+
+test('a device that cannot run delegates offers no vendor, also with synced accounts', () => {
+  const entries = [
+    { kind: 'account', key: 'a1', vendor: 'claude' },
+    { kind: 'account', key: 'a2', vendor: 'claude' },
+    { kind: 'vendor', key: 'codex' },
+    { kind: 'local', key: 'local' },
+  ]
+  assert.deepEqual(addableVendors(entries, false), ['claude', 'codex'])
+  assert.deepEqual(addableVendors(entries, true), [])
+})
+
+test('an account is named by its id, and an unknown id has no name', () => {
+  rememberAccountNames([{ id: 'a1', name: 'Claude work' }])
+  assert.equal(accountName('a1'), 'Claude work')
+  assert.equal(accountName('a2'), undefined)
+  assert.equal(accountName(undefined), undefined)
+  rememberAccountNames([])
+  assert.equal(accountName('a1'), undefined, 'a removed account is forgotten')
+})
+
+test('the report of a sign-in ends only the sign-in it belongs to', () => {
+  const success = { status: 'success', providerId: 'a1' }
+  const error = { status: 'error', providerId: 'a1' }
+  assert.deepEqual(signInEnd(success, 'a1', []), { kind: 'ended' })
+  assert.deepEqual(signInEnd(error, 'a1', []), { kind: 'ended' })
+  assert.equal(signInEnd(success, 'a2', []), null, 'another account')
+  assert.equal(signInEnd(error, undefined, []), null, 'not the new one')
+  assert.deepEqual(signInEnd(success, undefined, []), {
+    kind: 'added',
+    id: 'a1',
+  })
+  assert.equal(signInEnd(success, undefined, ['a1']), null, 'a late report')
+  assert.deepEqual(signInEnd({ status: 'error' }, undefined, []), {
+    kind: 'ended',
+  })
+  assert.equal(signInEnd({ status: 'awaiting_code' }, undefined, []), null)
 })

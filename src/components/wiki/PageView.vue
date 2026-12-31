@@ -1,0 +1,236 @@
+<script setup lang="ts">
+/**
+ * One page of a wiki (spec 133, US1): its text, the claims it holds or references with their
+ * sources, and the pages that link to it or mention it. While two devices changed the text apart,
+ * every version is shown. The page follows changes from anywhere.
+ */
+import { claimEntries } from '~/lib/wiki/claims'
+import { editPath, historyPath, pagePath } from '~/lib/wiki/registry'
+import { propertyRows, pageParts } from '~/lib/wiki/text'
+
+const { t } = useI18n()
+const router = useTabRouter()
+
+const root = useTemplateRef<HTMLElement>('root')
+const { page, failed, loadAsync } = useWikiPage()
+const drafts = useWikiDraftsStore()
+const versionLabel = useWikiVersionLabel()
+
+const adding = ref(false)
+/** The title a link names that no page has. */
+const missingTitle = ref('')
+const proposing = ref(false)
+const unsaved = computed(
+  () => page.value != null && drafts.unsaved(page.value.page.id),
+)
+
+const entries = computed(() =>
+  claimEntries(page.value?.heads ?? [], page.value?.claims ?? []),
+)
+
+/** The claims below the text: all but those that stand in it as a card. */
+const listed = computed(() => {
+  const inText = new Set(
+    (page.value?.heads ?? [])
+      .flatMap((head) => pageParts(head, entries.value))
+      .flatMap((part) => (part.kind === 'claim' ? [part.id] : [])),
+  )
+  return [...entries.value.values()].filter((entry) => !inText.has(entry.id))
+})
+
+/** Leads to the card of `claim`: the one in the same version of the text, if it stands there. */
+function showClaim(claim: string, version: string) {
+  const selector = `[data-claim-card="${CSS.escape(claim)}"]`
+  const card =
+    root.value?.querySelector<HTMLElement>(
+      `[data-version="${CSS.escape(version)}"] ${selector}`,
+    ) ?? root.value?.querySelector<HTMLElement>(selector)
+  card?.scrollIntoView({ block: 'center' })
+  card?.focus({ preventScroll: true })
+}
+
+function addMissing(title: string) {
+  missingTitle.value = title
+  adding.value = true
+}
+</script>
+
+<template>
+  <div
+    ref="root"
+    class="mx-auto flex w-full max-w-3xl flex-col gap-6 p-4"
+    data-testid="wiki-page"
+  >
+    <p
+      v-if="page === null"
+      class="text-muted-foreground"
+      role="status"
+      data-testid="wiki-page-missing"
+    >
+      {{ t('wiki.page.missing') }}
+    </p>
+    <WikiLoadFailed v-else-if="!page && failed" @retry="loadAsync" />
+    <p
+      v-else-if="page === undefined"
+      class="text-muted-foreground"
+      role="status"
+    >
+      {{ t('wiki.loading') }}
+    </p>
+    <template v-else-if="page">
+      <header class="flex flex-col gap-1">
+        <p v-if="page.wiki" class="text-sm text-muted-foreground">
+          {{ page.wiki }}
+        </p>
+        <h1 class="text-2xl font-semibold break-words">
+          {{ page.page.title }}
+        </h1>
+        <div class="flex flex-wrap gap-2 pt-2">
+          <UiButton
+            type="button"
+            data-testid="wiki-edit"
+            @click="router.push(editPath(page.page.id))"
+          >
+            {{ t(page.conflict ? 'wiki.page.merge' : 'wiki.page.edit') }}
+          </UiButton>
+          <UiButton
+            type="button"
+            variant="outline"
+            data-testid="wiki-propose-open"
+            @click="proposing = true"
+          >
+            {{ t('wiki.propose.title') }}
+          </UiButton>
+          <UiButton
+            v-if="page.heads.length"
+            type="button"
+            variant="outline"
+            data-testid="wiki-history-open"
+            @click="router.push(historyPath(page.page.id))"
+          >
+            {{ t('wiki.history.title') }}
+          </UiButton>
+        </div>
+      </header>
+
+      <p
+        v-if="unsaved"
+        class="rounded-xl bg-muted p-4 text-sm"
+        role="status"
+        data-testid="wiki-unsaved"
+      >
+        {{ t('wiki.page.unsaved') }}
+      </p>
+
+      <p
+        v-if="page.conflict"
+        class="flex items-start gap-2 rounded-xl bg-muted p-4 text-sm"
+        role="status"
+        data-testid="wiki-conflict"
+      >
+        <Icon name="lucide:triangle-alert" class="mt-0.5 size-4 shrink-0" />
+        {{ t('wiki.page.conflict') }}
+      </p>
+
+      <section
+        v-for="head in page.heads"
+        :key="head.id"
+        class="flex flex-col gap-3"
+        :data-version="head.id"
+        data-testid="wiki-version"
+      >
+        <h2 v-if="page.conflict" class="text-sm font-semibold">
+          {{ versionLabel(head) }}
+        </h2>
+        <dl
+          v-if="head.properties.length"
+          class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm"
+          data-testid="wiki-properties"
+        >
+          <template v-for="row in propertyRows(head.properties)" :key="row.key">
+            <dt class="text-muted-foreground">{{ row.key }}</dt>
+            <dd class="min-w-0 break-words">{{ row.values.join(', ') }}</dd>
+          </template>
+        </dl>
+        <p v-if="head.own_text === null" class="text-muted-foreground">
+          {{ t('wiki.page.textRemoved') }}
+        </p>
+        <WikiPageText
+          v-else
+          :head="head"
+          :entries="entries"
+          @page="router.push(pagePath($event))"
+          @claim="showClaim($event, head.id)"
+          @missing="addMissing"
+        />
+        <p v-if="head.own_text?.trim()" class="text-xs text-muted-foreground">
+          {{ t('wiki.page.ownNotes') }}
+        </p>
+      </section>
+      <p
+        v-if="!page.heads.length"
+        class="text-sm text-muted-foreground"
+        data-testid="wiki-no-text"
+      >
+        {{ t('wiki.page.noText') }}
+      </p>
+
+      <section
+        v-if="listed.length"
+        class="flex flex-col gap-2"
+        data-testid="wiki-claims"
+      >
+        <h2 class="px-1 text-sm font-semibold">
+          {{ t('wiki.page.claims') }}
+        </h2>
+        <WikiClaimCard
+          v-for="entry in listed"
+          :key="entry.id"
+          :claim="entry.claim"
+          :number="entry.number"
+          :data-claim-card="entry.id"
+          tabindex="-1"
+        />
+      </section>
+
+      <SettingsGroup
+        v-if="page.backlinks.length"
+        :label="t('wiki.page.backlinks')"
+      >
+        <SettingsRow
+          v-for="link in page.backlinks"
+          :key="link.page.id"
+          icon="lucide:link"
+          :title="link.page.title"
+          :to="pagePath(link.page.id)"
+          data-testid="wiki-backlink"
+        />
+      </SettingsGroup>
+      <SettingsGroup
+        v-if="page.unlinked_mentions.length"
+        :label="t('wiki.page.mentions')"
+      >
+        <SettingsRow
+          v-for="mention in page.unlinked_mentions"
+          :key="mention.id"
+          icon="lucide:text-search"
+          :title="mention.title"
+          :to="pagePath(mention.id)"
+          data-testid="wiki-mention"
+        />
+      </SettingsGroup>
+      <WikiProposeStatement
+        v-model:open="proposing"
+        :wiki="page.wiki ?? ''"
+        :page="page.page"
+      />
+    </template>
+
+    <!-- Apart from the page: one that is gone meanwhile must not close it. -->
+    <WikiNewPage
+      v-model:open="adding"
+      :preset-title="missingTitle"
+      :preset-wiki="page?.wiki ?? undefined"
+    />
+  </div>
+</template>

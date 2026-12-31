@@ -258,7 +258,9 @@ exit 1"#,
             .await
             .unwrap_err()
         {
-            AdapterError::Unavailable { reason } => assert_eq!(reason, CREDENTIAL_REFUSED),
+            AdapterError::Unavailable { reason } => {
+                assert_eq!(reason, format!("{CREDENTIAL_REFUSED}: {ACCOUNT}"))
+            }
             other => panic!("{other:?}"),
         }
     }

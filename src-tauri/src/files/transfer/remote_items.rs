@@ -23,7 +23,7 @@ fn check_names(item: &Item) -> Result<(), FilesError> {
     item.rel
         .iter()
         .filter(|part| !part.is_empty())
-        .try_for_each(|part| check_copied_name(part))
+        .try_for_each(|part| check_copied_name(part).map(drop))
 }
 
 impl Run<'_, '_> {

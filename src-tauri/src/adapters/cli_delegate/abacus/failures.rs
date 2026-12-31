@@ -25,6 +25,32 @@ pub(in super::super) fn credential_refused() -> AdapterError {
     }
 }
 
+/// `error` with the id of the account it is about (spec 128 research R7), so that the chat names
+/// that account and not only the vendor. Other errors stay as they are.
+pub(in super::super) fn for_account(
+    error: AdapterError,
+    account: Option<uuid::Uuid>,
+) -> AdapterError {
+    match (error, account) {
+        (AdapterError::Unavailable { reason }, Some(account))
+            if reason == NOT_CONNECTED || reason == CREDENTIAL_REFUSED =>
+        {
+            AdapterError::Unavailable {
+                reason: reason_for_account(&reason, Some(account)),
+            }
+        }
+        (error, _) => error,
+    }
+}
+
+/// `reason` followed by the id of the account, when there is one.
+pub(in super::super) fn reason_for_account(reason: &str, account: Option<uuid::Uuid>) -> String {
+    match account {
+        Some(account) => format!("{reason}: {account}"),
+        None => reason.to_owned(),
+    }
+}
+
 /// The reason the program gave for ending with exit 1: the `reason` of the last line of stderr
 /// that is `{"type":"fatal","reason":...}`.
 pub(in super::super) fn fatal_reason(stderr: &str) -> Option<String> {

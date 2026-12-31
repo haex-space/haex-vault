@@ -225,8 +225,10 @@ async fn claude_approval_round_trips_through_the_real_socket_and_bridge_child() 
     // The real hidden entrypoint (T034), run as the actual compiled `haex-vault`
     // binary — exactly what `claude.rs` points `--mcp-config` at, not a
     // simplified in-process stand-in.
-    let haex_bin = env!("CARGO_BIN_EXE_haex");
-    let mut bridge = Command::new(haex_bin)
+    // Under `pnpm worktrees test` the program is a copy, and nextest names it at run time.
+    let haex_bin = std::env::var("NEXTEST_BIN_EXE_haex")
+        .unwrap_or_else(|_| env!("CARGO_BIN_EXE_haex").to_string());
+    let mut bridge = Command::new(&haex_bin)
         .arg("--internal-cli-delegate-approval-bridge")
         .arg("--socket")
         .arg(&socket_path)

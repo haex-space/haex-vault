@@ -19,7 +19,7 @@ use super::source::EncryptedFile;
 use super::tree::{facts, Item, Version};
 use super::vault_keys::{current, no_key};
 use super::{damaged, new_id, state_error, FolderHead, OpenFolder};
-use crate::files::local::edit::check_name;
+use crate::files::local::edit::{check_name, PortableName};
 use crate::files::storage_source::{folder_prefix, storage_error, StorageFiles};
 use crate::files::{EncryptedState, Entry, FilesError, FilesErrorCode};
 
@@ -114,9 +114,9 @@ pub async fn read_start(
 pub async fn create_folder(
     files: &StorageFiles,
     at: &Located,
-    name: &str,
+    name: PortableName<'_>,
 ) -> Result<Entry, FilesError> {
-    check_name(name)?;
+    let name = name.as_str();
     let folder = open(files, at).await?;
     let parent = {
         let view = view(files, &folder).await?;

@@ -73,6 +73,7 @@ fn unload(tx: &mut CrdtTransaction<'_>, registration: &DevRegistration) -> Resul
     for table in [
         "dev_extension_permissions_no_sync",
         "dev_extension_kv_no_sync",
+        "extension_folder_choices_no_sync",
     ] {
         tx.execute(
             &format!("DELETE FROM {table} WHERE extension_id = ?1"),

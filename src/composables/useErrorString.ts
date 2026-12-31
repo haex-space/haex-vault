@@ -1,3 +1,4 @@
+import { accountName } from '~/lib/providers/accountNames'
 import { profileErrorCode } from '~/lib/agents/profiles'
 import { cliToolErrorCode, unavailableTool } from '~/lib/cli-tools'
 import { reasonKey } from '~/lib/marketplace/errors'
@@ -178,7 +179,10 @@ export function useErrorString() {
         )
         if (delegate && te(`errors.delegate.${delegate[1]}`)) {
           return t(`errors.delegate.${delegate[1]}`, {
-            name: t(`chat.model.delegate.${delegate[2]}`),
+            // A run's error ends with the id of its account (spec 128 research R7).
+            name:
+              accountName(delegate[3]) ??
+              t(`chat.model.delegate.${delegate[2]}`),
             detail: delegate[3] ?? '',
           })
         }
