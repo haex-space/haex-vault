@@ -8,7 +8,7 @@ import type {
   WikiPage,
 } from '~/lib/wiki/types'
 
-/** The tables of haex-brain that a page of the wiki is read from. */
+/** The tables of haex-brain that a page of the wiki is read from, its credibility included. */
 export const WIKI_TABLES = [
   'expert',
   'wiki',
@@ -17,6 +17,8 @@ export const WIKI_TABLES = [
   'quote*',
   'disagreement*',
   'source*',
+  'credibility_rating',
+  'relies_on',
   'removed_content',
 ]
 

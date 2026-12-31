@@ -29,6 +29,18 @@ const MARKER = new RegExp(
 )
 const MARKER_START = /!?\[\[|\{\{claim:/
 
+/**
+ * Markdown as pages are written in it. A footnote (`[^1]: …`) stays as typed: read as the target of
+ * a link, as plain Markdown does, its words would be gone.
+ */
+export function wikiMarkdown(): Marked {
+  return new Marked({
+    tokenizer: {
+      def: (source) => (/^ {0,3}\[\^/.test(source) ? undefined : false),
+    },
+  })
+}
+
 /** Whether `line` of a paragraph stands in a code span that goes over several lines. */
 const inCodeSpan = (paragraph: Token, line: string) =>
   ('tokens' in paragraph ? (paragraph.tokens ?? []) : []).some(
@@ -47,7 +59,7 @@ export function pageParts(
     text = ''
   }
   const own = withoutProperties(head.own_text ?? '')
-  for (const block of new Marked().lexer(own)) {
+  for (const block of wikiMarkdown().lexer(own)) {
     if (block.type !== 'paragraph') {
       text += block.raw
       continue
@@ -98,7 +110,7 @@ export function pageParser(
       ? `<a href="#wiki-page" data-wiki-page="${escapeHtml(page.id)}">${shown}</a>`
       : `<a href="#wiki-missing" data-wiki-missing="${escapeHtml(target)}">${shown}</a>`
   }
-  return new Marked({
+  return wikiMarkdown().use({
     extensions: [
       {
         name: 'wikiMarker',

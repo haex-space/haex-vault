@@ -4,12 +4,21 @@ import type { WikiClaim, WikiHead, WikiReference } from './types.ts'
 
 /** What a reader has to know before relying on a claim; the worst one counts. */
 export type ClaimState =
-  'missing' | 'removed' | 'retired' | 'disputed' | 'expired' | 'recheck' | 'ok'
+  | 'missing'
+  | 'removed'
+  | 'retired'
+  | 'proposed'
+  | 'disputed'
+  | 'expired'
+  | 'recheck'
+  | 'ok'
 
 export function claimState(claim: WikiClaim | null): ClaimState {
   if (!claim) return 'missing'
   if (!claim.content) return 'removed'
   if (claim.status === 'retired') return 'retired'
+  // A text may reference one that has not passed intake; the page does not list it.
+  if (claim.status === 'proposed') return 'proposed'
   if (claim.disagreements.length > 0) return 'disputed'
   if (claim.freshness.state === 'expired') return 'expired'
   return claim.recheck ? 'recheck' : 'ok'
