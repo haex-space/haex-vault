@@ -104,12 +104,12 @@ async function saveAsync() {
   const from = router.route.path
   if (!written || !canSave.value || busy.value) return
   drafts.saving.add(saved)
-  const { text } = written
+  const { text, reason } = written
   try {
     const answer = await store.saveAsync(
       saved,
       text,
-      written.reason.trim(),
+      reason.trim(),
       saveOf(written, heads.value),
     )
     if (answer.refused) {
@@ -127,6 +127,8 @@ async function saveAsync() {
       // Typed on while it was saved: that text goes on from the version just stored.
       written.base = text
       written.parents = [answer.version.id]
+      // The note was about the version just stored.
+      if (written.reason === reason) written.reason = ''
       return
     }
     drafts.discard(saved)

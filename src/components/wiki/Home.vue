@@ -44,7 +44,11 @@ async function searchAsync() {
   }
 }
 
-watch(query, () => (failed.value = false))
+// The search for the words before is overtaken now, not only when the next one starts.
+watch(query, () => {
+  latest++
+  failed.value = false
+})
 watchDebounced(query, searchAsync, { debounce: 200 })
 onMounted(searchAsync)
 // The words of claims come in the language they were asked for.
@@ -123,7 +127,6 @@ const nothing = computed(
       >
         {{ t('wiki.new.title') }}
       </UiButton>
-      <WikiNewPage v-model:open="adding" />
     </div>
 
     <template v-else>
@@ -142,5 +145,8 @@ const nothing = computed(
         />
       </SettingsGroup>
     </template>
+
+    <!-- Apart from the empty state: a page added elsewhere meanwhile must not close it. -->
+    <WikiNewPage v-model:open="adding" />
   </section>
 </template>

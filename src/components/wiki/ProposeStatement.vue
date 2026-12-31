@@ -104,7 +104,7 @@ async function proposeAsync() {
       open.value = false
     }
     // Its own page shows the claim; one that stands elsewhere already is shown there.
-    if (answer.page.id !== proposedOn) {
+    if (answer.page && answer.page.id !== proposedOn) {
       toast.info(t('wiki.propose.elsewhere', { title: answer.page.title }))
       if (!typedOn && router.route.path === from)
         router.push(pagePath(answer.page.id))

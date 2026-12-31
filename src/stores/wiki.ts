@@ -115,8 +115,15 @@ export const useWikiStore = defineStore('wiki', () => {
   }
 
   function proposeAsync(statement: WikiStatement) {
-    /** `page` holds the claim: another one when the same statement stands there already. */
-    type Proposed = { claim: string; page: WikiPageRef; disagreements: number }
+    /**
+     * `page` holds the claim: another one when the same statement stands there already, `null` when
+     * the claim was stored but could not be read back.
+     */
+    type Proposed = {
+      claim: string
+      page: WikiPageRef | null
+      disagreements: number
+    }
     return invoke<WikiAnswer<Proposed>>('brain_wiki_propose', { statement })
   }
 
