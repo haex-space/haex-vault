@@ -30,6 +30,8 @@ const chosen = ref<string>(NEW)
 const newWiki = ref('')
 const error = ref('')
 const busy = ref(false)
+/** Counts openings and closings: an answer counts only for the dialog that asked. */
+let session = 0
 
 const options = computed(() => [
   ...store.wikis.map(({ id, name }) => ({ value: id, label: name })),
@@ -45,6 +47,7 @@ const ready = computed(() => title.value.trim() !== '' && wiki.value !== '')
 watch(
   open,
   (shown) => {
+    session++
     if (!shown) return
     title.value = props.presetTitle ?? ''
     const preset = store.wikis.find(({ name }) => name === props.presetWiki)
@@ -59,12 +62,17 @@ watch([title, wiki], () => (error.value = ''))
 async function createAsync() {
   if (!ready.value || busy.value) return
   busy.value = true
+  const asked = session
   try {
     const answer = await store.addPageAsync(wiki.value, title.value.trim())
     if (answer.refused) {
-      error.value = refusalText(answer.refused)
+      const said = refusalText(answer.refused)
+      if (asked === session) error.value = said
+      else toast.error(said)
       return
     }
+    // Closed meanwhile: the page is there, and what the user does now goes on.
+    if (asked !== session) return
     open.value = false
     router.push(editPath(answer.page.id))
   } catch (cause) {

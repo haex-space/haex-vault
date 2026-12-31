@@ -64,10 +64,12 @@ const ready = computed(
 
 watch(form, () => Object.assign(errors, { source: '', quote: '' }))
 
-function refuse(refusal: WikiRefusal) {
+/** `atField`: whether the form still shows what was refused. */
+function refuse(refusal: WikiRefusal, atField: boolean) {
   const said = refusalText(refusal)
   const about = refusal.kind === 'rejected' ? refusal.check : refusal.kind
-  if (about === 'source' || about === 'source_not_permitted')
+  if (!atField) toast.error(said)
+  else if (about === 'source' || about === 'source_not_permitted')
     errors.source = said
   else if (about === 'quote') errors.quote = said
   else toast.error(said)
@@ -77,6 +79,8 @@ async function proposeAsync() {
   if (!ready.value || busy.value) return
   busy.value = true
   const proposedOn = props.page.id
+  const from = router.route.path
+  const sent = JSON.stringify(form)
   try {
     const answer = await store.proposeAsync({
       wiki: props.wiki,
@@ -90,15 +94,20 @@ async function proposeAsync() {
       givenOn: parsePartialDate(givenOn.value),
     })
     if (answer.refused) {
-      refuse(answer.refused)
+      refuse(answer.refused, open.value && JSON.stringify(form) === sent)
       return
     }
-    Object.assign(form, empty())
-    open.value = false
+    // The next statement, typed while this one was checked, stays.
+    const typedOn = JSON.stringify(form) !== sent
+    if (!typedOn) {
+      Object.assign(form, empty())
+      open.value = false
+    }
     // Its own page shows the claim; one that stands elsewhere already is shown there.
     if (answer.page.id !== proposedOn) {
       toast.info(t('wiki.propose.elsewhere', { title: answer.page.title }))
-      router.push(pagePath(answer.page.id))
+      if (!typedOn && router.route.path === from)
+        router.push(pagePath(answer.page.id))
     }
   } catch (cause) {
     toast.error(errString(cause))

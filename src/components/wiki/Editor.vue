@@ -29,9 +29,7 @@ const { id, page, failed, loadAsync } = useWikiPage()
 
 const root = useTemplateRef<HTMLElement>('root')
 const preview = ref(false)
-/** The pages being saved; the tab may lead to another one meanwhile. */
-const saving = reactive(new Set<string>())
-const busy = computed(() => saving.has(id.value))
+const busy = computed(() => drafts.saving.has(id.value))
 const error = ref('')
 
 const draft = computed(() => drafts.of(id.value))
@@ -56,10 +54,11 @@ const canSave = computed(
   () => draft.value !== null && (isDirty(draft.value) || merging.value),
 )
 
-// Also when another window on this page saved or discarded the draft they share. `page` is read by a
-// getter: a shallow ref in the list makes Vue call back on every run, also for the draft this sets.
+// Also when another window on this page saved or discarded the draft they share, and after a save,
+// which holds the draft back. `page` is read by a getter: a shallow ref in the list makes Vue call
+// back on every run, also for the draft this sets.
 watch(
-  [() => page.value, () => draft.value === null],
+  [() => page.value, () => draft.value === null, busy],
   ([shown]) => {
     if (shown) drafts.open(shown.page.id, shown.heads)
   },
@@ -102,8 +101,9 @@ async function insertClaim(claim: string) {
 async function saveAsync() {
   const written = draft.value
   const saved = id.value
+  const from = router.route.path
   if (!written || !canSave.value || busy.value) return
-  saving.add(saved)
+  drafts.saving.add(saved)
   const { text } = written
   try {
     const answer = await store.saveAsync(
@@ -114,7 +114,7 @@ async function saveAsync() {
     )
     if (answer.refused) {
       const said = refusalText(answer.refused)
-      if (id.value === saved) {
+      if (router.route.path === from) {
         // It is said at the field.
         preview.value = false
         error.value = said
@@ -130,17 +130,19 @@ async function saveAsync() {
       return
     }
     drafts.discard(saved)
-    if (id.value === saved) await router.replace(pagePath(saved))
+    // Not when the user went on to another place meanwhile, such as the history of the page.
+    if (router.route.path === from) router.replace(pagePath(saved))
   } catch (cause) {
     toast.error(errString(cause))
   } finally {
-    saving.delete(saved)
+    drafts.saving.delete(saved)
   }
 }
 
-async function discard() {
+function discard() {
+  if (busy.value) return
   drafts.discard(id.value)
-  await router.replace(pagePath(id.value))
+  router.replace(pagePath(id.value))
 }
 </script>
 
@@ -216,6 +218,7 @@ async function discard() {
         <UiButton
           type="button"
           variant="outline"
+          :disabled="busy"
           data-testid="wiki-editor-discard"
           @click="discard"
         >

@@ -2,7 +2,11 @@
 // version is overwritten.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { createPinia, defineStore, setActivePinia } from 'pinia'
+import * as vue from 'vue'
 
+import * as draftModule from '../src/lib/wiki/draft.ts'
 import {
   insertAt,
   isDirty,
@@ -13,6 +17,7 @@ import {
   startDraft,
 } from '../src/lib/wiki/draft.ts'
 import type { WikiHead } from '../src/lib/wiki/types.ts'
+import { runComposable } from './lib/composable-sandbox.ts'
 
 const head = (id: string, own_text: string | null): WikiHead => ({
   id,
@@ -89,4 +94,29 @@ test('the other versions are all but the one the draft started from', () => {
 test('text is put where the cursor is', () => {
   assert.deepEqual(insertAt('ab', 'X', 1, 1), { text: 'aXb', cursor: 2 })
   assert.deepEqual(insertAt('abc', 'X', 1, 2), { text: 'aXc', cursor: 2 })
+})
+
+test('a draft that is being saved stays, and follows the page again afterwards', () => {
+  const modules: Record<string, unknown> = {
+    vue,
+    pinia: { defineStore },
+    '~/lib/wiki/draft': draftModule,
+  }
+  setActivePinia(createPinia())
+  const { useWikiDraftsStore } = runComposable(
+    fileURLToPath(new URL('../src/stores/wikiDrafts.ts', import.meta.url)),
+    (name) => {
+      assert.ok(Object.hasOwn(modules, name), `unexpected import: ${name}`)
+      return modules[name]
+    },
+  )
+  const drafts = useWikiDraftsStore()
+  const conflict = [head('b', 'y'), head('a', 'x')]
+  const merged = [head('c', 'y')]
+  const saved = drafts.open('page', conflict)
+  drafts.saving.add('page')
+  assert.equal(drafts.open('page', merged), saved)
+  assert.deepEqual(drafts.of('page').parents, ['b', 'a'])
+  drafts.saving.delete('page')
+  assert.deepEqual(drafts.open('page', merged).parents, ['c'])
 })

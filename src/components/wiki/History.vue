@@ -63,6 +63,7 @@ async function restoreAsync(version: WikiVersion) {
   if (busy.value || version.own_text === null) return
   busy.value = true
   const restored = id.value
+  const from = router.route.path
   try {
     const at = d(new Date(version.at), {
       dateStyle: 'medium',
@@ -75,7 +76,7 @@ async function restoreAsync(version: WikiVersion) {
       { kind: 'save', parent: [...current.value][0] ?? null },
     )
     if (answer.refused) toast.error(refusalText(answer.refused))
-    else if (id.value === restored) await router.push(pagePath(restored))
+    else if (router.route.path === from) router.push(pagePath(restored))
   } catch (error) {
     toast.error(errString(error))
   } finally {

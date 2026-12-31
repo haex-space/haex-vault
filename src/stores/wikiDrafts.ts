@@ -14,10 +14,16 @@ import type { WikiHead } from '~/lib/wiki/types'
  */
 export const useWikiDraftsStore = defineStore('wikiDrafts', () => {
   const drafts = reactive(new Map<string, WikiDraft>())
+  /** The pages being saved, by any window: a second save would store the same text beside it. */
+  const saving = reactive(new Set<string>())
 
-  /** The draft of the page; while its text has no change, it follows what the page says now. */
+  /**
+   * The draft of the page; while its text has no change, it follows what the page says now. One that
+   * is being saved stays: what is typed until then belongs to it.
+   */
   function open(page: string, heads: readonly WikiHead[]): WikiDraft {
     const kept = drafts.get(page)
+    if (kept && saving.has(page)) return kept
     drafts.set(page, kept ? refreshDraft(kept, heads) : startDraft(heads))
     return drafts.get(page)!
   }
@@ -31,5 +37,5 @@ export const useWikiDraftsStore = defineStore('wikiDrafts', () => {
 
   const discard = (page: string) => drafts.delete(page)
 
-  return { open, of, unsaved, discard }
+  return { saving, open, of, unsaved, discard }
 })
