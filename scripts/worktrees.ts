@@ -6,19 +6,29 @@
 // share, without incremental builds. Why: scripts/lib/worktrees.ts. It waits its turn for the build
 // lock (scripts/lib/buildLock.ts). `run` gives it up when the program starts; `test` keeps it to the
 // end, because cargo starts its test binaries from the shared target one after another.
+// `pnpm worktrees test [<cargo build arguments>] [-- <nextest run arguments>]` builds the tests under
+// the lock, copies them (scripts/lib/testSnapshot.ts) and runs the copy with cargo-nextest without it.
 import { execFileSync, spawn } from 'node:child_process'
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readlinkSync,
   realpathSync,
   rmSync,
+  writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { acquireBuildLock, refreshPathCrates } from './lib/buildLock.ts'
+import {
+  removeAbandoned,
+  splitArguments,
+  takeSnapshot,
+  type BinariesList,
+} from './lib/testSnapshot.ts'
 
 import {
   cargoEnvironment,
@@ -217,12 +227,135 @@ async function cargo(args: string[]): Promise<void> {
   process.exitCode = status
 }
 
+/** A command of the devShell; `output` collects what it prints, else it goes to the terminal. */
+function inShell(
+  args: string[],
+  env: NodeJS.ProcessEnv,
+  output?: 'output',
+): Promise<{ status: number; stdout: string }> {
+  const child = spawn('nix', ['develop', '--command', ...args], {
+    env,
+    stdio: ['inherit', output ? 'pipe' : 'inherit', 'inherit'],
+  })
+  let stdout = ''
+  child.stdout?.setEncoding('utf8').on('data', (text) => (stdout += text))
+  const stop = () => child.kill('SIGTERM')
+  process.once('SIGTERM', stop)
+  return new Promise((done) => {
+    const end = (status: number) => {
+      process.off('SIGTERM', stop)
+      done({ status, stdout })
+    }
+    child.once('error', () => end(127))
+    child.once('close', (code) => end(code ?? 1))
+  })
+}
+
+async function testWithoutLock(args: string[]): Promise<void> {
+  const commonDir = run('git', [
+    'rev-parse',
+    '--path-format=absolute',
+    '--git-common-dir',
+  ]).trim()
+  const env = cargoEnvironment(process.env, commonDir)
+  const root = run('git', ['rev-parse', '--show-toplevel']).trim()
+  const { build, run: runArgs } = splitArguments(args)
+  const manifest = join(root, 'src-tauri', 'Cargo.toml')
+  // Next to the shared target, so that the copies are reflinks.
+  const runs = join(env.CARGO_TARGET_DIR as string, '..', 'runs')
+  const folder = join(runs, String(process.pid))
+  removeAbandoned(runs)
+  // A killed run with the same process id may have left one.
+  rmSync(folder, { recursive: true, force: true })
+  mkdirSync(folder, { recursive: true })
+  // Ctrl-C reaches the running command from the terminal too; this process ends a wait for the
+  // lock, starts nothing more and cleans up.
+  const interrupted = new AbortController()
+  const interrupt = () => interrupted.abort()
+  process.on('SIGINT', interrupt)
+  process.on('SIGTERM', interrupt)
+  try {
+    const metadata = join(folder, 'cargo-metadata.json')
+    const binaries = join(folder, 'binaries.json')
+    const lock = await acquireBuildLock(`${root}: tests ${build.join(' ')}`, {
+      signal: interrupted.signal,
+    })
+    try {
+      interrupted.signal.throwIfAborted()
+      refreshPathCrates(root)
+      const list = await inShell(
+        [
+          'cargo',
+          'nextest',
+          'list',
+          `--manifest-path=${manifest}`,
+          '--list-type=binaries-only',
+          '--message-format=json',
+          ...build,
+        ],
+        env,
+        'output',
+      )
+      if (list.status !== 0) {
+        process.exitCode = list.status
+        return
+      }
+      writeFileSync(binaries, list.stdout)
+      const described = await inShell(
+        [
+          'cargo',
+          'metadata',
+          '--format-version=1',
+          `--manifest-path=${manifest}`,
+        ],
+        env,
+        'output',
+      )
+      if (described.status !== 0) {
+        process.exitCode = described.status
+        return
+      }
+      writeFileSync(metadata, described.stdout)
+      interrupted.signal.throwIfAborted()
+      takeSnapshot(
+        JSON.parse(list.stdout) as BinariesList,
+        join(folder, 'target'),
+      )
+    } finally {
+      await lock.release()
+    }
+    // A Ctrl-C during the copy is heard only now.
+    await new Promise((done) => setImmediate(done))
+    interrupted.signal.throwIfAborted()
+    const tests = await inShell(
+      [
+        'cargo',
+        'nextest',
+        'run',
+        `--cargo-metadata=${metadata}`,
+        `--binaries-metadata=${binaries}`,
+        `--target-dir-remap=${join(folder, 'target')}`,
+        `--workspace-remap=${join(root, 'src-tauri')}`,
+        ...runArgs,
+      ],
+      env,
+    )
+    process.exitCode = tests.status
+  } catch (error) {
+    if (!interrupted.signal.aborted) throw error
+    process.exitCode = 130
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
+  }
+}
+
 const [command, ...rest] = process.argv.slice(2)
 if (command === 'prune') prune(rest.includes('--remove'))
 else if (command === 'cargo') await cargo(rest)
+else if (command === 'test') await testWithoutLock(rest)
 else {
   console.error(
-    'usage: worktrees.ts prune [--remove] (fetches origin first) | cargo <cargo arguments>',
+    'usage: worktrees.ts prune [--remove] (fetches origin first) | cargo <cargo arguments> | test [<build arguments>] [-- <nextest run arguments>]',
   )
   process.exit(2)
 }
