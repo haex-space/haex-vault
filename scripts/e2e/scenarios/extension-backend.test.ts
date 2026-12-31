@@ -10,12 +10,14 @@ import {
   start,
   type BridgeAnswer,
 } from '../lib/extensions.ts'
+import {
+  WALL_CLOCK_MS,
+  classOf,
+  installBackend,
+} from '../lib/extension-backend.ts'
 
 const AGENT_TOOLS_KEY =
   '8f62b28601741e95513b05ee6a7b2b44de0680432d52c6d94de2139dec841264'
-
-/** The wall clock of one backend call (`RunBounds::DEFAULT.wall_clock`, research R5). */
-const WALL_CLOCK_MS = 10_000
 
 // Spec 110, T057 (quickstart §4 steps 1 to 5): the backend of an extension is a WebAssembly
 // component that the extension's page calls with `extension_backend_call`. A fresh instance serves
@@ -39,15 +41,12 @@ const call = (
     payload,
   })
 
-const classOf = (answer: BridgeAnswer): unknown =>
-  (answer.error?.details as { class?: string } | undefined)?.class
-
 scenario('extension-backend', { timeoutMs: 300_000 }, async (ctx) => {
   const group = await ctx.group({ users: { anna: ['laptop'] } })
   const device = group.device('anna/laptop')
   const page = device.page
 
-  const backend = await install(page, fixture('e2e', 'backend-test'))
+  const backend = await installBackend(page)
   await openFromLauncher(page, backend)
   await ctx.waitFor(
     'the extension page to be ready',

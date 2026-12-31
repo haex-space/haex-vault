@@ -181,6 +181,10 @@ jobs:
         if: needs.changes.outputs.non_docs == 'true'
         run: corepack pnpm check:contacts
 
+      - name: Check wiki
+        if: needs.changes.outputs.non_docs == 'true'
+        run: corepack pnpm check:wiki
+
       - name: Check marketplace
         if: needs.changes.outputs.non_docs == 'true'
         run: corepack pnpm check:marketplace

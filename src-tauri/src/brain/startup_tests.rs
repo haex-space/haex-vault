@@ -6,81 +6,16 @@ use std::time::Duration;
 
 use brain_core::ids::BlobId;
 use brain_core::ports::BlobPort;
-use haex_crdt::rusqlite::{params, ToSql};
-use tauri::test::{mock_builder, mock_context, noop_assets, MockRuntime};
-use tauri::utils::config::{AppDirectoriesOverride, AppDirectoryOverrides};
 
 use super::*;
-use crate::state::ActiveInstanceHandle;
-use crate::storage::query::Query;
+use crate::brain::test_app::{app, count, until, write, VAULT};
 use crate::sync::test_support::Device;
-use crate::vault_gate::VaultGate;
 
-const VAULT: &str = "Wissen";
 const COPY: &[u8] = b"Der Inhalt der Quelle.";
-
-/// An app whose open vault is the one of `device`.
-fn app(device: &Device) -> AppHandle<MockRuntime> {
-    let mut context = mock_context(noop_assets());
-    context.config_mut().app.app_directories_override =
-        Some(AppDirectoriesOverride::Directories(AppDirectoryOverrides {
-            local_data: Some(device.dir().to_path_buf()),
-            ..Default::default()
-        }));
-    let app = mock_builder()
-        .manage(AppState::new(VaultGate::new()))
-        .build(context)
-        .expect("mock app")
-        .handle()
-        .clone();
-    app.state::<AppState>()
-        .install(
-            ActiveInstanceHandle {
-                name: VAULT.to_owned(),
-                database: device.database(),
-            },
-            || Ok(()),
-        )
-        .expect("install the test vault");
-    app
-}
-
-fn write(device: &Device, statements: &[(&str, &[&str])]) {
-    device
-        .db()
-        .write(|tx| {
-            for (sql, values) in statements {
-                let values: Vec<&dyn ToSql> =
-                    values.iter().map(|value| value as &dyn ToSql).collect();
-                tx.execute(sql, &values)?;
-            }
-            Ok(())
-        })
-        .expect("write rows of the knowledge base");
-}
 
 const EXTRACTION: &str = "INSERT INTO source_extraction
     (id, source_version_id, text_hash, extractor_version, normalizer_version)
     VALUES (?1, 'v1', ?2, 'plain/1', 'norm/1')";
-
-fn count(device: &Device, rows: &str) -> i64 {
-    let sql = format!("SELECT count(*) FROM {rows}");
-    crate::storage::query::read(device.db(), |r| {
-        r.query_row(&sql, params![], |row| row.get(0))
-    })
-    .expect("count")
-    .expect("a count is one row")
-}
-
-async fn until(what: &str, done: impl Fn() -> bool) {
-    tokio::time::timeout(Duration::from_secs(20), async {
-        while !done() {
-            tokio::time::sleep(Duration::from_millis(20)).await;
-        }
-    })
-    .await
-    .unwrap_or_else(|_| panic!("in time: {what}"));
-}
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_knowledge_base_is_looked_after_on_opening_and_after_a_sync() {

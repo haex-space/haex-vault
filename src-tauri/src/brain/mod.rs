@@ -8,7 +8,11 @@ pub mod model_port;
 pub mod ports;
 pub mod preview;
 pub mod removal;
+pub mod search_index;
 pub mod settings;
 pub mod sources;
 pub mod startup;
+#[cfg(test)]
+mod test_app;
 pub mod tools;
+pub mod wiki;

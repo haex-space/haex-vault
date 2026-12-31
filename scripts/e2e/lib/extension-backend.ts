@@ -3,16 +3,44 @@
 import { unwrap, type FlowInstance } from './flows.ts'
 import type { Page } from './page.ts'
 import {
+  fixture,
   frameOf,
   inFrame,
+  install,
   type BridgeAnswer,
   type InstalledExtension,
 } from './extensions.ts'
 
 type Instance = Page & FlowInstance
 
-/** The wall clock of one backend call (`RunBounds::DEFAULT.wall_clock`, research R5). */
+/**
+ * The wall clock these scenes give a backend call: the user's own limit of this device (spec 129),
+ * well under the default, so that running into it takes seconds and not the default's minute.
+ */
 export const WALL_CLOCK_MS = 10_000
+
+/** Limits the calls of `extension` to {@link WALL_CLOCK_MS} on this device. */
+export async function limitWallClock(
+  page: Instance,
+  extension: InstalledExtension,
+) {
+  unwrap(
+    'extension_backend_limits_set',
+    await page.invoke('extension_backend_limits_set', {
+      extensionId: extension.id,
+      values: { wallClockMs: WALL_CLOCK_MS },
+    }),
+  )
+}
+
+/** Installs `backend-test` with the limit of {@link limitWallClock}. */
+export async function installBackend(
+  page: Instance,
+): Promise<InstalledExtension> {
+  const backend = await install(page, fixture('e2e', 'backend-test'))
+  await limitWallClock(page, backend)
+  return backend
+}
 
 export const classOf = (answer: BridgeAnswer): unknown =>
   (answer.error?.details as { class?: string } | undefined)?.class
