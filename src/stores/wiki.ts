@@ -48,20 +48,25 @@ export const useWikiStore = defineStore('wiki', () => {
 
   let latest = 0
 
-  /** Reads the wikis; an answer that a later reading overtook is dropped. */
+  /**
+   * Reads the wikis and labels; an answer that a later reading overtook is dropped. When only the
+   * labels cannot be read, the pages are there and the error is said.
+   */
   async function reloadAsync() {
     const run = ++latest
     // Cleared first, so the same error of a second try is said again.
     lastError.value = null
     try {
-      const [read, used] = await Promise.all([
+      const [read, used] = await Promise.allSettled([
         invoke<Wiki[]>('brain_wiki_contents'),
         invoke<WikiLabels>('brain_wiki_labels'),
       ])
       if (run !== latest) return
-      wikis.value = read
-      labels.value = used
+      if (read.status === 'rejected') throw read.reason
+      wikis.value = read.value
       loaded.value = true
+      if (used.status === 'rejected') throw used.reason
+      labels.value = used.value
     } catch (error) {
       if (run === latest) lastError.value = errString(error)
     }

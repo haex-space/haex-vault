@@ -170,7 +170,7 @@ function addMissing(title: string) {
                 type="button"
                 variant="plain"
                 size="none"
-                class="min-w-0 break-words underline-offset-4 hover:underline"
+                class="max-w-full min-w-0 wrap-anywhere underline-offset-4 hover:underline"
                 data-testid="wiki-page-property"
                 @click="showLabel({ kind: 'property', key: row.key, value })"
               >
