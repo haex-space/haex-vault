@@ -7,6 +7,7 @@ use serde_json::{json, Value};
 use uuid::Uuid;
 
 use super::blocking::recv_answer;
+use super::dialog_consent;
 use super::dispatch::CallContext;
 use crate::error::HaexError;
 use crate::extensions::bundle::Manifest;
@@ -152,13 +153,16 @@ pub fn dialog_confirm(ctx: &CallContext, params: &Value) -> Result<Value, Bridge
             "requestId": request_id,
             "frame": frame,
             "message": message,
-            "title": title,
-            "confirmLabel": confirm_label,
+            "title": &title,
+            "confirmLabel": &confirm_label,
             "cancelLabel": cancel_label,
             "destructive": destructive,
         }),
     );
+    let texts = [title.as_deref(), Some(message), confirm_label.as_deref()];
+    let question = dialog_consent::enter(ctx, &request_id, &texts);
     let confirmed = recv_answer(&waiting, DIALOG_WAIT).unwrap_or(false);
+    drop(question);
     // After a timeout or a cancel the dialog is still registered; answering it later must not
     // reach anyone, and the frame takes the question down.
     ctx.host.resolve_dialog(&request_id, false);

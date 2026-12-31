@@ -63,11 +63,10 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use async_trait::async_trait;
-use tokio::sync::oneshot;
 use uuid::Uuid;
 
 use super::{AdapterError, AdapterStream, ChatRequest, ChatRole, ProviderAdapter, ProviderModel};
-use crate::chat::tools::ApprovalDecision;
+use crate::chat::approvals::PendingApproval;
 use crate::cli_tools::runtime::{DelegateTools, RuntimeSource};
 use crate::passwords::binaries::run_file_name;
 use crate::vault_gate::{ChildRegistry, VaultDb};
@@ -129,7 +128,7 @@ pub(super) fn build_transcript_prompt(req: &ChatRequest) -> String {
 /// Shared shape of `ChatState.pending_tool_approvals` (`chat/session.rs`),
 /// reused verbatim rather than re-declared so the type stays in lockstep
 /// with the built-in tool loop's own map.
-pub type PendingToolApprovals = Arc<Mutex<HashMap<Uuid, oneshot::Sender<ApprovalDecision>>>>;
+pub type PendingToolApprovals = Arc<Mutex<HashMap<Uuid, PendingApproval>>>;
 
 /// Emits a named event with a JSON-serializable payload. In production
 /// this is a thin wrapper around `AppHandle::emit` (`chat/model_loading.rs`

@@ -5,6 +5,7 @@ mod allowlist;
 pub mod backend_methods;
 pub mod blocking;
 pub mod database;
+mod dialog_consent;
 pub mod dispatch;
 pub mod events;
 pub mod frames;
@@ -14,6 +15,7 @@ pub(crate) mod header_validate;
 pub mod methods;
 pub(crate) mod model_jobs;
 pub(crate) mod openers;
+mod permission_consent;
 pub mod permissions;
 
 #[cfg(test)]

@@ -208,6 +208,13 @@ export function useExtensionHost() {
     ),
     'withdrawn invitations',
   )
+  // An invitation answered outside its prompt, by voice (spec 126): the prompt goes too.
+  keep(
+    listen<string>('consent-question-closed', (event) =>
+      invitations.gone(event.payload),
+    ),
+    'closed questions',
+  )
 
   // A call of the agent needs a frame of the extension (spec 018, research R9): an open tab in
   // this workspace, else a new minimized window, focus unchanged. The self-test asks for a drawn

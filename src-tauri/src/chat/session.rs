@@ -9,10 +9,10 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, Weak};
 
-use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
+use crate::adapters::cli_delegate::PendingToolApprovals;
 use crate::adapters::ProviderAdapter;
 use crate::chat::choices::PendingChoices;
 use crate::chat::tools::action_bridge::ActionBridge;
@@ -20,7 +20,7 @@ use crate::chat::tools::action_catalog::{ActionCatalog, ExtensionToolCatalog};
 use crate::chat::tools::cli::CliTool;
 use crate::chat::tools::mcp::{self, McpServerConfig};
 use crate::chat::tools::native_action::NativeExecutors;
-use crate::chat::tools::{ApprovalDecision, Tool, ToolRegistry};
+use crate::chat::tools::{Tool, ToolRegistry};
 use crate::chat::turn_slots::TurnSlots;
 use crate::locks::lock_or_recover;
 use crate::storage::providers::ProviderKind;
@@ -116,7 +116,7 @@ pub struct ChatState {
     pub extension_tools: ExtensionToolCatalog,
     /// The Rust executors of catalog actions with `runner: 'native'` (ADR 0011).
     pub native_actions: NativeExecutors,
-    pub pending_tool_approvals: Arc<Mutex<HashMap<Uuid, oneshot::Sender<ApprovalDecision>>>>,
+    pub pending_tool_approvals: PendingToolApprovals,
     /// Session-lifetime tombstones make late replies to cancelled prompts harmless.
     pub cancelled_tool_approvals: Arc<Mutex<HashSet<Uuid>>>,
     /// Open `chat-choice-request`s of the running turn (spec 046).

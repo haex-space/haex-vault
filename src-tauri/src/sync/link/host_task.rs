@@ -23,6 +23,7 @@ use crate::sync::registry::SyncRuntime;
 use crate::sync::servers;
 
 mod code_session;
+mod link_consent;
 mod slot;
 
 use code_session::drive;
@@ -207,8 +208,11 @@ impl LinkHost {
     fn decide(&self, decision: Decision) -> Result<(), HaexError> {
         let mut slot = self.shared.slot();
         match &mut *slot {
-            Slot::Awaiting { decide, .. } => match decide.take() {
+            Slot::Awaiting {
+                decide, question, ..
+            } => match decide.take() {
                 Some(tx) => {
+                    *question = None;
                     let _ = tx.send(decision);
                     Ok(())
                 }

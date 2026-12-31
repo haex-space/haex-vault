@@ -4,11 +4,11 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader};
-use tokio::sync::oneshot;
 use tokio::task::JoinSet;
 use tokio_util::task::AbortOnDropHandle;
 use uuid::Uuid;
 
+use crate::chat::approvals;
 use crate::chat::tools::permission::{self, PermissionMode};
 use crate::chat::tools::ApprovalDecision;
 use crate::storage::chat_messages::{self as msg_store, ChatMessage, MessageRole};
@@ -16,7 +16,6 @@ use crate::vault_gate::VaultDb;
 
 use super::autonomy::{self, ApprovalRequestPayload, AutonomyMode};
 use super::{DelegateChatContext, EventEmitter, PendingToolApprovals};
-use crate::locks::lock_or_recover;
 
 /// Fixed, non-localized markers for a `gated-permissive` tool-call audit
 /// row's `tool_result` content — the frontend translates them, the same
@@ -84,13 +83,16 @@ pub async fn request_approval(
         permission::Decision::Deny => ApprovalDecision::Deny,
         permission::Decision::Ask => {
             let request_id = Uuid::new_v4();
-            let (sender, receiver) = oneshot::channel();
-            lock_or_recover(pending).insert(request_id, sender);
+            let thread = thread_id.unwrap_or_else(Uuid::nil);
+            let facts = approvals::facts(thread, &tool_name, risk, false);
+            let receiver = approvals::open(pending, request_id, facts);
+            // The caller may drop this wait at a deadline of its own.
+            let _withdraws = approvals::Withdraws(pending, request_id);
             emit(
                 "tool-permission-request",
                 json!({
                     "requestId": request_id,
-                    "threadId": thread_id.unwrap_or_else(Uuid::nil),
+                    "threadId": thread,
                     "toolName": tool_name,
                     "toolInput": input,
                     "riskClass": crate::chat::events::risk_class_str(risk),
