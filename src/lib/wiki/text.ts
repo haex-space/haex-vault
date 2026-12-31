@@ -2,7 +2,7 @@
 // claims a text holds (`head.links`, `head.references`); this only finds the places to show them at,
 // so a marker it does not know stays as typed. The Markdown parser decides what is code. Pure,
 // relative `.ts` imports only, so `scripts/check-wiki-text.ts` loads it.
-import { Marked, type Token } from 'marked'
+import { Lexer, Marked, type Token } from 'marked'
 import { escapeHtml } from '../markdown/escape.ts'
 import { claimState, type ClaimEntry, type ClaimState } from './claims.ts'
 import type { WikiHead } from './types.ts'
@@ -80,13 +80,15 @@ export function pageParts(
 
 /**
  * The Markdown parser for the text of `head`: it writes links and claim marks as HTML with the
- * attributes the page reads on a click. `explain` says in words what a mark leads to.
+ * attributes the page reads on a click. `explain` says in words what a mark leads to. Every piece
+ * knows the link targets (`[name]: https://…`) of the whole text, wherever an embed cut it.
  */
 export function pageParser(
   head: WikiHead,
   entries: ReadonlyMap<string, ClaimEntry>,
   explain: (number: number | null, state: ClaimState) => string,
 ): Marked {
+  const { links } = wikiMarkdown().lexer(withoutProperties(head.own_text ?? ''))
   const pages = new Map(head.links.map((link) => [link.target, link.page]))
   const mark = (written: string): string | null => {
     const id = written.toLowerCase()
@@ -111,6 +113,13 @@ export function pageParser(
       : `<a href="#wiki-missing" data-wiki-missing="${escapeHtml(target)}">${shown}</a>`
   }
   return wikiMarkdown().use({
+    hooks: {
+      provideLexer: () => (source, options) => {
+        const lexer = new Lexer(options)
+        Object.assign(lexer.tokens.links, links)
+        return lexer.lex(source)
+      },
+    },
     extensions: [
       {
         name: 'wikiMarker',

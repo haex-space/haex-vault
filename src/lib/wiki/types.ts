@@ -1,5 +1,7 @@
 // What the wiki commands answer (`src-tauri/src/brain/wiki.rs`): the JSON views of `brain-kb`,
 // as far as the app reads them.
+import type { WikiRefusal } from '../../types/bindings/WikiRefusal.ts'
+import type { PartialDate } from './claims.ts'
 import type { ClaimContent } from '../brain/statement.ts'
 
 export interface WikiPageRef {
@@ -77,6 +79,36 @@ export interface WikiHead {
   links: WikiLink[]
   tags: string[]
   properties: { key: string; value: string; position: number }[]
+}
+
+/** One version of a page's text, as the history lists it. */
+export interface WikiVersion {
+  id: string
+  /** The versions it follows; more than one ended a conflict. */
+  parents: string[]
+  at: string
+  author: WikiHead['author']
+  reason: string
+  own_text: string | null
+}
+
+/** What a command that writes answers: a refusal is an answer, not an error. */
+export type WikiAnswer<T> =
+  (T & { refused?: undefined }) | { refused: WikiRefusal }
+
+/** A statement the user offers as knowledge, with the quote it rests on. */
+export interface WikiStatement {
+  wiki: string
+  page: string
+  type: string
+  text: string
+  source: string
+  quote: string
+  language: string
+  /** Who says it. */
+  holder: string
+  /** `null` when unknown. */
+  givenOn: PartialDate | null
 }
 
 export interface WikiPage {

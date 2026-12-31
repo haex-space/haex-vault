@@ -3,7 +3,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { claimEntries, claimState } from '../src/lib/wiki/claims.ts'
+import {
+  claimEntries,
+  claimState,
+  parsePartialDate,
+} from '../src/lib/wiki/claims.ts'
 import {
   pageParser,
   pageParts,
@@ -108,6 +112,17 @@ test('a footnote stays as typed, while the target of a link is taken out', () =>
   assert.ok(text.includes('[^1]: See <a href="#wiki-missing"'), text)
   assert.ok(text.includes('<a href="https://a.example">new</a>.'), text)
   assert.ok(!text.includes('[n]:'), text)
+})
+
+test('a link finds its target on the other side of an embedded claim', () => {
+  const text = rendered(
+    head(
+      `Read [this][s].\n\n![[claim:${ID(1)}]]\n\nOr [that][s].\n\n[s]: https://a.example`,
+      { references: [reference(1, true, claim(1))] },
+    ),
+  )
+  assert.ok(text.includes('<a href="https://a.example">this</a>'), text)
+  assert.ok(text.includes('<a href="https://a.example">that</a>'), text)
 })
 
 test('a code span of three backticks does not hide the links after it', () => {
@@ -233,6 +248,27 @@ test('the worst thing about a claim is the one that is said', () => {
   )
   assert.equal(claimState(claim(1, { recheck: true })), 'recheck')
   assert.equal(claimState(claim(1)), 'ok')
+})
+
+test('a date is a year, a month or a day', () => {
+  const date = (year: number, month: number | null, day: number | null) => ({
+    year,
+    month,
+    day,
+  })
+  assert.deepEqual(parsePartialDate('2026'), date(2026, null, null))
+  assert.deepEqual(parsePartialDate('2026-12'), date(2026, 12, null))
+  assert.deepEqual(parsePartialDate('2026-12-30'), date(2026, 12, 30))
+  assert.deepEqual(parsePartialDate('2028-02-29'), date(2028, 2, 29))
+  for (const text of [
+    '',
+    '26',
+    '2026-13',
+    '30.12.2026',
+    '2026-1',
+    '2026-02-29',
+  ])
+    assert.equal(parsePartialDate(text), null, text)
 })
 
 test('claims the text does not reference follow, without a number', () => {

@@ -4,17 +4,25 @@
  * sources, and the pages that link to it or mention it. While two devices changed the text apart,
  * every version is shown. The page follows changes from anywhere.
  */
-import { toast } from 'vue-sonner'
 import { claimEntries } from '~/lib/wiki/claims'
-import { pagePath } from '~/lib/wiki/registry'
+import { editPath, historyPath, pagePath } from '~/lib/wiki/registry'
 import { propertyRows, pageParts } from '~/lib/wiki/text'
-import type { WikiHead } from '~/lib/wiki/types'
 
-const { t, d } = useI18n()
+const { t } = useI18n()
 const router = useTabRouter()
 
 const root = useTemplateRef<HTMLElement>('root')
 const { page, failed, loadAsync } = useWikiPage()
+const drafts = useWikiDraftsStore()
+const versionLabel = useWikiVersionLabel()
+
+const adding = ref(false)
+/** The title a link names that no page has. */
+const missingTitle = ref('')
+const proposing = ref(false)
+const unsaved = computed(
+  () => page.value != null && drafts.unsaved(page.value.page.id),
+)
 
 const entries = computed(() =>
   claimEntries(page.value?.heads ?? [], page.value?.claims ?? []),
@@ -30,23 +38,20 @@ const listed = computed(() => {
   return [...entries.value.values()].filter((entry) => !inText.has(entry.id))
 })
 
-function versionLabel(head: WikiHead): string {
-  return t('wiki.page.version', {
-    author: t(`wiki.page.author.${head.author.kind}`),
-    at: d(new Date(head.at), { dateStyle: 'medium', timeStyle: 'short' }),
-  })
-}
-
-function showClaim(claim: string) {
-  const card = root.value?.querySelector<HTMLElement>(
-    `[data-claim-card="${CSS.escape(claim)}"]`,
-  )
+/** Leads to the card of `claim`: the one in the same version of the text, if it stands there. */
+function showClaim(claim: string, version: string) {
+  const selector = `[data-claim-card="${CSS.escape(claim)}"]`
+  const card =
+    root.value?.querySelector<HTMLElement>(
+      `[data-version="${CSS.escape(version)}"] ${selector}`,
+    ) ?? root.value?.querySelector<HTMLElement>(selector)
   card?.scrollIntoView({ block: 'center' })
   card?.focus({ preventScroll: true })
 }
 
-function showMissing(title: string) {
-  toast.info(t('wiki.page.noSuchTitle', { title }))
+function addMissing(title: string) {
+  missingTitle.value = title
+  adding.value = true
 }
 </script>
 
@@ -65,6 +70,13 @@ function showMissing(title: string) {
       {{ t('wiki.page.missing') }}
     </p>
     <WikiLoadFailed v-else-if="!page && failed" @retry="loadAsync" />
+    <p
+      v-else-if="page === undefined"
+      class="text-muted-foreground"
+      role="status"
+    >
+      {{ t('wiki.loading') }}
+    </p>
     <template v-else-if="page">
       <header class="flex flex-col gap-1">
         <p v-if="page.wiki" class="text-sm text-muted-foreground">
@@ -73,7 +85,42 @@ function showMissing(title: string) {
         <h1 class="text-2xl font-semibold break-words">
           {{ page.page.title }}
         </h1>
+        <div class="flex flex-wrap gap-2 pt-2">
+          <UiButton
+            type="button"
+            data-testid="wiki-edit"
+            @click="router.push(editPath(page.page.id))"
+          >
+            {{ t(page.conflict ? 'wiki.page.merge' : 'wiki.page.edit') }}
+          </UiButton>
+          <UiButton
+            type="button"
+            variant="outline"
+            data-testid="wiki-propose-open"
+            @click="proposing = true"
+          >
+            {{ t('wiki.propose.title') }}
+          </UiButton>
+          <UiButton
+            v-if="page.heads.length"
+            type="button"
+            variant="outline"
+            data-testid="wiki-history-open"
+            @click="router.push(historyPath(page.page.id))"
+          >
+            {{ t('wiki.history.title') }}
+          </UiButton>
+        </div>
       </header>
+
+      <p
+        v-if="unsaved"
+        class="rounded-xl bg-muted p-4 text-sm"
+        role="status"
+        data-testid="wiki-unsaved"
+      >
+        {{ t('wiki.page.unsaved') }}
+      </p>
 
       <p
         v-if="page.conflict"
@@ -89,6 +136,7 @@ function showMissing(title: string) {
         v-for="head in page.heads"
         :key="head.id"
         class="flex flex-col gap-3"
+        :data-version="head.id"
         data-testid="wiki-version"
       >
         <h2 v-if="page.conflict" class="text-sm font-semibold">
@@ -112,8 +160,8 @@ function showMissing(title: string) {
           :head="head"
           :entries="entries"
           @page="router.push(pagePath($event))"
-          @claim="showClaim"
-          @missing="showMissing"
+          @claim="showClaim($event, head.id)"
+          @missing="addMissing"
         />
         <p v-if="head.own_text?.trim()" class="text-xs text-muted-foreground">
           {{ t('wiki.page.ownNotes') }}
@@ -171,6 +219,16 @@ function showMissing(title: string) {
           data-testid="wiki-mention"
         />
       </SettingsGroup>
+      <WikiNewPage
+        v-model:open="adding"
+        :preset-title="missingTitle"
+        :preset-wiki="page.wiki ?? undefined"
+      />
+      <WikiProposeStatement
+        v-model:open="proposing"
+        :wiki="page.wiki ?? ''"
+        :page="page.page"
+      />
     </template>
   </div>
 </template>
