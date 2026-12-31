@@ -45,6 +45,8 @@ pub enum ConsentKind {
     ContactsAccess,
     FileShare,
     ContactShare,
+    /// An agent wants to see the screen (spec 126).
+    DesktopSession,
     SyncRuleCreate,
     SyncRuleUpdate,
     SyncRuleDelete,

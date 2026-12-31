@@ -14,9 +14,9 @@ use crate::platform_probe;
 use crate::AppState;
 use crate::{
     agent_browser, agent_memory, brain, browser_bridge, chat, cli_tools, consent, contacts,
-    deep_link, diagnostic_log, extensions, file_sync, files, hardware, instances, marketplace,
-    mcp_server, message_history, notifications, panic_report, passwords, platform, remote_storage,
-    shared_files, sync, system_permissions, tls,
+    deep_link, desktop, diagnostic_log, extensions, file_sync, files, hardware, instances,
+    marketplace, mcp_server, message_history, notifications, panic_report, passwords, platform,
+    remote_storage, shared_files, sync, system_permissions, tls,
 };
 use tauri::{Emitter, Manager};
 
@@ -320,6 +320,17 @@ pub(crate) fn setup(app: &mut tauri::App) -> std::result::Result<(), Box<dyn std
                 ),
             ));
     }
+    // Spec 126: an agent sees the screen, where this build and device can show it.
+    app.manage(desktop::control::DesktopControls::default());
+    #[cfg(all(
+        feature = "desktop-control",
+        not(any(target_os = "android", target_os = "ios"))
+    ))]
+    desktop::look::tauri::register(
+        app.handle(),
+        &app.state::<desktop::control::DesktopControls>(),
+        &app.state::<ChatState>().native_actions,
+    );
     // Spec 065 research R8: native actions of the built-in agent run in the chat's mode.
     let mode_handle = app.handle().clone();
     app.state::<ChatState>()

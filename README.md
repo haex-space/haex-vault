@@ -172,26 +172,27 @@ Tauri and HaexVault's native dependencies.
 ```bash
 sudo apt install libwebkit2gtk-4.1-dev build-essential cmake curl wget file \
   libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev \
-  libasound2-dev libclang-dev
+  libasound2-dev libclang-dev libpipewire-0.3-dev libxkbcommon-dev
 ```
 
 **Arch**:
 
 ```bash
 sudo pacman -S --needed webkit2gtk-4.1 base-devel cmake curl wget file openssl \
-  appmenu-gtk-module libappindicator-gtk3 librsvg xdotool alsa-lib clang perl
+  appmenu-gtk-module libappindicator-gtk3 librsvg xdotool alsa-lib pipewire libxkbcommon clang perl
 ```
 
 **Fedora**:
 
 ```bash
 sudo dnf install webkit2gtk4.1-devel openssl-devel cmake curl wget file \
-  libappindicator-gtk3-devel librsvg2-devel libxdo-devel alsa-lib-devel \
+  libappindicator-gtk3-devel librsvg2-devel libxdo-devel alsa-lib-devel pipewire-devel libxkbcommon-devel \
   clang-devel perl-FindBin perl-IPC-Cmd
 sudo dnf group install "c-development"
 ```
 
 `libasound`/`alsa-lib` is for microphone input (the default `voice` feature).
+`libpipewire` and `libxkbcommon` are for seeing the screen (the default `desktop-control` feature).
 
 The repository's Nix devShell supplies everything instead, WebKitGTK and the
 GTK stack included: the compiler, Java, Android SDK/NDK and the CUDA build

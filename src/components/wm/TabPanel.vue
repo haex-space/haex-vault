@@ -65,7 +65,7 @@ watchEffect(() => {
   <div
     v-show="active"
     role="tabpanel"
-    class="h-full min-h-0"
+    class="relative h-full min-h-0"
     :aria-hidden="!active"
   >
     <ExtensionsExtensionFrame

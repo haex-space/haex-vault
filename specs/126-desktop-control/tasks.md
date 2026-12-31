@@ -101,6 +101,11 @@ access and ends are in `portal.rs` and `watch.rs`, pointer and keyboard in `dire
 
 ## Phase 5: See and operate on Linux Wayland (PR C) - User Stories 1, 2 and 3
 
+**Look-only slice (first part of PR C)**: the built-in agent can ask to start a session, look and end
+it; it sends no input. Parts of T026, T031 to T040 are built for that; none of these tasks is
+complete, so none is checked. Not built at all: T041, T042, T043, the stop window and the spoken stop
+(T038, T039), the proof by voice (FR-016d) and the session entries in the log.
+
 **Goal**: "Stell in LibreOffice die Seite auf Querformat", typed or spoken, with a stop that works. **First usable version.**
 
 **Independent test**: quickstart, steps 3 to 7. Needs phases 2 and 4.

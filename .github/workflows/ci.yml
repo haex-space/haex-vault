@@ -516,6 +516,8 @@ jobs:
             libayatana-appindicator3-dev \
             librsvg2-dev \
             libasound2-dev \
+            libpipewire-0.3-dev \
+            libxkbcommon-dev \
             libclang-dev
 
       # The Linux image ships toolchains that this Rust job does not use. The full test binary
@@ -791,6 +793,8 @@ jobs:
             libayatana-appindicator3-dev \
             librsvg2-dev \
             libasound2-dev \
+            libpipewire-0.3-dev \
+            libxkbcommon-dev \
             libclang-dev \
             webkit2gtk-driver \
             xvfb \
@@ -1162,7 +1166,7 @@ jobs:
             -o Acquire::https::Timeout=30
           timeout 10m sudo env DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends \
             libwebkit2gtk-4.1-dev build-essential libxdo-dev libssl-dev \
-            libayatana-appindicator3-dev librsvg2-dev libasound2-dev libclang-dev \
+            libayatana-appindicator3-dev librsvg2-dev libasound2-dev libpipewire-0.3-dev libxkbcommon-dev libclang-dev \
             webkit2gtk-driver xvfb
 
       - name: Set up Rust toolchain

@@ -77,6 +77,8 @@ pub struct PlatformCapabilities {
     /// A browser haex-vault starts and steers for agents (spec 065 research R13); a phone has no browser
     /// that haex-vault can steer over a pipe.
     pub agent_browser: bool,
+    /// An agent can see this screen (spec 126 FR-021); the command also asks the running system.
+    pub desktop_control: bool,
 }
 
 /// A desktop system; only a release build restarts at the vault picker after closing.
@@ -99,6 +101,7 @@ pub const fn desktop(platform: PlatformName, release: bool) -> PlatformCapabilit
         mcp_helper: true,
         mcp_http: true,
         agent_browser: true,
+        desktop_control: cfg!(feature = "desktop-control"),
     }
 }
 
@@ -121,6 +124,7 @@ pub const ANDROID: PlatformCapabilities = PlatformCapabilities {
     mcp_helper: false,
     mcp_http: true,
     agent_browser: false,
+    desktop_control: false,
 };
 
 /// iOS is not a target yet (spec 043 is Android only); it gets the mobile limits without the
