@@ -97,8 +97,12 @@ watch(
   },
   { flush: 'sync' },
 )
+/** Which pages and links it shows, in whatever order they were read. */
 const shape = (of: WikiGraph | null) =>
-  JSON.stringify([of?.points.map((point) => point.id), of?.lines])
+  JSON.stringify([
+    of?.points.map((point) => point.id).sort(),
+    of?.lines.map(({ a, b }) => `${a} ${b}`).sort(),
+  ])
 
 watch(graph, (shown, before) => {
   // The same pages and links, read again or with another title: nothing is to move.
@@ -172,8 +176,9 @@ function onPointerEnd(event: PointerEvent) {
   if (event.pointerId === drag?.pointer) drag = null
 }
 
-/** Brings a point into sight that the keyboard reached outside the frame. */
-function reveal({ x, y }: Place) {
+/** Brings a point into sight that the keyboard reached outside the frame; a pressed one stays. */
+function reveal(event: FocusEvent, { x, y }: Place) {
+  if (!(event.target as Element).matches(':focus-visible')) return
   // The browser scrolls the frame to a focused point on its own.
   frame.value?.scrollTo(0, 0)
   const { scale } = view.value
@@ -188,8 +193,9 @@ function reveal({ x, y }: Place) {
   }
 }
 
-function open(page: string) {
-  if (!dragged) router.push(pagePath(page))
+function open(event: MouseEvent, page: string) {
+  // A click without a pointer, as assistive technology sends it, ends no drag.
+  if (!dragged || event.detail === 0) router.push(pagePath(page))
 }
 </script>
 
@@ -203,7 +209,7 @@ function open(page: string) {
     </p>
     <WikiLoadFailed v-else-if="!edges && failed" @retry="loadAsync" />
     <WikiLoadFailed
-      v-else-if="!store.loaded && store.lastError"
+      v-else-if="!store.loaded && store.failed"
       @retry="store.reloadAsync"
     />
     <p v-else-if="!graph" class="text-muted-foreground" role="status">
@@ -287,8 +293,8 @@ function open(page: string) {
               tabindex="0"
               :aria-label="point.title"
               data-testid="wiki-graph-point"
-              @click="open(point.id)"
-              @focus="reveal(point.place)"
+              @click="open($event, point.id)"
+              @focus="reveal($event, point.place)"
               @keydown.enter="router.push(pagePath(point.id))"
             >
               <title>{{ point.title }}</title>

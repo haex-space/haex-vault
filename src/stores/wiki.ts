@@ -43,6 +43,8 @@ export const useWikiStore = defineStore('wiki', () => {
   const labels = shallowRef<WikiLabels>({ tags: [], properties: [] })
   const loaded = ref(false)
   const lastError = ref<string | null>(null)
+  /** Whether the last reading that ended failed; unlike the error it stays during the next one. */
+  const failed = ref(false)
   const empty = computed(
     () => loaded.value && wikis.value.every((wiki) => wiki.pages.length === 0),
   )
@@ -51,7 +53,7 @@ export const useWikiStore = defineStore('wiki', () => {
 
   /**
    * Reads the wikis and labels; an answer that a later reading overtook is dropped. When only the
-   * labels cannot be read, the pages are there and the error is said.
+   * labels cannot be read, the pages are there and the error is said; older labels would not fit them.
    */
   async function reloadAsync() {
     const run = ++latest
@@ -66,10 +68,16 @@ export const useWikiStore = defineStore('wiki', () => {
       if (read.status === 'rejected') throw read.reason
       wikis.value = read.value
       loaded.value = true
-      if (used.status === 'rejected') throw used.reason
+      if (used.status === 'rejected') {
+        labels.value = { tags: [], properties: [] }
+        throw used.reason
+      }
       labels.value = used.value
+      failed.value = false
     } catch (error) {
-      if (run === latest) lastError.value = errString(error)
+      if (run !== latest) return
+      lastError.value = errString(error)
+      failed.value = true
     }
   }
 
@@ -156,6 +164,7 @@ export const useWikiStore = defineStore('wiki', () => {
     loaded,
     empty,
     lastError,
+    failed,
     reloadAsync,
     pageAsync,
     searchAsync,

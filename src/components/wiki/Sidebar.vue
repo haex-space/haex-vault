@@ -26,12 +26,12 @@ const activeLabel = computed(() =>
   router.route.path === '/' ? labelOf(router.route.query) : null,
 )
 
-/** Whether the wikis or labels could not be read and the start page does not offer to try again. */
+/** Whether the wikis or labels could not be read and the view shown does not offer to try again. */
 const failed = computed(
   () =>
-    store.lastError !== null &&
+    store.failed &&
     (store.loaded ||
-      router.route.path !== '/' ||
+      (router.route.path !== '/' && !router.route.path.startsWith('/graph/')) ||
       Boolean(activeLabel.value || router.route.query.q?.trim())),
 )
 

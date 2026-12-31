@@ -112,7 +112,8 @@ export function placePoints(
 /** How the drawing lies in its frame: shifted by `x`, `y`, enlarged by `scale`. */
 export type View = { x: number; y: number; scale: number }
 
-const SCALE = { min: 0.1, max: 4 }
+/** `fit`: how small a very large wiki may get to be seen whole; by hand it is not made that small. */
+const SCALE = { fit: 0.01, min: 0.1, max: 4 }
 
 /** The view that shows all places, with room for the titles, enlarged at most to life size. */
 export function fitView(
@@ -128,7 +129,7 @@ export function fitView(
   const [top, bottom] = [Math.min(...ys), Math.max(...ys)]
   const margin = 60
   const scale = Math.max(
-    SCALE.min,
+    SCALE.fit,
     Math.min(
       1,
       (width - 2 * margin) / Math.max(1, right - left),
@@ -144,7 +145,9 @@ export function fitView(
 
 /** `view` enlarged by `factor`; what lies at `at` in the frame stays there. */
 export function zoomView(view: View, factor: number, at: Place): View {
-  const scale = Math.min(SCALE.max, Math.max(SCALE.min, view.scale * factor))
+  // A view that is smaller already does not jump.
+  const min = Math.min(SCALE.min, view.scale)
+  const scale = Math.min(SCALE.max, Math.max(min, view.scale * factor))
   const by = scale / view.scale
   return {
     x: at.x - (at.x - view.x) * by,

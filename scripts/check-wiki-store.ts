@@ -54,9 +54,15 @@ test('the pages are there when only the labels cannot be read, and a second try 
   assert.deepEqual(store.wikis, wikis)
   assert.equal(store.lastError, 'no labels')
   commands.brain_wiki_labels = () => labels
-  await store.reloadAsync()
+  const again = store.reloadAsync()
+  assert.equal(store.failed, true, 'the way to try again stays meanwhile')
+  await again
   assert.deepEqual(store.labels, labels)
   assert.equal(store.lastError, null)
+  assert.equal(store.failed, false)
+  commands.brain_wiki_labels = fail('no labels')
+  await store.reloadAsync()
+  assert.deepEqual(store.labels.tags, [], 'no older labels beside newer pages')
 })
 
 test('nothing counts as loaded when the wikis cannot be read', async () => {

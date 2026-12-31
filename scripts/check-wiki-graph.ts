@@ -73,6 +73,12 @@ test('the first view holds every place', () => {
     assert.ok(shown.x >= 0 && shown.x <= 800, JSON.stringify(shown))
     assert.ok(shown.y >= 0 && shown.y <= 600, JSON.stringify(shown))
   }
+  const wide = [
+    { x: -4000, y: 0 },
+    { x: 4000, y: 0 },
+  ]
+  const narrow = fitView(wide, 400, 600)
+  assert.ok(-4000 * narrow.scale + narrow.x >= 0, 'also in a narrow window')
   assert.equal(fitView([{ x: 5, y: 5 }], 800, 600).scale, 1)
   assert.ok(fitView(places, 0, 0).scale > 0, 'also before the frame has a size')
 })
@@ -84,4 +90,7 @@ test('what lies under the pointer stays there, within the limits', () => {
   assert.deepEqual(larger, { x: -90, y: -180, scale: 2 })
   assert.equal(zoomView(view, 1000, at).scale, 4)
   assert.equal(zoomView(view, 0.0001, at).scale, 0.1)
+  const tiny = { ...view, scale: 0.05 }
+  assert.equal(zoomView(tiny, 0.5, at).scale, 0.05, 'no jump from below')
+  assert.equal(zoomView(tiny, 1.4, at).scale, 0.05 * 1.4)
 })
