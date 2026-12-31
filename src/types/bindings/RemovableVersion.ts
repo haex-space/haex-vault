@@ -3,11 +3,11 @@
 /**
  * One stored source version and what goes with it.
  */
-export type RemovableVersion = { id: string, sourceId: string, address: string, 
+export type RemovableVersion = { id: string, sourceId: string, address: string,
 /**
  * Milliseconds since 1970.
  */
-retrievedAt: number, 
+retrievedAt: number,
 /**
  * The commit of a repository version.
  */
