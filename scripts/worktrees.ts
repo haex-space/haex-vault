@@ -266,13 +266,20 @@ async function testWithoutLock(args: string[]): Promise<void> {
   const folder = join(runs, String(process.pid))
   removeAbandoned(runs)
   mkdirSync(folder, { recursive: true })
-  // Ctrl-C reaches the running command from the terminal; this process still cleans up.
-  process.on('SIGINT', () => {})
+  // Ctrl-C reaches the running command from the terminal too; this process ends a wait for the
+  // lock, starts nothing more and cleans up.
+  const interrupted = new AbortController()
+  const interrupt = () => interrupted.abort()
+  process.on('SIGINT', interrupt)
+  process.on('SIGTERM', interrupt)
   try {
     const metadata = join(folder, 'cargo-metadata.json')
     const binaries = join(folder, 'binaries.json')
-    const lock = await acquireBuildLock(`${root}: tests ${build.join(' ')}`)
+    const lock = await acquireBuildLock(`${root}: tests ${build.join(' ')}`, {
+      signal: interrupted.signal,
+    })
     try {
+      interrupted.signal.throwIfAborted()
       refreshPathCrates(root)
       const list = await inShell(
         [
@@ -307,6 +314,7 @@ async function testWithoutLock(args: string[]): Promise<void> {
         return
       }
       writeFileSync(metadata, described.stdout)
+      interrupted.signal.throwIfAborted()
       takeSnapshot(
         JSON.parse(list.stdout) as BinariesList,
         join(folder, 'target'),
@@ -314,6 +322,9 @@ async function testWithoutLock(args: string[]): Promise<void> {
     } finally {
       await lock.release()
     }
+    // A Ctrl-C during the copy is heard only now.
+    await new Promise((done) => setImmediate(done))
+    interrupted.signal.throwIfAborted()
     const tests = await inShell(
       [
         'cargo',
@@ -328,6 +339,9 @@ async function testWithoutLock(args: string[]): Promise<void> {
       env,
     )
     process.exitCode = tests.status
+  } catch (error) {
+    if (!interrupted.signal.aborted) throw error
+    process.exitCode = 130
   } finally {
     rmSync(folder, { recursive: true, force: true })
   }

@@ -2,8 +2,18 @@
 // the build lock: cargo would start its test binaries from that target one after another, and a
 // build in another worktree replaces those not yet started. On btrfs the copies are reflinks, which
 // take neither time nor space (the binaries of this repository are some 90 GB together).
-import { constants, cpSync, existsSync, readdirSync, rmSync } from 'node:fs'
-import { isAbsolute, join, relative } from 'node:path'
+import {
+  constants,
+  copyFileSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readlinkSync,
+  rmSync,
+  symlinkSync,
+} from 'node:fs'
+import { dirname, isAbsolute, join, relative } from 'node:path'
 
 /** The parts read of `cargo nextest list --list-type binaries-only --message-format json`. */
 export interface BinariesList {
@@ -17,15 +27,27 @@ export interface BinariesList {
   'rust-binaries': Record<string, { 'binary-path': string }>
 }
 
+/** The options of the build that take their value as the next argument. */
+const WITH_VALUE = new Set(
+  '-p --package --exclude --test --bin --example --bench --features -F -j --jobs --cargo-profile --target --config -Z'.split(
+    ' ',
+  ),
+)
+
 /** `<build arguments> -- <arguments of nextest run>`. */
 export function splitArguments(args: string[]): {
   build: string[]
   run: string[]
 } {
   const end = args.indexOf('--')
-  return end === -1
-    ? { build: args, run: [] }
-    : { build: args.slice(0, end), run: args.slice(end + 1) }
+  const build = end === -1 ? args : args.slice(0, end)
+  // A test name there would be ignored and the whole suite would run.
+  const name = build.find(
+    (a, i) => !a.startsWith('-') && !WITH_VALUE.has(build[i - 1] ?? ''),
+  )
+  if (name !== undefined)
+    throw new Error(`test names go after --: pnpm worktrees test -- ${name}`)
+  return { build, run: end === -1 ? [] : args.slice(end + 1) }
 }
 
 /** The files and folders a run needs, relative to the target directory. */
@@ -54,7 +76,23 @@ export function snapshotPaths(list: BinariesList): string[] {
         )
   const own = paths.map((p) => (isAbsolute(p) ? relative(target, p) : p))
   // What lies outside the target stays where it is.
-  return [...new Set(own)].filter((p) => p !== '' && !p.startsWith('..'))
+  const inside = [...new Set(own)].filter(
+    (p) => p !== '' && !p.startsWith('..'),
+  )
+  return inside.filter((p) => !inside.some((o) => p.startsWith(`${o}/`)))
+}
+
+/** `cpSync` of a folder copies the data although asked for a reflink, so file by file. */
+function copy(from: string, to: string): void {
+  const stats = lstatSync(from)
+  if (stats.isSymbolicLink()) {
+    symlinkSync(readlinkSync(from), to)
+  } else if (stats.isDirectory()) {
+    mkdirSync(to, { recursive: true })
+    for (const name of readdirSync(from)) copy(join(from, name), join(to, name))
+  } else {
+    copyFileSync(from, to, constants.COPYFILE_FICLONE)
+  }
 }
 
 /** Copies what `list` names into `destination`, as reflinks where the file system has them. */
@@ -62,11 +100,8 @@ export function takeSnapshot(list: BinariesList, destination: string): void {
   const target = list['rust-build-meta']['target-directory']
   for (const path of snapshotPaths(list)) {
     if (!existsSync(join(target, path))) continue
-    cpSync(join(target, path), join(destination, path), {
-      recursive: true,
-      verbatimSymlinks: true,
-      mode: constants.COPYFILE_FICLONE,
-    })
+    mkdirSync(dirname(join(destination, path)), { recursive: true })
+    copy(join(target, path), join(destination, path))
   }
 }
 

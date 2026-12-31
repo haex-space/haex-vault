@@ -36,7 +36,11 @@ function listOf(target: string): BinariesList {
       'base-output-directories': ['debug'],
       'non-test-binaries': { app: [{ path: 'debug/app' }] },
       'build-script-out-dirs': { app: 'debug/build/app-1/out' },
-      'linked-paths': ['debug/build/dep-2/out', '../outside'],
+      'linked-paths': [
+        'debug/build/dep-2/out',
+        'debug/build/app-1/out/lib',
+        '../outside',
+      ],
     },
     'rust-binaries': {
       'app::a': { 'binary-path': join(target, 'debug/deps/a-1') },
@@ -50,6 +54,8 @@ test('build and run arguments are split at the first --', () => {
     build: ['--lib'],
     run: ['name', '--', 'x'],
   })
+  assert.deepEqual(splitArguments(['-p', 'haex', '--test', 'a']).run, [])
+  assert.throws(() => splitArguments(['--lib', 'name']), /after --/)
 })
 
 test('a snapshot holds what the run needs and nothing outside the target', () => {
@@ -62,6 +68,11 @@ test('a snapshot holds what the run needs and nothing outside the target', () =>
     put(join(target, 'debug/libspeech.so'), 'lib')
     put(join(target, 'debug/build/app-1/out/generated'), 'out')
     assert.ok(!snapshotPaths(listOf(target)).includes('../outside'))
+    // Inside a folder that is copied anyway.
+    assert.ok(
+      !snapshotPaths(listOf(target)).includes('debug/build/app-1/out/lib'),
+    )
+    put(join(target, 'debug/build/app-1/out/lib/x.a'), 'x')
     takeSnapshot(listOf(target), destination)
     // A later build replaces the program; the copy keeps what was built.
     writeFileSync(join(target, 'debug/deps/a-1'), 'another worktree')
