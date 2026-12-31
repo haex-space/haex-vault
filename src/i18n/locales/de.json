@@ -6654,8 +6654,7 @@
       },
       "edit": "Text bearbeiten",
       "merge": "Versionen zusammenführen",
-      "unsaved": "Zu dieser Seite gibt es einen ungespeicherten Entwurf. Öffne den Text, um weiterzuschreiben.",
-      "noSuchTitle": "Die Seite „{title}“ gibt es noch nicht."
+      "unsaved": "Zu dieser Seite gibt es einen ungespeicherten Entwurf. Öffne den Text, um weiterzuschreiben."
     },
     "cancel": "Abbrechen",
     "new": {
@@ -6706,11 +6705,13 @@
       "holder": "Wer sagt das? (Person, Organisation oder Werk)",
       "date": "Stand (Jahr oder Datum, z. B. 2026-12-30)",
       "dateOptional": "Stand (freiwillig, z. B. 2026 oder 2026-12-30)",
-      "dateForm": "Gib ein Jahr, einen Monat oder einen Tag an: 2026, 2026-12 oder 2026-12-30."
+      "dateForm": "Gib ein Jahr, einen Monat oder einen Tag an: 2026, 2026-12 oder 2026-12-30.",
+      "elsewhere": "Diese Aussage steht schon auf der Seite „{title}“. Dein Zitat gehört jetzt dort zu ihr."
     },
     "refused": {
       "name_missing": "Gib ein Wiki und einen Titel an.",
       "title_taken": "Dieses Wiki hat schon eine Seite mit diesem Titel.",
+      "title_not_linkable": "Ein Titel darf keines dieser Zeichen enthalten: # {'|'} [ ]. Sonst kann kein Link zu der Seite führen.",
       "too_long": "Der Text ist zu lang (höchstens 256 KiB).",
       "raw_html": "Zeile {line}: HTML ist im Text nicht erlaubt.",
       "nested_property": "Die Eigenschaft „{key}“ ist verschachtelt. Erlaubt sind einfache Werte und Listen.",

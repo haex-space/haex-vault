@@ -1,6 +1,11 @@
 import { defineStore } from 'pinia'
 import { reactive } from 'vue'
-import { isDirty, startDraft, type WikiDraft } from '~/lib/wiki/draft'
+import {
+  isDirty,
+  refreshDraft,
+  startDraft,
+  type WikiDraft,
+} from '~/lib/wiki/draft'
 import type { WikiHead } from '~/lib/wiki/types'
 
 /**
@@ -10,10 +15,10 @@ import type { WikiHead } from '~/lib/wiki/types'
 export const useWikiDraftsStore = defineStore('wikiDrafts', () => {
   const drafts = reactive(new Map<string, WikiDraft>())
 
-  /** The draft of the page; one without a change is started again from what the page says now. */
+  /** The draft of the page; while its text has no change, it follows what the page says now. */
   function open(page: string, heads: readonly WikiHead[]): WikiDraft {
     const kept = drafts.get(page)
-    if (!kept || !isDirty(kept)) drafts.set(page, startDraft(heads))
+    drafts.set(page, kept ? refreshDraft(kept, heads) : startDraft(heads))
     return drafts.get(page)!
   }
 

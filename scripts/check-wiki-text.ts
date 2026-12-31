@@ -259,7 +259,15 @@ test('a date is a year, a month or a day', () => {
   assert.deepEqual(parsePartialDate('2026'), date(2026, null, null))
   assert.deepEqual(parsePartialDate('2026-12'), date(2026, 12, null))
   assert.deepEqual(parsePartialDate('2026-12-30'), date(2026, 12, 30))
-  for (const text of ['', '26', '2026-13', '30.12.2026', '2026-1'])
+  assert.deepEqual(parsePartialDate('2028-02-29'), date(2028, 2, 29))
+  for (const text of [
+    '',
+    '26',
+    '2026-13',
+    '30.12.2026',
+    '2026-1',
+    '2026-02-29',
+  ])
     assert.equal(parsePartialDate(text), null, text)
 })
 

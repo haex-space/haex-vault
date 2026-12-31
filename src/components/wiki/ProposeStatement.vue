@@ -5,16 +5,19 @@
  * about the quote or the source stands at its field.
  */
 import { toast } from 'vue-sonner'
+import { pagePath } from '~/lib/wiki/registry'
 import { parsePartialDate, STATEMENT_TYPES } from '~/lib/wiki/claims'
+import type { WikiPageRef } from '~/lib/wiki/types'
 import type { WikiRefusal } from '~/types/bindings/WikiRefusal'
 
-const props = defineProps<{ wiki: string; page: string }>()
+const props = defineProps<{ wiki: string; page: WikiPageRef }>()
 const open = defineModel<boolean>('open', { required: true })
 
 const { t, locale } = useI18n()
 const { errString } = useErrorString()
 const refusalText = useWikiRefusal()
 const fieldLabels = useFieldLabels()
+const router = useTabRouter()
 const store = useWikiStore()
 
 const empty = () => ({
@@ -73,10 +76,11 @@ function refuse(refusal: WikiRefusal) {
 async function proposeAsync() {
   if (!ready.value || busy.value) return
   busy.value = true
+  const proposedOn = props.page.id
   try {
     const answer = await store.proposeAsync({
       wiki: props.wiki,
-      page: props.page,
+      page: props.page.title,
       type: form.type,
       text: form.text.trim(),
       source: form.source.trim(),
@@ -89,9 +93,13 @@ async function proposeAsync() {
       refuse(answer.refused)
       return
     }
-    // The page shows the new claim; nothing else says so.
     Object.assign(form, empty())
     open.value = false
+    // Its own page shows the claim; one that stands elsewhere already is shown there.
+    if (answer.page.id !== proposedOn) {
+      toast.info(t('wiki.propose.elsewhere', { title: answer.page.title }))
+      router.push(pagePath(answer.page.id))
+    }
   } catch (cause) {
     toast.error(errString(cause))
   } finally {

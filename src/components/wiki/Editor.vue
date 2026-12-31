@@ -29,7 +29,9 @@ const { id, page, failed, loadAsync } = useWikiPage()
 
 const root = useTemplateRef<HTMLElement>('root')
 const preview = ref(false)
-const busy = ref(false)
+/** The pages being saved; the tab may lead to another one meanwhile. */
+const saving = reactive(new Set<string>())
+const busy = computed(() => saving.has(id.value))
 const error = ref('')
 
 const draft = computed(() => drafts.of(id.value))
@@ -67,6 +69,10 @@ watch(
   () => draft.value?.text,
   () => (error.value = ''),
 )
+watch(id, () => {
+  preview.value = false
+  error.value = ''
+})
 
 const rendered = computed(() =>
   preview.value
@@ -94,28 +100,33 @@ async function insertClaim(claim: string) {
 }
 
 async function saveAsync() {
-  const saving = draft.value
+  const written = draft.value
   const saved = id.value
-  if (!saving || !canSave.value || busy.value) return
-  busy.value = true
-  const { text } = saving
+  if (!written || !canSave.value || busy.value) return
+  saving.add(saved)
+  const { text } = written
   try {
     const answer = await store.saveAsync(
       saved,
       text,
-      saving.reason.trim(),
-      saveOf(saving, heads.value),
+      written.reason.trim(),
+      saveOf(written, heads.value),
     )
     if (answer.refused) {
-      // It is said at the field.
-      preview.value = false
-      error.value = refusalText(answer.refused)
+      const said = refusalText(answer.refused)
+      if (id.value === saved) {
+        // It is said at the field.
+        preview.value = false
+        error.value = said
+      } else {
+        toast.error(said)
+      }
       return
     }
-    if (saving.text !== text) {
+    if (written.text !== text) {
       // Typed on while it was saved: that text goes on from the version just stored.
-      saving.base = text
-      saving.parents = [answer.version.id]
+      written.base = text
+      written.parents = [answer.version.id]
       return
     }
     drafts.discard(saved)
@@ -123,7 +134,7 @@ async function saveAsync() {
   } catch (cause) {
     toast.error(errString(cause))
   } finally {
-    busy.value = false
+    saving.delete(saved)
   }
 }
 

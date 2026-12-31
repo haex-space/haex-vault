@@ -30,7 +30,14 @@ test('a path carries the id of a page and nothing else', () => {
 })
 
 test('every text whose key is built exists in both languages', () => {
-  const states = ['missing', 'removed', 'retired', 'disputed', 'expired']
+  const states = [
+    'missing',
+    'removed',
+    'retired',
+    'proposed',
+    'disputed',
+    'expired',
+  ]
   const keys = [
     ...WIKI_LOCATIONS.map(({ titleKey }) => titleKey),
     ...[...states, 'recheck'].flatMap((state) => [
@@ -48,6 +55,7 @@ test('every text whose key is built exists in both languages', () => {
     ),
     'wiki.refused.source_not_permitted',
     'wiki.refused.not_integrated',
+    'wiki.refused.title_not_linkable',
     ...['firstText', 'outdated', 'merging'].map((n) => `wiki.editor.${n}`),
     ...STATEMENT_TYPES.map((type) => `settings.knowledge.claimTypes.${type}`),
     ...['source', 'quote', 'validation', 'duplicate', 'frame'].map(

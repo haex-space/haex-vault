@@ -21,12 +21,12 @@ const versionsFailed = ref(false)
 const shown = ref<string | null>(null)
 const busy = ref(false)
 
-/** haex-brain names the version that ended a conflict `merge`; one saved without a note is `edit`. */
+/** The version that ended a conflict has no note of the user; one saved without a note says `-`. */
 function about(version: WikiVersion): string | undefined {
   const reason =
-    version.reason === 'merge'
+    version.parents.length > 1
       ? t('wiki.history.merged')
-      : version.reason === 'edit'
+      : version.reason === '-'
         ? ''
         : version.reason
   const now = current.value.has(version.id) ? t('wiki.history.current') : ''

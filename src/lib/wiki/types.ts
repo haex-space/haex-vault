@@ -84,6 +84,8 @@ export interface WikiHead {
 /** One version of a page's text, as the history lists it. */
 export interface WikiVersion {
   id: string
+  /** The versions it follows; more than one ended a conflict. */
+  parents: string[]
   at: string
   author: WikiHead['author']
   reason: string

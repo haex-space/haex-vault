@@ -6654,8 +6654,7 @@
       },
       "edit": "Edit text",
       "merge": "Merge versions",
-      "unsaved": "This page has an unsaved draft. Open the text to keep writing.",
-      "noSuchTitle": "There is no page “{title}” yet."
+      "unsaved": "This page has an unsaved draft. Open the text to keep writing."
     },
     "cancel": "Cancel",
     "new": {
@@ -6706,11 +6705,13 @@
       "holder": "Who says so? (person, organisation or work)",
       "date": "As of (year or date, e.g. 2026-12-30)",
       "dateOptional": "As of (optional, e.g. 2026 or 2026-12-30)",
-      "dateForm": "Enter a year, a month or a day: 2026, 2026-12 or 2026-12-30."
+      "dateForm": "Enter a year, a month or a day: 2026, 2026-12 or 2026-12-30.",
+      "elsewhere": "The page “{title}” already holds this claim. Your quote now belongs to it there."
     },
     "refused": {
       "name_missing": "Name a wiki and a title.",
       "title_taken": "This wiki already has a page with this title.",
+      "title_not_linkable": "A title cannot contain any of these characters: # {'|'} [ ]. No link could lead to the page.",
       "too_long": "The text is too long (256 KiB at most).",
       "raw_html": "Line {line}: HTML is not allowed in the text.",
       "nested_property": "The property “{key}” is nested. Simple values and lists are allowed.",

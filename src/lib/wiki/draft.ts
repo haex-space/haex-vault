@@ -17,6 +17,14 @@ export function startDraft(heads: readonly WikiHead[]): WikiDraft {
   return { text, base: text, reason: '', parents: heads.map(({ id }) => id) }
 }
 
+/** The draft once the page changed: a changed text stays, an unchanged one is that of the page now. */
+export function refreshDraft(
+  draft: WikiDraft,
+  heads: readonly WikiHead[],
+): WikiDraft {
+  return isDirty(draft) ? draft : { ...startDraft(heads), reason: draft.reason }
+}
+
 export const isDirty = (draft: WikiDraft): boolean => draft.text !== draft.base
 
 /** Whether the page changed since the draft was started. */

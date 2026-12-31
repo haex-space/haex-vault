@@ -40,6 +40,8 @@ pub enum WikiRefusal {
     /// A page needs the name of a wiki and a title.
     NameMissing,
     TitleTaken,
+    /// The title holds a character that ends or splits a `[[link]]`, so no text could lead to it.
+    TitleNotLinkable,
     TooLong,
     RawHtml {
         line: usize,
@@ -165,10 +167,16 @@ fn search(db: &impl Transactions, env: &Env<'_>, terms: &str, language: &str) ->
     Ok(found)
 }
 
+/// What a title cannot hold: `[[title#heading|shown]]`.
+const LINK_SYNTAX: [char; 4] = ['#', '|', '[', ']'];
+
 /// Adds a page; a wiki that has no page yet is created with its expert.
 fn add_page(db: &impl Transactions, wiki: &str, title: &str) -> KbResult<Value> {
     if wiki.trim().is_empty() || title.trim().is_empty() {
         return Ok(refused(&WikiRefusal::NameMissing));
+    }
+    if title.contains(LINK_SYNTAX) {
+        return Ok(refused(&WikiRefusal::TitleNotLinkable));
     }
     db.write(|tx| {
         if let Some(expert) = wiki_repo::find_expert(tx, wiki.trim())? {
@@ -191,7 +199,8 @@ fn stored(saved: KbResult<StoredPageVersion>) -> KbResult<Value> {
 }
 
 /// Runs a statement of the user through the intake of haex-brain, without a model. Answers the
-/// claim it became or supports and how many others it contradicts, or why it was refused.
+/// claim it became or supports with the page that holds it, which is another one when the same
+/// statement stands there already, and how many others it contradicts; or why it was refused.
 fn propose(db: &impl Transactions, env: &Env<'_>, statement: Value) -> KbResult<Value> {
     let outcome = match ops::run(db, env, &Actor::User, None, true, Op::Propose(statement)) {
         Err(KbError::Sources(SourcesError::Port(PortError::NotPermitted { .. }))) => {
@@ -216,13 +225,14 @@ fn propose(db: &impl Transactions, env: &Env<'_>, statement: Value) -> KbResult<
     }
     Ok(json!({
         "claim": claim,
+        "page": outcome["claim"]["page"],
         "disagreements": outcome["claim"]["disagreements"].as_array().map_or(0, Vec::len),
     }))
 }
 
-/// What the store holds for a version saved without a note; it takes no empty reason. A code word,
-/// as `merge` of haex-brain is: the history shows no note for it.
-const NO_NOTE: &str = "edit";
+/// What the store holds for a version saved without a note; it takes no empty reason. The
+/// history shows no note for it. No word, so it is never taken for a note the user typed.
+const NO_NOTE: &str = "-";
 
 /// Saves `text` as the version after `parent`. The note on what changed may be empty.
 fn save(
@@ -376,7 +386,7 @@ pub struct Statement {
 }
 
 /// Offers `statement` as knowledge: the source is fetched and the quote looked up in it. Answers
-/// `{ claim, disagreements }` or `{ refused }` ([`WikiRefusal`]).
+/// `{ claim, page, disagreements }` or `{ refused }` ([`WikiRefusal`]).
 #[tauri::command]
 pub async fn brain_wiki_propose(
     app: AppHandle,

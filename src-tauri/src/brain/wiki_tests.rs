@@ -263,6 +263,35 @@ fn a_statement_with_a_quote_from_its_source_becomes_a_claim_of_the_page() {
 }
 
 #[test]
+fn a_statement_that_stands_on_another_page_is_answered_with_that_page() {
+    let world = World::new();
+    let input = statement(&world, WRITTEN, WRITTEN);
+    let first = propose(&world.db, &world.env(), input.clone()).expect("an answer");
+    assert_eq!(first["page"]["title"], "Pendel");
+    add_page(&world.db, "Physik", "Messreihe").expect("a page");
+    world.quoted("b.txt", WRITTEN, json!({}));
+    let mut again = input;
+    again["page"] = json!("Messreihe");
+    again["quotes"][0]["source"] = json!("b.txt");
+    let answer = propose(&world.db, &world.env(), again).expect("an answer");
+    assert_eq!(answer["claim"], first["claim"], "{answer}");
+    assert_eq!(answer["page"], first["page"]);
+}
+
+#[test]
+fn a_title_no_link_could_name_is_refused() {
+    let world = World::new();
+    for title in ["C#", "a|b", "[x", "x]"] {
+        let answer = add_page(&world.db, "Physik", title).expect("an answer");
+        assert_eq!(
+            answer,
+            json!({ "refused": { "kind": "title_not_linkable" } }),
+            "{title}"
+        );
+    }
+}
+
+#[test]
 fn a_statement_that_becomes_no_claim_is_no_success() {
     let world = World::new();
     let mut input = statement(&world, WRITTEN, WRITTEN);

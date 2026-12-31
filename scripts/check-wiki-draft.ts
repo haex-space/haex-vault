@@ -8,6 +8,7 @@ import {
   isDirty,
   isOutdated,
   otherVersions,
+  refreshDraft,
   saveOf,
   startDraft,
 } from '../src/lib/wiki/draft.ts'
@@ -31,6 +32,17 @@ test('a draft starts from the newest text and is unsaved once it differs', () =>
   draft.text = 'newer'
   assert.equal(isDirty(draft), true)
   assert.equal(startDraft([head('a', null)]).text, '')
+})
+
+test('a page that is read again keeps a changed text, and the note in any case', () => {
+  const now = [head('b', 'y')]
+  const noted = { ...startDraft([head('a', 'x')]), reason: 'why' }
+  assert.deepEqual(refreshDraft(noted, now), {
+    ...startDraft(now),
+    reason: 'why',
+  })
+  const typed = { ...noted, text: 'mine' }
+  assert.equal(refreshDraft(typed, now), typed)
 })
 
 test('the first text follows nothing, a later one the version it started from', () => {

@@ -86,6 +86,9 @@ export function parsePartialDate(text: string): PartialDate | null {
     /^(\d{4})(?:-(0[1-9]|1[0-2])(?:-(0[1-9]|[12]\d|3[01]))?)?$/.exec(text)
   if (!parts) return null
   const [, year, month, day] = parts
+  // Four hundred years on, the calendar is the same; `Date.UTC` reads years below 100 as 19xx.
+  const days = new Date(Date.UTC(Number(year) + 400, Number(month), 0))
+  if (day && Number(day) > days.getUTCDate()) return null
   return {
     year: Number(year),
     month: month ? Number(month) : null,

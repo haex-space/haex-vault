@@ -227,7 +227,7 @@ function addMissing(title: string) {
       <WikiProposeStatement
         v-model:open="proposing"
         :wiki="page.wiki ?? ''"
-        :page="page.page.title"
+        :page="page.page"
       />
     </template>
   </div>
