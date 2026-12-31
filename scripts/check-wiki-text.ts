@@ -101,6 +101,19 @@ test('a link in code or one the page does not hold stays as typed', () => {
     assert.ok(!rendered(head(code, IRON)).includes('data-wiki'), code)
 })
 
+test('a footnote stays as typed, while the target of a link is taken out', () => {
+  const text = rendered(
+    head(
+      'Old[^1] and [new][n].\n\n[^1]: See [[Iron]].\n\n[n]: https://a.example',
+      IRON,
+    ),
+  )
+  assert.ok(text.includes('Old[^1]'), text)
+  assert.ok(text.includes('[^1]: See <a href="#wiki-missing"'), text)
+  assert.ok(text.includes('<a href="https://a.example">new</a>.'), text)
+  assert.ok(!text.includes('[n]:'), text)
+})
+
 test('a code span of three backticks does not hide the links after it', () => {
   const page = head('```code``` here\n\n[[Iron]]', IRON)
   assert.ok(rendered(page).includes('data-wiki-missing="Iron"'))
@@ -209,6 +222,10 @@ test('the worst thing about a claim is the one that is said', () => {
   assert.equal(
     claimState(claim(1, { status: 'retired', disagreements })),
     'retired',
+  )
+  assert.equal(
+    claimState(claim(1, { status: 'proposed', disagreements })),
+    'proposed',
   )
   assert.equal(
     claimState(claim(1, { recheck: true, disagreements })),

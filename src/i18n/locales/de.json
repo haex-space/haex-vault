@@ -6608,6 +6608,7 @@
         "missing": "nicht auf diesem Gerät",
         "removed": "Inhalt entfernt",
         "retired": "nicht mehr gültig",
+        "proposed": "noch nicht angenommen",
         "disputed": "umstritten",
         "expired": "nicht mehr aktuell",
         "recheck": "muss geprüft werden"
@@ -6626,6 +6627,7 @@
         "missing": "Diese Aussage ist auf diesem Gerät nicht vorhanden. Vielleicht ist sie noch nicht synchronisiert.",
         "removed": "Der Inhalt dieser Aussage ist nicht mehr verfügbar.",
         "retired": "Diese Aussage gilt nicht mehr.",
+        "proposed": "Diese Aussage ist noch nicht angenommen. Sie gilt noch nicht als belegt.",
         "disputed": "Umstritten: Eine andere Aussage widerspricht ihr.",
         "expired": "Nicht mehr aktuell seit {date}.",
         "recheck": "Muss erneut an der Quelle geprüft werden."
@@ -6727,7 +6729,6 @@
       "not_integrated": "Die Aussage wurde geprüft, aber nicht aufgenommen. Prüfe, wer sie sagt und von wann sie ist."
     },
     "loadFailed": {
-      "title": "Das ließ sich nicht laden.",
       "retry": "Erneut versuchen"
     }
   }

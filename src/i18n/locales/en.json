@@ -6608,6 +6608,7 @@
         "missing": "not on this device",
         "removed": "content removed",
         "retired": "no longer valid",
+        "proposed": "not accepted yet",
         "disputed": "disputed",
         "expired": "out of date",
         "recheck": "needs a check"
@@ -6626,6 +6627,7 @@
         "missing": "This claim is not on this device. It may not have been synchronised yet.",
         "removed": "The content of this claim is no longer available.",
         "retired": "This claim is no longer valid.",
+        "proposed": "This claim has not been accepted yet. It does not count as proven.",
         "disputed": "Disputed: another claim contradicts it.",
         "expired": "Out of date since {date}.",
         "recheck": "Needs to be checked against its source again."
@@ -6727,7 +6729,6 @@
       "not_integrated": "The claim was checked but not added. Check who says it and as of when."
     },
     "loadFailed": {
-      "title": "This could not be loaded.",
       "retry": "Try again"
     }
   }

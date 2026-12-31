@@ -1,17 +1,12 @@
 <script setup lang="ts">
-/** In the place of what could not be read; a toast has said why. */
+/** In the place of what could not be read: the way to try again. A toast has said why. */
 defineEmits<{ retry: [] }>()
 
 const { t } = useI18n()
 </script>
 
 <template>
-  <div
-    class="flex flex-col items-start gap-2"
-    role="status"
-    data-testid="wiki-load-failed"
-  >
-    <p class="text-muted-foreground">{{ t('wiki.loadFailed.title') }}</p>
+  <div class="flex flex-col items-start" data-testid="wiki-load-failed">
     <UiButton
       type="button"
       variant="outline"
