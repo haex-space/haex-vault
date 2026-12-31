@@ -12,6 +12,7 @@ import {
   WALL_CLOCK_MS,
   classOf,
   endedCalls,
+  limitWallClock,
   ready,
   startCall,
 } from '../lib/extension-backend.ts'
@@ -68,6 +69,7 @@ scenario('extension-backend-update', { timeoutMs: 300_000 }, async (ctx) => {
     await page.invoke('extension_list'),
   ).find((extension) => extension.name === NAME)
   assert.ok(backend)
+  await limitWallClock(page, backend)
   await openFromLauncher(page, backend)
   await ready(page, backend)
   const version = async () => (await installedVersions(page))[NAME]
