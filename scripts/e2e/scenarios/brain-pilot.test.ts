@@ -13,12 +13,13 @@ import {
 import type { Provider, ScriptStep } from '../lib/provider.ts'
 import { scenario, type ScenarioContext } from '../lib/scenario.ts'
 import { waitForLocation } from '../lib/settings.ts'
+import { readInWiki } from '../lib/wiki.ts'
 
 // The knowledge base of haex-brain through the chat (its evals/vault-pilot): a claim with its quote
 // and a gap, a contradicting second source, and the user's decision, each in a chat of its own; then
-// the owner removes one source for good in the settings (T068a). The
-// model is scripted, so this covers the tools, the approvals and the stored results, not whether a
-// model picks the right calls.
+// the page is read in the wiki app (spec 133, US1) and the owner removes one source for good in the
+// settings (T068a). The model is scripted, so this covers the tools, the approvals and the stored
+// results, not whether a model picks the right calls.
 
 const QUOTE_A = 'Das Pendel hat die Masse 0,50 kg.'
 const QUOTE_B = 'Das Pendel hat die Masse 0,70 kg.'
@@ -246,6 +247,12 @@ scenario('brain-pilot', { timeoutMs: 420_000 }, async (ctx) => {
     for (const part of [REASON, QUOTE_A, QUOTE_B])
       assert.ok(settled.includes(part), `${part} is missing in ${settled}`)
     ctx.step('the decision, its reason and both quotes stay')
+
+    await readInWiki(ctx, instance, {
+      page: 'Pendel',
+      claim: claimB,
+      quote: QUOTE_B,
+    })
 
     await instance.navigate(
       `tauri://localhost/workspace/${encodeURIComponent(name)}?open=system.settings&at=%2Fai%2Fknowledge%2Fstored`,

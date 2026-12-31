@@ -293,7 +293,8 @@
       "files": "Dateien",
       "contacts": "Kontakte",
       "marketplace": "Marktplatz",
-      "wallet": "Wallet"
+      "wallet": "Wallet",
+      "wiki": "Wiki"
     },
     "launcher": {
       "alreadyOpen": "Bereits geöffnet",
@@ -364,6 +365,10 @@
       "history": "Verlauf",
       "trash": "Papierkorb",
       "folder": "Ordner"
+    },
+    "wiki": {
+      "home": "Wiki",
+      "page": "Wiki-Seite"
     }
   },
   "chat": {
@@ -6573,6 +6578,80 @@
       "label": "Name der Verknüpfung",
       "defaultLabel": "Karte oder Ticket",
       "pinNow": "Anheften"
+    }
+  },
+  "wiki": {
+    "title": "Wiki",
+    "sidebar": {
+      "show": "Seitenliste einblenden",
+      "hide": "Seitenliste ausblenden",
+      "all": "Alle Seiten"
+    },
+    "search": {
+      "label": "Wiki durchsuchen",
+      "placeholder": "Seiten und Aussagen suchen",
+      "none": "Nichts gefunden.",
+      "pages": "Seiten",
+      "claims": "Aussagen",
+      "inOwnText": "Im eigenen Text gefunden"
+    },
+    "empty": {
+      "title": "Noch keine Seiten",
+      "what": "Eine Wiki-Seite sammelt, was du über ein Thema weißt: deinen eigenen Text und Aussagen, die mit einem Zitat aus einer Quelle belegt sind.",
+      "how": "Bitte den Assistenten im Chat, eine Seite anzulegen oder eine Aussage mit ihrer Quelle aufzunehmen."
+    },
+    "text": {
+      "mark": "Aussage {number} ansehen",
+      "markState": {
+        "missing": "nicht auf diesem Gerät",
+        "removed": "Inhalt entfernt",
+        "retired": "nicht mehr gültig",
+        "proposed": "noch nicht angenommen",
+        "disputed": "umstritten",
+        "expired": "nicht mehr aktuell",
+        "recheck": "muss geprüft werden"
+      },
+      "unnumbered": "Aussage ansehen"
+    },
+    "claim": {
+      "unreadable": "Diese Aussage lässt sich hier nicht vollständig anzeigen.",
+      "withheld": "Das Zitat darf wegen der Lizenz der Quelle nicht angezeigt werden.",
+      "pageNumber": "Seite {page}",
+      "retrieved": "abgerufen am {date}",
+      "credibility": "Glaubwürdigkeit: {level}",
+      "sources": "keine unabhängige Quelle | {count} unabhängige Quelle | {count} unabhängige Quellen",
+      "page": "Zur Seite „{title}“",
+      "state": {
+        "missing": "Diese Aussage ist auf diesem Gerät nicht vorhanden. Vielleicht ist sie noch nicht synchronisiert.",
+        "removed": "Der Inhalt dieser Aussage ist nicht mehr verfügbar.",
+        "retired": "Diese Aussage gilt nicht mehr.",
+        "proposed": "Diese Aussage ist noch nicht angenommen. Sie gilt noch nicht als belegt.",
+        "disputed": "Umstritten: Eine andere Aussage widerspricht ihr.",
+        "expired": "Nicht mehr aktuell seit {date}.",
+        "recheck": "Muss erneut an der Quelle geprüft werden."
+      },
+      "otherUnreadable": "Die andere Aussage lässt sich hier nicht anzeigen.",
+      "against": "Dagegen steht:"
+    },
+    "page": {
+      "missing": "Diese Seite gibt es nicht.",
+      "noText": "Diese Seite hat noch keinen Text.",
+      "textRemoved": "Der Text dieser Version wurde entfernt.",
+      "ownNotes": "Sätze ohne Nummer sind eigene Notizen. Eine Nummer führt zur belegten Aussage.",
+      "claims": "Aussagen",
+      "backlinks": "Seiten, die hierher verweisen",
+      "mentions": "Seiten, die den Titel ohne Link nennen",
+      "noSuchTitle": "Die Seite „{title}“ gibt es noch nicht.",
+      "conflict": "Diese Seite wurde an zwei Stellen gleichzeitig geändert. Beide Versionen sind erhalten und stehen hier untereinander.",
+      "version": "Version von {author}, {at}",
+      "author": {
+        "user": "dir",
+        "model": "einem Agenten",
+        "code": "HaexVault"
+      }
+    },
+    "loadFailed": {
+      "retry": "Erneut versuchen"
     }
   }
 }
