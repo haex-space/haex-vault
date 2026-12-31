@@ -34,6 +34,18 @@ const {
 } = useVaultOpening()
 const createForm = useTemplateRef('createForm')
 
+// Back closes the sheet and leaves the page, with what was typed on it, where it is.
+watch(importSheetOpen, (open) => {
+  onboarding.pageBack.value = open
+    ? () => {
+        importSheetOpen.value = false
+      }
+    : null
+})
+onUnmounted(() => {
+  onboarding.pageBack.value = null
+})
+
 /** The number of pages is known once the system has said what it has to grant. */
 const listed = computed(() => entries.value !== null || failed.value)
 watch(

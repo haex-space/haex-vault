@@ -7,8 +7,12 @@ import { toast } from 'vue-sonner'
 
 import { errorKey } from '~/lib/onboarding/errorKey'
 
-const props = defineProps<{ formId: string }>()
-const emit = defineEmits<{ created: [name: string] }>()
+// `onCreated` is a prop and not an event: Vue drops the event of a form that was removed while the
+// vault was being made (back, or a closed sheet), and the vault is open by then.
+const props = defineProps<{
+  formId: string
+  onCreated: (name: string) => void
+}>()
 
 const { t } = useI18n()
 const fieldLabels = useFieldLabels()
@@ -48,11 +52,11 @@ async function onSubmit() {
       name: name.value,
       passphrase: passphrase.value,
     })
-    // FR-016: keep the value only until the create succeeds. Clear it here, before emitting —
-    // whoever listens navigates away, so nothing else would clear it.
+    // FR-016: keep the value only until the create succeeds. Clear it here, before the call —
+    // whoever is called navigates away, so nothing else would clear it.
     passphrase.value = ''
     passphraseConfirm.value = ''
-    emit('created', result.info.name)
+    props.onCreated(result.info.name)
   } catch (e: unknown) {
     toast.error(t(`errors.${errorKey(e)}`, t('errors.openFailed')))
   } finally {

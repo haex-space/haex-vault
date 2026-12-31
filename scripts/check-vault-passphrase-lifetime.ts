@@ -59,7 +59,7 @@ function loadUnlockSheet(
 
 function loadCreateForm(
   createAsync: (args?: unknown) => Promise<{ info: { name: string } }>,
-  emit: (event: string, ...args: unknown[]) => void = () => {},
+  onCreated: (name: string) => void = () => {},
   useInstance: () => {
     createAsync: (args?: unknown) => Promise<{ info: { name: string } }>
   } = () => ({ createAsync }),
@@ -83,8 +83,7 @@ function loadCreateForm(
         input: { value: {} },
         password: { value: {} },
       }),
-      props: { formId: 'create-form' },
-      emit,
+      props: { formId: 'create-form', onCreated },
     },
   )
 }
@@ -217,8 +216,8 @@ test('CreateForm clears the passphrase before emitting created, and it reaches n
   const passphraseRef: { current: { value: string } | null } = { current: null }
   const { onSubmit, name, passphrase, passphraseConfirm } = loadCreateForm(
     async () => ({ info: { name: 'vault' } }),
-    (event) => {
-      emittedPassphrase[event] = passphraseRef.current!.value
+    () => {
+      emittedPassphrase.created = passphraseRef.current!.value
     },
     realInstance.useInstance,
   )

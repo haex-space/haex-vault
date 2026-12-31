@@ -48,6 +48,21 @@ test('back goes a page back and leaves the app on the first one', () => {
   assert.deepEqual(onboarding.calls, ['platform_leave_app'])
 })
 
+test('back closes what the page has open and keeps the page', () => {
+  const onboarding = load(async () => undefined)
+  onboarding.start()
+  onboarding.next()
+  let closed = 0
+  onboarding.pageBack.value = () => closed++
+  assert.equal(onboarding.backPressed(), true)
+  assert.equal(closed, 1)
+  assert.equal(onboarding.page.value, 'vault')
+
+  onboarding.pageBack.value = null
+  onboarding.backPressed()
+  assert.equal(onboarding.page.value, 'welcome')
+})
+
 test('over the workspace back does nothing', () => {
   const onboarding = load(async () => undefined)
   onboarding.covering.value = true

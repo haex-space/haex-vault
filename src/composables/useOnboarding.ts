@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core'
-import { computed, readonly, ref } from 'vue'
+import { computed, readonly, ref, shallowRef } from 'vue'
 import { toast } from 'vue-sonner'
 import {
   onboardingPages,
@@ -15,6 +15,8 @@ const page = ref<OnboardingPageId>('welcome')
 const hasPermissions = ref(false)
 /** A page over the workspace asks something; what lies below takes no input, not even back. */
 const covering = ref(false)
+/** What the page before the vault does with back while it has something open; else `null`. */
+const pageBack = shallowRef<(() => void) | null>(null)
 /** The person left the onboarding: it does not come back, even if the mark could not be written. */
 let left = false
 
@@ -63,6 +65,10 @@ export function useOnboarding() {
   function backPressed(): boolean {
     if (covering.value) return true
     if (!running.value) return false
+    if (pageBack.value) {
+      pageBack.value()
+      return true
+    }
     if (page.value !== pages.value[0]) move(-1)
     else
       void invoke('platform_leave_app').catch((error: unknown) =>
@@ -77,6 +83,7 @@ export function useOnboarding() {
     pages,
     hasPermissions,
     covering,
+    pageBack,
     dueAsync,
     start,
     next: () => move(1),
