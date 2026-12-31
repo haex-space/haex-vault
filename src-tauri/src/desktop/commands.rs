@@ -34,10 +34,11 @@ pub fn desktop_session_answer(controls: State<'_, DesktopControls>, request_id: 
     controls.prompts.answer(&request_id, yes);
 }
 
-/// The window has covered what the running session hides: pictures may be taken.
+/// The window has covered what the running session hides, and says again whenever a tab of a
+/// covered app opens or the last one closes.
 #[tauri::command]
-pub fn desktop_session_covered(controls: State<'_, DesktopControls>) {
+pub fn desktop_session_covered(controls: State<'_, DesktopControls>, passwords_open: bool) {
     if let Some(running) = controls.running.get() {
-        running.covered();
+        running.covered(passwords_open);
     }
 }

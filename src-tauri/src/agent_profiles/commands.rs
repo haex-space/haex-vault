@@ -208,6 +208,7 @@ pub async fn agent_profile_delete<R: Runtime>(
         .write(move |tx| store::delete_profile(tx, id).map_err(Into::into))
         .await?;
     changed(&app);
+    tell_desktop_session(&app, &state).await;
     Ok(AgentProfileDeleted { moved })
 }
 
@@ -307,6 +308,7 @@ pub async fn agent_membership_set<R: Runtime>(
             .write(move |tx| store::set_membership(tx, &subject, STANDARD_PROFILE_ID))
             .await?;
         changed(&app);
+        tell_desktop_session(&app, &state).await;
         return Ok(());
     }
     let found = state
@@ -327,6 +329,7 @@ pub async fn agent_membership_set<R: Runtime>(
         return Err(refused("profile_missing"));
     }
     changed(&app);
+    tell_desktop_session(&app, &state).await;
     Ok(())
 }
 

@@ -80,8 +80,9 @@ pub trait Running: Send + Sync {
     fn view(&self) -> Option<DesktopSessionView>;
     /// Ends the session at once.
     fn stop(&self);
-    /// The window covered what the session hides.
-    fn covered(&self);
+    /// The window said it shows the cover, and whether a tab of a covered app is open: such a tab
+    /// also shows things outside the covered area (its title, dialogs, viewers).
+    fn covered(&self, passwords_open: bool);
     /// The built-in agent's rights changed: a session they no longer allow ends (FR-015).
     fn rights_changed(&self, rights: &Rights);
     /// The user lets a paused session go on.

@@ -4,6 +4,7 @@
  */
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
+import { toast } from 'vue-sonner'
 import type { DesktopSessionView } from '~/types/bindings/DesktopSessionView'
 
 const session = shallowRef<DesktopSessionView | null>(null)
@@ -24,8 +25,13 @@ async function listenAsync() {
 }
 
 export function useDesktopSession() {
+  const { t } = useI18n()
+  const { errString } = useErrorString()
   listening ??= listenAsync().catch((error: unknown) => {
-    console.warn('desktop session state failed', error)
+    toast.error(t('desktop.bar.failed'), {
+      id: 'desktop-session-state',
+      description: errString(error),
+    })
     listening = null
   })
   return { session }

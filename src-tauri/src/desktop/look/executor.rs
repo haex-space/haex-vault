@@ -136,6 +136,17 @@ impl<E: LookEnv> LookTools<E> {
         Ok(started(&screens).into())
     }
 
+    /// FR-017: an area the profile may not read is neither open nor shown while the agent looks.
+    fn refuse_open_passwords(&self) -> Result<(), NativeError> {
+        if self.sessions.shows_passwords() {
+            return Err(NativeError::new(
+                "passwords_open",
+                "The password manager or the wallet is open. Ask the user to close it, then look again.",
+            ));
+        }
+        Ok(())
+    }
+
     async fn look(&self, input: &Value) -> Result<NativeReply, NativeError> {
         let rights = self.may_look().await?;
         if self.sessions.screens().is_none() {
@@ -175,12 +186,16 @@ impl<E: LookEnv> LookTools<E> {
                 "The window has not covered the passwords yet. Try again.",
             ));
         }
+        self.refuse_open_passwords()?;
         let turn = self.env.turn();
         let always = input
             .get("always")
             .and_then(Value::as_bool)
             .unwrap_or(false)
             || lock_or_recover(&self.shown_in).as_ref() != Some(&turn);
+        // Set again only when a picture reaches the agent: a later look must not answer
+        // "unchanged" against one that was thrown away.
+        let shown_before = lock_or_recover(&self.shown_in).take();
         let (session, asked) = (self.sessions.current(), self.register.opened());
         let result = self.sessions.look(always).await.map_err(desktop_error)?;
         // A question, a stop or another model may have come while the picture was taken.
@@ -193,8 +208,12 @@ impl<E: LookEnv> LookTools<E> {
         if self.sessions.current() != session || !self.agreed_to(&self.env.reader()) {
             return Err(NativeError::new("no_session", "The session has ended."));
         }
+        self.refuse_open_passwords()?;
         match result {
-            LookResult::Unchanged(id) => Ok(json!({ "unchanged": true, "picture": id.0 }).into()),
+            LookResult::Unchanged(id) => {
+                *lock_or_recover(&self.shown_in) = shown_before;
+                Ok(json!({ "unchanged": true, "picture": id.0 }).into())
+            }
             LookResult::Picture(picture) => {
                 let reply = shown(&picture)?;
                 *lock_or_recover(&self.shown_in) = Some(turn);

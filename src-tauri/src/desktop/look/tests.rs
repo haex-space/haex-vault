@@ -114,7 +114,7 @@ impl Rig {
     /// Starts a session; the window covers at once what it hides.
     async fn start(&self) -> Result<NativeReply, NativeError> {
         let started = self.start_uncovered().await;
-        self.tools.sessions.covered();
+        self.tools.sessions.covered(false);
         started
     }
 
@@ -234,7 +234,7 @@ async fn no_picture_is_taken_before_the_window_covers_the_passwords() {
     let rig = rig(DesktopLevel::Look, true);
     rig.start_uncovered().await.expect("started");
     assert_eq!(code(rig.call(LOOK, json!({})).await), "cover_not_ready");
-    rig.tools.sessions.covered();
+    rig.tools.sessions.covered(false);
     assert!(!rig
         .call(LOOK, json!({}))
         .await
@@ -276,4 +276,19 @@ async fn a_revoked_right_ends_the_running_session() {
     rig.start().await.expect("started");
     rig.tools.sessions.rights_changed(&Rights::default());
     assert!(rig.tools.sessions.screens().is_none());
+}
+
+#[tokio::test]
+async fn nothing_is_shown_while_a_tab_of_a_covered_app_is_open() {
+    let rig = rig(DesktopLevel::Look, true);
+    rig.start().await.expect("started");
+    rig.tools.sessions.covered(true);
+    assert_eq!(code(rig.call(LOOK, json!({})).await), "passwords_open");
+    rig.tools.sessions.covered(false);
+    assert!(!rig
+        .call(LOOK, json!({}))
+        .await
+        .expect("look")
+        .images
+        .is_empty());
 }

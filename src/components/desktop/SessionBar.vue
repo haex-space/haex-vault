@@ -5,24 +5,38 @@
  */
 import { invoke } from '@tauri-apps/api/core'
 import { toast } from 'vue-sonner'
+import { coveredForAgent } from '~/lib/desktop/cover'
+import { useWindowManagerStore } from '~/stores/windowManager'
 
 const { t } = useI18n()
 const { errString } = useErrorString()
 const { session } = useDesktopSession()
 
-// The agent gets no picture until the cover over the passwords is painted.
+const wm = useWindowManagerStore()
+const passwordsOpen = computed(() =>
+  wm.windows.some((w) => w.tabs.some((tab) => coveredForAgent(tab.appId))),
+)
+
+// The agent gets no picture until the cover over the passwords is painted, and none while a tab of
+// a covered app is open.
 watch(
-  session,
-  async (now) => {
+  [session, passwordsOpen],
+  async ([now, open]) => {
     if (!now?.hidesPasswords) return
     await nextTick()
-    setTimeout(() => void runAsync('desktop_session_covered'), 150)
+    setTimeout(
+      () => void runAsync('desktop_session_covered', { passwordsOpen: open }),
+      150,
+    )
   },
   { immediate: true },
 )
 
-async function runAsync(command: string): Promise<void> {
-  await invoke(command).catch((error: unknown) => {
+async function runAsync(
+  command: string,
+  args?: Record<string, unknown>,
+): Promise<void> {
+  await invoke(command, args).catch((error: unknown) => {
     toast.error(t('desktop.bar.failed'), {
       id: command,
       description: errString(error),

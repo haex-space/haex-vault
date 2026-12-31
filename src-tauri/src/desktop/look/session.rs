@@ -35,14 +35,16 @@ struct Active {
     hides_passwords: bool,
     /// The window said it shows the cover.
     covered: bool,
+    /// The window said a tab of a covered app is open.
+    passwords_open: bool,
 }
 
 #[derive(Default)]
 enum Slot {
     #[default]
     Idle,
-    /// The system's dialog may be open.
-    Starting(u64),
+    /// The system's dialog may be open. The flag is what the session will hide.
+    Starting(u64, bool),
     Running(Active),
 }
 
@@ -87,7 +89,7 @@ impl Sessions {
             if !matches!(*slot, Slot::Idle) {
                 return Err(Error::Busy);
             }
-            *slot = Slot::Starting(id);
+            *slot = Slot::Starting(id, hides_passwords);
         }
         // Frees the slot again when the start fails or the turn is cancelled.
         let _starting = Starting(&self.0, id);
@@ -100,7 +102,7 @@ impl Sessions {
         {
             let mut slot = lock_or_recover(&self.0.slot);
             // Stopped while the system's dialog was open.
-            if !matches!(*slot, Slot::Starting(at) if at == id) {
+            if !matches!(*slot, Slot::Starting(at, _) if at == id) {
                 return Err(Error::Stopped);
             }
             *slot = Slot::Running(Active {
@@ -109,6 +111,7 @@ impl Sessions {
                 purpose: purpose.to_owned(),
                 hides_passwords,
                 covered: false,
+                passwords_open: false,
             });
         }
         self.watch(id, events);
@@ -185,8 +188,19 @@ impl Sessions {
         }
     }
 
+    /// Also of a session that is still starting.
     pub fn hides_passwords(&self) -> bool {
-        self.view().is_some_and(|view| view.hides_passwords)
+        match &*lock_or_recover(&self.0.slot) {
+            Slot::Running(active) => active.hides_passwords,
+            Slot::Starting(_, hides) => *hides,
+            Slot::Idle => false,
+        }
+    }
+
+    /// A session that hides passwords, while the window has a tab open that would show them.
+    pub fn shows_passwords(&self) -> bool {
+        matches!(&*lock_or_recover(&self.0.slot),
+            Slot::Running(active) if active.hides_passwords && active.passwords_open)
     }
 
     fn running(&self) -> Option<Arc<Session>> {
@@ -245,9 +259,10 @@ impl Running for Sessions {
         self.end();
     }
 
-    fn covered(&self) {
+    fn covered(&self, passwords_open: bool) {
         if let Slot::Running(active) = &mut *lock_or_recover(&self.0.slot) {
             active.covered = true;
+            active.passwords_open = passwords_open;
         }
     }
 
@@ -274,7 +289,7 @@ struct Starting<'a>(&'a Inner, u64);
 impl Drop for Starting<'_> {
     fn drop(&mut self) {
         let mut slot = lock_or_recover(&self.0.slot);
-        if matches!(*slot, Slot::Starting(at) if at == self.1) {
+        if matches!(*slot, Slot::Starting(at, _) if at == self.1) {
             *slot = Slot::Idle;
         }
     }
