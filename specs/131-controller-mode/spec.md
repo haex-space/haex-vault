@@ -14,7 +14,7 @@ A person can use haex-vault from the sofa with a game controller. The whole cont
 
 1. **This feature**: the basics, the dialogs and permission prompts that appear on their own or through an extension, and choosing a folder for an extension.
 2. Launcher, windows and menus, including who receives the controller: haex-vault or an extension. Dialogs opened from there come with it.
-3. An on-screen keyboard for text fields, including unlocking the vault.
+3. Unlocking the vault. The on-screen keyboard for text fields came earlier than planned, with `@haex-space/ui`; it opens in every dialog this feature covers.
 4. The single views (files, passwords, chat, settings), especially where right-click or drag and drop is needed today.
 
 Controller mode is the same interface as with mouse and keyboard, not a second one.
@@ -65,8 +65,8 @@ While the person uses the controller, haex-vault asks something: a permission pr
 
 1. **Given** a permission prompt appears, **When** it opens, **Then** the selection is on an answer that grants nothing
 2. **Given** the person holds or is pressing A while a prompt appears, **When** the prompt is shown, **Then** that press answers nothing; only a press of A or B that begins after the prompt has been visible for half a second counts
-3. **Given** a dialog with several controls, lists or drop-downs, **When** the person uses directions, A and B, **Then** every control except text fields can be reached and operated
-4. **Given** a dialog that needs text to be completed, **When** the person uses only the controller, **Then** the hint bar says that typing needs a keyboard, and B closes the dialog
+3. **Given** a dialog with several controls, lists or drop-downs, **When** the person uses directions, A and B, **Then** every control can be reached and operated
+4. **Given** a dialog that needs text to be completed, **When** the person uses only the controller, **Then** A on the text field opens an on-screen keyboard, B closes that keyboard and leaves the selection on the field, and B again closes the dialog
 5. **Given** a haex-vault dialog is open over an extension, **When** the person uses the controller, **Then** only the dialog reacts
 
 ---
@@ -127,7 +127,7 @@ Nobody turns controller mode on in the settings. With the first button press it 
 - **FR-013**: Looking through folders MUST grant the extension nothing and tell it nothing; only the taken folder is handed to it, with the same access as today.
 - **FR-014**: Folders haex-vault protects today MUST stay refused.
 - **FR-015**: The dialog MUST name the asking extension and what it gets (reading the folder, or saving a given number of files into it), and MUST honour the title and start folder the extension gives. Without a start folder from the extension it MUST start in the folder last taken for this extension on this device, the first time at the overview of places and drives. The remembered folder stays on this device and grants nothing by itself.
-- **FR-016**: The person MUST be able to create a folder in the open folder with mouse and keyboard.
+- **FR-016**: The person MUST be able to create a folder in the open folder with mouse, keyboard and controller.
 - **FR-017**: Extensions MUST NOT need any change to get the new dialog.
 
 **Stability**

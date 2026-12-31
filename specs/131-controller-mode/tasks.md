@@ -103,7 +103,7 @@ non-granting control.
 - [ ] T038 [P] [US2] `src/components/extensions/EncryptedFolderChooser.vue`, `src/components/wm/CloseConfirm.vue`
 - [ ] T039 [P] [US2] `src/components/files/{ShareConfirmDialog,SyncRuleConfirmDialog}.vue`,
       `src/components/contacts/ShareConfirmDialog.vue`, `src/components/mail/LinkDialog.vue`
-- [ ] T029 [US2] Open each dialog of T023–T028, T038 and T039 and leave it by controller; check every control except text fields is
+- [ ] T029 [US2] Open each dialog of T023–T028, T038 and T039 and leave it by controller; check every control, text fields included, is
       reached, including selects, switches, checkboxes and radio groups; fix activation in `useControllerDialog.ts` where one
       does not react (quickstart §4)
 
@@ -116,8 +116,7 @@ non-granting control.
 - [x] T030 [P] [US3] Add the focus treatment for `[data-controller-mode] :focus` with the ring token to
       `src/assets/css/tailwind.css`; the composable of T006 sets the attribute
 - [ ] T031 [P] [US3] Build `src/components/controller/HintBar.vue`: directions, A, B with what they do, symbols by maker
-      (a pure function in `src/lib/controller/symbols.ts`, tested in `scripts/check-controller-symbols.ts`), "typing needs a
-      keyboard" on a text field; texts in `src/i18n/locales/{de,en}.json`
+      (a pure function in `src/lib/controller/symbols.ts`, tested in `scripts/check-controller-symbols.ts`); texts in `src/i18n/locales/{de,en}.json`
 - [ ] T032 [US3] Mount the hint bar in `src/components/wm/Desktop.vue`, above dialog overlays, not catching pointer input
 - [ ] T033 [US3] Add to `DESIGN.md` §4 the folder request dialog and the hint bar, and to §6 the controller mode (a person
       reviews and merges this)

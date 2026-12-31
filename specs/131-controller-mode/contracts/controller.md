@@ -32,4 +32,10 @@ reports the same, read anew each time.
 ## Hint bar
 
 Shown only in controller mode: directions, A, B with what they do, symbols by the pad's maker (Xbox, PlayStation,
-Nintendo; else Xbox). For a focused text field: typing needs a keyboard.
+Nintendo; else Xbox).
+
+## Text fields
+
+A clicks the focused field, and `@haex-space/ui` opens its on-screen keyboard for a click made by a controller. The
+keyboard is a dialog of its own on top, whose keys take the offered moves (`data-controller-virtual`). When it closes, the
+focus stays where it was in the dialog below; so it does after an open list.

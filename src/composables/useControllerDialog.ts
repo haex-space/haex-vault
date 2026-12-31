@@ -44,6 +44,8 @@ let shown: {
   layer: HTMLElement
 } | null = null
 let focusAt: number | null = null
+/** The dialog is back on top, with the focus where it was. */
+let returned = false
 
 function setActive(on: boolean): void {
   active.value = on
@@ -228,12 +230,14 @@ function tick(): void {
   if (shown?.entry !== top.entry || shown.key !== shownKey) {
     reader.reset(now)
     focusAt = now + FOCUS_AFTER_MS
+    returned = false
     // A reused dialog keeps the focus of the last question's answer: leave it before a press can.
     if (active.value) focusStart(top.layer)
   } else if (shown.layer !== top.layer) {
     // A dialog on top locks anew; a list opened from this one does not.
     if (top.layer.getAttribute('role') !== 'listbox') reader.reset(now)
     focusAt = now + FOCUS_AFTER_MS
+    returned = top.layer === top.own
   }
   shown = { entry: top.entry, key: shownKey, layer: top.layer }
 
@@ -248,7 +252,7 @@ function tick(): void {
   }
   if (focusAt !== null && now >= focusAt) {
     focusAt = null
-    focusStart(top.layer)
+    if (!returned || !focused(top.layer)) focusStart(top.layer)
   }
   // A move made before the delayed focus is not taken back by it.
   if (actions.length) focusAt = null
