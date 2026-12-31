@@ -10,9 +10,7 @@ import {
   wmSnapshot,
 } from '../lib/settings.ts'
 import {
-  fixture,
   inFrame,
-  install,
   openFromLauncher,
   type BridgeAnswer,
   type InstalledExtension,
@@ -21,6 +19,7 @@ import {
   WALL_CLOCK_MS,
   classOf,
   endedCalls,
+  installBackend,
   ready,
   startCall,
 } from '../lib/extension-backend.ts'
@@ -90,7 +89,7 @@ async function callOutcome(page: Instance, extension: InstalledExtension) {
 scenario('extension-backend-change', { timeoutMs: 480_000 }, async (ctx) => {
   const group = await ctx.group({ users: { anna: ['laptop'] } })
   const page = group.device('anna/laptop').page
-  const backend = await install(page, fixture('e2e', 'backend-test'))
+  const backend = await installBackend(page)
 
   const callsToEnd = async (
     expected: { cancelled: number; timeout: number },
@@ -231,7 +230,7 @@ scenario('extension-backend-change', { timeoutMs: 480_000 }, async (ctx) => {
   ctx.step('removal with a running call: "end now" removes it at once')
 
   // "Wait" removes it only after the call ended.
-  await install(page, fixture('e2e', 'backend-test'))
+  await installBackend(page)
   const last = await running()
   await remove()
   await page.click('extension-running-wait')
