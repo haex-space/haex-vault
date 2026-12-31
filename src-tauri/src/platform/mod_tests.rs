@@ -48,6 +48,7 @@ fn android_has_none_of_the_desktop_facilities() {
             mcp_helper: false,
             mcp_http: true,
             agent_browser: false,
+            desktop_control: false,
         }
     );
 }

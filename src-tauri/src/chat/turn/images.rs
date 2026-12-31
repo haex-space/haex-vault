@@ -19,13 +19,17 @@ pub(crate) fn accepts_images(capabilities: Option<&ModelCapabilities>) -> bool {
         .is_some_and(|kinds| kinds.contains(&AttachmentKind::Image))
 }
 
-/// The browser tools that are only of use to a model that sees pictures (spec 065 FR-063): the
+/// The browser and desktop tools that are only of use to a model that sees pictures (spec 065 FR-063): the
 /// screenshot, and the clicks and drags at a position of it. Without images the agent works with
 /// element numbers. An external agent is not gated here; it gets every tool over MCP.
-pub(crate) const NEED_IMAGES: [&str; 3] = [
+pub(crate) const NEED_IMAGES: [&str; 6] = [
     "browser_page_screenshot",
     "browser_click_at",
     "browser_drag",
+    // Spec 126: without pictures a desktop session shows the model nothing.
+    "desktop_session_start",
+    "desktop_look",
+    "desktop_session_end",
 ];
 
 /// Takes from `tools` those that need images when the model is not shown any.

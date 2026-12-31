@@ -3620,6 +3620,11 @@
       "decide": "Settle a disagreement",
       "rateSource": "Rate a source",
       "keepFullCopy": "Keep a full copy of a source"
+    },
+    "desktop": {
+      "sessionStart": "Let the agent see the screen",
+      "look": "Look at the screen",
+      "sessionEnd": "Stop seeing the screen"
     }
   },
   "passwords": {
@@ -6734,5 +6739,30 @@
     "loadFailed": {
       "retry": "Try again"
     }
+  },
+  "desktop": {
+    "title": "Screen",
+    "level": "See the screen",
+    "hint": "The agent sees what is on the screen in every program, passwords shown there included. It moves neither pointer nor keyboard. You are asked before every session.",
+    "off": "No",
+    "look": "Yes",
+    "unavailable": "Not available on this device: it needs a computer, on Linux with Wayland.",
+    "question": {
+      "title": "Let the agent see the screen?",
+      "purpose": "The agent says it is for",
+      "local": "The model {model} runs on this device, the pictures stay here.",
+      "cloud": "For the model {model}, the pictures are sent to the provider “{provider}”.",
+      "covers": "With \"Allow\" the agent may look again and again until you stop it, in every program. Everything visible is on the pictures.",
+      "allow": "Allow",
+      "deny": "Deny"
+    },
+    "bar": {
+      "running": "The agent sees your screen",
+      "paused": "Paused because you moved the pointer",
+      "continue": "Continue",
+      "stop": "Stop",
+      "failed": "That did not work"
+    },
+    "cover": "Covered while an agent sees the screen."
   }
 }

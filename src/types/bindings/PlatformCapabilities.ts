@@ -71,4 +71,8 @@ mcpHttp: boolean,
  * A browser haex-vault starts and steers for agents (spec 065 research R13); a phone has no browser
  * that haex-vault can steer over a pipe.
  */
-agentBrowser: boolean, };
+agentBrowser: boolean,
+/**
+ * An agent can see this screen (spec 126 FR-021); the command also asks the running system.
+ */
+desktopControl: boolean, };

@@ -291,6 +291,8 @@ jobs:
             libayatana-appindicator3-dev \
             librsvg2-dev \
             libasound2-dev \
+            libpipewire-0.3-dev \
+            libxkbcommon-dev \
             libclang-dev \
             xvfb \
             gstreamer1.0-plugins-base \

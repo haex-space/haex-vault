@@ -75,6 +75,13 @@ export const AGENT_DOMAINS: readonly AgentDomain[] = [
     alsoNeeds: [],
   },
   {
+    key: 'desktop',
+    name: 'screen',
+    titles: { de: 'Bildschirm', en: 'Screen' },
+    description: "see what is on this computer's screen, in any program",
+    alsoNeeds: ['desktop_session_start'],
+  },
+  {
     key: 'chat',
     name: 'chat',
     titles: { de: 'Unterhaltungen', en: 'Conversations' },
