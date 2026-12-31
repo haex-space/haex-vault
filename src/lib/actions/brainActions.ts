@@ -2,7 +2,8 @@
 // the wiki, show where a claim comes from, re-check a quote, list disagreements and viewpoints, offer
 // knowledge and list proposals, and the user's own decisions: a new page, a settled disagreement, a
 // source's rating and a kept full copy. They run in Rust
-// (`runner: 'native'`, `src-tauri/src/brain/tools.rs`) for the built-in agent only; the user
+// (`runner: 'native'`, `src-tauri/src/brain/tools.rs`) for the built-in agent; agents over MCP get
+// the read and propose actions of their profile. The user
 // actions ask the user every call outside Plan mode, which blocks changes. Permanent removal is no action. Pure,
 // relative `.ts` imports only.
 import type { ActionDefinition, JsonSchema } from './types.ts'
@@ -107,7 +108,7 @@ export const BRAIN_ACTIONS: readonly ActionDefinition[] = [
   {
     id: 'brain.disagreements',
     titleKey: 'actions.brain.disagreements',
-    description: `List the open disagreements of the knowledge base, oldest first: both claims in full with their sources, why they disagree and how certain that is. Show both sides; the user settles one with brain_decide. With settled also the decided ones, each with its decision and reason, to correct one that no longer holds. ${QUOTED}`,
+    description: `List the open disagreements of the knowledge base, oldest first: both claims in full with their sources, why they disagree and how certain that is. Show both sides; only the user settles one, in haex-vault's own chat with brain_decide. With settled, which only that chat may ask for, also the decided ones, each with its decision and reason, to correct one that no longer holds. ${QUOTED}`,
     input: {
       type: 'object',
       properties: {
@@ -143,7 +144,7 @@ export const BRAIN_ACTIONS: readonly ActionDefinition[] = [
     id: 'brain.propose',
     titleKey: 'actions.brain.propose',
     description:
-      'Offer a claim to the knowledge base with the exact quote from its source. The source is fetched (only a permitted source) and the quote checked against it; the result is the stage, the check results or the reason for a rejection, the claim it became, and any disagreement found. The page must exist: the user creates pages with brain_add_page.',
+      'Offer a claim to the knowledge base with the exact quote from its source. The source is fetched (only a permitted source) and the quote checked against it; the result is the stage, the check results or the reason for a rejection, the claim it became, and any disagreement found. The page must exist: the user creates pages with brain_add_page, which an agent over MCP does not have.',
     input: {
       type: 'object',
       properties: {

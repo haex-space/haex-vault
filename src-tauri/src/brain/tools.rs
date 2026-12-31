@@ -1,4 +1,4 @@
-//! The knowledge base as actions of the built-in agent (haex-brain T068, its
+//! The knowledge base as actions of haex-vault's agents (haex-brain T068 and T132, its
 //! `contracts/chat-tools.md`): native actions of the catalog (`src/lib/actions/brainActions.ts`)
 //! that call `brain-kb` and answer with its JSON views. They decide nothing themselves.
 //!
@@ -271,7 +271,7 @@ fn refused(error: KbError, browser: Option<&BrowserRights>) -> NativeError {
             NativeError::new(
                 "not_allowed",
                 format!(
-                    "The agent profile of this model does not give the website of {locator} in its \
+                    "The agent profile that applies does not give the website of {locator} in its \
                      browser rights, so the knowledge base cannot fetch it. The agent profile has \
                      to allow it."
                 ),
@@ -386,7 +386,7 @@ impl<E: BrainEnv + 'static> NativeExecutor for BrainActions<E> {
             Some(turn_identity(&db).await?)
         };
         let actor = match (agent, &identity) {
-            (Some(agent), _) => caller::agent_actor(agent, &rights)?,
+            (Some(agent), _) => caller::agent_actor(agent, &rights, action_id)?,
             (None, Some(identity)) => Actor::Assistant {
                 model_identity_id: identity.id(),
             },

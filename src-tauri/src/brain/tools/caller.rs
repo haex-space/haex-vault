@@ -6,7 +6,7 @@
 use brain_core::actor::{AccessLevel, Actor};
 use uuid::Uuid;
 
-use super::{internal, profile_allows_scope, KNOWLEDGE_PROPOSE_SCOPE};
+use super::{internal, profile_allows_scope, KNOWLEDGE_PROPOSE_SCOPE, PROPOSALS};
 use crate::caller::Caller;
 use crate::chat::tools::native_action::{builtin_only, NativeCall, NativeError};
 use crate::mcp_server::grants::Rights;
@@ -52,9 +52,16 @@ pub(super) async fn agent_rights(db: &VaultDb, device: Uuid, agent: Uuid) -> Rig
 }
 
 /// The agent as `brain-kb` knows it. Its name is its id, which stays when it reports another name,
-/// so it sees its own proposals and no one else's.
-pub(super) fn agent_actor(agent: Uuid, rights: &Rights) -> Result<Actor, NativeError> {
-    let level = if profile_allows_scope(rights, KNOWLEDGE_PROPOSE_SCOPE, false) {
+/// so it sees its own proposals and no one else's. It counts as one that may propose, which also
+/// lets it fetch and re-check, only with the right to change in `knowledge.propose`; listing its
+/// proposals needs the right to read there.
+pub(super) fn agent_actor(
+    agent: Uuid,
+    rights: &Rights,
+    action_id: &str,
+) -> Result<Actor, NativeError> {
+    let write = action_id != PROPOSALS;
+    let level = if profile_allows_scope(rights, KNOWLEDGE_PROPOSE_SCOPE, write) {
         AccessLevel::ReadPropose
     } else {
         AccessLevel::Read

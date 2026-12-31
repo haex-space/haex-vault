@@ -13,17 +13,18 @@ use uuid::Uuid;
 use super::ports::Ports;
 use super::tools::{
     ops, BrainActions, BrainEnv, OpenVault, PortsKey, ADD_PAGE, AGENT_ACTION_IDS, BRAIN_ACTION_IDS,
-    KNOWLEDGE_SCOPES, PROPOSALS, PROPOSE, PROPOSE_ACTION_IDS, READ_ACTION_IDS, SEARCH,
-    USER_ACTION_IDS,
+    KNOWLEDGE_PROPOSE_SCOPE, KNOWLEDGE_READ_SCOPE, KNOWLEDGE_SCOPES, PROPOSALS, PROPOSE,
+    PROPOSE_ACTION_IDS, READ_ACTION_IDS, SEARCH, USER_ACTION_IDS, VERIFY,
 };
 use crate::agent_profiles::{store, Subject, STANDARD_PROFILE_ID};
 use crate::caller::Caller;
+use crate::chat::tools::action_tool::AgentActionDef;
 use crate::chat::tools::native_action::{NativeCall, NativeError, NativeExecutor, NativeExecutors};
 use crate::chat::tools::permission::PermissionMode;
 use crate::error::HaexError;
 use crate::identity::{installation_id_path, read_or_mint_installation_uuid};
 use crate::instances::vault_paths::VaultPaths;
-use crate::mcp_server::grants::{default_rights, OperateLevel};
+use crate::mcp_server::grants::{default_rights, offers, OperateLevel, Reach};
 use crate::mcp_server::registry::{register, AgentKind, NewAgent, Transport};
 use crate::passwords::test_support::open_test_vault;
 use crate::storage::known_devices;
@@ -147,6 +148,66 @@ fn an_agent_is_offered_the_read_and_propose_actions_only() {
     }
 }
 
+/// The brain ids an external agent with these knowledge rights is offered.
+fn offered(rights: &[(&str, OperateLevel)]) -> Vec<String> {
+    let executors = NativeExecutors::default();
+    executors.add(Arc::new(BrainActions::new(vault())));
+    let reach = Reach {
+        native: executors.external_ids(),
+        ..Reach::default()
+    };
+    let catalog: Vec<AgentActionDef> = BRAIN_ACTION_IDS
+        .iter()
+        .map(|id| {
+            let scope = if READ_ACTION_IDS.contains(id) {
+                KNOWLEDGE_READ_SCOPE
+            } else if PROPOSE_ACTION_IDS.contains(id) {
+                KNOWLEDGE_PROPOSE_SCOPE
+            } else {
+                "knowledge.user"
+            };
+            let reads = [SEARCH, PROPOSALS].contains(id);
+            serde_json::from_value(json!({
+                "toolName": id.replace('.', "_"),
+                "actionId": id,
+                "description": "d",
+                "inputSchema": { "type": "object" },
+                "effect": if reads { "read" } else { "write" },
+                "runner": "native",
+                "scope": scope,
+            }))
+            .expect("a definition")
+        })
+        .collect();
+    let mut all = default_rights();
+    for (scope, level) in rights {
+        all.operate.insert((*scope).to_owned(), *level);
+    }
+    offers(&all, &reach, &catalog)
+        .iter()
+        .map(|def| def.action_id.clone())
+        .collect()
+}
+
+#[test]
+fn the_offer_follows_the_knowledge_rights_of_the_profile() {
+    use OperateLevel::Write;
+    assert!(offered(&[]).is_empty());
+    let reading = offered(&[(KNOWLEDGE_READ_SCOPE, Write)]);
+    assert!(reading.iter().any(|id| id == SEARCH));
+    assert!(!reading.iter().any(|id| id == PROPOSE || id == VERIFY));
+    let proposing = offered(&[
+        (KNOWLEDGE_READ_SCOPE, Write),
+        (KNOWLEDGE_PROPOSE_SCOPE, Write),
+        ("knowledge.user", Write),
+    ]);
+    assert!(proposing.iter().any(|id| id == PROPOSE));
+    assert!(proposing.iter().any(|id| id == VERIFY));
+    assert!(!proposing
+        .iter()
+        .any(|id| USER_ACTION_IDS.contains(&id.as_str())));
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn an_agent_reads_and_proposes_what_its_profile_gives_as_itself() {
     let vault = vault();
@@ -160,6 +221,25 @@ async fn an_agent_reads_and_proposes_what_its_profile_gives_as_itself() {
     let reader = agent(&vault, &KNOWLEDGE_SCOPES[..1]).await;
     let writer = agent(&vault, &KNOWLEDGE_SCOPES).await;
     let other = agent(&vault, &KNOWLEDGE_SCOPES).await;
+    let viewer = agent(&vault, &KNOWLEDGE_SCOPES[..1]).await;
+    let subject = Subject::Agent(viewer);
+    vault
+        .db
+        .write(move |tx| {
+            let mut rights = default_rights();
+            rights
+                .operate
+                .insert(KNOWLEDGE_READ_SCOPE.to_owned(), OperateLevel::Write);
+            rights
+                .operate
+                .insert(KNOWLEDGE_PROPOSE_SCOPE.to_owned(), OperateLevel::Read);
+            let profile = Uuid::new_v4();
+            store::create_profile(tx, profile, "Viewer")?;
+            store::set_rights(tx, profile, &rights)?;
+            store::set_membership(tx, &subject, profile)
+        })
+        .await
+        .expect("a viewer");
     let db = vault.db.clone();
     tokio::task::spawn_blocking(move || {
         let ports = Ports::new(&paths, "v", Settings::default(), device).expect("ports");
@@ -207,6 +287,15 @@ async fn an_agent_reads_and_proposes_what_its_profile_gives_as_itself() {
     };
     assert_eq!(count(mine), 1, "its own proposal");
     assert_eq!(count(theirs), 0, "no one else's");
+
+    let listed = call(&actions, viewer, PROPOSALS, json!({})).await;
+    assert_eq!(count(listed), 0, "it may view its proposals");
+    let quote = result["quotes"][0]
+        .as_str()
+        .expect("the quote of the claim")
+        .to_owned();
+    let error = call(&actions, viewer, VERIFY, json!({ "quoteId": quote })).await;
+    assert_eq!(error.expect_err("no proposer").code, "not_allowed");
 
     // The ports hold a blocking client, which may not be dropped on the runtime.
     tokio::task::spawn_blocking(move || drop(actions))
