@@ -31,7 +31,7 @@ export function useWikiPage() {
     } catch (error) {
       if (run !== latest) return
       failed.value = true
-      toast.error(errString(error))
+      toast.error(errString(error), { id: 'wiki-page-load-failed' })
     }
   }
 

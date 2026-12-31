@@ -6589,7 +6589,9 @@
       "hide": "Seitenliste ausblenden",
       "all": "Alle Seiten"
     },
+    "loading": "Wird geladen …",
     "search": {
+      "searching": "Suche läuft …",
       "label": "Wiki durchsuchen",
       "placeholder": "Seiten und Aussagen suchen",
       "none": "Nichts gefunden.",

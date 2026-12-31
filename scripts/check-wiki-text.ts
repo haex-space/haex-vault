@@ -114,6 +114,17 @@ test('a footnote stays as typed, while the target of a link is taken out', () =>
   assert.ok(!text.includes('[n]:'), text)
 })
 
+test('a link finds its target on the other side of an embedded claim', () => {
+  const text = rendered(
+    head(
+      `Read [this][s].\n\n![[claim:${ID(1)}]]\n\nOr [that][s].\n\n[s]: https://a.example`,
+      { references: [reference(1, true, claim(1))] },
+    ),
+  )
+  assert.ok(text.includes('<a href="https://a.example">this</a>'), text)
+  assert.ok(text.includes('<a href="https://a.example">that</a>'), text)
+})
+
 test('a code span of three backticks does not hide the links after it', () => {
   const page = head('```code``` here\n\n[[Iron]]', IRON)
   assert.ok(rendered(page).includes('data-wiki-missing="Iron"'))

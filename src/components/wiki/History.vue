@@ -15,7 +15,8 @@ const router = useTabRouter()
 const store = useWikiStore()
 const { id, page, failed, loadAsync } = useWikiPage()
 
-const versions = shallowRef<readonly WikiVersion[]>([])
+/** `null` until they were read. */
+const versions = shallowRef<readonly WikiVersion[] | null>(null)
 const versionsFailed = ref(false)
 const shown = ref<string | null>(null)
 const busy = ref(false)
@@ -38,7 +39,7 @@ const current = computed(
 
 // The versions of another page never stand here: restoring one would write its text to this page.
 watch(id, () => {
-  versions.value = []
+  versions.value = null
   versionsFailed.value = false
   shown.value = null
 })
@@ -54,7 +55,7 @@ watch(page, async (loaded) => {
   } catch (error) {
     if (page.value !== loaded) return
     versionsFailed.value = true
-    toast.error(errString(error))
+    toast.error(errString(error), { id: 'wiki-history-load-failed' })
   }
 })
 
@@ -92,9 +93,12 @@ async function restoreAsync(version: WikiVersion) {
       {{ t('wiki.page.missing') }}
     </p>
     <WikiLoadFailed
-      v-else-if="(!page && failed) || (versionsFailed && !versions.length)"
+      v-else-if="(!page && failed) || (versionsFailed && !versions)"
       @retry="loadAsync"
     />
+    <p v-else-if="!versions" class="text-muted-foreground" role="status">
+      {{ t('wiki.loading') }}
+    </p>
     <template v-else-if="page">
       <h1 class="text-2xl font-semibold break-words">{{ page.page.title }}</h1>
       <p v-if="page.conflict" class="text-sm text-muted-foreground">

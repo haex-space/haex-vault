@@ -15,10 +15,12 @@ const store = useWikiStore()
 
 const adding = ref(false)
 const query = computed(() => (router.route.query.q ?? '').trim())
-const hits = shallowRef<WikiHits | null>(null)
+/** What the last search found, with its words; it is not shown for others. */
+const found = shallowRef<{ words: string; hits: WikiHits } | null>(null)
+const hits = computed(() =>
+  found.value?.words === query.value ? found.value.hits : null,
+)
 const failed = ref(false)
-/** The search `hits` belong to. */
-let found = ''
 let latest = 0
 
 /** Reads the hits; an answer that a later search overtook is dropped. */
@@ -26,25 +28,23 @@ async function searchAsync() {
   const run = ++latest
   const wanted = query.value
   if (!wanted) {
-    hits.value = null
+    found.value = null
     failed.value = false
     return
   }
   try {
     const read = await store.searchAsync(wanted)
     if (run !== latest) return
-    hits.value = read
-    found = wanted
+    found.value = { words: wanted, hits: read }
     failed.value = false
   } catch (error) {
     if (run !== latest) return
-    toast.error(errString(error))
-    // What the same search found before stays; the hits of another one go.
-    if (found !== wanted) hits.value = null
-    failed.value = !hits.value
+    toast.error(errString(error), { id: 'wiki-search-failed' })
+    failed.value = true
   }
 }
 
+watch(query, () => (failed.value = false))
 watchDebounced(query, searchAsync, { debounce: 200 })
 onMounted(searchAsync)
 // The words of claims come in the language they were asked for.
@@ -62,9 +62,12 @@ const nothing = computed(
     data-testid="wiki-home-view"
   >
     <template v-if="query">
-      <WikiLoadFailed v-if="failed" @retry="searchAsync" />
+      <WikiLoadFailed v-if="!hits && failed" @retry="searchAsync" />
+      <p v-else-if="!hits" class="text-sm text-muted-foreground" role="status">
+        {{ t('wiki.search.searching') }}
+      </p>
       <p
-        v-if="nothing"
+        v-else-if="nothing"
         class="text-sm text-muted-foreground"
         role="status"
         data-testid="wiki-no-hits"
@@ -101,6 +104,9 @@ const nothing = computed(
       v-else-if="!store.loaded && store.lastError"
       @retry="store.reloadAsync"
     />
+    <p v-else-if="!store.loaded" class="text-muted-foreground" role="status">
+      {{ t('wiki.loading') }}
+    </p>
     <div
       v-else-if="store.empty"
       class="flex flex-col gap-2"

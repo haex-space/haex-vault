@@ -6589,7 +6589,9 @@
       "hide": "Hide page list",
       "all": "All pages"
     },
+    "loading": "Loading …",
     "search": {
+      "searching": "Searching …",
       "label": "Search the wiki",
       "placeholder": "Search pages and claims",
       "none": "Nothing found.",

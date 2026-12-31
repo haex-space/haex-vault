@@ -143,6 +143,13 @@ async function discard() {
       {{ t('wiki.page.missing') }}
     </p>
     <WikiLoadFailed v-else-if="!page && failed" @retry="loadAsync" />
+    <p
+      v-else-if="page === undefined"
+      class="text-muted-foreground"
+      role="status"
+    >
+      {{ t('wiki.loading') }}
+    </p>
     <template v-else-if="page && draft">
       <h1 class="text-2xl font-semibold break-words">{{ page.page.title }}</h1>
       <p
