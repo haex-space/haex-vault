@@ -38,4 +38,5 @@ front, where the system tells it, and the kinds of steps.
 ## Errors for the agent
 
 The errors of the library by the same name, and `not_allowed` (right), `no_session`, `session_taken` (another agent has the
-screen), `user_declined`, `no_answer`, `question_open` (wait, the user is being asked).
+screen), `user_declined`, `no_answer`. An open
+question is no error: it neither stops nor pauses the agent (FR-016a).

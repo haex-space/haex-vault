@@ -94,7 +94,6 @@ pub fn register(app: &AppHandle, controls: &DesktopControls, executors: &NativeE
         env: AppEnv(app.clone()),
         sessions,
         prompts: controls.prompts.clone(),
-        register: crate::consent::register().clone(),
         agreed: Default::default(),
         shown_in: Default::default(),
     }));

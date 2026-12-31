@@ -91,7 +91,6 @@ fn rig(level: DesktopLevel, yes: bool) -> Rig {
         env: env.clone(),
         sessions,
         prompts,
-        register: register.clone(),
         agreed: Default::default(),
         shown_in: Default::default(),
     };
@@ -189,7 +188,7 @@ async fn another_model_needs_a_new_yes() {
 }
 
 #[tokio::test]
-async fn nothing_is_seen_while_the_user_is_asked_something() {
+async fn an_open_question_does_not_stop_the_look() {
     let rig = rig(DesktopLevel::Look, true);
     rig.start().await.expect("started");
     let _open = rig.register.enter(
@@ -203,7 +202,8 @@ async fn nothing_is_seen_while_the_user_is_asked_something() {
         None,
         Box::new(|_| true),
     );
-    assert_eq!(code(rig.call(LOOK, json!({})).await), "question_open");
+    let seen = rig.call(LOOK, json!({})).await.expect("a picture");
+    assert_eq!(seen.images.len(), 1);
 }
 
 #[tokio::test]

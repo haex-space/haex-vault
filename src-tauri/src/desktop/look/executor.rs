@@ -17,7 +17,6 @@ use crate::chat::tools::native_action::{
     builtin_only, NativeCall, NativeError, NativeExecutor, NativeReply,
 };
 use crate::chat::tools::ToolImage;
-use crate::consent::ConsentRegister;
 use crate::desktop::control::{DesktopPrompts, DesktopQuestion};
 use crate::locks::lock_or_recover;
 use crate::mcp_server::grants::{covers_whole_area, DesktopLevel, Rights};
@@ -61,7 +60,6 @@ pub struct LookTools<E> {
     pub env: E,
     pub sessions: Sessions,
     pub prompts: DesktopPrompts,
-    pub register: ConsentRegister,
     /// The model the user agreed to in the running session (FR-009).
     pub agreed: Mutex<Option<Reader>>,
     /// The turn that got the last picture.
@@ -167,13 +165,6 @@ impl<E: LookEnv> LookTools<E> {
                 "The model changed. Start a new session.",
             ));
         }
-        // What the user is asked about is not for the agent to see meanwhile (FR-016a).
-        if self.register.is_open() {
-            return Err(NativeError::new(
-                "question_open",
-                "The user is being asked something. Wait for the answer.",
-            ));
-        }
         // The window covers passwords as the session started; a right taken since counts too.
         if !self.sessions.hides_passwords()
             && !covers_whole_area(&rights, "passwords", ActionEffect::Read)
@@ -200,16 +191,11 @@ impl<E: LookEnv> LookTools<E> {
         // Set again only when a picture reaches the agent: a later look must not answer
         // "unchanged" against one that was thrown away.
         let shown_before = lock_or_recover(&self.shown_in).take();
-        let (session, asked) = (self.sessions.current(), self.register.opened());
+        let session = self.sessions.current();
         let opened = self.sessions.passwords_opened();
         let result = self.sessions.look(always).await.map_err(desktop_error)?;
-        // A question, a stop or another model may have come while the picture was taken.
-        if self.register.opened() != asked {
-            return Err(NativeError::new(
-                "question_open",
-                "The user was asked something meanwhile. Look again.",
-            ));
-        }
+        // A stop or another model may have come while the picture was taken. An open question
+        // is no reason to withhold it (FR-016a).
         if self.sessions.current() != session || !self.agreed_to(&self.env.reader()) {
             return Err(NativeError::new("no_session", "The session has ended."));
         }
