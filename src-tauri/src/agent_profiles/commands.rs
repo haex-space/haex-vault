@@ -259,7 +259,7 @@ async fn tell_desktop_session<R: Runtime>(app: &AppHandle<R>, state: &State<'_, 
         return;
     };
     let Ok(db) = state.database() else { return };
-    let subject = super::local::builtin_subject();
+    let subject = running.subject();
     let rights = db
         .read(move |q| super::local::rights_for(q, subject.as_ref()))
         .await;

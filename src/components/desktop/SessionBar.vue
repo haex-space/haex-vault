@@ -18,16 +18,17 @@ const passwordsOpen = computed(() =>
 )
 
 // The agent gets no picture until the cover over the passwords is painted, and none while a tab of
-// a covered app is open.
+// a covered app is open. That one is open is said at once, before it is drawn; that none is only
+// after the screen shows it.
 watch(
   [session, passwordsOpen],
-  async ([now, open]) => {
+  ([now, open], _, onCleanup) => {
     if (!now?.hidesPasswords) return
-    await nextTick()
-    setTimeout(
-      () => void runAsync('desktop_session_covered', { passwordsOpen: open }),
-      150,
-    )
+    const report = () =>
+      void runAsync('desktop_session_covered', { passwordsOpen: open })
+    if (open) return report()
+    const timer = setTimeout(report, 150)
+    onCleanup(() => clearTimeout(timer))
   },
   { immediate: true },
 )

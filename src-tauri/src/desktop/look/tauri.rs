@@ -39,11 +39,13 @@ impl LookEnv for AppEnv {
                 cloud: task.locality == Locality::Cloud,
                 model: task.model,
                 provider: task.provider,
+                subject: task.subject,
             },
             None => Reader {
                 model: String::new(),
                 cloud: true,
                 provider: None,
+                subject: None,
             },
         }
     }

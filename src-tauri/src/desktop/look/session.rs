@@ -11,6 +11,7 @@ use haex_desktop_control::{
 };
 use tokio::sync::broadcast::error::RecvError;
 
+use crate::agent_profiles::Subject;
 use crate::chat::tools::action_tool::ActionEffect;
 use crate::desktop::control::{DesktopSessionView, Running};
 use crate::locks::lock_or_recover;
@@ -37,14 +38,17 @@ struct Active {
     covered: bool,
     /// The window said a tab of a covered app is open.
     passwords_open: bool,
+    /// Whose rights the session runs under.
+    subject: Option<Subject>,
 }
 
 #[derive(Default)]
 enum Slot {
     #[default]
     Idle,
-    /// The system's dialog may be open. The flag is what the session will hide.
-    Starting(u64, bool),
+    /// The system's dialog may be open. With what the session will hide and whose rights it will
+    /// run under.
+    Starting(u64, bool, Option<Subject>),
     Running(Active),
 }
 
@@ -54,6 +58,8 @@ struct Inner {
     slot: Mutex<Slot>,
     changed: Changed,
     last: AtomicU64,
+    /// How often the window reported an open tab of a covered app.
+    passwords_opened: AtomicU64,
 }
 
 /// Cheap to clone.
@@ -68,6 +74,7 @@ impl Sessions {
             slot: Mutex::new(Slot::Idle),
             changed,
             last: AtomicU64::new(0),
+            passwords_opened: AtomicU64::new(0),
         }))
     }
 
@@ -82,6 +89,7 @@ impl Sessions {
         &self,
         purpose: &str,
         hides_passwords: bool,
+        subject: Option<Subject>,
     ) -> Result<Vec<ScreenInfo>, Error> {
         let id = self.0.last.fetch_add(1, Ordering::SeqCst) + 1;
         {
@@ -89,7 +97,7 @@ impl Sessions {
             if !matches!(*slot, Slot::Idle) {
                 return Err(Error::Busy);
             }
-            *slot = Slot::Starting(id, hides_passwords);
+            *slot = Slot::Starting(id, hides_passwords, subject.clone());
         }
         // Frees the slot again when the start fails or the turn is cancelled.
         let _starting = Starting(&self.0, id);
@@ -102,7 +110,7 @@ impl Sessions {
         {
             let mut slot = lock_or_recover(&self.0.slot);
             // Stopped while the system's dialog was open.
-            if !matches!(*slot, Slot::Starting(at, _) if at == id) {
+            if !matches!(*slot, Slot::Starting(at, ..) if at == id) {
                 return Err(Error::Stopped);
             }
             *slot = Slot::Running(Active {
@@ -112,6 +120,7 @@ impl Sessions {
                 hides_passwords,
                 covered: false,
                 passwords_open: false,
+                subject,
             });
         }
         self.watch(id, events);
@@ -192,9 +201,14 @@ impl Sessions {
     pub fn hides_passwords(&self) -> bool {
         match &*lock_or_recover(&self.0.slot) {
             Slot::Running(active) => active.hides_passwords,
-            Slot::Starting(_, hides) => *hides,
+            Slot::Starting(_, hides, _) => *hides,
             Slot::Idle => false,
         }
+    }
+
+    /// Unchanged between two readings: the window reported no open tab of a covered app meanwhile.
+    pub fn passwords_opened(&self) -> u64 {
+        self.0.passwords_opened.load(Ordering::SeqCst)
     }
 
     /// A session that hides passwords, while the window has a tab open that would show them.
@@ -260,9 +274,20 @@ impl Running for Sessions {
     }
 
     fn covered(&self, passwords_open: bool) {
+        if passwords_open {
+            self.0.passwords_opened.fetch_add(1, Ordering::SeqCst);
+        }
         if let Slot::Running(active) = &mut *lock_or_recover(&self.0.slot) {
             active.covered = true;
             active.passwords_open = passwords_open;
+        }
+    }
+
+    fn subject(&self) -> Option<Subject> {
+        match &*lock_or_recover(&self.0.slot) {
+            Slot::Running(active) => active.subject.clone(),
+            Slot::Starting(_, _, subject) => subject.clone(),
+            Slot::Idle => None,
         }
     }
 
@@ -289,7 +314,7 @@ struct Starting<'a>(&'a Inner, u64);
 impl Drop for Starting<'_> {
     fn drop(&mut self) {
         let mut slot = lock_or_recover(&self.0.slot);
-        if matches!(*slot, Slot::Starting(at, _) if at == self.1) {
+        if matches!(*slot, Slot::Starting(at, ..) if at == self.1) {
             *slot = Slot::Idle;
         }
     }

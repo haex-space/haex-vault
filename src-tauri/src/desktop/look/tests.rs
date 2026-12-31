@@ -1,5 +1,6 @@
 //! Seeing the screen, on the library's stand-in: no real screen is ever asked.
 
+use crate::agent_profiles::Subject;
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
@@ -82,6 +83,7 @@ fn rig(level: DesktopLevel, yes: bool) -> Rig {
             model: "eyes".into(),
             cloud: false,
             provider: None,
+            subject: Some(Subject::Model("eyes".into())),
         })),
         turn: Arc::new(Mutex::new("turn-1".into())),
     };
@@ -210,6 +212,11 @@ async fn the_users_stop_ends_it_and_passwords_stay_covered_without_their_right()
     rig.start().await.expect("started");
     let view = rig.tools.sessions.view().expect("running");
     assert!(view.hides_passwords && !view.paused);
+    // A change of rights is judged for the model the session was started with.
+    assert_eq!(
+        rig.tools.sessions.subject(),
+        Some(Subject::Model("eyes".into()))
+    );
     Running::stop(&rig.tools.sessions);
     assert!(rig.tools.sessions.view().is_none());
     assert_eq!(code(rig.call(LOOK, json!({})).await), "no_session");

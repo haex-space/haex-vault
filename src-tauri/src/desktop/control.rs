@@ -1,6 +1,7 @@
 //! What the window and the tools share about a desktop session, in every build: the start question
 //! and the way to show and stop what runs (spec 126 FR-009, FR-010).
 
+use crate::agent_profiles::Subject;
 use std::sync::{Arc, OnceLock};
 
 use serde::Serialize;
@@ -83,7 +84,9 @@ pub trait Running: Send + Sync {
     /// The window said it shows the cover, and whether a tab of a covered app is open: such a tab
     /// also shows things outside the covered area (its title, dialogs, viewers).
     fn covered(&self, passwords_open: bool);
-    /// The built-in agent's rights changed: a session they no longer allow ends (FR-015).
+    /// Whose rights the session runs under: the model it was started with, `None` for "Standard".
+    fn subject(&self) -> Option<Subject>;
+    /// The rights of that subject changed: a session they no longer allow ends (FR-015).
     fn rights_changed(&self, rights: &Rights);
     /// The user lets a paused session go on.
     fn resume(&self) -> Result<(), String>;

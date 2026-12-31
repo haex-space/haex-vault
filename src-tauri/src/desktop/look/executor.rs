@@ -11,6 +11,7 @@ use serde_json::{json, Value};
 use tokio_util::sync::CancellationToken;
 
 use super::session::Sessions;
+use crate::agent_profiles::Subject;
 use crate::chat::tools::action_tool::ActionEffect;
 use crate::chat::tools::native_action::{
     builtin_only, NativeCall, NativeError, NativeExecutor, NativeReply,
@@ -40,6 +41,8 @@ pub struct Reader {
     pub cloud: bool,
     /// The account the pictures are sent through; `None` for a model of this device.
     pub provider: Option<uuid::Uuid>,
+    /// The model as an agent profile sees it.
+    pub subject: Option<Subject>,
 }
 
 /// What the tools ask the running app.
@@ -127,10 +130,11 @@ impl<E: LookEnv> LookTools<E> {
         // The user may have taken the right away while the question was open.
         let rights = self.may_look().await?;
         let hides = !covers_whole_area(&rights, "passwords", ActionEffect::Read);
+        let subject = reader.subject.clone();
         *lock_or_recover(&self.agreed) = Some(reader);
         let screens = self
             .sessions
-            .start(purpose, hides)
+            .start(purpose, hides, subject)
             .await
             .map_err(desktop_error)?;
         Ok(started(&screens).into())
@@ -197,6 +201,7 @@ impl<E: LookEnv> LookTools<E> {
         // "unchanged" against one that was thrown away.
         let shown_before = lock_or_recover(&self.shown_in).take();
         let (session, asked) = (self.sessions.current(), self.register.opened());
+        let opened = self.sessions.passwords_opened();
         let result = self.sessions.look(always).await.map_err(desktop_error)?;
         // A question, a stop or another model may have come while the picture was taken.
         if self.register.opened() != asked {
@@ -209,6 +214,13 @@ impl<E: LookEnv> LookTools<E> {
             return Err(NativeError::new("no_session", "The session has ended."));
         }
         self.refuse_open_passwords()?;
+        // Also a tab that opened and closed again while the picture was taken.
+        if self.sessions.hides_passwords() && self.sessions.passwords_opened() != opened {
+            return Err(NativeError::new(
+                "passwords_open",
+                "The password manager or the wallet was opened meanwhile. Look again.",
+            ));
+        }
         match result {
             LookResult::Unchanged(id) => {
                 *lock_or_recover(&self.shown_in) = shown_before;
