@@ -6733,6 +6733,11 @@
     },
     "loadFailed": {
       "retry": "Try again"
+    },
+    "label": {
+      "tag": "Tags",
+      "property": "Properties",
+      "clear": "Remove filter"
     }
   }
 }

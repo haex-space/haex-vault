@@ -123,6 +123,12 @@ export interface WikiPage {
   claims: WikiClaim[]
 }
 
+/** The tags and properties of all wikis, each with its number of pages. */
+export interface WikiLabels {
+  tags: { tag: string; pages: number }[]
+  properties: { key: string; value: string; pages: number }[]
+}
+
 export interface WikiHits {
   pages: { page: WikiPageRef; kind: 'filter' | 'title' | 'own_text' }[]
   claims: WikiClaim[]

@@ -5,9 +5,10 @@ import { createAndUnlock } from '../lib/flows.ts'
 import { scenario } from '../lib/scenario.ts'
 import { openWiki, textOf } from '../lib/wiki.ts'
 
-// Spec 133, US2: the wiki without a model. A page is created with its wiki, its text links a page
+// Spec 133, US2 and US3: the wiki without a model. A page is created with its wiki, its text links a page
 // that does not exist, which is created from the link; a refused text and a left editor lose
-// nothing; the first version is read in the history and restored.
+// nothing; the first version is read in the history and restored; a tag lists the one of two pages
+// that carries it.
 scenario('wiki-write', {}, async (ctx) => {
   const instance = await ctx.startInstance()
   await createAndUnlock(instance, { name: 'e2e-wiki' })
@@ -83,4 +84,20 @@ scenario('wiki-write', {}, async (ctx) => {
     return text.includes('hängt an einem') && !text.includes('Mehr Text.')
   })
   ctx.step('the first version is restored')
+
+  await edit(' Es gehört zur #Mechanik.')
+  await save()
+  await instance.waitForDisplayed('wiki-page-tag')
+  await instance.click('wiki-home')
+  await ctx.waitFor(
+    'both pages on the start page',
+    async () =>
+      (await textOf(instance, 'wiki-page-row')).split('\n').length === 2,
+  )
+  await instance.click('wiki-labels-tag')
+  await instance.click('wiki-label')
+  await instance.waitForDisplayed('wiki-page-hit')
+  assert.equal(await textOf(instance, 'wiki-label-shown'), '#mechanik')
+  assert.equal(await textOf(instance, 'wiki-page-hit'), 'Pendel')
+  ctx.step('the tag lists exactly the page that carries it')
 })

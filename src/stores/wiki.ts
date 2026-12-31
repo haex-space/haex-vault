@@ -2,11 +2,13 @@ import { invoke } from '@tauri-apps/api/core'
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import type { WikiSave } from '~/lib/wiki/draft'
+import type { WikiLabel } from '~/lib/wiki/label'
 import type {
   Wiki,
   WikiAnswer,
   WikiDisagreement,
   WikiHits,
+  WikiLabels,
   WikiPage,
   WikiPageRef,
   WikiStatement,
@@ -28,7 +30,7 @@ export const WIKI_TABLES = [
 ]
 
 /**
- * The wikis of the open vault (spec 133) with their pages, for every window of the app; reloaded
+ * The wikis of the open vault (spec 133) with their pages and labels, for every window of the app; reloaded
  * when a page was added by the assistant, another window or another device. Pages and searches are
  * read by the view that shows them.
  */
@@ -37,6 +39,7 @@ export const useWikiStore = defineStore('wiki', () => {
   const { locale } = useI18n()
 
   const wikis = shallowRef<readonly Wiki[]>([])
+  const labels = shallowRef<WikiLabels>({ tags: [], properties: [] })
   const loaded = ref(false)
   const lastError = ref<string | null>(null)
   const empty = computed(
@@ -51,16 +54,20 @@ export const useWikiStore = defineStore('wiki', () => {
     // Cleared first, so the same error of a second try is said again.
     lastError.value = null
     try {
-      const read = await invoke<Wiki[]>('brain_wiki_contents')
+      const [read, used] = await Promise.all([
+        invoke<Wiki[]>('brain_wiki_contents'),
+        invoke<WikiLabels>('brain_wiki_labels'),
+      ])
       if (run !== latest) return
       wikis.value = read
+      labels.value = used
       loaded.value = true
     } catch (error) {
       if (run === latest) lastError.value = errString(error)
     }
   }
 
-  onVaultTablesChanged(['expert', 'wiki', 'page'], reloadAsync)
+  onVaultTablesChanged(['expert', 'wiki', 'page*'], reloadAsync)
 
   /** `null` when there is no such page. */
   function pageAsync(id: string) {
@@ -70,9 +77,14 @@ export const useWikiStore = defineStore('wiki', () => {
     })
   }
 
-  function searchAsync(terms: string) {
+  /** The pages and claims with all words of `terms`, of the pages that carry `label` if given. */
+  function searchAsync(terms: string, label: WikiLabel | null) {
     return invoke<WikiHits>('brain_wiki_search', {
-      terms,
+      wanted: {
+        terms,
+        tag: label?.kind === 'tag' ? label.tag : null,
+        property: label?.kind === 'property' ? [label.key, label.value] : null,
+      },
       language: locale.value,
     })
   }
@@ -129,6 +141,7 @@ export const useWikiStore = defineStore('wiki', () => {
 
   return {
     wikis,
+    labels,
     loaded,
     empty,
     lastError,

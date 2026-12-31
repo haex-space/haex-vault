@@ -53,6 +53,7 @@ test('every text whose key is built exists in both languages', () => {
     ...['name_missing', 'not_a_property', 'malformed_list'].map(
       (kind) => `wiki.refused.${kind}`,
     ),
+    ...['tag', 'property'].map((kind) => `wiki.label.${kind}`),
     'wiki.refused.source_not_permitted',
     'wiki.refused.not_integrated',
     'wiki.refused.title_not_linkable',

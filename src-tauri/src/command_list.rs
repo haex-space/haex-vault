@@ -133,6 +133,7 @@ macro_rules! command_list_with {
         brain::wiki::brain_wiki_contents,
         brain::wiki::brain_wiki_page,
         brain::wiki::brain_wiki_search,
+        brain::wiki::brain_wiki_labels,
         brain::wiki::brain_wiki_history,
         brain::wiki::brain_wiki_add_page,
         brain::wiki::brain_wiki_save,
