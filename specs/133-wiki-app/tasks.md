@@ -20,11 +20,11 @@ Each phase is one pull request. Tests come with the code they test and are writt
 
 ## Phase 3: User Story 2 - Write and maintain pages
 
-- [ ] T011 [US2] Create a page, also from a link without a page
-- [ ] T012 [US2] Editor with preview, draft store, save and refusals
-- [ ] T013 [US2] History with restore; conflict view and merge
-- [ ] T014 [US2] Propose a statement with its source from the page through the existing intake
-- [ ] T015 [US2] End-to-end scenario: write, link, edit, restore
+- [x] T011 [US2] Create a page, also from a link without a page
+- [x] T012 [US2] Editor with preview, draft store, save and refusals
+- [x] T013 [US2] History with restore; conflict view and merge
+- [x] T014 [US2] Propose a statement with its source from the page through the existing intake
+- [x] T015 [US2] End-to-end scenario: write, link, edit, restore
 
 ## Phase 4: User Story 3 - Find connections
 

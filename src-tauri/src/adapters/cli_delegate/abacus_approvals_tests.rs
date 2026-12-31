@@ -75,7 +75,7 @@ async fn a_disconnect_during_a_response_does_not_disturb_it_and_the_next_request
         .err()
         .unwrap();
     assert!(
-        matches!(&next, AdapterError::Unavailable { reason } if reason == NOT_CONNECTED),
+        matches!(&next, AdapterError::Unavailable { reason } if reason == &format!("{NOT_CONNECTED}: {ACCOUNT}")),
         "{next:?}"
     );
 }

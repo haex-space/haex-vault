@@ -3,7 +3,7 @@
 // a path or a tab title (FR-009); a path carries the id of a page only.
 
 export type WikiLocation = {
-  id: 'home' | 'page'
+  id: 'home' | 'page' | 'edit' | 'history'
   /** Route pattern relative to `/` (`''` is `/` itself). */
   pattern: string
   titleKey: string
@@ -12,6 +12,10 @@ export type WikiLocation = {
 export const WIKI_LOCATIONS: readonly WikiLocation[] = [
   { id: 'home', pattern: '', titleKey: 'wm.wiki.home' },
   { id: 'page', pattern: 'page/:id', titleKey: 'wm.wiki.page' },
+  { id: 'edit', pattern: 'page/:id/edit', titleKey: 'wm.wiki.edit' },
+  { id: 'history', pattern: 'page/:id/history', titleKey: 'wm.wiki.history' },
 ]
 
 export const pagePath = (id: string): string => `/page/${id}`
+export const editPath = (id: string): string => `/page/${id}/edit`
+export const historyPath = (id: string): string => `/page/${id}/history`

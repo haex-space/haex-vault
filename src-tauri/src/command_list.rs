@@ -142,6 +142,7 @@ macro_rules! command_list_with {
         brain::wiki::brain_wiki_add_page,
         brain::wiki::brain_wiki_save,
         brain::wiki::brain_wiki_merge,
+        brain::wiki::brain_wiki_propose,
         mcp_server::commands::mcp_agent_log,
         mcp_server::manage_commands::mcp_agents_list,
         mcp_server::manage_commands::mcp_agent_get,

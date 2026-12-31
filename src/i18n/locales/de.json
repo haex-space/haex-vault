@@ -368,7 +368,9 @@
     },
     "wiki": {
       "home": "Wiki",
-      "page": "Wiki-Seite"
+      "page": "Wiki-Seite",
+      "edit": "Text bearbeiten",
+      "history": "Verlauf"
     }
   },
   "chat": {
@@ -6592,7 +6594,9 @@
       "hide": "Seitenliste ausblenden",
       "all": "Alle Seiten"
     },
+    "loading": "Wird geladen …",
     "search": {
+      "searching": "Suche läuft …",
       "label": "Wiki durchsuchen",
       "placeholder": "Seiten und Aussagen suchen",
       "none": "Nichts gefunden.",
@@ -6603,7 +6607,7 @@
     "empty": {
       "title": "Noch keine Seiten",
       "what": "Eine Wiki-Seite sammelt, was du über ein Thema weißt: deinen eigenen Text und Aussagen, die mit einem Zitat aus einer Quelle belegt sind.",
-      "how": "Bitte den Assistenten im Chat, eine Seite anzulegen oder eine Aussage mit ihrer Quelle aufzunehmen."
+      "how": "Lege eine Seite selbst an oder bitte den Assistenten im Chat darum."
     },
     "text": {
       "mark": "Aussage {number} ansehen",
@@ -6646,14 +6650,90 @@
       "claims": "Aussagen",
       "backlinks": "Seiten, die hierher verweisen",
       "mentions": "Seiten, die den Titel ohne Link nennen",
-      "noSuchTitle": "Die Seite „{title}“ gibt es noch nicht.",
       "conflict": "Diese Seite wurde an zwei Stellen gleichzeitig geändert. Beide Versionen sind erhalten und stehen hier untereinander.",
       "version": "Version von {author}, {at}",
       "author": {
         "user": "dir",
         "model": "einem Agenten",
         "code": "HaexVault"
-      }
+      },
+      "edit": "Text bearbeiten",
+      "merge": "Versionen zusammenführen",
+      "unsaved": "Zu dieser Seite gibt es einen ungespeicherten Entwurf. Öffne den Text, um weiterzuschreiben."
+    },
+    "cancel": "Abbrechen",
+    "new": {
+      "title": "Neue Seite",
+      "name": "Titel der Seite",
+      "wiki": "Wiki",
+      "newWiki": "Neues Wiki …",
+      "wikiName": "Name des neuen Wikis, z. B. Physik",
+      "create": "Anlegen"
+    },
+    "editor": {
+      "text": "Text der Seite",
+      "hint": "Markdown. [[Titel]] verlinkt eine andere Seite, auch wenn es sie noch nicht gibt.",
+      "reason": "Was hast du geändert? (freiwillig)",
+      "preview": "Vorschau",
+      "write": "Weiterschreiben",
+      "save": "Speichern",
+      "discard": "Entwurf verwerfen",
+      "claims": "Aussagen dieser Seite",
+      "insertClaim": "Im Text darauf verweisen",
+      "merging": "Diese Seite hat zwei Versionen. Übernimm von unten, was fehlt. Mit dem Speichern gilt dieser Text, beide Versionen bleiben im Verlauf.",
+      "outdated": "Die Seite wurde inzwischen geändert. Beim Speichern geht nichts verloren: Beide Versionen bleiben erhalten, und du kannst sie danach zusammenführen.",
+      "firstText": "Diese Seite hat inzwischen einen Text bekommen, er steht unten. Übernimm, was fehlt. Mit dem Speichern gilt dein Text, der andere bleibt im Verlauf."
+    },
+    "history": {
+      "title": "Verlauf",
+      "current": "aktuell",
+      "show": "Ansehen",
+      "hide": "Schließen",
+      "restore": "Diese Version wiederherstellen",
+      "restored": "Version vom {at} wiederhergestellt",
+      "conflict": "Führe zuerst die beiden aktuellen Versionen zusammen. Danach kannst du eine frühere wiederherstellen.",
+      "merged": "Zwei Versionen zusammengeführt"
+    },
+    "propose": {
+      "title": "Aussage hinzufügen",
+      "what": "Eine Aussage braucht eine Quelle und ein wörtliches Zitat daraus. Das Zitat wird in der Quelle nachgeschlagen.",
+      "text": "Aussage in einem Satz",
+      "type": "Art der Aussage",
+      "source": "Adresse oder Dateipfad der Quelle",
+      "quote": "Zitat, genau wie in der Quelle",
+      "language": "Sprache der Quelle",
+      "languages": {
+        "de": "Deutsch",
+        "en": "Englisch"
+      },
+      "send": "Prüfen und hinzufügen",
+      "holder": "Wer sagt das? (Person, Organisation oder Werk)",
+      "date": "Stand (Jahr oder Datum, z. B. 2026-12-30)",
+      "dateOptional": "Stand (freiwillig, z. B. 2026 oder 2026-12-30)",
+      "dateForm": "Gib ein Jahr, einen Monat oder einen Tag an: 2026, 2026-12 oder 2026-12-30.",
+      "elsewhere": "Diese Aussage steht schon auf der Seite „{title}“. Dein Zitat gehört jetzt dort zu ihr."
+    },
+    "refused": {
+      "name_missing": "Gib ein Wiki und einen Titel an.",
+      "title_taken": "Dieses Wiki hat schon eine Seite mit diesem Titel.",
+      "title_not_linkable": "Ein Titel darf keines dieser Zeichen enthalten: # {'|'} [ ]. Sonst kann kein Link zu der Seite führen.",
+      "too_long": "Der Text ist zu lang (höchstens 256 KiB).",
+      "raw_html": "Zeile {line}: HTML ist im Text nicht erlaubt.",
+      "nested_property": "Die Eigenschaft „{key}“ ist verschachtelt. Erlaubt sind einfache Werte und Listen.",
+      "duplicate_property": "Die Eigenschaft „{key}“ steht zweimal im Text.",
+      "not_a_property": "Zeile {line}: Hier fehlt eine Eigenschaft wie „status: fertig“.",
+      "malformed_list": "Die Liste der Eigenschaft „{key}“ ist nicht lesbar. Schreibe sie so: [eins, zwei].",
+      "malformed_properties": "Der Block mit den Eigenschaften am Anfang hört nicht auf. Schließe ihn mit einer Zeile, in der nur --- steht.",
+      "source_not_permitted": "Diese Quelle ist nicht erlaubt. Du kannst sie in den Einstellungen unter KI, Wissensbasis, Erlaubte Quellen freigeben.",
+      "check": {
+        "source": "Die Quelle konnte nicht verwendet werden.",
+        "quote": "Das Zitat steht so nicht in der Quelle.",
+        "validation": "Die Aussage passt nicht zu ihrer Art.",
+        "duplicate": "Diese Aussage gibt es schon.",
+        "frame": "Die Aussage gilt nur in einem bestimmten Rahmen, der fehlt.",
+        "other": "Die Aussage wurde bei der Prüfung abgelehnt."
+      },
+      "not_integrated": "Die Aussage wurde geprüft, aber nicht aufgenommen. Prüfe, wer sie sagt und von wann sie ist."
     },
     "loadFailed": {
       "retry": "Erneut versuchen"

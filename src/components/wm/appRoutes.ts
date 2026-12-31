@@ -353,6 +353,8 @@ function marketplaceRoutes(): AppRouteRecord[] {
 const WIKI_VIEWS: Record<WikiLocation['id'], Component> = {
   home: defineAsyncComponent(() => import('~/components/wiki/Home.vue')),
   page: defineAsyncComponent(() => import('~/components/wiki/PageView.vue')),
+  edit: defineAsyncComponent(() => import('~/components/wiki/Editor.vue')),
+  history: defineAsyncComponent(() => import('~/components/wiki/History.vue')),
 }
 
 const APP_ROUTES: Record<string, readonly AppRouteRecord[]> = {

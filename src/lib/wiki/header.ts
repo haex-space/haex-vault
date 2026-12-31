@@ -5,7 +5,7 @@ import type { WmHeaderEvent } from '../../types/bindings/WmHeaderEvent.ts'
 import { sidebarToggle } from '../wm/headerParts.ts'
 
 export type WikiHeaderCommand =
-  { kind: 'sidebar' } | { kind: 'search'; text: string }
+  { kind: 'sidebar' } | { kind: 'search'; text: string } | { kind: 'add' }
 
 export function wikiHeader(
   state: { sidebarVisible: boolean; query: string },
@@ -31,6 +31,16 @@ export function wikiHeader(
         collapse: { order: 10, form: 'shrink' },
       },
     ],
+    end: [
+      {
+        type: 'button',
+        id: 'add',
+        label: t('wiki.new.title'),
+        icon: 'lucide:plus',
+        testId: 'wiki-add',
+        collapse: { order: 40 },
+      },
+    ],
   }
 }
 
@@ -44,5 +54,6 @@ export function wikiHeaderCommand(
   if (event.id === 'q' && event.kind === 'input') {
     return { kind: 'search', text: String(event.value ?? '') }
   }
+  if (event.id === 'add' && event.kind === 'click') return { kind: 'add' }
   return null
 }

@@ -309,6 +309,8 @@ registry and see the new locations covered.
   094 FR-011), so nothing outside the vault is touched (094 FR-012). It MUST be refused while a request or a sign-in of
   this vendor is running. A connected provider offers no separate reconnect or account change: that is sign out, then sign
   in (operator, 2026-12-22).
+  Amended by spec 128 FR-006: with several accounts of a vendor, sign out and remove are about one account, and a second
+  account is added through "Add provider".
 - **FR-011**: The header MUST show the installed version with its rating (tested, not tested, below minimum, blocked; spec
   122), the newest version known and the time of the last check, a "Check for updates" action, and, when a newer
   installable version is known, an "Update" action. The check also runs when the view opens and never at vault open or in
@@ -372,6 +374,7 @@ registry and see the new locations covered.
 - **FR-025**: The list MUST end with "Add provider", offering the vendors not yet connected on this device and
   "OpenAI-compatible server"; adding an endpoint MUST use the existing add action and report a model read error as a toast
   while still creating the provider (as today).
+  Amended by spec 128 FR-009: every vendor this device supports is offered, connected or not.
 
 **Registry, actions, i18n (US6)**
 

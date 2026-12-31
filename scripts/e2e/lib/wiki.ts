@@ -16,7 +16,7 @@ export async function openWiki(instance: FlowInstance): Promise<void> {
   await instance.waitForDisplayed('wiki-sidebar')
 }
 
-const textOf = (instance: FlowInstance, hook: string) =>
+export const textOf = (instance: FlowInstance, hook: string) =>
   instance.exec<string>(
     `return [...document.querySelectorAll('[data-testid="${hook}"]')]
        .map((element) => element.innerText).join('\\n')`,

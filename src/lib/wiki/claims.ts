@@ -60,3 +60,38 @@ export function claimEntries(
   }
   return entries
 }
+
+/** What a statement of the user can be. */
+export const STATEMENT_TYPES = [
+  'assessment',
+  'definition',
+  'event',
+  'formula',
+  'measured_value',
+  'opinion',
+  'procedure',
+  'software_behaviour',
+] as const
+
+/** A date as far as it is known, as haex-brain takes it. */
+export interface PartialDate {
+  year: number
+  month: number | null
+  day: number | null
+}
+
+/** The date in `2026`, `2026-12` or `2026-12-30`; `null` for anything else. */
+export function parsePartialDate(text: string): PartialDate | null {
+  const parts =
+    /^(\d{4})(?:-(0[1-9]|1[0-2])(?:-(0[1-9]|[12]\d|3[01]))?)?$/.exec(text)
+  if (!parts) return null
+  const [, year, month, day] = parts
+  // Four hundred years on, the calendar is the same; `Date.UTC` reads years below 100 as 19xx.
+  const days = new Date(Date.UTC(Number(year) + 400, Number(month), 0))
+  if (day && Number(day) > days.getUTCDate()) return null
+  return {
+    year: Number(year),
+    month: month ? Number(month) : null,
+    day: day ? Number(day) : null,
+  }
+}

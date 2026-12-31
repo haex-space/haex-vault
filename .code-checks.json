@@ -17,7 +17,7 @@
       "scripts/check-wm-state.ts": 513,
       "scripts/cli-tools/add-version.ts": 547,
       "scripts/cli-tools/lib/entry.ts": 588,
-      "scripts/lib/chat-state-harness.ts": 548,
+      "scripts/lib/chat-state-harness.ts": 534,
       "src-tauri/src/error.rs": 502,
       "src/components/apps/ChatApp.vue": 634,
       "src/composables/useChatTranscript.ts": 548,

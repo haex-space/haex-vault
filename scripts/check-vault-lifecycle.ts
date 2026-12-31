@@ -79,6 +79,8 @@ function loadErrString(): { errString: (e: unknown) => string } {
     if (specifier === '~/lib/cli-tools')
       return { cliToolErrorCode, unavailableTool }
     if (specifier === '~/lib/marketplace/errors') return { reasonKey }
+    if (specifier === '~/lib/providers/accountNames')
+      return { accountName: () => undefined }
     if (specifier === '~/lib/agents/profiles')
       return { profileErrorCode: () => null }
     throw new Error(`useErrorString sandbox: unexpected import '${specifier}'`)

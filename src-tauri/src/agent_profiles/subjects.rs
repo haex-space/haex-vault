@@ -183,7 +183,10 @@ pub fn list_subjects(q: &mut impl Query) -> haex_crdt::Result<Vec<AgentSubjectVi
     // exists once a file of it was downloaded or imported on any device of the vault, whatever its
     // state on this one: the user may switch between several) and the chat models of the vault's API
     // providers. A model has no membership; the profile is its provider's (FR-034).
-    let providers: HashMap<Uuid, Provider> = providers::list_providers(q)?
+    // Under the names a sync cannot make equal (spec 128 FR-010), as the provider list shows them.
+    let mut rows = providers::list_providers(q)?;
+    crate::providers::account_names::resolve(&mut rows);
+    let providers: HashMap<Uuid, Provider> = rows
         .into_iter()
         .map(|provider| (provider.id, provider))
         .collect();

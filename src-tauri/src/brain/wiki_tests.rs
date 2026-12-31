@@ -22,16 +22,17 @@ fn pendulum(world: &World) -> PageId {
 }
 
 fn save(world: &World, page: PageId, text: &str, parent: Option<PageVersionId>) -> Value {
-    stored(page_text::save_page_text(
-        &world.db,
-        &world.env(),
-        &Actor::User,
-        page,
-        text,
-        "edited",
-        parent,
-    ))
-    .expect("an answer")
+    save_noted(world, page, text, "edited", parent)
+}
+
+fn save_noted(
+    world: &World,
+    page: PageId,
+    text: &str,
+    note: &str,
+    parent: Option<PageVersionId>,
+) -> Value {
+    super::save(&world.db, &world.env(), page, text, note, parent).expect("an answer")
 }
 
 fn version_of(saved: &Value) -> PageVersionId {
@@ -191,6 +192,17 @@ fn a_refused_text_is_an_answer_and_stores_nothing() {
 }
 
 #[test]
+fn a_text_is_saved_without_a_note_too() {
+    let world = World::new();
+    let page = pendulum(&world);
+    let first = save_noted(&world, page, "Eins.", "  ", None);
+    assert_eq!(first["version"]["reason"], NO_NOTE);
+    let parent = Some(version_of(&first));
+    let second = save_noted(&world, page, "Zwei.", " Tippfehler ", parent);
+    assert_eq!(second["version"]["reason"], "Tippfehler");
+}
+
+#[test]
 fn two_edits_of_one_version_are_a_conflict_until_they_are_merged() {
     let world = World::new();
     let page = pendulum(&world);
@@ -212,4 +224,98 @@ fn two_edits_of_one_version_are_a_conflict_until_they_are_merged() {
     .expect("a merge");
     assert_eq!(merged["version"]["own_text"], "Zwei und drei.");
     assert_eq!(open(&world, page)["conflict"], false);
+}
+
+/// The user's statement about the pendulum, resting on `quote` from a source that says `served`.
+fn statement(world: &World, served: &str, quote: &str) -> Value {
+    world.quoted("a.txt", served, json!({}));
+    proposal(&Statement {
+        wiki: "Physik".into(),
+        page: "Pendel".into(),
+        ty: "assessment".into(),
+        text: "Das Pendel wiegt ein halbes Kilo.".into(),
+        source: "a.txt".into(),
+        quote: quote.into(),
+        language: "de".into(),
+        holder: "Das Labor".into(),
+        given_on: Some(PartialDate {
+            year: 2026,
+            month: Some(12),
+            day: None,
+        }),
+    })
+}
+
+const WRITTEN: &str = "Das Pendel hat die Masse m = 0,50 kg.";
+
+#[test]
+fn a_statement_with_a_quote_from_its_source_becomes_a_claim_of_the_page() {
+    let world = World::new();
+    let input = statement(&world, WRITTEN, WRITTEN);
+    let answer = propose(&world.db, &world.env(), input).expect("an answer");
+    let claim = answer["claim"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{answer}"));
+    let shown = open(&world, pendulum(&world));
+    assert_eq!(shown["claims"].as_array().expect("claims").len(), 1);
+    assert_eq!(shown["claims"][0]["id"], claim);
+    assert_eq!(answer["disagreements"], 0);
+}
+
+#[test]
+fn a_statement_that_stands_on_another_page_is_answered_with_that_page() {
+    let world = World::new();
+    let input = statement(&world, WRITTEN, WRITTEN);
+    let first = propose(&world.db, &world.env(), input.clone()).expect("an answer");
+    assert_eq!(first["page"]["title"], "Pendel");
+    add_page(&world.db, "Physik", "Messreihe").expect("a page");
+    world.quoted("b.txt", WRITTEN, json!({}));
+    let mut again = input;
+    again["page"] = json!("Messreihe");
+    again["quotes"][0]["source"] = json!("b.txt");
+    let answer = propose(&world.db, &world.env(), again).expect("an answer");
+    assert_eq!(answer["claim"], first["claim"], "{answer}");
+    assert_eq!(answer["page"], first["page"]);
+}
+
+#[test]
+fn a_title_no_link_could_name_is_refused() {
+    let world = World::new();
+    for title in ["C#", "a|b", "[x", "x]"] {
+        let answer = add_page(&world.db, "Physik", title).expect("an answer");
+        assert_eq!(
+            answer,
+            json!({ "refused": { "kind": "title_not_linkable" } }),
+            "{title}"
+        );
+    }
+}
+
+#[test]
+fn a_statement_that_becomes_no_claim_is_no_success() {
+    let world = World::new();
+    let mut input = statement(&world, WRITTEN, WRITTEN);
+    input["position"] = json!({ "holder": "Das Labor" });
+    let answer = propose(&world.db, &world.env(), input).expect("an answer");
+    assert_eq!(answer, json!({ "refused": { "kind": "not_integrated" } }));
+    assert_eq!(open(&world, pendulum(&world))["claims"], json!([]));
+}
+
+#[test]
+fn a_statement_is_refused_with_the_check_that_failed_or_for_its_source() {
+    let world = World::new();
+    let input = statement(&world, "Etwas anderes.", WRITTEN);
+    let answer = propose(&world.db, &world.env(), input.clone()).expect("an answer");
+    assert_eq!(
+        answer,
+        json!({ "refused": { "kind": "rejected", "check": "quote" } })
+    );
+    let mut elsewhere = input;
+    elsewhere["quotes"][0]["source"] = json!("b.txt");
+    let answer = propose(&world.db, &world.env(), elsewhere).expect("an answer");
+    assert_eq!(
+        answer,
+        json!({ "refused": { "kind": "source_not_permitted" } })
+    );
+    assert_eq!(open(&world, pendulum(&world))["claims"], json!([]));
 }

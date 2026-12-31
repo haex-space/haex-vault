@@ -230,6 +230,7 @@ of its download.
   further connect step (007 FR-002). If the vendor binds credentials to devices, each device MUST connect once and have a
   separate entry scoped to its installation; connecting on one device MUST NOT replace another device's entry. A vault-wide
   disconnect removes all scopes. HaexVault hands the selected credential to the tool's process for that run only; it MUST NOT be written to any file,
+  Amended by spec 128 FR-005: the entry is found by the account, not by the vendor, so a vault can hold one per account.
   in the vault's home or on the host, and no file of the tool that holds a login (such as its keystore) may remain after a run.
 - **FR-007**: A credential the tool does not accept (expired, revoked, wrong) MUST end the request with a specific reason
   that leads the user back to connecting; HaexVault MUST NOT retry with another credential or another backend.

@@ -247,10 +247,10 @@ export function useChatTranscript(
   }
 
   function applyError(e: MessageErrorEvent) {
-    // A failure with its own kind is named in the person's language (spec 043: an untrusted
-    // certificate); every other one shows its reason.
-    const message =
-      e.kind === undefined ? e.reason : errString({ kind: e.kind })
+    // Worded: a failure with its own kind (spec 043) or a delegate's code (spec 128). Other
+    // failures show their reason.
+    const { kind = /delegate\.\w+: /.test(e.reason) ? 'InvalidInput' : '' } = e
+    const message = kind ? errString({ kind, reason: e.reason }) : e.reason
     setThreadError(e.threadId, message)
     const list = messagesByThread.value[e.threadId] ?? []
     const idx = list.findIndex((m) => m.id === e.messageId)
