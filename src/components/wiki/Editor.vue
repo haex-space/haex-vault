@@ -31,6 +31,8 @@ const root = useTemplateRef<HTMLElement>('root')
 const preview = ref(false)
 const busy = computed(() => drafts.saving.has(id.value))
 const error = ref('')
+let left = false
+onUnmounted(() => (left = true))
 
 const draft = computed(() => drafts.of(id.value))
 const heads = computed(() => page.value?.heads ?? [])
@@ -114,7 +116,7 @@ async function saveAsync() {
     )
     if (answer.refused) {
       const said = refusalText(answer.refused)
-      if (router.route.path === from && written.text === text) {
+      if (!left && router.route.path === from && written.text === text) {
         // It is said at the field, which still shows the refused text.
         preview.value = false
         error.value = said

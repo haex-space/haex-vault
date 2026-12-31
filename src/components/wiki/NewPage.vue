@@ -57,6 +57,7 @@ watch(
   },
   { immediate: true },
 )
+onUnmounted(() => session++)
 watch([title, wiki], () => (error.value = ''))
 
 async function createAsync() {

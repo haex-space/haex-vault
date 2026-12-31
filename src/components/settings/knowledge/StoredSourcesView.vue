@@ -57,7 +57,11 @@ async function reloadAsync() {
     // The dialog always names what is there now.
     if (asked.value && !removing.value) {
       asked.value = next.find((v) => v.id === asked.value?.id) ?? null
-      if (!asked.value) toast.info(t('settings.knowledge.stored.dialog.gone'))
+      if (!asked.value) {
+        toast.info(t('settings.knowledge.stored.dialog.gone'), {
+          id: 'knowledge-stored-changed',
+        })
+      }
     }
   } catch (error) {
     toast.error(errString(error))

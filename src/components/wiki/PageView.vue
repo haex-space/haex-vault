@@ -5,14 +5,16 @@
  * every version is shown. The page follows changes from anywhere.
  */
 import { claimEntries } from '~/lib/wiki/claims'
+import { labelLocation, type WikiLabel } from '~/lib/wiki/label'
 import { editPath, historyPath, pagePath } from '~/lib/wiki/registry'
 import { propertyRows, pageParts } from '~/lib/wiki/text'
+import type { WikiPageRef } from '~/lib/wiki/types'
 
 const { t } = useI18n()
 const router = useTabRouter()
 
 const root = useTemplateRef<HTMLElement>('root')
-const { page, failed, loadAsync } = useWikiPage()
+const { id, page, failed, loadAsync } = useWikiPage()
 const drafts = useWikiDraftsStore()
 const versionLabel = useWikiVersionLabel()
 
@@ -20,6 +22,18 @@ const adding = ref(false)
 /** The title a link names that no page has. */
 const missingTitle = ref('')
 const proposing = ref(false)
+/** The page a statement is offered for: it stays when the page is gone, with what was typed. */
+const proposeTo = shallowRef<{ wiki: string; page: WikiPageRef } | null>(null)
+watch(id, () => (proposing.value = false))
+
+function propose() {
+  if (!page.value) return
+  proposeTo.value = { wiki: page.value.wiki ?? '', page: page.value.page }
+  proposing.value = true
+}
+
+/** Shows every page that carries `label`. */
+const showLabel = (label: WikiLabel) => router.push(labelLocation(label))
 const unsaved = computed(
   () => page.value != null && drafts.unsaved(page.value.page.id),
 )
@@ -97,7 +111,7 @@ function addMissing(title: string) {
             type="button"
             variant="outline"
             data-testid="wiki-propose-open"
-            @click="proposing = true"
+            @click="propose"
           >
             {{ t('wiki.propose.title') }}
           </UiButton>
@@ -149,9 +163,36 @@ function addMissing(title: string) {
         >
           <template v-for="row in propertyRows(head.properties)" :key="row.key">
             <dt class="text-muted-foreground">{{ row.key }}</dt>
-            <dd class="min-w-0 break-words">{{ row.values.join(', ') }}</dd>
+            <dd class="flex min-w-0 flex-wrap gap-x-3">
+              <UiButton
+                v-for="(value, index) in row.values"
+                :key="index"
+                type="button"
+                variant="plain"
+                size="none"
+                class="min-w-0 break-words underline-offset-4 hover:underline"
+                data-testid="wiki-page-property"
+                @click="showLabel({ kind: 'property', key: row.key, value })"
+              >
+                {{ value || '–' }}
+              </UiButton>
+            </dd>
           </template>
         </dl>
+        <ul v-if="head.tags.length" class="flex flex-wrap gap-2">
+          <li v-for="tag in head.tags" :key="tag" class="max-w-full min-w-0">
+            <UiButton
+              type="button"
+              variant="secondary"
+              size="sm"
+              class="max-w-full"
+              data-testid="wiki-page-tag"
+              @click="showLabel({ kind: 'tag', tag })"
+            >
+              <span class="truncate">#{{ tag }}</span>
+            </UiButton>
+          </li>
+        </ul>
         <p v-if="head.own_text === null" class="text-muted-foreground">
           {{ t('wiki.page.textRemoved') }}
         </p>
@@ -219,14 +260,16 @@ function addMissing(title: string) {
           data-testid="wiki-mention"
         />
       </SettingsGroup>
-      <WikiProposeStatement
-        v-model:open="proposing"
-        :wiki="page.wiki ?? ''"
-        :page="page.page"
-      />
     </template>
 
-    <!-- Apart from the page: one that is gone meanwhile must not close it. -->
+    <!-- Apart from the page: one that is gone meanwhile must not close them. -->
+    <WikiProposeStatement
+      v-if="proposeTo"
+      :key="proposeTo.page.id"
+      v-model:open="proposing"
+      :wiki="proposeTo.wiki"
+      :page="proposeTo.page"
+    />
     <WikiNewPage
       v-model:open="adding"
       :preset-title="missingTitle"

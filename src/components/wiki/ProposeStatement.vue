@@ -32,6 +32,8 @@ const empty = () => ({
 const form = reactive(empty())
 const errors = reactive({ source: '', quote: '' })
 const busy = ref(false)
+let left = false
+onUnmounted(() => (left = true))
 
 const types = computed(() =>
   STATEMENT_TYPES.map((value) => ({
@@ -94,7 +96,10 @@ async function proposeAsync() {
       givenOn: parsePartialDate(givenOn.value),
     })
     if (answer.refused) {
-      refuse(answer.refused, open.value && JSON.stringify(form) === sent)
+      refuse(
+        answer.refused,
+        !left && open.value && JSON.stringify(form) === sent,
+      )
       return
     }
     // The next statement, typed while this one was checked, stays.
