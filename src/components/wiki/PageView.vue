@@ -175,11 +175,13 @@ function addMissing(title: string) {
         </h2>
         <dl
           v-if="head.properties.length"
-          class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm"
+          class="grid grid-cols-[fit-content(40%)_1fr] gap-x-4 gap-y-1 text-sm"
           data-testid="wiki-properties"
         >
           <template v-for="row in propertyRows(head.properties)" :key="row.key">
-            <dt class="text-muted-foreground">{{ row.key }}</dt>
+            <dt class="min-w-0 wrap-anywhere text-muted-foreground">
+              {{ row.key }}
+            </dt>
             <dd class="flex min-w-0 flex-wrap gap-x-3">
               <UiButton
                 v-for="(value, index) in row.values"
@@ -187,7 +189,7 @@ function addMissing(title: string) {
                 type="button"
                 variant="plain"
                 size="none"
-                class="max-w-full min-w-0 wrap-anywhere underline-offset-4 hover:underline"
+                class="h-auto max-w-full min-w-0 p-0 wrap-anywhere underline-offset-4 hover:underline"
                 data-testid="wiki-page-property"
                 @click="showLabel({ kind: 'property', key: row.key, value })"
               >
