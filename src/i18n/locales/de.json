@@ -370,7 +370,8 @@
       "home": "Wiki",
       "page": "Wiki-Seite",
       "edit": "Text bearbeiten",
-      "history": "Verlauf"
+      "history": "Verlauf",
+      "graph": "Wiki-Graph"
     }
   },
   "chat": {
@@ -6738,6 +6739,18 @@
       "tag": "Tags",
       "property": "Eigenschaften",
       "clear": "Filter entfernen"
+    },
+    "graph": {
+      "title": "Graph",
+      "links": "Verknüpfungen",
+      "of": "Graph von {name}",
+      "around": "Verknüpfungen von {title}",
+      "all": "Ganzes Wiki",
+      "smaller": "Verkleinern",
+      "larger": "Vergrößern",
+      "fit": "Alles zeigen",
+      "noLinks": "Hier ist noch keine Seite verlinkt. Schreibe in einen Text [[Titel]], um auf eine Seite zu verweisen.",
+      "missing": "Dieses Wiki gibt es nicht."
     }
   }
 }

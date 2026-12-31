@@ -7,6 +7,7 @@ import type {
   Wiki,
   WikiAnswer,
   WikiDisagreement,
+  WikiEdge,
   WikiHits,
   WikiLabels,
   WikiPage,
@@ -89,6 +90,11 @@ export const useWikiStore = defineStore('wiki', () => {
     })
   }
 
+  /** The links between the pages of a wiki. */
+  function graphAsync(id: string) {
+    return invoke<WikiEdge[]>('brain_wiki_graph', { id })
+  }
+
   /** `null` when there is no such disagreement any more. */
   function disagreementAsync(id: string) {
     return invoke<WikiDisagreement | null>('brain_disagreement_preview', {
@@ -148,6 +154,7 @@ export const useWikiStore = defineStore('wiki', () => {
     reloadAsync,
     pageAsync,
     searchAsync,
+    graphAsync,
     disagreementAsync,
     historyAsync,
     addPageAsync,

@@ -6,7 +6,7 @@
  */
 import { claimEntries } from '~/lib/wiki/claims'
 import { labelLocation, type WikiLabel } from '~/lib/wiki/label'
-import { editPath, historyPath, pagePath } from '~/lib/wiki/registry'
+import { editPath, graphPath, historyPath, pagePath } from '~/lib/wiki/registry'
 import { propertyRows, pageParts } from '~/lib/wiki/text'
 import type { WikiPageRef } from '~/lib/wiki/types'
 
@@ -16,6 +16,14 @@ const router = useTabRouter()
 const root = useTemplateRef<HTMLElement>('root')
 const { id, page, failed, loadAsync } = useWikiPage()
 const drafts = useWikiDraftsStore()
+const store = useWikiStore()
+/** The id of the wiki the page is in. */
+const wikiId = computed(
+  () =>
+    store.wikis.find(({ pages }) =>
+      pages.some((known) => known.id === page.value?.page.id),
+    )?.id,
+)
 const versionLabel = useWikiVersionLabel()
 
 const adding = ref(false)
@@ -123,6 +131,15 @@ function addMissing(title: string) {
             @click="router.push(historyPath(page.page.id))"
           >
             {{ t('wiki.history.title') }}
+          </UiButton>
+          <UiButton
+            v-if="wikiId"
+            type="button"
+            variant="outline"
+            data-testid="wiki-page-graph"
+            @click="router.push(graphPath(wikiId, page.page.id))"
+          >
+            {{ t('wiki.graph.links') }}
           </UiButton>
         </div>
       </header>

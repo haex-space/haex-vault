@@ -32,4 +32,4 @@ Two pull requests: the filter first, then the graph.
 
 - [x] T016 [US3] The tags and properties in use with their number of pages (`brain_wiki_labels`); the search looks among the pages of a tag or property
 - [x] T017 [US3] Sidebar with tags and properties; the pages that carry one; tags and properties of a page lead there; end-to-end step in `wiki-write`
-- [ ] T018 [US3] Graph of the pages of a wiki and their links; a click opens the page
+- [x] T018 [US3] Graph of the pages of a wiki and their links (`brain_wiki_graph`, d3-force places the points); a click opens the page; from a page only what it is linked with; end-to-end step in `wiki-write`

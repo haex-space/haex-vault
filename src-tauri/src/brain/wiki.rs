@@ -165,6 +165,16 @@ fn labels(db: &impl Transactions) -> KbResult<Value> {
     })
 }
 
+/// The links between the pages of `wiki`, in the order of the page ids.
+fn graph(db: &impl Transactions, wiki: Uuid) -> KbResult<Value> {
+    let links = db.read(|r| wiki_repo::graph_edges(r, Some(wiki)))?;
+    Ok(links
+        .page_edges
+        .iter()
+        .map(|edge| json!({ "from": edge.from.to_string(), "to": edge.to.to_string() }))
+        .collect())
+}
+
 /// What the user looks for; at least one of the three.
 #[derive(Debug, Default, Deserialize)]
 pub struct Wanted {
@@ -343,6 +353,16 @@ pub async fn brain_wiki_search(
 #[tauri::command]
 pub async fn brain_wiki_labels(app: AppHandle, state: State<'_, AppState>) -> Result<Value> {
     with_ports(&app, &state, |db, _| labels(db)).await
+}
+
+/// The links between the pages of the wiki `id`, as `[{ from, to }]`.
+#[tauri::command]
+pub async fn brain_wiki_graph(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: Uuid,
+) -> Result<Value> {
+    with_ports(&app, &state, move |db, _| graph(db, id)).await
 }
 
 /// Every version of a page's text, oldest first.
