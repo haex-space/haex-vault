@@ -97,6 +97,8 @@ pub struct Facts {
     pub writes: bool,
     /// Who gets something: contacts, or the model that reads a folder.
     pub to: Vec<String>,
+    /// Others the answer reaches too, such as extensions that use a removed storage.
+    pub affects: Vec<String>,
     /// The asker's own words, to be marked as such.
     pub claim: Option<String>,
 }
@@ -112,6 +114,7 @@ impl Facts {
             target: None,
             writes: false,
             to: Vec::new(),
+            affects: Vec::new(),
             claim: None,
         }
     }

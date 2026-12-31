@@ -26,7 +26,8 @@ pub(crate) struct AdmissionQuestions {
     own: DeviceKeys,
     /// Tells the session, presence and the view that a decision was stored.
     decided: Arc<dyn Fn() + Send + Sync>,
-    open: Mutex<HashMap<[u8; 32], OpenTicket>>,
+    /// Each with the name it was asked under.
+    open: Mutex<HashMap<[u8; 32], (String, OpenTicket)>>,
 }
 
 impl AdmissionQuestions {
@@ -54,10 +55,15 @@ impl AdmissionQuestions {
                 return;
             }
         };
-        open.retain(|device, _| requests.iter().any(|r| r.device == *device));
+        // A request stored anew under another name is asked anew.
+        open.retain(|device, (name, _)| {
+            requests
+                .iter()
+                .any(|r| r.device == *device && r.name == *name)
+        });
         for request in requests {
             open.entry(request.device)
-                .or_insert_with(|| self.enter(&request));
+                .or_insert_with(|| (request.name.clone(), self.enter(&request)));
         }
     }
 
@@ -95,8 +101,15 @@ impl AdmissionQuestions {
                 let Some(questions) = questions.upgrade() else {
                     return false;
                 };
+                // Counted with the vault's close, as the write goes on beside it.
+                let Ok(held) = questions.replica.hold() else {
+                    return false;
+                };
                 // Writing blocks, and whoever decides may be on the async runtime.
-                std::thread::spawn(move || questions.store(device, admit));
+                std::thread::spawn(move || {
+                    let _held = held;
+                    questions.store(device, admit);
+                });
                 true
             }),
         )
@@ -125,8 +138,18 @@ impl AdmissionQuestions {
         cancel: CancellationToken,
     ) {
         loop {
+            // Counted with the vault's close; nothing is read once it has started.
+            let Ok(held) = self.replica.hold() else {
+                break;
+            };
             let questions = Arc::clone(&self);
-            if let Err(error) = tokio::task::spawn_blocking(move || questions.reconcile()).await {
+            let read = tokio::task::spawn_blocking(move || {
+                // Declared after the token, so it goes before it.
+                let _held = held;
+                let questions = questions;
+                questions.reconcile();
+            });
+            if let Err(error) = read.await {
                 log::warn!("sync: following the admission requests failed: {error}");
             }
             tokio::select! {

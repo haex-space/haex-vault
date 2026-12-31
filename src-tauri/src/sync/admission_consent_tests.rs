@@ -85,3 +85,19 @@ fn a_request_decided_elsewhere_closes_the_question() {
 
     assert!(question(&device).is_none());
 }
+
+#[test]
+fn a_request_stored_anew_under_another_name_is_asked_anew() {
+    let (main, linked) = main_and_linked();
+    let (copy, _) = linked.copy_of();
+    keep(&main, &request_of(&copy, "Zweitrechner", 100));
+    let (questions, _) = questions(&main.device.replica, &main.keys);
+    let device = copy.keys.device_pubkey;
+    questions.reconcile();
+
+    keep(&main, &request_of(&copy, "Neuer Name", 200));
+    questions.reconcile();
+
+    let open = question(&device).expect("still a question");
+    assert_eq!(open.facts.target.as_deref(), Some("Neuer Name"));
+}

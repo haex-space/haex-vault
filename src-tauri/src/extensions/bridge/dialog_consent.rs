@@ -6,8 +6,9 @@ use super::dispatch::CallContext;
 use crate::consent::{self, Asker, ConsentKind, Effect, Facts, Lasts, OpenTicket};
 use crate::storage::query::Query as _;
 
-/// Enters the dialog `request_id`. The text is the extension's own claim.
-pub(super) fn enter(ctx: &CallContext, request_id: &str, message: &str) -> OpenTicket {
+/// Enters the dialog `request_id`. Its texts are the extension's own claim: `texts` are those the
+/// window shows, the title, the message and the label of the yes.
+pub(super) fn enter(ctx: &CallContext, request_id: &str, texts: &[Option<&str>]) -> OpenTicket {
     let extension = ctx.session.extension_id.to_string();
     let name = ctx.db.read_blocking(move |q| {
         q.query_row(
@@ -25,7 +26,8 @@ pub(super) fn enter(ctx: &CallContext, request_id: &str, message: &str) -> OpenT
         // What follows a yes is the extension's business and may not come back.
         Effect::ForGood,
     );
-    facts.claim = Some(message.to_owned());
+    let texts: Vec<&str> = texts.iter().flatten().copied().collect();
+    facts.claim = Some(texts.join("\n"));
     let (host, id) = (Arc::downgrade(&ctx.host), request_id.to_owned());
     consent::register().enter(
         request_id,

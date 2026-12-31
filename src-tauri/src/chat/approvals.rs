@@ -101,6 +101,18 @@ pub(crate) fn open(
     receiver
 }
 
+/// Closes the question of a call that gave up waiting, as a deadline that drops it does. The call
+/// stays parked, so that a late click is still taken for a late one.
+pub(crate) struct Withdraws<'a>(pub &'a PendingToolApprovals, pub Uuid);
+
+impl Drop for Withdraws<'_> {
+    fn drop(&mut self) {
+        if let Some(call) = lock_or_recover(self.0).get_mut(&self.1) {
+            call.question = None;
+        }
+    }
+}
+
 type Announce = Box<dyn Fn(ToolPermissionResolvedEvent) + Send + Sync>;
 
 static ANNOUNCE: OnceLock<Mutex<Option<Announce>>> = OnceLock::new();

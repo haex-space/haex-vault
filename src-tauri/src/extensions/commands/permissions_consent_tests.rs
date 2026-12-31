@@ -65,11 +65,16 @@ fn a_yes_of_the_register_lets_the_next_call_pass_and_closes_the_dialog() {
     let gone = s.recorded.named("extension-permission-request-cancelled");
     assert_eq!(gone.last().unwrap()["requestId"], id);
     let started = std::time::Instant::now();
-    while s.recorded.named("extension:permission-resolved").is_empty()
-        && started.elapsed() < std::time::Duration::from_secs(30)
-    {
+    let told = || {
+        s.recorded
+            .named("extension-frame-event")
+            .iter()
+            .any(|event| event["type"] == "extension:permission-resolved")
+    };
+    while !told() && started.elapsed() < std::time::Duration::from_secs(30) {
         std::thread::sleep(std::time::Duration::from_millis(20));
     }
+    assert!(told(), "the frame hears of the decision");
     assert_eq!(read_of(&s, &table), 2000, "granted: SQLite answers");
     assert_eq!(consent::register().decide(&id, true), Decided::TooLate);
 }
@@ -96,4 +101,16 @@ fn an_answer_in_the_window_closes_the_question() {
 
     assert!(asked(&s).1.is_none());
     assert_eq!(consent::register().decide(&id, true), Decided::TooLate);
+}
+
+#[test]
+fn closing_the_vault_takes_the_questions_along() {
+    let s = setup();
+    assert_eq!(read_foreign(&s), 1004);
+    let (id, open) = asked(&s);
+    assert!(open.is_some());
+
+    s.ctx.host.permissions.close();
+
+    assert_eq!(consent::register().decide(&id, false), Decided::TooLate);
 }

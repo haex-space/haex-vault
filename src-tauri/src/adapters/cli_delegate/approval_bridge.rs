@@ -86,6 +86,8 @@ pub async fn request_approval(
             let thread = thread_id.unwrap_or_else(Uuid::nil);
             let facts = approvals::facts(thread, &tool_name, risk, false);
             let receiver = approvals::open(pending, request_id, facts);
+            // The caller may drop this wait at a deadline of its own.
+            let _withdraws = approvals::Withdraws(pending, request_id);
             emit(
                 "tool-permission-request",
                 json!({

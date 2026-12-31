@@ -26,6 +26,17 @@ async fn open_question(invite: u8) -> OpenQuestion {
     panic!("the invitation is not in the register");
 }
 
+/// The prompt that was answered drops its question on a thread of its own.
+async fn question_closed(invite: u8) {
+    for _ in 0..500 {
+        if question(invite).is_none() {
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    panic!("the question is still open");
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_yes_of_the_register_is_the_answer_of_the_prompt() {
     let scene = Scene::start().await;
@@ -36,7 +47,7 @@ async fn a_yes_of_the_register_is_the_answer_of_the_prompt() {
 
     assert_eq!(consent::register().decide(&open.id, true), Decided::Taken);
 
-    assert!(question(0xc1).is_none());
+    question_closed(0xc1).await;
     assert_eq!(
         scene
             .b1
@@ -61,7 +72,7 @@ async fn an_answer_of_the_prompt_closes_the_question() {
         .peers
         .answer_invitation(Uuid::from_bytes([0xc2; 16]), false);
 
-    assert!(question(0xc2).is_none());
+    question_closed(0xc2).await;
     assert_eq!(consent::register().decide(&open.id, true), Decided::TooLate);
     scene.shutdown().await;
 }

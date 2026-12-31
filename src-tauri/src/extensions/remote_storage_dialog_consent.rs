@@ -6,7 +6,12 @@ use super::{DialogKind, StorageAnswer};
 use crate::consent::{self, Asker, ConsentKind, Effect, Facts, Lasts, Missing, OpenTicket};
 use crate::extensions::bridge::dispatch::CallContext;
 
-fn facts(kind: DialogKind, extension_name: &str, storage_name: Option<String>) -> Facts {
+fn facts(
+    kind: DialogKind,
+    extension_name: &str,
+    storage_name: Option<String>,
+    affects: &[String],
+) -> Facts {
     let effect = match kind {
         DialogKind::Test => Effect::Reversible,
         DialogKind::Add | DialogKind::Update | DialogKind::Remove => Effect::ForGood,
@@ -19,6 +24,7 @@ fn facts(kind: DialogKind, extension_name: &str, storage_name: Option<String>) -
     );
     facts.action = Some(kind.as_str().to_owned());
     facts.target = storage_name;
+    facts.affects = affects.to_vec();
     facts.writes = !matches!(kind, DialogKind::Test);
     facts
 }
@@ -38,19 +44,18 @@ pub(super) fn enter(
     kind: DialogKind,
     extension_name: &str,
     storage_name: Option<String>,
+    affects: &[String],
 ) -> OpenTicket {
     let (host, id) = (Arc::downgrade(&ctx.host), request_id.to_owned());
+    let wait = ctx.host.storage.wait_of(request_id);
     consent::register().enter(
         request_id,
-        facts(kind, extension_name, storage_name),
+        facts(kind, extension_name, storage_name, affects),
         missing(kind),
         Box::new(move |yes| {
-            let Some(host) = host.upgrade() else {
+            let (Some(host), Some(wait)) = (host.upgrade(), wait) else {
                 return false;
             };
-            if !host.storage.is_open(&id) {
-                return false;
-            }
             let answer = if yes {
                 StorageAnswer::Confirm {
                     connection_id: None,
@@ -64,8 +69,7 @@ pub(super) fn enter(
                 StorageAnswer::Cancel
             };
             // Without credentials there is no test whose result would come back.
-            let _ = host.storage.resolve(&id, answer);
-            true
+            host.storage.resolve_wait(&id, wait, answer)
         }),
     )
 }

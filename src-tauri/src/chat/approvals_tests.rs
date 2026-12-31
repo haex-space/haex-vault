@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use uuid::Uuid;
 
-use super::{facts, open};
+use super::{facts, open, Withdraws};
 use crate::adapters::cli_delegate::PendingToolApprovals;
 use crate::chat::tools::{ApprovalDecision, RiskClass};
 use crate::consent::{self, Asker, ConsentKind, Decided, Effect, OpenQuestion};
@@ -100,4 +100,17 @@ fn an_open_question_does_not_keep_the_calls_alive() {
 
     assert!(calls.upgrade().is_none());
     assert!(question(id).is_none());
+}
+
+#[test]
+fn a_call_that_gives_up_takes_its_question_along() {
+    let pending = PendingToolApprovals::default();
+    let id = Uuid::new_v4();
+    let asked = facts(Uuid::new_v4(), "shell", RiskClass::Risky, false);
+    let _receiver = open(&pending, id, asked);
+
+    drop(Withdraws(&pending, id));
+
+    assert!(question(id).is_none());
+    assert!(waiting(&pending, id), "a late click is still a late one");
 }
