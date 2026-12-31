@@ -43,8 +43,8 @@ use drive::{drive, Outcome};
 #[cfg(all(test, unix))]
 pub(super) use failures::NOT_CONNECTED;
 pub(super) use failures::{
-    credential_refused, fatal_reason, not_connected, read_stderr_tail, startup_error,
-    CREDENTIAL_REFUSED,
+    credential_refused, fatal_reason, for_account, not_connected, read_stderr_tail,
+    reason_for_account, startup_error, CREDENTIAL_REFUSED,
 };
 use protocol::unsupported_answer;
 pub(super) use protocol::{approval_answer, parse_line, user_line, Line};

@@ -18,8 +18,8 @@ use crate::model_capabilities::ModelCapabilities;
 use crate::vault_gate::{ChildRegistry, VaultDb};
 
 use super::abacus::{
-    build_command, fatal_reason, read_credential, read_stderr_tail, startup_error, write_line,
-    write_run_settings, DEVICE_CODE_ENV,
+    build_command, fatal_reason, for_account, read_credential, read_stderr_tail, startup_error,
+    write_line, write_run_settings, DEVICE_CODE_ENV,
 };
 use super::autonomy::AutonomyMode;
 use super::process::{configure_process_group, map_spawn_error, ChildLifecycle};
@@ -126,7 +126,10 @@ pub(super) async fn list_models(
     db: Option<&VaultDb>,
     children: ChildRegistry,
 ) -> Result<Vec<ProviderModel>, AdapterError> {
-    let credential = read_credential(db, runtime.account()).await?;
+    let account = runtime.account();
+    let credential = read_credential(db, account)
+        .await
+        .map_err(|error| for_account(error, account))?;
     let run = runtime.run_folder().map_err(|error| AdapterError::Http {
         reason: format!("failed to create the run folder for abacusai: {error}"),
     })?;
@@ -198,12 +201,13 @@ pub(super) async fn list_models(
         None => Vec::new(),
     };
     if let Some(error) = initial_write_error {
-        return Err(initial_request_write_error(&stderr, &error));
+        let failed = initial_request_write_error(&stderr, &error);
+        return Err(for_account(failed, account));
     }
 
     let models = match outcome? {
         Some(models) => models,
-        None => return Err(startup_error(&stderr)),
+        None => return Err(for_account(startup_error(&stderr), account)),
     };
     // A run that answered has proven the version it ran (spec 094 FR-022).
     runtime.confirm_run().await;

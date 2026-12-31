@@ -16,7 +16,7 @@ async fn a_refused_credential_ends_as_invalid_credentials_and_nothing_is_retried
         .unwrap();
 
     assert!(
-        matches!(&error, AdapterError::Unavailable { reason } if reason == CREDENTIAL_REFUSED),
+        matches!(&error, AdapterError::Unavailable { reason } if reason == &format!("{CREDENTIAL_REFUSED}: {ACCOUNT}")),
         "{error:?}"
     );
     assert!(!error.is_transient());
@@ -57,7 +57,7 @@ async fn without_a_credential_the_request_ends_as_not_connected_and_nothing_star
         .unwrap();
 
     assert!(
-        matches!(&error, AdapterError::Unavailable { reason } if reason == NOT_CONNECTED),
+        matches!(&error, AdapterError::Unavailable { reason } if reason == &format!("{NOT_CONNECTED}: {ACCOUNT}")),
         "{error:?}"
     );
     assert!(
@@ -85,7 +85,9 @@ async fn a_context_without_the_vault_cannot_read_a_credential_and_starts_nothing
         .err()
         .unwrap();
 
-    assert!(matches!(&error, AdapterError::Unavailable { reason } if reason == NOT_CONNECTED));
+    assert!(
+        matches!(&error, AdapterError::Unavailable { reason } if reason == &format!("{NOT_CONNECTED}: {ACCOUNT}"))
+    );
     assert!(!fixture.path("args").exists());
 }
 
