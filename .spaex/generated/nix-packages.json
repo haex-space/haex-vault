@@ -3,6 +3,7 @@
   "ast-grep",
   "cairo",
   "cargo",
+  "cargo-nextest",
   "clippy",
   "cmake",
   "corepack_22",
