@@ -152,6 +152,7 @@ fn written(world: &World, title: &str, text: &str) -> PageId {
 fn a_tag_or_a_property_lists_exactly_the_pages_that_carry_it() {
     let world = World::new();
     mass(&world);
+    let page = pendulum(&world);
     written(
         &world,
         "Feder",
@@ -176,7 +177,7 @@ fn a_tag_or_a_property_lists_exactly_the_pages_that_carry_it() {
         "neither the page nor the claim of a page without the tag"
     );
 
-    save(&world, pendulum(&world), "Es schwingt #mechanik.", None);
+    save(&world, page, "Es schwingt #mechanik.", None);
     assert_eq!(
         titles(&world, json!({ "tag": "mechanik", "terms": "Pendel" })),
         (vec!["Pendel".to_owned()], 1)
