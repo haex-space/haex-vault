@@ -49,7 +49,7 @@ async function confirmAsync() {
       // It holds something else than shown; the reload below shows what, or says in place of this
       // that it is gone.
       toast.error(t('settings.knowledge.stored.dialog.changed'), {
-        id: 'knowledge-stored-changed',
+        id: `knowledge-stored-changed-${version.id}`,
       })
     } else {
       if (answer.filesLeft) {

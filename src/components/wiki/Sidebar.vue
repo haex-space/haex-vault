@@ -26,6 +26,15 @@ const activeLabel = computed(() =>
   router.route.path === '/' ? labelOf(router.route.query) : null,
 )
 
+/** Whether the wikis or labels could not be read and the start page does not offer to try again. */
+const failed = computed(
+  () =>
+    store.lastError !== null &&
+    (store.loaded ||
+      router.route.path !== '/' ||
+      Boolean(activeLabel.value || router.route.query.q?.trim())),
+)
+
 const same = (label: WikiLabel) =>
   JSON.stringify(label) === JSON.stringify(activeLabel.value)
 
@@ -78,6 +87,7 @@ function go(path: Parameters<typeof router.push>[0]) {
     >
       {{ t('wiki.sidebar.all') }}
     </SidebarRow>
+    <WikiLoadFailed v-if="failed" class="px-3" @retry="store.reloadAsync" />
     <section v-if="groups.length" class="flex flex-col gap-0.5">
       <template v-for="group in groups" :key="group.kind">
         <SidebarRow
