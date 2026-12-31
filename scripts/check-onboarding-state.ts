@@ -53,12 +53,15 @@ test('back closes what the page has open and keeps the page', () => {
   onboarding.start()
   onboarding.next()
   let closed = 0
-  onboarding.pageBack.value = () => closed++
+  onboarding.pageBack.value = () => {
+    closed++
+    return true
+  }
   assert.equal(onboarding.backPressed(), true)
   assert.equal(closed, 1)
   assert.equal(onboarding.page.value, 'vault')
 
-  onboarding.pageBack.value = null
+  onboarding.pageBack.value = () => false
   onboarding.backPressed()
   assert.equal(onboarding.page.value, 'welcome')
 })

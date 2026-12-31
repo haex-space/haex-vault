@@ -10,6 +10,7 @@ import { recommendedToAsk } from '~/lib/permissions/registry'
 import { parseColorScheme } from '~/lib/settings/colorScheme'
 
 const { t } = useI18n()
+const { errString } = useErrorString()
 const onboarding = useOnboarding()
 const { page, pages } = onboarding
 const colorScheme = useColorScheme()
@@ -34,17 +35,22 @@ const {
 } = useVaultOpening()
 const createForm = useTemplateRef('createForm')
 
-// Back closes the sheet and leaves the page, with what was typed on it, where it is.
-watch(importSheetOpen, (open) => {
-  onboarding.pageBack.value = open
-    ? () => {
-        importSheetOpen.value = false
-      }
-    : null
-})
-onUnmounted(() => {
-  onboarding.pageBack.value = null
-})
+/** While the vault is being made, nothing leads away from it. */
+const creating = computed(() => createForm.value?.submitting === true)
+
+/** Back closes what is open on the page, and the page with what was typed on it stays. */
+function closeOpen(): boolean {
+  if (creating.value) return true
+  if (importSheetOpen.value) {
+    importSheetOpen.value = false
+    return true
+  }
+  const list = document.querySelector('[role="listbox"]')
+  list?.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+  )
+  return list !== null
+}
 
 /** The number of pages is known once the system has said what it has to grant. */
 const listed = computed(() => entries.value !== null || failed.value)
@@ -95,14 +101,17 @@ async function toStartPageAsync() {
   await navigateTo('/', { replace: true })
 }
 
+onUnmounted(() => (onboarding.pageBack.value = null))
+
 onMounted(async () => {
+  onboarding.pageBack.value = closeOpen
   colorScheme.startSystem()
   if (!onboarding.running.value) onboarding.start()
   try {
     const active = await activeNameAsync()
     if (active) await openedAsync(active)
   } catch (error) {
-    toast.error(error instanceof Error ? error.message : String(error))
+    toast.error(errString(error))
   }
 })
 </script>
@@ -221,7 +230,7 @@ onMounted(async () => {
       :title="t('onboarding.vault.title')"
       :description="t('onboarding.vault.description')"
       :position="position"
-      back
+      :back="!creating"
       @back="onboarding.back"
     >
       <OnboardingCreateForm
@@ -233,6 +242,7 @@ onMounted(async () => {
         type="button"
         variant="outline"
         class="w-full"
+        :disabled="creating"
         data-testid="onboarding-open-file"
         @click="chooseVaultFileAsync"
       >
@@ -255,6 +265,7 @@ onMounted(async () => {
           type="button"
           variant="ghost"
           class="h-auto w-full whitespace-normal"
+          :disabled="creating"
           data-testid="onboarding-other-device"
           @click="toStartPageAsync"
         >

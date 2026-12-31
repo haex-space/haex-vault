@@ -250,6 +250,7 @@ function loadIndexPage(
     navigations.push(path)
     events.push(`navigate ${path}`)
   }
+  const errorString = () => ({ errString: String })
   // The real composable: what follows an unlocked, created or imported vault is its part.
   const vaultOpening = runComposable(
     composablePath('useVaultOpening'),
@@ -259,6 +260,7 @@ function loadIndexPage(
       useInstancesStore: () => store,
       useLanguage: language,
       usePickedFile: pickedFile,
+      useErrorString: errorString,
       navigateTo,
     },
   ) as { useVaultOpening: () => unknown }
@@ -278,6 +280,7 @@ function loadIndexPage(
     useDeviceLink: () => ({ pausedVaultsAsync: async () => [] }),
     usePickedFile: pickedFile,
     useLanguage: language,
+    useErrorString: errorString,
     navigateTo,
     autoImports: {
       useAppReturn: appReturn.useAppReturn,

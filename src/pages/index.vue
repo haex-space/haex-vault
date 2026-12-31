@@ -5,6 +5,7 @@ import { toast } from 'vue-sonner'
 import logo from '~/assets/branding/haex-vault-logo.webp'
 
 const { t } = useI18n()
+const { errString } = useErrorString()
 const colorScheme = useColorScheme()
 const language = useLanguage()
 const { language: activeLanguage, options: languageOptions } = language
@@ -103,10 +104,7 @@ onMounted(async () => {
   await store.syncAsync()
   await readPausedAsync()
   if (listenerError !== undefined) {
-    store.lastError =
-      listenerError instanceof Error
-        ? listenerError.message
-        : String(listenerError)
+    store.lastError = errString(listenerError)
   }
 })
 

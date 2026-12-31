@@ -7,6 +7,7 @@ import type { PickedFile } from '@bindings/PickedFile'
  */
 export function useVaultOpening() {
   const { t } = useI18n()
+  const { errString } = useErrorString()
   const store = useInstancesStore()
   const language = useLanguage()
   const { pickOneAsync, nameOfAsync } = usePickedFile()
@@ -27,7 +28,7 @@ export function useVaultOpening() {
       importFile.value = file
       importSheetOpen.value = true
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : String(error))
+      toast.error(errString(error))
     }
   }
 

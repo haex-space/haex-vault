@@ -43,6 +43,18 @@ scenario('onboarding-first-start', {}, async (ctx) => {
   await choose(instance, 'onboarding-language', 'de')
   await at(`welcome | Schritt 1 von ${total}`)
   await choose(instance, 'onboarding-color-scheme', 'dark')
+  if (instance.phone) {
+    const listOpen = () =>
+      instance.exec<boolean>(
+        `return document.querySelector('[role="listbox"]') !== null`,
+      )
+    await instance.click('onboarding-language')
+    await ctx.waitFor('the language list', listOpen)
+    instance.phone.back()
+    await ctx.waitFor('back to close the list', async () => !(await listOpen()))
+    await at(`welcome | Schritt 1 von ${total}`)
+    ctx.step('back closes an open list and stays in the app')
+  }
   await toVault(instance)
   await at(`vault | ${step(2)}`)
   await instance.click('onboarding-back')

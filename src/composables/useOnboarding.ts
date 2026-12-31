@@ -15,13 +15,15 @@ const page = ref<OnboardingPageId>('welcome')
 const hasPermissions = ref(false)
 /** A page over the workspace asks something; what lies below takes no input, not even back. */
 const covering = ref(false)
-/** What the page before the vault does with back while it has something open; else `null`. */
-const pageBack = shallowRef<(() => void) | null>(null)
+/** The page before the vault takes back first: `true` if it had something to do with it. */
+const pageBack = shallowRef<(() => boolean) | null>(null)
 /** The person left the onboarding: it does not come back, even if the mark could not be written. */
 let left = false
 
+/** A command rejects with `{ kind, reason }`. Not `useErrorString`: a plugin calls this file, and
+ * that one needs a component's i18n. */
 const reason = (error: unknown) =>
-  error instanceof Error ? error.message : String(error)
+  String((error as { reason?: unknown } | null)?.reason ?? error)
 
 /** The pages before a vault is open. */
 const pages = computed(() =>
@@ -65,10 +67,7 @@ export function useOnboarding() {
   function backPressed(): boolean {
     if (covering.value) return true
     if (!running.value) return false
-    if (pageBack.value) {
-      pageBack.value()
-      return true
-    }
+    if (pageBack.value?.()) return true
     if (page.value !== pages.value[0]) move(-1)
     else
       void invoke('platform_leave_app').catch((error: unknown) =>
