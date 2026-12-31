@@ -84,7 +84,7 @@ A user filters pages by tag and property and looks at how pages are linked.
 - **FR-006**: Every function MUST work without a language model and offline.
 - **FR-007**: Page text MUST be shown sanitised, without raw HTML and without loading anything from the network.
 - **FR-008**: What arrives from another device MUST be added to the search index of this device, for texts and for claims.
-- **FR-009**: Neither page titles nor text MUST appear in tab titles, paths or logs; paths carry ids only.
+- **FR-009**: Neither page titles nor text MUST appear in tab titles, paths or logs; paths carry ids only. The query of the start page carries what the user looks for: the typed words, or the picked tag or property value. Who may read the state of the windows can read it there, as with the search of every app.
 
 ### Not in this feature
 
