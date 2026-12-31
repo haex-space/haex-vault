@@ -36,16 +36,23 @@ const current = computed(
   () => new Set((page.value?.heads ?? []).map((head) => head.id)),
 )
 
-// The page is read again after every change; its versions follow.
+// The versions of another page never stand here: restoring one would write its text to this page.
+watch(id, () => {
+  versions.value = []
+  versionsFailed.value = false
+  shown.value = null
+})
+
+// The page is read again after every change; its versions follow. An overtaken answer is dropped.
 watch(page, async (loaded) => {
   if (!loaded) return
-  const wanted = id.value
   try {
-    const read = await store.historyAsync(wanted)
-    if (wanted !== id.value) return
+    const read = await store.historyAsync(loaded.page.id)
+    if (page.value !== loaded) return
     versions.value = read
     versionsFailed.value = false
   } catch (error) {
+    if (page.value !== loaded) return
     versionsFailed.value = true
     toast.error(errString(error))
   }
