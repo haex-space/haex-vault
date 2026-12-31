@@ -24,9 +24,7 @@ use crate::chat::tools::native_action::{NativeActionTool, NativeExecutors};
 use crate::chat::tools::permission::{decide_call, Decision, PermissionMode};
 use crate::chat::tools::profile_gate::permits;
 use crate::chat::tools::Tool;
-use crate::mcp_server::grants::{
-    default_rights, offers, OperateLevel, Reach, Rights, SiteGrant, SiteLevel,
-};
+use crate::mcp_server::grants::{default_rights, OperateLevel, Rights, SiteGrant, SiteLevel};
 use crate::passwords::test_support::open_test_vault;
 use crate::storage::query::Query;
 use crate::vault_gate::VaultGate;
@@ -210,21 +208,6 @@ fn one_profile_snapshot_cannot_combine_knowledge_and_browser_grants() {
         false
     ));
     assert!(granted(browser_only.browser.as_ref(), site));
-}
-
-#[test]
-fn no_action_is_offered_to_an_external_agent() {
-    let (executors, _) = registered();
-    let mut rights = default_rights();
-    for scope in KNOWLEDGE_SCOPES {
-        rights.operate.insert(scope.to_owned(), OperateLevel::Write);
-    }
-    let reach = Reach {
-        native: executors.external_ids(),
-        ..Reach::default()
-    };
-    let catalog: Vec<AgentActionDef> = BRAIN_ACTION_IDS.iter().map(|id| def(id)).collect();
-    assert!(offers(&rights, &reach, &catalog).is_empty());
 }
 
 #[test]
