@@ -89,15 +89,16 @@ scenario('wiki-write', {}, async (ctx) => {
   await save()
   await instance.waitForDisplayed('wiki-page-tag')
   await instance.click('wiki-home')
-  await ctx.waitFor(
-    'both pages on the start page',
-    async () =>
-      (await textOf(instance, 'wiki-page-row')).split('\n').length === 2,
+  // Counted by row: WebKit puts more line breaks into the text of a row than Chromium.
+  await ctx.waitFor('both pages on the start page', () =>
+    instance.exec<boolean>(
+      `return document.querySelectorAll('[data-testid="wiki-page-row"]').length === 2`,
+    ),
   )
   await instance.click('wiki-labels-tag')
   await instance.click('wiki-label')
   await instance.waitForDisplayed('wiki-page-hit')
-  assert.equal(await textOf(instance, 'wiki-label-shown'), '#mechanik')
-  assert.equal(await textOf(instance, 'wiki-page-hit'), 'Pendel')
+  assert.equal((await textOf(instance, 'wiki-label-shown')).trim(), '#mechanik')
+  assert.equal((await textOf(instance, 'wiki-page-hit')).trim(), 'Pendel')
   ctx.step('the tag lists exactly the page that carries it')
 })
