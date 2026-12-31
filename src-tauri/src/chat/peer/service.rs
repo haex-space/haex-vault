@@ -8,6 +8,7 @@ use tauri::{AppHandle, Emitter, Manager, Runtime};
 use super::delivery::{now_ms, Delivery};
 use super::files::store::{self, ChatFileStore};
 use super::files::transfers::{ChatFiles, TRANSFER_EVENT};
+use super::request_consent::MessageRequests;
 use super::session::{Me, PeerRegistry, Session};
 use super::targets;
 use crate::identity::read_or_mint_installation_uuid;
@@ -56,6 +57,20 @@ pub fn start_for_active_instance<R: Runtime>(app: &AppHandle<R>, state: &AppStat
         token.clone(),
     )) {
         log::warn!("chat: switching requests off will not remove them: {error}");
+    }
+    // Spec 126: each request is a question in the consent register.
+    let declined = {
+        let app = app.clone();
+        move || {
+            if let Ok(session) = super::commands::messages::session(&app) {
+                session.kick.notify_one();
+            }
+        }
+    };
+    let requests = MessageRequests::new(db.clone(), Arc::new(declined));
+    let changes = state.vault_changes().subscribe();
+    if let Err(error) = state.gate().spawn(requests.follow(changes, token.clone())) {
+        log::warn!("chat: the message requests are no questions: {error}");
     }
     let app = app.clone();
     let started = state.gate().spawn(async move {
