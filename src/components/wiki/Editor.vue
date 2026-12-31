@@ -15,7 +15,7 @@ import {
   saveOf,
 } from '~/lib/wiki/draft'
 import { pagePath } from '~/lib/wiki/registry'
-import { withoutProperties } from '~/lib/wiki/text'
+import { wikiMarkdown, withoutProperties } from '~/lib/wiki/text'
 
 const { t } = useI18n()
 const { errString } = useErrorString()
@@ -70,7 +70,7 @@ watch(
 
 const rendered = computed(() =>
   preview.value
-    ? renderMarkdown(withoutProperties(draft.value?.text ?? ''))
+    ? renderMarkdown(withoutProperties(draft.value?.text ?? ''), wikiMarkdown())
     : '',
 )
 
@@ -107,6 +107,8 @@ async function saveAsync() {
       saveOf(saving, heads.value),
     )
     if (answer.refused) {
+      // It is said at the field.
+      preview.value = false
       error.value = refusalText(answer.refused)
       return
     }
@@ -173,9 +175,6 @@ async function discard() {
         @keydown.ctrl.s.prevent="saveAsync"
         @keydown.meta.s.prevent="saveAsync"
       />
-      <p v-if="preview && error" class="text-sm text-destructive" role="alert">
-        {{ error }}
-      </p>
       <p class="text-xs text-muted-foreground">{{ t('wiki.editor.hint') }}</p>
       <UiInput
         v-if="!merging"

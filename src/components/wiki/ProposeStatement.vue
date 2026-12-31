@@ -1,10 +1,12 @@
 <script setup lang="ts">
 /**
  * Offering a statement as knowledge (spec 133, US2): it goes through the intake of haex-brain with
- * the quote it rests on, which is looked up in the source. A refusal keeps the form as it is.
+ * the quote it rests on, which is looked up in the source. A refusal keeps the form as it is; one
+ * about the quote or the source stands at its field.
  */
 import { toast } from 'vue-sonner'
 import { parsePartialDate, STATEMENT_TYPES } from '~/lib/wiki/claims'
+import type { WikiRefusal } from '~/types/bindings/WikiRefusal'
 
 const props = defineProps<{ wiki: string; page: string }>()
 const open = defineModel<boolean>('open', { required: true })
@@ -25,7 +27,7 @@ const empty = () => ({
   language: locale.value === 'de' ? 'de' : 'en',
 })
 const form = reactive(empty())
-const error = ref('')
+const errors = reactive({ source: '', quote: '' })
 const busy = ref(false)
 
 const types = computed(() =>
@@ -57,7 +59,16 @@ const ready = computed(
     (!needsDate.value || givenOn.value !== ''),
 )
 
-watch(form, () => (error.value = ''))
+watch(form, () => Object.assign(errors, { source: '', quote: '' }))
+
+function refuse(refusal: WikiRefusal) {
+  const said = refusalText(refusal)
+  const about = refusal.kind === 'rejected' ? refusal.check : refusal.kind
+  if (about === 'source' || about === 'source_not_permitted')
+    errors.source = said
+  else if (about === 'quote') errors.quote = said
+  else toast.error(said)
+}
 
 async function proposeAsync() {
   if (!ready.value || busy.value) return
@@ -75,14 +86,14 @@ async function proposeAsync() {
       givenOn: parsePartialDate(givenOn.value),
     })
     if (answer.refused) {
-      error.value = refusalText(answer.refused)
+      refuse(answer.refused)
       return
     }
-    toast.success(t('wiki.propose.done'))
+    // The page shows the new claim; nothing else says so.
     Object.assign(form, empty())
     open.value = false
   } catch (cause) {
-    error.value = errString(cause)
+    toast.error(errString(cause))
   } finally {
     busy.value = false
   }
@@ -141,6 +152,7 @@ async function proposeAsync() {
           type="text"
           :label="t('wiki.propose.source')"
           :labels="fieldLabels.input.value"
+          :error="errors.source"
           data-testid="wiki-propose-source"
         />
         <UiTextarea
@@ -148,6 +160,7 @@ async function proposeAsync() {
           v-model="form.quote"
           rows="3"
           :label="t('wiki.propose.quote')"
+          :error="errors.quote"
           data-testid="wiki-propose-quote"
         />
         <UiSelect
@@ -155,14 +168,6 @@ async function proposeAsync() {
           :options="languages"
           :label="t('wiki.propose.language')"
         />
-        <p
-          v-if="error"
-          class="text-sm text-destructive"
-          role="alert"
-          data-testid="wiki-propose-error"
-        >
-          {{ error }}
-        </p>
       </form>
     </template>
     <template #footer>
