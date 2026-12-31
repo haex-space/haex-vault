@@ -83,6 +83,8 @@ export function placePoints(
     ...point,
     ...before.get(point.id),
   }))
+  // The window stands still meanwhile, so a very large wiki gets a rougher picture.
+  const ticks = Math.min(300, Math.ceil(300_000 / Math.max(1, nodes.length)))
   forceSimulation(nodes)
     .force(
       'link',
@@ -101,7 +103,9 @@ export function placePoints(
     .force('x', forceX(0).strength(0.06))
     .force('y', forceY(0).strength(0.06))
     .stop()
-    .tick(300)
+    // From places they had, the points only settle.
+    .alpha(before.size ? 0.3 : 1)
+    .tick(ticks)
   return new Map(nodes.map(({ id, x, y }) => [id, { x: x ?? 0, y: y ?? 0 }]))
 }
 

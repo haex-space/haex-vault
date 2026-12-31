@@ -11,6 +11,7 @@ import {
   pointRadius,
   wikiGraph,
   zoomView,
+  type WikiGraph,
   type Place,
   type View,
 } from '~/lib/wiki/graph'
@@ -22,12 +23,16 @@ const { errString } = useErrorString()
 const router = useTabRouter()
 const store = useWikiStore()
 
-const id = computed(() => router.route.params.id ?? '')
-const wiki = computed(() => store.wikis.find((known) => known.id === id.value))
-const around = computed(() => router.route.query.page ?? null)
-const center = computed(() =>
-  wiki.value?.pages.find((page) => page.id === around.value),
+/** Empty when the tab is on its way to another place. */
+const id = computed(() =>
+  router.route.path.startsWith('/graph/') ? (router.route.params.id ?? '') : '',
 )
+const wiki = computed(() => store.wikis.find((known) => known.id === id.value))
+/** The page it is narrowed to; one that is gone narrows nothing. */
+const center = computed(() =>
+  wiki.value?.pages.find((page) => page.id === router.route.query.page),
+)
+const around = computed(() => center.value?.id ?? null)
 
 const edges = shallowRef<WikiEdge[] | null>(null)
 const failed = ref(false)
@@ -36,6 +41,7 @@ let latest = 0
 /** Reads the links; an answer that a later reading overtook is dropped. */
 async function loadAsync() {
   const run = ++latest
+  if (!id.value) return
   try {
     const read = await store.graphAsync(id.value)
     if (run !== latest) return
@@ -91,10 +97,12 @@ watch(
   },
   { flush: 'sync' },
 )
+const shape = (of: WikiGraph | null) =>
+  JSON.stringify([of?.points.map((point) => point.id), of?.lines])
+
 watch(graph, (shown, before) => {
-  // Read again without a change: nothing is to move.
-  if (JSON.stringify(shown) === JSON.stringify(before) && places.value.size)
-    return
+  // The same pages and links, read again or with another title: nothing is to move.
+  if (places.value.size && shape(shown) === shape(before)) return
   places.value = shown ? placePoints(shown, places.value) : new Map()
   if (!moved) fit()
 })
@@ -133,7 +141,8 @@ let drag: { pointer: number; x: number; y: number; view: View } | null = null
 let dragged = false
 
 function onPointerDown(event: PointerEvent) {
-  if (event.button !== 0 || drag) return
+  // A second finger does not take over the drag of the first; the same pointer starts a new one.
+  if (event.button !== 0 || (drag && drag.pointer !== event.pointerId)) return
   dragged = false
   drag = {
     pointer: event.pointerId,
@@ -145,6 +154,11 @@ function onPointerDown(event: PointerEvent) {
 
 function onPointerMove(event: PointerEvent) {
   if (event.pointerId !== drag?.pointer) return
+  // Released outside, before the pointer was captured.
+  if (!(event.buttons & 1)) {
+    drag = null
+    return
+  }
   const [x, y] = [event.clientX - drag.x, event.clientY - drag.y]
   if (!dragged && Math.hypot(x, y) < 5) return
   // Only now: a captured pointer would keep the click from the point.
@@ -156,6 +170,22 @@ function onPointerMove(event: PointerEvent) {
 
 function onPointerEnd(event: PointerEvent) {
   if (event.pointerId === drag?.pointer) drag = null
+}
+
+/** Brings a point into sight that the keyboard reached outside the frame. */
+function reveal({ x, y }: Place) {
+  // The browser scrolls the frame to a focused point on its own.
+  frame.value?.scrollTo(0, 0)
+  const { scale } = view.value
+  const [left, top] = [x * scale + view.value.x, y * scale + view.value.y]
+  if (left >= 0 && top >= 0 && left <= width.value && top <= height.value)
+    return
+  moved = true
+  view.value = {
+    x: width.value / 2 - x * scale,
+    y: height.value / 2 - y * scale,
+    scale,
+  }
 }
 
 function open(page: string) {
@@ -258,6 +288,7 @@ function open(page: string) {
               :aria-label="point.title"
               data-testid="wiki-graph-point"
               @click="open(point.id)"
+              @focus="reveal(point.place)"
               @keydown.enter="router.push(pagePath(point.id))"
             >
               <title>{{ point.title }}</title>
