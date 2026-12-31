@@ -119,3 +119,42 @@ fn a_pass_without_a_file_name_is_refused_and_not_offered() {
     assert_eq!(code(refused), 3001);
     assert!(lock_or_recover(&s.dialogs.passes).is_empty());
 }
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+#[test]
+fn a_folder_dialog_starts_where_the_extension_says_else_where_the_last_folder_was_taken() {
+    let s = setup();
+    let ctx = s.frame("good-notes-like.xt");
+    let (taken, named) = (s.outside.join("taken"), s.outside.join("named"));
+    for folder in [&taken, &named] {
+        std::fs::create_dir_all(folder).unwrap();
+    }
+    let ask = |params: Value| {
+        call(&ctx, "extension_filesystem_select_folder", &params).unwrap();
+        let asked = lock_or_recover(&s.dialogs.folders_asked);
+        let last = asked.last().unwrap();
+        assert_eq!(last.asker.as_ref().unwrap().frame, ctx.session.frame);
+        last.default_path.clone()
+    };
+    let path = |p: &std::path::Path| Some(p.to_string_lossy().into_owned());
+
+    assert_eq!(ask(json!({})), None, "nothing remembered yet");
+    *lock_or_recover(&s.dialogs.choice) = Some(taken.clone());
+    ask(json!({}));
+    *lock_or_recover(&s.dialogs.choice) = None;
+    assert_eq!(ask(json!({})), path(&taken), "a cancel keeps it");
+    assert_eq!(ask(json!({ "defaultPath": named })), path(&named));
+    assert_eq!(
+        ask(json!({ "defaultPath": s.outside.join("missing") })),
+        path(&taken)
+    );
+    assert_eq!(ask(json!({ "defaultPath": s.protected })), path(&taken));
+    // A folder taken for saving counts as well (FR-015).
+    *lock_or_recover(&s.dialogs.choice) = Some(named.clone());
+    let files = json!({ "files": [{ "fileName": "a.txt", "data": "eA==" }] });
+    call(&ctx, "extension_filesystem_save_files", &files).unwrap();
+    *lock_or_recover(&s.dialogs.choice) = None;
+    assert_eq!(ask(json!({})), path(&named));
+    std::fs::remove_dir_all(&named).unwrap();
+    assert_eq!(ask(json!({})), None, "the remembered folder is gone");
+}

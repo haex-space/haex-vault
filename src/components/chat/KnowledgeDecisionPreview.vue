@@ -143,43 +143,7 @@ function decisionText(decision: ShownDecision): string {
           {{ t('chat.permission.knowledge.claim', { letter: claim.letter }) }}
           · {{ claim.page }}
         </p>
-        <template v-if="claim.statement">
-          <p class="font-medium break-words">
-            <span v-if="claim.statement.negated" class="text-destructive">
-              {{ t('chat.permission.knowledge.negated') }}
-            </span>
-            <span class="whitespace-pre-wrap">{{ claim.statement.text }}</span>
-            <template v-if="claim.statement.order">
-              {{
-                t(
-                  `chat.permission.knowledge.order.${claim.statement.order.relation}`,
-                )
-              }}
-              {{ claim.statement.order.other }}
-            </template>
-          </p>
-          <p v-if="claim.statement.hedges.length">
-            {{ t('chat.permission.knowledge.hedged') }}
-            {{
-              claim.statement.hedges
-                .map((hedge) => t(`chat.permission.knowledge.hedge.${hedge}`))
-                .join(', ')
-            }}
-          </p>
-          <p v-if="claim.statement.scope" class="break-words">
-            {{ t('chat.permission.knowledge.scope') }}
-            {{ claim.statement.scope }}
-          </p>
-          <p v-if="claim.statement.qualifiers" class="break-words">
-            {{ t('chat.permission.knowledge.qualifiers') }}
-            {{ claim.statement.qualifiers }}
-          </p>
-          <p v-if="claim.statement.holder" class="break-words">
-            {{ t('chat.permission.knowledge.holder') }}
-            {{ claim.statement.holder.name }}
-            {{ claim.statement.holder.on }}
-          </p>
-        </template>
+        <BrainStatement v-if="claim.statement" :statement="claim.statement" />
         <p v-else class="text-muted-foreground">
           {{ t('chat.permission.knowledge.contentRemoved') }}
         </p>

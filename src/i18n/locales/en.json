@@ -293,7 +293,8 @@
       "files": "Files",
       "contacts": "Contacts",
       "marketplace": "Marketplace",
-      "wallet": "Wallet"
+      "wallet": "Wallet",
+      "wiki": "Wiki"
     },
     "launcher": {
       "alreadyOpen": "Already open",
@@ -364,6 +365,10 @@
       "history": "History",
       "trash": "Trash",
       "folder": "Folder"
+    },
+    "wiki": {
+      "home": "Wiki",
+      "page": "Wiki page"
     }
   },
   "chat": {
@@ -962,6 +967,11 @@
           "purpose": "What extensions wrote to their own logs on this device.",
           "loss": "The logs of the extensions are gone."
         },
+        "folder-choices": {
+          "name": "Folders chosen last",
+          "purpose": "The folder you last chose for each extension on this device, for reading or saving; the folder dialog starts there.",
+          "loss": "The folder dialog starts at the overview again."
+        },
         "agent-log": {
           "name": "Record of agent actions",
           "purpose": "What agents did on this device.",
@@ -1395,6 +1405,11 @@
             "title": "Validity per claim type",
             "description": "When a claim is checked again",
             "keywords": "validity freshness claims claim type days expired"
+          },
+          "stored": {
+            "title": "Stored sources",
+            "description": "View fetched versions and remove them permanently",
+            "keywords": "sources versions stored delete remove permanently quotes evidence full copy"
           }
         },
         "profiles": {
@@ -2634,6 +2649,36 @@
         "procedure": "Procedure",
         "assessment": "Assessment",
         "opinion": "Opinion"
+      },
+      "stored": {
+        "hint": "What the knowledge base has fetched, by address and version. Everything is kept until you remove it here for good.",
+        "empty": "Nothing stored yet. A source appears here once the knowledge base has fetched it.",
+        "version": "Version of {date}",
+        "commit": "Commit {commit}",
+        "quotes": "No quotes | 1 quote | {n} quotes",
+        "fullCopy": "Full copy",
+        "remove": "Permanently delete the version of {date}",
+        "title": "Stored sources",
+        "dialog": {
+          "title": "Permanently delete this version?",
+          "goes": "Deleted on all your devices:",
+          "fullCopy": "the full copy",
+          "quotes": "no quotes | 1 quote with its excerpt and checks | {n} quotes with their excerpts and checks",
+          "made": "what language models made from it",
+          "stays": "Stays:",
+          "claims": "the claims themselves; their evidence then reads \"removed\". A claim that repeats the content still shows it.",
+          "source": "the address and rating of the source",
+          "reason": "Reason (required)",
+          "reasonHint": "The reason stays stored. Do not put the content into it.",
+          "cancel": "Cancel",
+          "confirm": "Delete permanently",
+          "changed": "The version has changed. Check it and confirm again.",
+          "gone": "This version no longer exists.",
+          "filesLeft": "Deleted. The file of the full copy could not be removed yet; the vault tries again.",
+          "texts": "the extracted texts",
+          "drafts": "the drafts of the proposals that rest on it",
+          "never": "The knowledge base can never store exactly this content for this source again."
+        }
       }
     },
     "messageHistory": {
@@ -4384,6 +4429,16 @@
       "allowRead": "Allow reading",
       "allowReadWrite": "Allow reading and writing",
       "deny": "Refuse"
+    },
+    "folderRequest": {
+      "protected": "This folder holds data of haex-vault and cannot be chosen. Choose a folder inside it or another one.",
+      "title": "Choose a folder",
+      "read": "{name} may read the chosen folder and everything in it.",
+      "save": "{name} saves one file into the chosen folder. | {name} saves {count} files into the chosen folder.",
+      "hidden": "Hidden",
+      "newName": "New folder",
+      "create": "Create folder",
+      "cancel": "Cancel"
     },
     "permissionRequest": {
       "title": "“{name}” asks for a permission",
@@ -6523,6 +6578,80 @@
       "label": "Name of the shortcut",
       "defaultLabel": "Card or ticket",
       "pinNow": "Pin"
+    }
+  },
+  "wiki": {
+    "title": "Wiki",
+    "sidebar": {
+      "show": "Show page list",
+      "hide": "Hide page list",
+      "all": "All pages"
+    },
+    "search": {
+      "label": "Search the wiki",
+      "placeholder": "Search pages and claims",
+      "none": "Nothing found.",
+      "pages": "Pages",
+      "claims": "Claims",
+      "inOwnText": "Found in your own text"
+    },
+    "empty": {
+      "title": "No pages yet",
+      "what": "A wiki page collects what you know about a topic: your own text, and claims backed by a quote from a source.",
+      "how": "Ask the assistant in the chat to create a page or to add a claim with its source."
+    },
+    "text": {
+      "mark": "Show claim {number}",
+      "markState": {
+        "missing": "not on this device",
+        "removed": "content removed",
+        "retired": "no longer valid",
+        "proposed": "not accepted yet",
+        "disputed": "disputed",
+        "expired": "out of date",
+        "recheck": "needs a check"
+      },
+      "unnumbered": "Show claim"
+    },
+    "claim": {
+      "unreadable": "This claim cannot be shown here in full.",
+      "withheld": "The license of the source does not allow showing the quote.",
+      "pageNumber": "page {page}",
+      "retrieved": "retrieved {date}",
+      "credibility": "Credibility: {level}",
+      "sources": "no independent source | {count} independent source | {count} independent sources",
+      "page": "Go to the page “{title}”",
+      "state": {
+        "missing": "This claim is not on this device. It may not have been synchronised yet.",
+        "removed": "The content of this claim is no longer available.",
+        "retired": "This claim is no longer valid.",
+        "proposed": "This claim has not been accepted yet. It does not count as proven.",
+        "disputed": "Disputed: another claim contradicts it.",
+        "expired": "Out of date since {date}.",
+        "recheck": "Needs to be checked against its source again."
+      },
+      "otherUnreadable": "The other claim cannot be shown here.",
+      "against": "Set against it:"
+    },
+    "page": {
+      "missing": "This page does not exist.",
+      "noText": "This page has no text yet.",
+      "textRemoved": "The text of this version was removed.",
+      "ownNotes": "Sentences without a number are your own notes. A number leads to the claim behind it.",
+      "claims": "Claims",
+      "backlinks": "Pages that link here",
+      "mentions": "Pages that name the title without a link",
+      "noSuchTitle": "There is no page “{title}” yet.",
+      "conflict": "This page was changed in two places at the same time. Both versions are kept and shown here one after the other.",
+      "version": "Version by {author}, {at}",
+      "author": {
+        "user": "you",
+        "model": "an agent",
+        "code": "HaexVault"
+      }
+    },
+    "loadFailed": {
+      "retry": "Try again"
     }
   }
 }

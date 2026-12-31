@@ -1,7 +1,8 @@
 //! The folder and file pickers an extension may ask for.
 
+use super::super::folder_requests::Purpose;
 use super::super::{resolve, touches_denied, Access, Reach};
-use super::{classify, text, Chosen, DialogRequest};
+use super::{classify, remembered, text, Chosen, DialogRequest};
 use crate::extensions::bridge::blocking::user_wait;
 use crate::extensions::bridge::dispatch::CallContext;
 use crate::extensions::error::BridgeError;
@@ -13,7 +14,9 @@ pub fn select_folder(ctx: &CallContext, params: &Value) -> Result<Value, BridgeE
     let environment = ctx.host.fs.environment()?;
     let request = DialogRequest {
         title: text(params, "title"),
-        default_path: text(params, "defaultPath"),
+        default_path: remembered::start_folder(ctx, &environment, text(params, "defaultPath")),
+        asker: Some(remembered::asker(ctx)),
+        purpose: Purpose::Read,
         ..DialogRequest::default()
     };
     let Some(chosen) = user_wait(|| environment.dialogs.pick_folder(request)) else {
@@ -26,6 +29,7 @@ pub fn select_folder(ctx: &CallContext, params: &Value) -> Result<Value, BridgeE
     ctx.host
         .fs
         .grant(&ctx.session.frame, path.clone(), Access::Read, Reach::Tree);
+    remembered::remember(ctx, &path);
     Ok(json!(path.to_string_lossy()))
 }
 
@@ -57,6 +61,7 @@ pub fn select_file(ctx: &CallContext, params: &Value) -> Result<Value, BridgeErr
         default_path: text(params, "defaultPath"),
         filters,
         multiple: params.get("multiple").and_then(Value::as_bool) == Some(true),
+        ..DialogRequest::default()
     };
     let Some(chosen) = user_wait(|| environment.dialogs.pick_files(request)) else {
         return Ok(Value::Null);

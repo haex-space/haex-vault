@@ -55,7 +55,13 @@ test('external links can open and memory pointers keep only fixed local fragment
     assert.ok(MARKDOWN_LINK_PATTERN.test(href), href)
     assert.ok(isOpenableLink(href), href)
   }
-  for (const href of ['#memory-page', '#memory-missing']) {
+  for (const href of [
+    '#memory-page',
+    '#memory-missing',
+    '#wiki-page',
+    '#wiki-missing',
+    '#wiki-claim',
+  ]) {
     assert.ok(MARKDOWN_LINK_PATTERN.test(href), href)
     assert.ok(!isOpenableLink(href), href)
   }
@@ -70,6 +76,7 @@ test('external links can open and memory pointers keep only fixed local fragment
     '/relative',
     '#',
     '#memory-other',
+    '#wiki-other',
     '',
   ]) {
     assert.ok(!MARKDOWN_LINK_PATTERN.test(href), href)
@@ -81,6 +88,7 @@ test('only the shared renderer sanitizes markdown', () => {
   for (const view of [
     'src/components/chat/MessageList.vue',
     'src/components/settings/agentMemory/MemoryPageView.vue',
+    'src/components/wiki/PageText.vue',
   ]) {
     const text = source(view)
     assert.ok(!text.includes('dompurify'), `${view} sanitizes on its own`)

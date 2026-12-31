@@ -266,6 +266,20 @@ fn dev_frame(s: &Setup, id: Uuid) -> CallContext {
     }
 }
 
+/// What the folder dialog of spec 131 keeps for an extension.
+fn remember_folder(s: &Setup, id: &str) {
+    let id = id.to_owned();
+    s.vault
+        .write_blocking(move |tx| {
+            tx.execute(
+                "INSERT INTO extension_folder_choices_no_sync (extension_id, path) VALUES (?1, '/tmp')",
+                haex_crdt::rusqlite::params![id],
+            )?;
+            Ok(())
+        })
+        .unwrap();
+}
+
 #[test]
 fn everything_of_a_development_version_stays_on_this_device_and_goes_with_unloading() {
     let s = setup();
@@ -330,6 +344,7 @@ fn everything_of_a_development_version_stays_on_this_device_and_goes_with_unload
         "no CRDT columns"
     );
 
+    remember_folder(&s, &id.to_string());
     unload(&s.vault, id).unwrap();
     assert_eq!(
         s.count(&format!(
@@ -342,6 +357,7 @@ fn everything_of_a_development_version_stays_on_this_device_and_goes_with_unload
         "dev_extension_permissions_no_sync",
         "dev_extension_kv_no_sync",
         "extension_migrations_applied_no_sync",
+        "extension_folder_choices_no_sync",
     ] {
         assert_eq!(
             s.count(&format!("SELECT COUNT(*) FROM {table}")),

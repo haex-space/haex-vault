@@ -293,7 +293,8 @@
       "files": "Dateien",
       "contacts": "Kontakte",
       "marketplace": "Marktplatz",
-      "wallet": "Wallet"
+      "wallet": "Wallet",
+      "wiki": "Wiki"
     },
     "launcher": {
       "alreadyOpen": "Bereits geöffnet",
@@ -364,6 +365,10 @@
       "history": "Verlauf",
       "trash": "Papierkorb",
       "folder": "Ordner"
+    },
+    "wiki": {
+      "home": "Wiki",
+      "page": "Wiki-Seite"
     }
   },
   "chat": {
@@ -962,6 +967,11 @@
           "purpose": "Was Erweiterungen auf diesem Gerät in ihre Protokolle geschrieben haben.",
           "loss": "Die Protokolle der Erweiterungen sind weg."
         },
+        "folder-choices": {
+          "name": "Zuletzt gewählte Ordner",
+          "purpose": "Der Ordner, den du auf diesem Gerät zuletzt für jede Erweiterung gewählt hast, zum Lesen oder Speichern; der Ordnerdialog startet dort.",
+          "loss": "Die Ordnerauswahl beginnt wieder bei der Übersicht."
+        },
         "agent-log": {
           "name": "Aufzeichnung der Agenten-Aktionen",
           "purpose": "Was Agenten auf diesem Gerät getan haben.",
@@ -1395,6 +1405,11 @@
             "title": "Gültigkeit je Aussageart",
             "description": "Wann eine Aussage erneut geprüft wird",
             "keywords": "Gültigkeit Frische Aussagen Aussageart Tage abgelaufen"
+          },
+          "stored": {
+            "title": "Gespeicherte Quellen",
+            "description": "Abgerufene Stände ansehen und endgültig löschen",
+            "keywords": "Quellen Stände gespeichert löschen entfernen endgültig Zitate Belege Vollkopie"
           }
         },
         "profiles": {
@@ -2634,6 +2649,36 @@
         "procedure": "Vorgehen",
         "assessment": "Bewertung",
         "opinion": "Meinung"
+      },
+      "stored": {
+        "hint": "Was die Wissensbasis abgerufen hat, je Adresse und Stand. Alles bleibt erhalten, bis du es hier endgültig löschst.",
+        "empty": "Noch nichts gespeichert. Sobald die Wissensbasis eine Quelle abruft, erscheint sie hier.",
+        "version": "Stand {date}",
+        "commit": "Commit {commit}",
+        "quotes": "Keine Belege | 1 Beleg | {n} Belege",
+        "fullCopy": "Vollkopie",
+        "remove": "Stand vom {date} endgültig löschen",
+        "title": "Gespeicherte Quellen",
+        "dialog": {
+          "title": "Diesen Stand endgültig löschen?",
+          "goes": "Wird gelöscht, auf allen deinen Geräten:",
+          "fullCopy": "die Vollkopie",
+          "quotes": "keine Belege | 1 Beleg mit Zitat und Prüfungen | {n} Belege mit Zitaten und Prüfungen",
+          "made": "was Sprachmodelle daraus erzeugt haben",
+          "stays": "Bleibt bestehen:",
+          "claims": "die Aussagen selbst; ihr Beleg heißt dann „entfernt“. Wiederholt eine Aussage den Inhalt, steht er dort weiter.",
+          "source": "Adresse und Bewertung der Quelle",
+          "reason": "Grund (Pflicht)",
+          "reasonHint": "Der Grund bleibt gespeichert. Schreibe den Inhalt nicht hinein.",
+          "cancel": "Abbrechen",
+          "confirm": "Endgültig löschen",
+          "changed": "Der Stand hat sich geändert. Prüfe ihn und bestätige noch einmal.",
+          "gone": "Diesen Stand gibt es nicht mehr.",
+          "filesLeft": "Gelöscht. Die Datei der Vollkopie konnte noch nicht entfernt werden; die Vault versucht es erneut.",
+          "texts": "die ausgelesenen Texte",
+          "drafts": "die Entwürfe der Vorschläge, die sich darauf stützen",
+          "never": "Genau diesen Inhalt kann die Wissensbasis für diese Quelle danach nie wieder speichern."
+        }
       }
     },
     "messageHistory": {
@@ -4384,6 +4429,16 @@
       "allowRead": "Lesen erlauben",
       "allowReadWrite": "Lesen und Schreiben erlauben",
       "deny": "Ablehnen"
+    },
+    "folderRequest": {
+      "protected": "Dieser Ordner enthält Daten von haex-vault und kann nicht gewählt werden. Wähle einen Ordner darin oder einen anderen.",
+      "title": "Ordner wählen",
+      "read": "{name} darf den gewählten Ordner und alles darin lesen.",
+      "save": "{name} speichert eine Datei in den gewählten Ordner. | {name} speichert {count} Dateien in den gewählten Ordner.",
+      "hidden": "Versteckte",
+      "newName": "Neuer Ordner",
+      "create": "Ordner anlegen",
+      "cancel": "Abbrechen"
     },
     "permissionRequest": {
       "title": "„{name}“ bittet um eine Berechtigung",
@@ -6523,6 +6578,80 @@
       "label": "Name der Verknüpfung",
       "defaultLabel": "Karte oder Ticket",
       "pinNow": "Anheften"
+    }
+  },
+  "wiki": {
+    "title": "Wiki",
+    "sidebar": {
+      "show": "Seitenliste einblenden",
+      "hide": "Seitenliste ausblenden",
+      "all": "Alle Seiten"
+    },
+    "search": {
+      "label": "Wiki durchsuchen",
+      "placeholder": "Seiten und Aussagen suchen",
+      "none": "Nichts gefunden.",
+      "pages": "Seiten",
+      "claims": "Aussagen",
+      "inOwnText": "Im eigenen Text gefunden"
+    },
+    "empty": {
+      "title": "Noch keine Seiten",
+      "what": "Eine Wiki-Seite sammelt, was du über ein Thema weißt: deinen eigenen Text und Aussagen, die mit einem Zitat aus einer Quelle belegt sind.",
+      "how": "Bitte den Assistenten im Chat, eine Seite anzulegen oder eine Aussage mit ihrer Quelle aufzunehmen."
+    },
+    "text": {
+      "mark": "Aussage {number} ansehen",
+      "markState": {
+        "missing": "nicht auf diesem Gerät",
+        "removed": "Inhalt entfernt",
+        "retired": "nicht mehr gültig",
+        "proposed": "noch nicht angenommen",
+        "disputed": "umstritten",
+        "expired": "nicht mehr aktuell",
+        "recheck": "muss geprüft werden"
+      },
+      "unnumbered": "Aussage ansehen"
+    },
+    "claim": {
+      "unreadable": "Diese Aussage lässt sich hier nicht vollständig anzeigen.",
+      "withheld": "Das Zitat darf wegen der Lizenz der Quelle nicht angezeigt werden.",
+      "pageNumber": "Seite {page}",
+      "retrieved": "abgerufen am {date}",
+      "credibility": "Glaubwürdigkeit: {level}",
+      "sources": "keine unabhängige Quelle | {count} unabhängige Quelle | {count} unabhängige Quellen",
+      "page": "Zur Seite „{title}“",
+      "state": {
+        "missing": "Diese Aussage ist auf diesem Gerät nicht vorhanden. Vielleicht ist sie noch nicht synchronisiert.",
+        "removed": "Der Inhalt dieser Aussage ist nicht mehr verfügbar.",
+        "retired": "Diese Aussage gilt nicht mehr.",
+        "proposed": "Diese Aussage ist noch nicht angenommen. Sie gilt noch nicht als belegt.",
+        "disputed": "Umstritten: Eine andere Aussage widerspricht ihr.",
+        "expired": "Nicht mehr aktuell seit {date}.",
+        "recheck": "Muss erneut an der Quelle geprüft werden."
+      },
+      "otherUnreadable": "Die andere Aussage lässt sich hier nicht anzeigen.",
+      "against": "Dagegen steht:"
+    },
+    "page": {
+      "missing": "Diese Seite gibt es nicht.",
+      "noText": "Diese Seite hat noch keinen Text.",
+      "textRemoved": "Der Text dieser Version wurde entfernt.",
+      "ownNotes": "Sätze ohne Nummer sind eigene Notizen. Eine Nummer führt zur belegten Aussage.",
+      "claims": "Aussagen",
+      "backlinks": "Seiten, die hierher verweisen",
+      "mentions": "Seiten, die den Titel ohne Link nennen",
+      "noSuchTitle": "Die Seite „{title}“ gibt es noch nicht.",
+      "conflict": "Diese Seite wurde an zwei Stellen gleichzeitig geändert. Beide Versionen sind erhalten und stehen hier untereinander.",
+      "version": "Version von {author}, {at}",
+      "author": {
+        "user": "dir",
+        "model": "einem Agenten",
+        "code": "HaexVault"
+      }
+    },
+    "loadFailed": {
+      "retry": "Erneut versuchen"
     }
   }
 }

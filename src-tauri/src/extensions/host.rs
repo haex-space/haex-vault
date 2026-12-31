@@ -135,6 +135,8 @@ pub struct ExtensionHost {
     context: Mutex<HostContext>,
     /// Open confirmation dialogs by request id: the frame that asked and where the answer goes.
     dialogs: Mutex<HashMap<String, (String, Sender<bool>)>>,
+    /// Folder dialogs that wait for the person (spec 131).
+    pub folder_requests: super::fs::folder_requests::FolderRequests,
     /// Running SQL calls per extension (limit `max_concurrent`).
     running_sql: Arc<Mutex<HashMap<Uuid, u64>>>,
     /// Developer mode is on for the open vault: haex-vault's document may frame development servers.
@@ -407,7 +409,7 @@ impl ExtensionHost {
         true
     }
 
-    /// Whether a confirmation dialog of any frame of `extension_id` waits for the user.
+    /// Whether a confirmation or folder dialog of any frame of `extension_id` waits for the user.
     pub fn has_open_dialog(&self, extension_id: Uuid) -> bool {
         let frames: Vec<String> = self
             .frames
@@ -418,6 +420,7 @@ impl ExtensionHost {
         self.dialogs()
             .values()
             .any(|(frame, _)| frames.contains(frame))
+            || self.folder_requests.waits_for(&frames)
     }
 
     /// Answers a dialog; an unknown or already answered one is ignored.
@@ -433,6 +436,7 @@ impl ExtensionHost {
         self.dialogs().retain(|_, (f, _)| f != frame);
         self.storage.drop_of(frame);
         self.encrypted.drop_of(frame);
+        self.folder_requests.drop_of(frame);
     }
 
     /// A place for one more SQL call of `extension_id`, or `None` while `max` are running. Other

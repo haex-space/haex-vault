@@ -142,12 +142,38 @@
   }
 }
 
-/* The scroll body of a dialog (UiDrawerModal of the UI layer) has no padding on its right, so an
+/* The scroll body of a dialog (UiDrawerModal of the UI layer) has little padding on its right, so an
    overlay scrollbar is drawn over the fields. Give the content a gap to it and let the scrollbar
-   sit in the dialog's own padding. */
-[role='dialog'] > .overflow-y-auto.overscroll-contain {
+   sit in the dialog's own padding. Not the drawer of a small screen: its body has that padding, and
+   this would push the fields to the screen's edge. */
+[data-slot='dialog-content'] > .overflow-y-auto.overscroll-contain {
   margin-inline-end: calc(var(--spacing) * -3);
   padding-inline-end: calc(var(--spacing) * 3);
+}
+
+/* Controller mode (spec 131, FR-007): the selection has to be seen from across the room, also where
+   the browser draws no `:focus-visible` because the focus was moved by script. A list clips its rows,
+   so there the outline sits inside and the row is tinted. Not in a layer, so it wins over the
+   utilities. */
+:root[data-controller-mode] :focus:not(iframe, [role='dialog']) {
+  outline: 3px solid var(--ring);
+  outline-offset: 1px;
+}
+
+/* A field with addons is drawn by its group, which is rounded; the control in it is not. */
+:root[data-controller-mode] [data-slot='input-group-control']:focus {
+  outline: none;
+}
+
+:root[data-controller-mode]
+  [data-slot='input-group']:has([data-slot='input-group-control']:focus) {
+  outline: 3px solid var(--ring);
+  outline-offset: 1px;
+}
+
+:root[data-controller-mode] [data-controller-virtual] :focus {
+  outline-offset: -3px;
+  background-color: color-mix(in oklab, var(--ring) 30%, transparent);
 }
 
 /* A drawer (the dialogs of a small screen, `UiDrawerModal`) sits on the bottom edge, where the

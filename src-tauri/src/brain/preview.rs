@@ -16,11 +16,39 @@ use super::ports;
 use crate::error::{HaexError, Result};
 use crate::state::AppState;
 use crate::state_utils::active_database;
+use crate::vault_gate::VaultDb;
 
-fn failed(error: impl std::fmt::Display) -> HaexError {
+pub(super) fn failed(error: impl std::fmt::Display) -> HaexError {
     HaexError::Io {
-        reason: format!("knowledge-base preview: {error}"),
+        reason: format!("knowledge base: {error}"),
     }
+}
+
+/// Runs `work` for the window with the open vault and its ports. The ports hold a blocking client:
+/// they are used and dropped off the async runtime.
+// ponytail: builds the ports for each call; keep one set per vault as `BrainActions` does when
+// opening a page is slow.
+pub(super) async fn with_ports<T: Send + 'static>(
+    app: &AppHandle,
+    state: &State<'_, AppState>,
+    work: impl FnOnce(&VaultDb, &Env<'_>) -> KbResult<T> + Send + 'static,
+) -> Result<T> {
+    let db = active_database(state)?;
+    let vault = state.active_name()?.ok_or(HaexError::VaultClosed)?;
+    let ports = ports::open(app, &db, &vault).await.map_err(failed)?;
+    tauri::async_runtime::spawn_blocking(move || work(&db, &ports.env()).map_err(failed))
+        .await
+        .map_err(failed)?
+}
+
+/// Puts controlled terms in the words of `language`, or in English where the vocabulary does not
+/// have that language.
+pub(super) fn say_in(value: &mut Value, vocabulary: &Vocabulary, language: &str) -> KbResult<()> {
+    let data = vocabulary
+        .language(language)
+        .or_else(|_| vocabulary.language("en"))?;
+    in_words(value, &data.terms);
+    Ok(())
 }
 
 /// The disagreement `id` as `brain_disagreements` shows it, open or settled; `None` when there is
@@ -69,25 +97,14 @@ pub async fn brain_disagreement_preview(
     id: Uuid,
     language: String,
 ) -> Result<Option<Value>> {
-    let db = active_database(&state)?;
-    let vault = state.active_name()?.ok_or(HaexError::VaultClosed)?;
-    let ports = ports::open(&app, &db, &vault).await.map_err(failed)?;
-    // The ports hold a blocking client: they are used and dropped off the async runtime.
-    tauri::async_runtime::spawn_blocking(move || {
-        let mut shown =
-            disagreement(&db, &ports.env(), DisagreementId::from_uuid(id)).map_err(failed)?;
-        let vocabulary = Vocabulary::builtin().map_err(failed)?;
-        let data = vocabulary
-            .language(&language)
-            .or_else(|_| vocabulary.language("en"))
-            .map_err(failed)?;
+    with_ports(&app, &state, move |db, env| {
+        let mut shown = disagreement(db, env, DisagreementId::from_uuid(id))?;
         if let Some(claims) = shown.as_mut().and_then(|view| view.get_mut("claims")) {
-            in_words(claims, &data.terms);
+            say_in(claims, env.vocabulary, &language)?;
         }
         Ok(shown)
     })
     .await
-    .map_err(failed)?
 }
 
 /// The address of the source `brain_rate_source` or `brain_keep_full_copy` names.

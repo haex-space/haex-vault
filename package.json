@@ -22,6 +22,7 @@
     "check:browser-bridge": "node --test scripts/check-browser-bridge.ts scripts/check-agent-browser-marker.ts",
     "check:storage": "node --test scripts/check-storage-*.ts",
     "check:wallet": "node --test scripts/check-wallet-*.ts",
+    "check:wiki": "node --test scripts/check-wiki-*.ts",
     "check:contacts": "node --test scripts/check-contacts-*.ts",
     "check:marketplace": "node --test scripts/check-marketplace-*.ts",
     "check:fields": "node --test scripts/check-fields.ts scripts/check-fields-shared-controls.ts",
@@ -86,7 +87,7 @@
     "generate:ts-types": "cargo test --manifest-path src-tauri/Cargo.toml export_bindings -- --nocapture && sed -i -E 's/[[:space:]]+$//' src/types/bindings/*.ts"
   },
   "dependencies": {
-    "@haex-space/ui": "^0.4.2",
+    "@haex-space/ui": "^0.6.0",
     "@internationalized/date": "^3.12.4",
     "@lucide/vue": "^1.94.0",
     "@nuxt/icon": "2.6.5",

@@ -180,7 +180,14 @@ pub(crate) fn reload_frame(host: &ExtensionHost, frame: &str) {
     host.shells.frame_reloaded(frame);
     // The new page knows no handle of the old one, and its window counts afresh.
     host.sockets.end_frame(frame);
-    if let Some(session) = host.frames.get(frame) {
+    let session = host.frames.get(frame);
+    // Before the drop: a request of the old page that registers late sees the new page.
+    if let Some(session) = &session {
+        session.next_page();
+    }
+    // The new page did not ask: a folder taken now would go to it.
+    host.folder_requests.drop_of(frame);
+    if let Some(session) = session {
         host.fs.frame_reloaded(frame);
         // The new page runs a new MCP server; the agent's next call connects to it.
         session.mcp.reset();
@@ -219,6 +226,18 @@ pub async fn extension_encrypted_folder_choose_resolve(
 ) -> Result<()> {
     state.extensions().encrypted.resolve(&request_id, answer);
     Ok(())
+}
+
+/// haex-vault's window answers its folder dialog for an extension (spec 131): `None` is cancel. Only
+/// haex-vault's window reaches this command. A protected folder is an error and the dialog stays.
+#[tauri::command]
+pub async fn extension_folder_resolve(
+    state: State<'_, AppState>,
+    request_id: String,
+    path: Option<String>,
+) -> std::result::Result<(), BridgeError> {
+    let host = state.extensions();
+    crate::extensions::fs::folder_requests::resolve_choice(&host, &request_id, path.as_deref())
 }
 
 #[cfg(test)]

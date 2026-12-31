@@ -58,7 +58,7 @@ async fn a_profile_that_only_reads_records_nothing_for_an_expired_claim() {
     // Old enough that the claim has expired by the system clock the executor uses.
     world.clock = FixedClock::new(Timestamp::from_unix_seconds(1_500_000_000));
     let text = "Das Pendel hat die Masse m = 0,50 kg.";
-    let file = world._dir.path().join("a.txt");
+    let file = world.dir.path().join("a.txt");
     std::fs::write(&file, text).expect("a source file");
     let source = file.to_str().expect("a utf-8 path").to_owned();
     let proposed = world.quoted(
@@ -70,7 +70,7 @@ async fn a_profile_that_only_reads_records_nothing_for_an_expired_claim() {
     assert_eq!(stored["stage"], "integrated", "{stored}");
     let actions = BrainActions::new(OpenWorld {
         db: world.db.clone(),
-        paths: VaultPaths::new(world._dir.path()),
+        paths: VaultPaths::new(world.dir.path()),
         device: world.device.parse().expect("a uuid"),
         settings: Settings {
             permitted_sources: vec![source],

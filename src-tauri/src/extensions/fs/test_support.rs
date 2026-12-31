@@ -47,6 +47,8 @@ pub(crate) struct FakeDialogs {
     pub(crate) opened: Mutex<Vec<PathBuf>>,
     pub(crate) passes: Mutex<Vec<(String, Vec<u8>)>>,
     pub(crate) pass_refused: Mutex<bool>,
+    /// What was asked of the folder dialog.
+    pub(crate) folders_asked: Mutex<Vec<DialogRequest>>,
 }
 
 impl FakeDialogs {
@@ -62,7 +64,8 @@ impl FileDialogs for FakeDialogs {
     fn save(&self, _request: DialogRequest) -> Option<PickedFile> {
         self.picked()
     }
-    fn pick_folder(&self, _request: DialogRequest) -> Option<PathBuf> {
+    fn pick_folder(&self, request: DialogRequest) -> Option<PathBuf> {
+        lock_or_recover(&self.folders_asked).push(request);
         lock_or_recover(&self.choice).clone()
     }
     fn pick_files(&self, _request: DialogRequest) -> Option<Vec<PickedFile>> {
