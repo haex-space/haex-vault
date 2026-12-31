@@ -54,6 +54,12 @@ async function loadAsync() {
   }
 }
 
+/** Reads again what could not be read, the wikis included. */
+function retry() {
+  void loadAsync()
+  if (store.failed) void store.reloadAsync()
+}
+
 const graph = computed(() =>
   edges.value && wiki.value
     ? wikiGraph(wiki.value.pages, edges.value, around.value)
@@ -122,12 +128,14 @@ const titled = computed(
 )
 
 function zoom(factor: number, at?: Place) {
-  moved = true
-  view.value = zoomView(
+  const next = zoomView(
     view.value,
     factor,
     at ?? { x: width.value / 2, y: height.value / 2 },
   )
+  if (next.scale === view.value.scale) return
+  moved = true
+  view.value = next
 }
 
 function onWheel(event: WheelEvent) {
@@ -178,9 +186,9 @@ function onPointerEnd(event: PointerEvent) {
 
 /** Brings a point into sight that the keyboard reached outside the frame; a pressed one stays. */
 function reveal(event: FocusEvent, { x, y }: Place) {
-  if (!(event.target as Element).matches(':focus-visible')) return
   // The browser scrolls the frame to a focused point on its own.
   frame.value?.scrollTo(0, 0)
+  if (!(event.target as Element).matches(':focus-visible')) return
   const { scale } = view.value
   const [left, top] = [x * scale + view.value.x, y * scale + view.value.y]
   if (left >= 0 && top >= 0 && left <= width.value && top <= height.value)
@@ -207,7 +215,7 @@ function open(event: MouseEvent, page: string) {
     <p v-if="store.loaded && !wiki" class="text-muted-foreground" role="status">
       {{ t('wiki.graph.missing') }}
     </p>
-    <WikiLoadFailed v-else-if="!edges && failed" @retry="loadAsync" />
+    <WikiLoadFailed v-else-if="!edges && failed" @retry="retry" />
     <WikiLoadFailed
       v-else-if="!store.loaded && store.failed"
       @retry="store.reloadAsync"
