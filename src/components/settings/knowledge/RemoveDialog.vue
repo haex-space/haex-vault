@@ -23,14 +23,11 @@ const { errString } = useErrorString()
 const reason = ref('')
 /** While it removes, the page leaves the dialog alone: its own removal is not "gone". */
 const busy = defineModel<boolean>('busy', { default: false })
-/** The last answer was that the version holds something else than shown. */
-const changed = ref(false)
 
 watch(
   () => props.version?.id,
   () => {
     reason.value = ''
-    changed.value = false
   },
 )
 
@@ -49,7 +46,8 @@ async function confirmAsync() {
     })
     busy.value = false
     if (answer.outcome === 'changed') {
-      changed.value = true
+      // It holds something else than shown; the reload below shows what.
+      toast.error(t('settings.knowledge.stored.dialog.changed'))
     } else {
       if (answer.filesLeft) {
         toast.warning(t('settings.knowledge.stored.dialog.filesLeft'))
@@ -106,9 +104,6 @@ async function confirmAsync() {
           </ul>
         </div>
         <p>{{ t('settings.knowledge.stored.dialog.never') }}</p>
-        <p v-if="changed" class="text-destructive" role="alert">
-          {{ t('settings.knowledge.stored.dialog.changed') }}
-        </p>
         <UiTextarea
           id="knowledge-remove-reason"
           v-model="reason"

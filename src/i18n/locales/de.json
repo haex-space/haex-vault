@@ -6711,7 +6711,8 @@
       "date": "Stand (Jahr oder Datum, z. B. 2026-12-30)",
       "dateOptional": "Stand (freiwillig, z. B. 2026 oder 2026-12-30)",
       "dateForm": "Gib ein Jahr, einen Monat oder einen Tag an: 2026, 2026-12 oder 2026-12-30.",
-      "elsewhere": "Diese Aussage steht schon auf der Seite „{title}“. Dein Zitat gehört jetzt dort zu ihr."
+      "elsewhere": "Diese Aussage steht schon auf der Seite „{title}“. Dein Zitat gehört jetzt dort zu ihr.",
+      "unread": "Die Aussage ist gespeichert, konnte aber nicht gelesen werden. Öffne die Seite noch einmal, um sie zu sehen."
     },
     "refused": {
       "name_missing": "Gib ein Wiki und einen Titel an.",

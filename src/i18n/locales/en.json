@@ -6711,7 +6711,8 @@
       "date": "As of (year or date, e.g. 2026-12-30)",
       "dateOptional": "As of (optional, e.g. 2026 or 2026-12-30)",
       "dateForm": "Enter a year, a month or a day: 2026, 2026-12 or 2026-12-30.",
-      "elsewhere": "The page “{title}” already holds this claim. Your quote now belongs to it there."
+      "elsewhere": "The page “{title}” already holds this claim. Your quote now belongs to it there.",
+      "unread": "The claim is stored but could not be read. Open the page again to see it."
     },
     "refused": {
       "name_missing": "Name a wiki and a title.",
