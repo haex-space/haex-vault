@@ -11,6 +11,7 @@
 //! reloaded (spec 048 FR-036, [`PermissionState::frame_ended`]).
 
 use std::collections::{BTreeSet, HashMap, HashSet};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
@@ -18,6 +19,7 @@ use ts_rs::TS;
 use uuid::Uuid;
 
 use super::{Permission, PermissionKind, PermissionStatus, VAULT_WIDE};
+use crate::consent::OpenTicket;
 use crate::extensions::protocol::token;
 use crate::locks::lock_or_recover;
 use crate::model_jobs::destinations::{ExtensionModelDestination, ExtensionModelTransfer};
@@ -135,6 +137,8 @@ struct Pending {
     context: Option<String>,
     frames: HashSet<String>,
     told: BTreeSet<String>,
+    /// Its entry in the consent register, which closes with it.
+    question_ticket: Option<OpenTicket>,
 }
 
 /// An open question taken out to be answered.
@@ -151,6 +155,8 @@ pub struct PermissionState {
     /// Decisions without "remember", per extension; they end with the vault session, which a close
     /// ends together with the process (spec 013).
     temporary: Mutex<HashMap<Uuid, Vec<HeldDecision>>>,
+    /// Set when the vault closes.
+    closed: AtomicBool,
 }
 
 /// Names one open question remembers it was told under. An extension can name one program in
@@ -193,9 +199,33 @@ impl PermissionState {
                 context: context.map(str::to_owned),
                 frames: HashSet::from([frame.to_owned()]),
                 told: BTreeSet::from([told.to_owned()]),
+                question_ticket: None,
             },
         );
         (id, true)
+    }
+
+    /// Keeps the register's entry of an open question; one that is gone closes it at once.
+    pub fn attach(&self, request_id: &str, ticket: OpenTicket) {
+        let mut pending = lock_or_recover(&self.pending);
+        if self.closed.load(Ordering::Relaxed) {
+            return;
+        }
+        if let Some(open) = pending.get_mut(request_id) {
+            open.question_ticket = Some(ticket);
+        }
+    }
+
+    /// The vault closes: the questions go, and with them the database their register entries hold,
+    /// which the drain waits for.
+    pub fn close(&self) {
+        let mut pending = lock_or_recover(&self.pending);
+        self.closed.store(true, Ordering::Relaxed);
+        pending.clear();
+    }
+
+    pub fn is_open(&self, request_id: &str) -> bool {
+        lock_or_recover(&self.pending).contains_key(request_id)
     }
 
     /// Takes an open question out to answer it.

@@ -424,11 +424,12 @@ impl ExtensionHost {
     }
 
     /// Answers a dialog; an unknown or already answered one is ignored.
-    pub fn resolve_dialog(&self, request_id: &str, confirmed: bool) {
-        if let Some((_, answer)) = self.dialogs().remove(request_id) {
-            // The waiting call may have given up already; nothing to do then.
-            let _ = answer.send(confirmed);
-        }
+    /// `false` when no dialog with this id waits any more.
+    pub fn resolve_dialog(&self, request_id: &str, confirmed: bool) -> bool {
+        // Bound first: sending must not happen under the lock.
+        let dialog = self.dialogs().remove(request_id);
+        // The waiting call may have given up already.
+        dialog.is_some_and(|(_, answer)| answer.send(confirmed).is_ok())
     }
 
     /// Ends the dialogs of a closed frame: their calls answer `false`.

@@ -12,6 +12,7 @@
 //! blocks the vault open or the close (Constitution VII, FR-031): both are
 //! logged and this session simply does not sync.
 
+use crate::sync::admission::consent_questions::AdmissionQuestions;
 use std::sync::Arc;
 
 use iroh::RelayMode;
@@ -195,8 +196,11 @@ async fn run<R: Runtime>(
     // emptying and every close that aborted this service ended as stuck.
     let channels = ClearChannelsOnDrop(peer_host);
     let devices_changed_app = devices_app.clone();
+    let devices_changed = Arc::new(Notify::new());
+    let questions_wake = Arc::clone(&devices_changed);
     node.on_devices_changed(Arc::new(move || {
         events::emit(&devices_changed_app, SYNC_DEVICES_CHANGED, ());
+        questions_wake.notify_one();
     }));
     // Presence, the end of a session and the app coming back (spec 043) wake reconnect, so a
     // device that just appeared or came back is dialed without waiting out the tick.
@@ -233,6 +237,24 @@ async fn run<R: Runtime>(
     if let Some(registry) = &registry {
         registry.set(Arc::clone(&runtime));
     }
+    // Spec 126: an open request to join the vault is also a question in the consent register.
+    // Weakly, as below.
+    let decided = {
+        let runtime = Arc::downgrade(&runtime);
+        Arc::new(move || {
+            if let Some(runtime) = runtime.upgrade() {
+                (runtime.wake)();
+                runtime.node.announce_devices_changed();
+            }
+        })
+    };
+    tokio::spawn(
+        AdmissionQuestions::new(Arc::clone(&replica), presence_keys.clone(), decided).follow(
+            devices_changed,
+            changed_tx.subscribe(),
+            runtime.cancel.clone(),
+        ),
+    );
     // A continued link that ended with the list published is a link like any other: the session
     // and presence learn of the new device the way they do after a first exchange (FR-007).
     // Only weakly: the node owns the router, the router the handler and the handler this sink, so

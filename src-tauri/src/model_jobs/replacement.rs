@@ -116,12 +116,16 @@ pub struct ModelReplacementAnswer {
     pub make_default: bool,
 }
 
+#[path = "replacement_consent.rs"]
+mod consent_entry;
+
 type Pending = HashMap<String, oneshot::Sender<Option<ModelReplacementAnswer>>>;
 
 /// The open questions of the jobs of every extension; one of the host.
 #[derive(Default)]
 pub struct ModelReplacements {
-    pending: Mutex<Pending>,
+    /// Shared with the questions in the consent register.
+    pending: Arc<Mutex<Pending>>,
     /// How long a question waits, in milliseconds; 0 is [`REPLACEMENT_TIMEOUT`].
     timeout_ms: AtomicU64,
 }
@@ -152,12 +156,15 @@ impl ModelReplacements {
         let (sender, receiver) = oneshot::channel();
         self.pending().insert(id.clone(), sender);
         emitter.emit(REPLACEMENT_EVENT, payload);
+        // After the event, so that the window has the question before anything can end it.
+        let question = consent_entry::enter(&self.pending, &request);
         let answer = tokio::select! {
             biased;
             () = cancel.cancelled() => None,
             answer = receiver => answer.ok().flatten(),
             () = tokio::time::sleep(self.timeout()) => None,
         };
+        drop(question);
         self.pending().remove(&id);
         if answer.is_none() {
             // The window may still show the question; a late answer would do nothing.

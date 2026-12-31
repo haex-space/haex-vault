@@ -1,6 +1,7 @@
 //! Where the live code stands and the shared state that guards it and announces its changes.
 
 use super::{Emit, ANNOUNCE_BYTES};
+use crate::consent::OpenTicket;
 use crate::locks::lock_or_recover;
 use crate::sync::link::host::Decision;
 use crate::sync::link::status::{LinkProgress, LinkingStage, LinkingStatus};
@@ -25,6 +26,8 @@ pub(super) enum Slot {
         remote_id: String,
         link_id: Option<String>,
         cancel: CancellationToken,
+        /// The question in the consent register, while nobody answered.
+        question: Option<OpenTicket>,
     },
     /// A paused link is being continued by the new device (spec 106): shown as a transfer, with
     /// progress counted over every attempt. Nothing to answer, nothing to cancel here.
@@ -141,9 +144,26 @@ impl Shared {
                     remote_id,
                     link_id: None,
                     cancel,
+                    question: None,
                 };
                 drop(slot);
                 self.announce();
+            }
+        }
+    }
+
+    /// Keeps `question` open while the device of code `id` waits for an answer.
+    pub(super) fn asked(&self, id: u64, ticket: OpenTicket) {
+        let mut slot = self.slot();
+        if let Slot::Awaiting {
+            id: live,
+            decide: Some(_),
+            question,
+            ..
+        } = &mut *slot
+        {
+            if *live == id {
+                *question = Some(ticket);
             }
         }
     }

@@ -446,3 +446,6 @@ fn a_question_raised_during_an_agent_call_names_the_agent() {
     let requests = s.recorded.named("extension-permission-request");
     assert_eq!(requests[0]["byAgent"], true);
 }
+
+#[path = "permissions_consent_tests.rs"]
+mod consent_register;

@@ -30,6 +30,7 @@ fn awaiting(shared: &Shared, id: u64, decided: bool) {
         remote_id: "ab".repeat(32),
         link_id: None,
         cancel: CancellationToken::new(),
+        question: None,
     };
 }
 
@@ -239,6 +240,7 @@ fn a_continuation_does_not_push_aside_a_new_device_that_waits_for_its_answer() {
         remote_id: "ab".repeat(32),
         link_id: None,
         cancel: CancellationToken::new(),
+        question: None,
     };
 
     host.resume_progress(Some("other".into()), progress(1, 2));

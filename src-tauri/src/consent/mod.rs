@@ -33,6 +33,8 @@ pub enum Missing {
     Tag,
     /// The password of the vault.
     Passphrase,
+    /// Nothing does: the question can only be refused.
+    YesNotOffered,
 }
 
 /// What a question is about, and what a yes and a no answer.

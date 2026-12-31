@@ -267,6 +267,7 @@ pub(crate) fn setup(app: &mut tauri::App) -> std::result::Result<(), Box<dyn std
     app.manage(mcp);
     // Spec 126: a question can end without the window's own answer; its dialog then goes.
     let handle = app.handle().clone();
+    chat::approvals::on_register_decision(app.handle().clone());
     consent::register().on_closed(std::sync::Arc::new(move |id| {
         let _ = handle.emit(consent::EVENT_QUESTION_CLOSED, id);
     }));

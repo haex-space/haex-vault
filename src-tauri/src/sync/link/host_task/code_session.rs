@@ -1,5 +1,6 @@
 //! Everything one code does, from waiting for the meeting to the end of the link, and dialing the new installation.
 
+use super::link_consent;
 use super::{now_ms, Shared, CLOSE_GRACE, DECISION_TIMEOUT, DIAL_ATTEMPT, DIAL_TIMEOUT};
 use crate::sync::handshake::local_schema;
 use crate::sync::link::address_classes::AddressClasses;
@@ -70,7 +71,9 @@ pub(super) async fn drive(
     let on_new_device = {
         let shared = Arc::clone(shared);
         move |new: host::NewDevice| {
-            shared.awaiting(id, new.name, crate::sync::keys::hex(&remote), decide)
+            let (name, remote) = (new.name, crate::sync::keys::hex(&remote));
+            shared.awaiting(id, name.clone(), remote.clone(), decide);
+            link_consent::enter(&shared, id, &name, &remote)
         }
     };
     let decision = async {
