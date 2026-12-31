@@ -17,7 +17,6 @@ pub(super) fn enter(ctx: &CallContext, request_id: &str, message: &str) -> OpenT
             &[&extension],
             |r| r.get::<_, String>(0),
         )
-        .map_err(Into::into)
     });
     let mut facts = Facts::new(
         ConsentKind::ExtensionConfirm,
