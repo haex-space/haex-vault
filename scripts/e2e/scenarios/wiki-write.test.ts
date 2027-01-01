@@ -112,8 +112,11 @@ scenario('wiki-write', {}, async (ctx) => {
   )
   await instance.click('[data-testid="wiki-graph-point"][aria-label="Faden"]')
   await instance.waitForDisplayed('wiki-page')
-  await ctx.waitFor('the page of the point', async () =>
-    (await textOf(instance, 'wiki-page')).includes('Faden'),
+  // By its heading: the text of the other page names this one too.
+  await ctx.waitFor('the page of the point', () =>
+    instance.exec<boolean>(
+      `return document.querySelector('[data-testid="wiki-page"] h1')?.innerText.trim() === 'Faden'`,
+    ),
   )
   ctx.step('the graph links both pages and opens one')
 })
