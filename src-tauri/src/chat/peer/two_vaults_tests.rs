@@ -174,10 +174,32 @@ async fn a_device_without_a_record_gets_nothing_until_its_record_appears() {
     ben.start().await;
     // The next attempt now, instead of after the back-off.
     anna.session.wake.notify_one();
-    ben.wait_for(&anna, "the message once the record is there", |m| {
-        !m.is_empty()
-    })
-    .await;
+    // This wait has timed out under load; say what the sender and the relay held then.
+    let deadline = tokio::time::Instant::now() + LIMIT;
+    while ben.messages_with(&anna).is_empty() {
+        if tokio::time::Instant::now() >= deadline {
+            let outbox: Vec<_> = anna
+                .db
+                .read_blocking(|r| Ok(outbox::due(r, i64::MAX - 1)?))
+                .expect("outbox")
+                .into_iter()
+                .map(|entry| {
+                    (
+                        entry.attempts,
+                        entry.next_at - anna.clock.now(),
+                        entry.pending,
+                    )
+                })
+                .collect();
+            panic!(
+                "no message once the record is there; state {:?}, outbox (attempts, due in ms, \
+                 pending) {outbox:?}, wraps for Ben on the relay {}",
+                state_of(&anna.messages_with(&ben), "Bist du da?"),
+                relay_holds_only_sessions(&url, &ben).await
+            );
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
