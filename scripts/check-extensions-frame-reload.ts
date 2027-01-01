@@ -62,8 +62,11 @@ function frameWithBackend() {
       detectPlatform: () => 'linux',
       embeddedShortcuts: () => [],
     },
-    '~/composables/useControllerDialog': {
-      controllerDialogOpen: vue.ref(false),
+    '#haex-ui/composables/useController': {
+      controllerOperating: vue.ref(false),
+    },
+    '#haex-ui/lib/controller/scheme': {
+      controllerScheme: vue.shallowRef({}),
     },
     '~/composables/useFrameConfirmDialog': {
       useFrameConfirmDialog: () => ({

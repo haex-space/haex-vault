@@ -4,6 +4,7 @@
  * extension. The person chooses an action and presses the button for it; a button in use changes
  * places. Saved at once, for this device.
  */
+import { controllerOperating } from '#haex-ui/composables/useController'
 import { buttonName, connectedPadId } from '#haex-ui/lib/controller/names'
 import {
   CONTROLLER_ACTIONS,
@@ -60,7 +61,13 @@ const { pause, resume } = useRafFn(
   () => {
     const action = asked.value
     if (!action) return pause()
-    if (performance.now() > waitUntil) {
+    // A press for a dialog that came up, or for another window, is not the answer.
+    if (
+      performance.now() > waitUntil ||
+      controllerOperating.value ||
+      document.hidden ||
+      !document.hasFocus()
+    ) {
       asked.value = null
       return pause()
     }
