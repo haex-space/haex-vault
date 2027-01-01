@@ -212,6 +212,7 @@ async fn a_question_about_passwords_is_not_shown_to_a_profile_without_their_righ
     use crate::consent::{Asker, ConsentKind, Effect, Facts, Lasts};
     let rig = rig(DesktopLevel::Look, true);
     rig.start().await.expect("started");
+    tokio::time::pause();
     for (kind, action) in [
         (ConsentKind::BrowserEntryFill, None),
         (ConsentKind::ToolCall, Some("passwords_entry_create")),
@@ -231,12 +232,13 @@ async fn a_question_about_passwords_is_not_shown_to_a_profile_without_their_righ
         drop(open);
         // The window may still show it.
         assert_eq!(code(rig.call(LOOK, json!({})).await), "passwords_open");
-        std::thread::sleep(crate::consent::PASSWORDS_LINGER);
+        tokio::time::advance(crate::consent::PASSWORDS_LINGER).await;
     }
     let shown = rig.register.shows_passwords();
     assert_eq!(code(rig.call(LOOK, json!({})).await), "passwords_open");
     drop(shown);
-    std::thread::sleep(crate::consent::PASSWORDS_LINGER);
+    assert_eq!(code(rig.call(LOOK, json!({})).await), "passwords_open");
+    tokio::time::advance(crate::consent::PASSWORDS_LINGER).await;
     rig.call(LOOK, json!({ "always": true }))
         .await
         .expect("a picture once it is answered");

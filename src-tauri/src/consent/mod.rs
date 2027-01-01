@@ -12,9 +12,11 @@ mod facts;
 
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, LazyLock, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use tokio::sync::watch;
+// Tokio's clock, so that a test can move it.
+use tokio::time::Instant;
 
 use crate::locks::lock_or_recover;
 
