@@ -29,6 +29,7 @@ const SOURCE: &str = "00000000-0000-4000-8000-000000000001";
 const VERSION: &str = "00000000-0000-4000-8000-000000000002";
 const EXTRACTION: &str = "00000000-0000-4000-8000-000000000003";
 const QUOTE: &str = "00000000-0000-4000-8000-000000000004";
+const LATE_QUOTE: &str = "00000000-0000-4000-8000-000000000005";
 
 /// An open vault whose one source has a version with a quote and a full copy.
 struct Fixture {
@@ -231,10 +232,9 @@ fn quote_again(device: &Device) {
                                     span_end, normalized_start, normalized_end, excerpt_text,
                                     excerpt_start, excerpt_end, excerpt_cut, verified_at,
                                     verified_on_device, verifier_version)
-                 VALUES ('00000000-0000-4000-8000-000000000005', ?1, 'Der', 'de', 0, 3, 0, 3,
-                         'Der Inhalt', 0, 10, 'quote_only', '2026-01-02T00:00:00Z', 'dev',
-                         'verify/1')",
-                params![EXTRACTION],
+                 VALUES (?2, ?1, 'Der', 'de', 0, 3, 0, 3, 'Der Inhalt', 0, 10, 'quote_only',
+                         '2026-01-02T00:00:00Z', 'dev', 'verify/1')",
+                params![EXTRACTION, LATE_QUOTE],
             )?;
             Ok(())
         })
@@ -270,17 +270,27 @@ fn replace_from(from: &Device, into: &Device) {
     prune_absent_and_advance(&into.replica, &kept, &served).expect("prune");
 }
 
-/// The content is gone from `f`, with its file, and a marker stands in its place.
-fn gone(f: &Fixture) {
+/// No row of the content is left on `f`. Asked right after a pull, before [`apply`] could hide
+/// a delete the pull failed to bring.
+fn rows_gone(f: &Fixture) {
     for table in ["source_version", "source_extraction", "quote", "full_copy"] {
         assert_eq!(count(f, table), 0, "{table}");
     }
-    assert_eq!(
-        count(
-            f,
-            "removed_content WHERE kind = 'source_version' AND reason = 'Test'"
-        ),
-        1,
+}
+
+/// Whether `f` holds the removal marker of `id`, of the kind a reference resolves it by.
+fn marked(f: &Fixture, kind: &str, id: &str) -> bool {
+    count(
+        f,
+        &format!("removed_content WHERE id = '{id}' AND kind = '{kind}' AND reason = 'Test'"),
+    ) == 1
+}
+
+/// The content is gone from `f`, with its file, and a marker stands in its place.
+fn gone(f: &Fixture) {
+    rows_gone(f);
+    assert!(
+        marked(f, "source_version", VERSION),
         "references show removed"
     );
     assert!(!f.blobs.exists(&f.copy).expect("look for the copy"));
@@ -294,6 +304,8 @@ async fn a_removal_reaches_a_second_device() {
     answer.expect("remove");
 
     second.device.pull_from(&first.device);
+    rows_gone(&second);
+    assert!(marked(&second, "source_version", VERSION));
     assert!(
         second
             .blobs
@@ -324,11 +336,10 @@ async fn a_removal_reaches_a_device_that_missed_the_delete_markers() {
         .expect("prune the delete markers");
 
     replace_from(&first.device, &second.device);
-    assert_eq!(
-        count(&second, "full_copy"),
-        0,
-        "the snapshot drops the rows"
-    );
+    for table in ["source_version", "source_extraction", "full_copy"] {
+        assert_eq!(count(&second, table), 0, "the snapshot drops {table}");
+    }
+    assert!(marked(&second, "source_version", VERSION));
     assert!(
         second
             .blobs
@@ -341,13 +352,22 @@ async fn a_removal_reaches_a_device_that_missed_the_delete_markers() {
         1,
         "the snapshot keeps its own quote"
     );
-    let second = apply(second).await;
 
-    gone(&second);
-    // And nothing comes back from the device that was away.
+    // The first device pulls the quote before the second one has removed it.
     first.device.pull_from(&second.device);
+    assert_eq!(count(&first, "quote"), 1, "the late quote arrives");
     let first = apply(first).await;
     gone(&first);
+    assert!(marked(&first, "quote", LATE_QUOTE));
+
+    let second = apply(second).await;
+    gone(&second);
+    assert!(marked(&second, "quote", LATE_QUOTE));
+
+    // And nothing comes back from the device that was away.
+    first.device.pull_from(&second.device);
+    gone(&first);
+    assert!(marked(&first, "quote", LATE_QUOTE));
     done(first).await;
     done(second).await;
 }
