@@ -53,7 +53,7 @@ of the permissions are search hits of the page. An unknown feature shows the pag
 
 ## `PermissionsHint`
 
-Properties: the feature, and whether it is on. Directly above the group of the setting: "‹Berechtigung› ist nicht erlaubt",
+Property: the feature. It is shown only while the feature is on. Directly above the group of the setting: "‹Berechtigung› ist nicht erlaubt",
 what does not work because of it, the button "Zur Berechtigung" and a button to dismiss. No role `alert`.
 
 Test ids: `permission-hint-<feature>`, `permission-hint-<feature>-open`, `permission-hint-<feature>-dismiss`.

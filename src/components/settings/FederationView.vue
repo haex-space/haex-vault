@@ -117,6 +117,8 @@ onBeforeUnmount(() => {
       </UiButton>
     </div>
 
+    <PermissionsHint v-if="store.devices.length > 1" feature="deviceSync" />
+
     <SettingsGroup
       v-if="!store.loading && !store.error"
       :label="t('settings.federation.devicesLabel')"

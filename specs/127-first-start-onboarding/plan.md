@@ -25,7 +25,7 @@ The decisions are in [research.md](research.md) (R1 to R15).
 **Primary Dependencies**: what the repository has: Tauri 2, `ts-rs`, `haex-ui`, `@vueuse/core`. **No new dependency.**
 
 **Storage**: one empty marker file beside the vaults (R1) and one device-scoped preference per dismissed hint (R10; its
-scope is an open question of the spec). No migration. See [data-model.md](data-model.md).
+it holds per vault and device). No migration. See [data-model.md](data-model.md).
 
 **Testing**: targeted `cargo test`, `node --test scripts/check-*.ts`, end-to-end scenarios on the desktop and on the
 Android emulator (API 35), and a phone with Android 17 for the local network.

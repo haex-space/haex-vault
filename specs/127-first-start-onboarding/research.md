@@ -137,8 +137,7 @@ the assistant off (R3). The camera has no setting that is on, so it has no hint.
 `/general/permissions/for/<feature>`, where that permission stands on top under "Needed for ‹setting›".
 
 Dismissing stores the missing permissions in the device-scoped preference `permissions.hint.<feature>`. Such a
-preference is kept in the vault, so it holds per vault and device; whether that is wanted is an open question of the
-spec. The hint shows when a permission is missing that is not in it (FR-015).
+preference is kept in the vault, so it holds per vault and device, as the operator decided on 2027-01-01. The hint shows when a permission is missing that is not in it (FR-015).
 
 **Why a preference**: hints show only inside an open vault, and the device scope exists. A file beside the vaults would need
 a format of its own.

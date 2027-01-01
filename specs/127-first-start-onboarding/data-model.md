@@ -50,7 +50,7 @@ Features, in the same file: `id`, the permissions it needs, and the key of the s
 
 ## Dismissed hint (vault and device)
 
-Preference in the device scope (stored in the vault; see the spec's open question), key `permissions.hint.<feature>`, value: the ids of the permissions that were missing when
+Preference in the device scope (stored in the vault), key `permissions.hint.<feature>`, value: the ids of the permissions that were missing when
 the hint was dismissed, as a JSON list. A value that cannot be read counts as not dismissed.
 
 ## Preferences written by the onboarding
