@@ -260,10 +260,11 @@ async fn tell_desktop_session<R: Runtime>(app: &AppHandle<R>, state: &State<'_, 
     };
     let Ok(db) = state.database() else { return };
     let subject = running.subject();
+    let of = subject.clone();
     let rights = db
-        .read(move |q| super::local::rights_for(q, subject.as_ref()))
+        .read(move |q| super::local::rights_for(q, of.as_ref()))
         .await;
-    running.rights_changed(&rights.unwrap_or_default());
+    running.rights_changed(subject.as_ref(), &rights.unwrap_or_default());
 }
 
 fn set_rights_if_current(

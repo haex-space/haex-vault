@@ -33,7 +33,8 @@ pub fn device_state() -> Result<DeviceState, Error>; // Free { since }, Running,
 impl DeviceHold { pub fn take() -> Result<Self, Error>; pub fn held_for(&self) -> Duration; }
 ```
 
-`AccessOptions` holds an optional restore token; the answer may bring a new one. `Screen` can be given back by an ended session
+`AccessOptions` holds an optional restore token; the answer may bring a new one. With `screen_only` the system is not asked for
+the right to operate, and the screen takes no input; HaexVault asks this way as long as the agent only looks. `Screen` can be given back by an ended session
 and used for the next one (R15).
 
 ## Rules the library keeps

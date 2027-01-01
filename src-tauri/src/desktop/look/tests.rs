@@ -24,7 +24,11 @@ struct Fake {
     rights: Arc<Mutex<Rights>>,
     reader: Arc<Mutex<Reader>>,
     turn: Arc<Mutex<String>>,
+    /// Runs when the reader is asked for the given number of times.
+    meanwhile: Arc<Mutex<Option<(u32, Meanwhile)>>>,
 }
+
+type Meanwhile = Box<dyn FnOnce() + Send>;
 
 #[async_trait]
 impl LookEnv for Fake {
@@ -33,6 +37,19 @@ impl LookEnv for Fake {
     }
 
     fn reader(&self) -> Reader {
+        let due = {
+            let mut meanwhile = lock_or_recover(&self.meanwhile);
+            match meanwhile.as_mut() {
+                Some((calls, _)) if *calls > 1 => {
+                    *calls -= 1;
+                    None
+                }
+                _ => meanwhile.take(),
+            }
+        };
+        if let Some((_, happen)) = due {
+            happen();
+        }
         lock_or_recover(&self.reader).clone()
     }
 
@@ -86,6 +103,7 @@ fn rig(level: DesktopLevel, yes: bool) -> Rig {
             subject: Some(Subject::Model("eyes".into())),
         })),
         turn: Arc::new(Mutex::new("turn-1".into())),
+        meanwhile: Default::default(),
     };
     let tools = LookTools {
         env: env.clone(),
@@ -319,7 +337,10 @@ async fn every_turn_gets_a_picture_first_and_the_provider_is_part_of_the_yes() {
 async fn a_revoked_right_ends_the_running_session() {
     let rig = rig(DesktopLevel::Look, true);
     rig.start().await.expect("started");
-    rig.tools.sessions.rights_changed(&Rights::default());
+    let of = Subject::Model("eyes".into());
+    rig.tools
+        .sessions
+        .rights_changed(Some(&of), &Rights::default());
     assert!(rig.tools.sessions.screens().is_none());
 }
 
@@ -336,4 +357,31 @@ async fn nothing_is_shown_while_a_tab_of_a_covered_app_is_open() {
         .expect("look")
         .images
         .is_empty());
+}
+
+#[tokio::test]
+async fn rights_read_for_an_ended_session_leave_the_next_one_running() {
+    let rig = rig(DesktopLevel::Look, true);
+    rig.start().await.expect("started");
+    let other = Subject::Model("another".into());
+    rig.tools
+        .sessions
+        .rights_changed(Some(&other), &Rights::default());
+    assert!(rig.tools.sessions.screens().is_some());
+}
+
+#[tokio::test]
+async fn a_tab_opened_and_closed_while_the_picture_is_taken_withholds_it() {
+    let rig = rig(DesktopLevel::Look, true);
+    rig.start().await.expect("started");
+    let sessions = rig.tools.sessions.clone();
+    // A look asks who reads before it takes the picture and again afterwards.
+    *lock_or_recover(&rig.env.meanwhile) = Some((
+        2,
+        Box::new(move || {
+            sessions.covered(true);
+            sessions.covered(false);
+        }),
+    ));
+    assert_eq!(code(rig.call(LOOK, json!({})).await), "passwords_open");
 }

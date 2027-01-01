@@ -459,7 +459,7 @@ wasmtime = { version = "51", default-features = false, features = ["runtime", "c
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 trash = "5.2"
 # Spec 126 (research R1): the screen of this device for an agent; desktop systems only.
-haex-desktop-control = { git = "https://github.com/haex-space/haex-desktop-control", rev = "666ac1da8d785231948689b368ebf3044fdfd4a8", optional = true }
+haex-desktop-control = { git = "https://github.com/haex-space/haex-desktop-control", rev = "62b36eb0fce524dbbf12afccf1b0c762f5b37999", optional = true }
 
 # llama.cpp (spec 070) without OpenMP: ggml's own thread pool, as on Android and the Mac. OpenMP would add
 # a runtime library the installers do not carry (`vcomp140.dll` beside Tauri's static VC runtime on
@@ -539,7 +539,7 @@ rsa = { version = "=0.10.0-rc.18", features = ["getrandom"] }
 x509-cert = { version = "0.3", default-features = false, features = ["std", "builder"] }
 
 # Spec 126: a screen in memory, so that no test asks for the real one.
-haex-desktop-control = { git = "https://github.com/haex-space/haex-desktop-control", rev = "666ac1da8d785231948689b368ebf3044fdfd4a8", features = ["stand-in"] }
+haex-desktop-control = { git = "https://github.com/haex-space/haex-desktop-control", rev = "62b36eb0fce524dbbf12afccf1b0c762f5b37999", features = ["stand-in"] }
 
 # Every `unsafe` block and impl states its invariant in a `// SAFETY:` comment (issue #1336, RULE-8).
 [lints.clippy]
