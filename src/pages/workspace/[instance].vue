@@ -112,7 +112,7 @@ const sessionRestored = ref(false)
 watch([sessionRestored, () => route.query.open], ([restored]) => {
   if (restored) {
     void consumeDeepLink().catch((error: unknown) => {
-      openFailed(error instanceof Error ? error.message : String(error))
+      openFailed(errString(error))
     })
   }
 })

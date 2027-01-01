@@ -31,16 +31,23 @@ const {
   importFile,
   importFileName,
   chooseVaultFileAsync,
+  opening,
   openedAsync,
 } = useVaultOpening()
 const createForm = useTemplateRef('createForm')
+const importSheet = useTemplateRef('importSheet')
 
-/** While the vault is being made, nothing leads away from it. */
-const creating = computed(() => createForm.value?.submitting === true)
+/** While a vault is being made, read in or opened, nothing leads away from it. */
+const holding = computed(
+  (): boolean =>
+    createForm.value?.submitting === true ||
+    importSheet.value?.submitting === true ||
+    opening.value,
+)
 
 /** Back closes what is open on the page, and the page with what was typed on it stays. */
 function closeOpen(): boolean {
-  if (creating.value) return true
+  if (holding.value) return true
   if (importSheetOpen.value) {
     importSheetOpen.value = false
     return true
@@ -78,7 +85,7 @@ async function chooseLanguage(value: string) {
     await language.showAsync(value)
   } catch (error) {
     toast.error(t('landing.languageFailed'), {
-      description: error instanceof Error ? error.message : String(error),
+      description: errString(error),
     })
   }
 }
@@ -178,7 +185,7 @@ onMounted(async () => {
       :title="t('onboarding.permissions.title')"
       :description="t('onboarding.permissions.description')"
       :position="position"
-      back
+      :back="!holding"
       @back="onboarding.back"
     >
       <PermissionsList
@@ -230,19 +237,20 @@ onMounted(async () => {
       :title="t('onboarding.vault.title')"
       :description="t('onboarding.vault.description')"
       :position="position"
-      :back="!creating"
+      :back="!holding"
       @back="onboarding.back"
     >
       <OnboardingCreateForm
         ref="createForm"
         form-id="onboarding-create-form"
+        :disabled="holding"
         @created="openedAsync"
       />
       <UiButton
         type="button"
         variant="outline"
         class="w-full"
-        :disabled="creating"
+        :disabled="holding"
         data-testid="onboarding-open-file"
         @click="chooseVaultFileAsync"
       >
@@ -265,7 +273,7 @@ onMounted(async () => {
           type="button"
           variant="ghost"
           class="h-auto w-full whitespace-normal"
-          :disabled="creating"
+          :disabled="holding"
           data-testid="onboarding-other-device"
           @click="toStartPageAsync"
         >
@@ -275,6 +283,7 @@ onMounted(async () => {
     </OnboardingPage>
 
     <OnboardingImportVaultSheet
+      ref="importSheet"
       v-model:open="importSheetOpen"
       :file="importFile"
       :file-name="importFileName"

@@ -2,21 +2,29 @@
 //!
 //! Each module asks with its own event and its own answer. What they have in common is here: which
 //! questions are open, what they are about, and a yes or a no that means the same as a click in
-//! the window. The voice conversation reads them out and decides them, and an agent that operates
-//! the screen waits while one is open.
+//! the window. The voice conversation reads them out and decides them. No question stops or pauses
+//! an agent at the screen (spec 126 FR-016a); a look is only refused while a window can show data
+//! of the password manager to a profile without that right (FR-017).
 //!
 //! The register is one per process, as a process holds one vault session.
 
 mod facts;
 
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, LazyLock, Mutex};
+use std::time::Duration;
 
 use tokio::sync::watch;
+// Tokio's clock, so that a test can move it.
+use tokio::time::Instant;
 
 use crate::locks::lock_or_recover;
 
 pub use facts::{Asker, ConsentKind, Effect, Facts, Lasts};
+
+/// How long a password question or dialog still counts after it closed: the window takes it away
+/// only once it heard of that.
+pub(crate) const PASSWORDS_LINGER: Duration = Duration::from_millis(500);
 
 /// What the user lets happen with a plain yes.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -101,7 +109,12 @@ struct Inner {
     /// How many are open.
     open: watch::Sender<usize>,
     closed: Mutex<Option<ClosedNotice>>,
-    opened: AtomicU64,
+    /// How many questions and dialogs that name passwords ever came up.
+    with_passwords: AtomicU64,
+    /// Dialogs on the screen that can show passwords, with or without an open question.
+    shown_with_passwords: AtomicUsize,
+    /// When the last of them closed.
+    passwords_closed: Mutex<Option<Instant>>,
 }
 
 /// The open questions. Cheap to clone.
@@ -114,7 +127,9 @@ impl Default for ConsentRegister {
             entries: Mutex::new(Vec::new()),
             open: watch::Sender::new(0),
             closed: Mutex::new(None),
-            opened: AtomicU64::new(0),
+            with_passwords: AtomicU64::new(0),
+            shown_with_passwords: AtomicUsize::new(0),
+            passwords_closed: Mutex::new(None),
         }))
     }
 }
@@ -136,7 +151,7 @@ impl ConsentRegister {
         missing: Option<Missing>,
         decide: Decide,
     ) -> OpenTicket {
-        self.0.opened.fetch_add(1, Ordering::SeqCst);
+        let names = facts.names_passwords();
         self.change(|entries| {
             entries.push(Entry {
                 id: id.to_owned(),
@@ -144,6 +159,10 @@ impl ConsentRegister {
                 missing,
                 decide: Some(decide),
             });
+            // After the push: who reads the new count also finds the question.
+            if names {
+                self.0.with_passwords.fetch_add(1, Ordering::SeqCst);
+            }
         });
         OpenTicket {
             register: self.clone(),
@@ -163,9 +182,32 @@ impl ConsentRegister {
             .collect()
     }
 
-    /// How many were ever entered: who compares two readings also sees one that closed in between.
-    pub fn opened(&self) -> u64 {
-        self.0.opened.load(Ordering::SeqCst)
+    /// For a dialog that stays on the screen longer than its questions are open.
+    #[must_use = "the dialog counts until the guard is dropped"]
+    pub fn shows_passwords(&self) -> ShownDialog {
+        self.0.shown_with_passwords.fetch_add(1, Ordering::SeqCst);
+        self.0.with_passwords.fetch_add(1, Ordering::SeqCst);
+        ShownDialog(self.clone())
+    }
+
+    /// Whether the window of an open question or dialog can show data of the password manager.
+    pub fn names_passwords(&self) -> bool {
+        self.0.shown_with_passwords.load(Ordering::SeqCst) > 0
+            || lock_or_recover(&self.0.entries)
+                .iter()
+                .any(|entry| entry.facts.names_passwords())
+            || lock_or_recover(&self.0.passwords_closed)
+                .is_some_and(|at| at.elapsed() < PASSWORDS_LINGER)
+    }
+
+    fn passwords_closed(&self) {
+        *lock_or_recover(&self.0.passwords_closed) = Some(Instant::now());
+    }
+
+    /// How many such questions and dialogs ever came up: who compares two readings also sees one that
+    /// closed in between.
+    pub fn password_questions(&self) -> u64 {
+        self.0.with_passwords.load(Ordering::SeqCst)
     }
 
     pub fn is_open(&self) -> bool {
@@ -210,6 +252,13 @@ impl ConsentRegister {
         let mut closed = false;
         self.change(|entries| {
             let before = entries.len();
+            if entries
+                .iter()
+                .any(|entry| entry.id == id && entry.facts.names_passwords())
+            {
+                // Before it is gone, so that no reader sees neither.
+                self.passwords_closed();
+            }
             entries.retain(|entry| entry.id != id);
             closed = entries.len() < before;
         });
@@ -232,6 +281,20 @@ impl ConsentRegister {
         change(&mut entries);
         // Under the lock, so that the counts arrive in their order.
         self.0.open.send_replace(entries.len());
+    }
+}
+
+/// Counts a dialog that can show passwords; dropping it ends that.
+pub struct ShownDialog(ConsentRegister);
+
+impl Drop for ShownDialog {
+    fn drop(&mut self) {
+        // Before the count falls, so that no reader sees neither.
+        self.0.passwords_closed();
+        (self.0)
+            .0
+            .shown_with_passwords
+            .fetch_sub(1, Ordering::SeqCst);
     }
 }
 

@@ -15,6 +15,8 @@ export function useVaultOpening() {
   const importSheetOpen = ref(false)
   const importFile = ref<PickedFile | null>(null)
   const importFileName = ref('')
+  /** A vault is there and its workspace is not open yet. */
+  const opening = ref(false)
 
   /** Spec 043 (FR-002a): a vault file from elsewhere, chosen in the system's dialog; the sheet asks
    * for its passphrase. On a desktop the dialog shows `.db` files, on Android every file. */
@@ -34,6 +36,7 @@ export function useVaultOpening() {
 
   /** Makes the vault the active one and opens its workspace. */
   async function openedAsync(name: string) {
+    opening.value = true
     store.setActiveInstance(name)
     // Spec 042 (FR-009): the vault's language wins, a vault without one stores the active one. A
     // read error never keeps the vault from opening.
@@ -42,9 +45,13 @@ export function useVaultOpening() {
     } catch (error) {
       console.error('[settings] reading the language failed', error)
     }
-    await navigateTo(`/workspace/${encodeURIComponent(name)}`, {
-      replace: true,
-    })
+    try {
+      await navigateTo(`/workspace/${encodeURIComponent(name)}`, {
+        replace: true,
+      })
+    } finally {
+      opening.value = false
+    }
   }
 
   return {
@@ -52,6 +59,7 @@ export function useVaultOpening() {
     importFile,
     importFileName,
     chooseVaultFileAsync,
+    opening,
     openedAsync,
   }
 }
