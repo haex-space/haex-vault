@@ -139,14 +139,16 @@ impl Facts {
             | ExtensionStorage => true,
             // Tags to choose the scope from, or the ones a profile is limited to.
             BridgeConnect | BridgeWrite | AgentRegistration => true,
+            // Title and text are the extension's own and may name a login.
+            ExtensionConfirm => true,
             // A call or a permission of the password manager shows what it is about.
             ToolCall | AgentCall | ExtensionPermission => {
                 self.action.as_deref().is_some_and(|action| {
                     action.starts_with("passwords") || action.starts_with("wallet")
                 })
             }
-            PeerInvitation | ExtensionConfirm | ModelReplacement | DeviceAdmission | DeviceLink
-            | BrowserSite | BrowserAction | BrowserNewTab | BrowserTakeover | BrowserDownload
+            PeerInvitation | ModelReplacement | DeviceAdmission | DeviceLink | BrowserSite
+            | BrowserAction | BrowserNewTab | BrowserTakeover | BrowserDownload
             | BrowserSwitchOn | MemoryWrite | StorageAccess | FolderAccess | ContactsAccess
             | FileShare | ContactShare | DesktopSession | SyncRuleCreate | SyncRuleUpdate
             | SyncRuleDelete => false,

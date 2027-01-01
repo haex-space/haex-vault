@@ -187,6 +187,9 @@ impl<E: LookEnv> LookTools<E> {
                 "The window has not covered the passwords yet. Try again.",
             ));
         }
+        // Read before the check, so that nothing opening in between goes unnoticed.
+        let opened = self.sessions.passwords_opened();
+        let asked = self.register.password_questions();
         self.refuse_open_passwords()?;
         let turn = self.env.turn();
         let always = input
@@ -198,8 +201,6 @@ impl<E: LookEnv> LookTools<E> {
         // "unchanged" against one that was thrown away.
         let shown_before = lock_or_recover(&self.shown_in).take();
         let session = self.sessions.current();
-        let opened = self.sessions.passwords_opened();
-        let asked = self.register.password_questions();
         let result = self.sessions.look(always).await.map_err(desktop_error)?;
         // A stop or another model may have come while the picture was taken. An open question
         // is no reason to withhold it (FR-016a).
