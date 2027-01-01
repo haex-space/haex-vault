@@ -2,7 +2,14 @@
 // question, a failure and "allow recommended" do with them.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { readonly, ref, shallowReadonly } from 'vue'
+import {
+  nextTick,
+  readonly,
+  ref,
+  shallowReadonly,
+  shallowRef,
+  watch,
+} from 'vue'
 
 import { recommendedToAsk } from '../src/lib/permissions/registry.ts'
 import { composablePath, runComposable } from './lib/composable-sandbox.ts'
@@ -29,6 +36,8 @@ function load(
     (specifier) => modules[specifier],
     {
       ref,
+      shallowRef,
+      watch,
       readonly,
       shallowReadonly,
       onMounted: () => {},
@@ -38,7 +47,7 @@ function load(
       }),
     },
   ) as {
-    usePermissions: () => {
+    usePermissions: (options?: { reportUnread: boolean }) => {
       entries: { value: Entry[] | null }
       failed: { value: boolean }
       busy: { value: string | null }
@@ -46,7 +55,8 @@ function load(
       allowRecommendedAsync: () => Promise<void>
     }
   }
-  return { view: usePermissions(), calls, toasts }
+  // `another` is a second view of the same window, as a hint beside the permissions page.
+  return { view: usePermissions(), another: usePermissions, calls, toasts }
 }
 
 test('a state that cannot be read keeps its row and says so', async () => {
@@ -106,4 +116,23 @@ test('a list that cannot be read is marked until a read succeeds', async () => {
   works = true
   await view.readAsync()
   assert.equal(view.failed.value, false)
+})
+
+test('what one view reads later reaches a view that stayed mounted', async () => {
+  let state = 'denied'
+  const { view, another } = load(() => [{ permission: 'contacts', state }])
+  const hint = another({ reportUnread: false })
+  await hint.readAsync()
+  state = 'granted'
+  await view.readAsync()
+  await nextTick()
+  assert.equal(hint.entries.value?.[0]?.state, 'granted')
+})
+
+test('a view of single permissions does not report one it cannot read', async () => {
+  const { another, toasts } = load(() => [
+    { permission: 'camera', state: 'unknown' },
+  ])
+  await another({ reportUnread: false }).readAsync()
+  assert.deepEqual(toasts, [])
 })

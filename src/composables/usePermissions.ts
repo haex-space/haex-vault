@@ -5,11 +5,16 @@ import type { SystemPermissionEntry } from '@bindings/SystemPermissionEntry'
 import type { SystemPermissionState } from '@bindings/SystemPermissionState'
 import { recommendedToAsk } from '~/lib/permissions/registry'
 
+/** The answer any view got last. A hint stays mounted while its window is hidden, so what the
+ * permissions page reads meanwhile has to reach it. */
+const latest = shallowRef<SystemPermissionEntry[] | null>(null)
+
 /**
- * The states of the system's permissions for one view (spec 127, FR-010, FR-011): read when the view
- * opens and whenever the person comes back, never remembered beyond that. Failures are toasts.
+ * The states of the system's permissions (spec 127, FR-010, FR-011): read when a view opens and
+ * whenever the person comes back. Failures are toasts; `reportUnread: false` is for a view that
+ * shows only some permissions and leaves a single unreadable one to the permissions page.
  */
-export function usePermissions() {
+export function usePermissions({ reportUnread = true } = {}) {
   const { t } = useI18n()
   const { errString } = useErrorString()
 
@@ -30,8 +35,9 @@ export function usePermissions() {
       // An answer a newer read has overtaken says what was, not what is.
       if (mine !== request) return
       entries.value = read
+      latest.value = read
       failed.value = false
-      if (read.some((entry) => entry.state === 'unknown'))
+      if (reportUnread && read.some((entry) => entry.state === 'unknown'))
         toast.error(t('permissions.readFailed'), { id: 'permissions-read' })
     } catch (error) {
       if (mine !== request) return
@@ -68,6 +74,11 @@ export function usePermissions() {
       await requestAsync(permission)
     }
   }
+
+  // A view without an answer of its own stays as it is: it says itself that its read failed.
+  watch(latest, (read) => {
+    if (read && entries.value) entries.value = read
+  })
 
   onMounted(readAsync)
   useAppReturn(() => void readAsync())

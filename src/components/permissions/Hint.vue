@@ -17,7 +17,7 @@ const props = defineProps<{ feature: PermissionFeature }>()
 
 const { t } = useI18n()
 const { errString } = useErrorString()
-const { entries } = usePermissions()
+const { entries } = usePermissions({ reportUnread: false })
 const { getPrefAsync, setPrefAsync } = usePreferences()
 const { currentDeviceInfoAsync } = useDevice()
 const openApp = useAction('wm.app.open')
