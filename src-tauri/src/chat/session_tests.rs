@@ -193,7 +193,7 @@ fn fill_session(
     chat.pending_tool_approvals
         .lock()
         .unwrap()
-        .insert(Uuid::new_v4(), sender);
+        .insert(Uuid::new_v4(), sender.into());
     chat.cancelled_tool_approvals
         .lock()
         .unwrap()

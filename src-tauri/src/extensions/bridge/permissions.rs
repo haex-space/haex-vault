@@ -6,6 +6,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 use super::dispatch::CallContext;
+use super::permission_consent;
 use crate::extensions::error::{Asks, BridgeError, ExtensionErrorCode};
 use crate::extensions::ids::ExtensionTable;
 use crate::extensions::permissions::address_grant::AddressNote;
@@ -165,8 +166,17 @@ fn ask_open_frame(ctx: &CallContext, error: &BridgeError) {
         destination,
         transfer,
     };
+    permission_consent::enter(ctx, &event);
+    let request_id = event.request_id.clone();
     if let Ok(payload) = serde_json::to_value(event) {
         ctx.emitter.emit(PERMISSION_REQUEST, payload);
+    }
+    // A decision of the register may have closed the question before the window heard of it.
+    if !ctx.host.permissions.is_open(&request_id) {
+        ctx.emitter.emit(
+            PERMISSION_REQUEST_CANCELLED,
+            serde_json::json!({ "requestId": request_id }),
+        );
     }
 }
 

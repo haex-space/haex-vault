@@ -248,6 +248,8 @@ pub fn settled(list: &SignedList) -> HashSet<[u8; 32]> {
         .collect()
 }
 
+#[path = "admission_consent.rs"]
+pub(crate) mod consent_questions;
 #[path = "admission_decision.rs"]
 mod decision;
 #[path = "admission_store.rs"]

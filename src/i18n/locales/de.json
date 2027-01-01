@@ -3621,6 +3621,11 @@
       "decide": "Über einen Widerspruch entscheiden",
       "rateSource": "Eine Quelle bewerten",
       "keepFullCopy": "Eine vollständige Kopie einer Quelle behalten"
+    },
+    "desktop": {
+      "sessionStart": "Bildschirm ansehen lassen",
+      "look": "Bildschirm ansehen",
+      "sessionEnd": "Bildschirmansicht beenden"
     }
   },
   "passwords": {
@@ -6752,5 +6757,30 @@
       "noLinks": "Hier ist noch keine Seite verlinkt. Schreibe in einen Text [[Titel]], um auf eine Seite zu verweisen.",
       "missing": "Dieses Wiki gibt es nicht."
     }
+  },
+  "desktop": {
+    "title": "Bildschirm",
+    "level": "Bildschirm sehen",
+    "hint": "Der Agent sieht in jedem Programm, was auf dem Bildschirm steht, auch Passwörter, die dort sichtbar sind. Er bewegt weder Maus noch Tastatur. Vor jeder Sitzung wirst du gefragt.",
+    "off": "Nein",
+    "look": "Ja",
+    "unavailable": "Auf diesem Gerät nicht verfügbar: Dafür braucht es einen Computer, unter Linux mit Wayland.",
+    "question": {
+      "title": "Bildschirm ansehen lassen?",
+      "purpose": "Der Agent sagt, wofür",
+      "local": "Das Modell {model} läuft auf diesem Gerät, die Bilder bleiben hier.",
+      "cloud": "Die Bilder gehen für das Modell {model} an den Anbieter „{provider}“.",
+      "covers": "Mit „Erlauben“ darf der Agent bis zum Stopp immer wieder hinsehen, in jedem Programm. Alles Sichtbare ist auf den Bildern.",
+      "allow": "Erlauben",
+      "deny": "Ablehnen"
+    },
+    "bar": {
+      "running": "Der Agent sieht deinen Bildschirm",
+      "paused": "Pausiert, weil du die Maus bewegt hast",
+      "continue": "Weiter",
+      "stop": "Stopp",
+      "failed": "Das hat nicht geklappt"
+    },
+    "cover": "Verdeckt, solange ein Agent den Bildschirm sieht."
   }
 }

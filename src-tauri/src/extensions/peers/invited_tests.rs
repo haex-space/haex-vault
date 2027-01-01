@@ -17,7 +17,7 @@ use crate::sync::foreign_auth::Nonces;
 type Raw = (Connection, SendStream, RecvStream);
 
 /// Dials `to` as `from` and sends an `Invite` for the test extension with `payload`.
-async fn raw_invite(from: &Vault, to: &Vault, invite: [u8; 16], payload: &[u8]) -> Raw {
+pub(super) async fn raw_invite(from: &Vault, to: &Vault, invite: [u8; 16], payload: &[u8]) -> Raw {
     let (connection, mut send, recv, verified) = from.dial(to).await;
     verified.expect("the exchange worked");
     let message = Message::Invite {
@@ -45,7 +45,7 @@ async fn cut_off(mut raw: Raw) -> bool {
     )
 }
 
-async fn asked_n(vault: &Vault, n: usize) {
+pub(super) async fn asked_n(vault: &Vault, n: usize) {
     vault
         .window
         .wait_until(|w| w.window_events(INVITATION).len() >= n)
@@ -123,6 +123,7 @@ fn sixteen_invitations_wait_in_all() {
         remote: remote(vault),
         answer: None,
         end: CancellationToken::new(),
+        question: None,
     };
     let mut open = Invitations::default();
     // Four vaults with four each fill the 16 places; a fifth vault finds none.

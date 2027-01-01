@@ -254,9 +254,23 @@ pub fn resolve(
     args: PermissionResolveArgs,
     now_ms: i64,
 ) -> Result<()> {
-    let Some(Asked { question, told }) = host.permissions.take(&args.request_id) else {
+    let Some(asked) = host.permissions.take(&args.request_id) else {
         return Ok(());
     };
+    apply(db, host, emitter, device, asked, args, now_ms)
+}
+
+/// What [`resolve`] does with the question it took.
+pub(crate) fn apply(
+    db: &VaultDb,
+    host: &ExtensionHost,
+    emitter: &dyn Emit,
+    device: Uuid,
+    asked: Asked,
+    args: PermissionResolveArgs,
+    now_ms: i64,
+) -> Result<()> {
+    let Asked { question, told } = asked;
     let status = match args.decision {
         PermissionDecision::Allow => PermissionStatus::Granted,
         PermissionDecision::Deny => PermissionStatus::Denied,

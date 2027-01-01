@@ -3032,5 +3032,61 @@
     "core": false,
     "titles": { "de": "Auf die Seite warten", "en": "Wait for the page" },
     "runner": "native"
+  },
+  {
+    "toolName": "desktop_session_start",
+    "actionId": "desktop.session.start",
+    "description": "Ask the user to let you see the screen of this computer, in every program. Needed once before desktop.look. You cannot click or type there.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "purpose": {
+          "type": "string",
+          "description": "What you want to see the screen for, in the words of the user."
+        }
+      },
+      "required": ["purpose"]
+    },
+    "effect": "read",
+    "core": false,
+    "titles": {
+      "de": "Bildschirm ansehen lassen",
+      "en": "Let the agent see the screen"
+    },
+    "runner": "native",
+    "confirmsItself": true
+  },
+  {
+    "toolName": "desktop_look",
+    "actionId": "desktop.look",
+    "description": "Take a picture of the screen as it is now, after desktop.session.start. Answers \"unchanged\" when nothing changed since your last picture.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "always": {
+          "type": "boolean",
+          "description": "Send the picture even when nothing changed."
+        }
+      }
+    },
+    "effect": "read",
+    "core": false,
+    "titles": { "de": "Bildschirm ansehen", "en": "Look at the screen" },
+    "runner": "native",
+    "confirmsItself": true
+  },
+  {
+    "toolName": "desktop_session_end",
+    "actionId": "desktop.session.end",
+    "description": "Stop seeing the screen, as soon as you no longer need it.",
+    "inputSchema": { "type": "object", "properties": {} },
+    "effect": "read",
+    "core": false,
+    "titles": {
+      "de": "Bildschirmansicht beenden",
+      "en": "Stop seeing the screen"
+    },
+    "runner": "native",
+    "confirmsItself": true
   }
 ]

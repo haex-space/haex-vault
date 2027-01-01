@@ -3,6 +3,22 @@
 /// One per kind of question; each has its own wording.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ConsentKind {
+    /// A tool call of a conversation that waits for approval.
+    ToolCall,
+    /// An extension asks for a permission.
+    ExtensionPermission,
+    /// A contact invites the user to an extension.
+    PeerInvitation,
+    /// An extension lets HaexVault ask a yes or no in the extension's own words.
+    ExtensionConfirm,
+    /// An extension wants to add, change, test or remove a storage.
+    ExtensionStorage,
+    /// A job's model failed and another one has to be chosen.
+    ModelReplacement,
+    /// A copy of the vault file asks to join the vault.
+    DeviceAdmission,
+    /// A new device that proved the code asks to be linked.
+    DeviceLink,
     BrowserSite,
     BrowserAction,
     BrowserSubmit,
@@ -28,6 +44,8 @@ pub enum ConsentKind {
     ContactsAccess,
     FileShare,
     ContactShare,
+    /// An agent wants to see the screen (spec 126).
+    DesktopSession,
     SyncRuleCreate,
     SyncRuleUpdate,
     SyncRuleDelete,
@@ -40,6 +58,10 @@ pub enum Asker {
     Agent(String),
     /// Only the name it gives itself, never checked.
     Claimed(String),
+    /// The model of the user's conversation with this id.
+    Conversation(uuid::Uuid),
+    /// A contact, by the name the address book of this vault has for them.
+    Contact(String),
 }
 
 /// How long a plain yes holds.
@@ -77,6 +99,8 @@ pub struct Facts {
     pub writes: bool,
     /// Who gets something: contacts, or the model that reads a folder.
     pub to: Vec<String>,
+    /// Others the answer reaches too, such as extensions that use a removed storage.
+    pub affects: Vec<String>,
     /// The asker's own words, to be marked as such.
     pub claim: Option<String>,
 }
@@ -92,6 +116,7 @@ impl Facts {
             target: None,
             writes: false,
             to: Vec::new(),
+            affects: Vec::new(),
             claim: None,
         }
     }

@@ -62,6 +62,13 @@ impl FixtureWorld {
                 })).collect::<Vec<_>>() })),
                 None => error("no conversation with this id"),
             },
+            // No screen is pictured in the world: a session starts, and looking fails.
+            "desktop_session_start" => ok(json!({
+                "screens": [{ "name": "eDP-1", "width": 1920, "height": 1200 }],
+                "abilities": ["look"],
+            })),
+            "desktop_look" => error("no picture of the screen could be taken"),
+            "desktop_session_end" => ok(json!({ "ended": true })),
             "files_sources" => ok(json!({
                 "device": { "name": self.settings["deviceName"], "roots": ["/"] },
                 "storages": [],

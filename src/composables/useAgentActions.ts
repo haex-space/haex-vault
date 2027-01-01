@@ -9,6 +9,7 @@ import {
 } from '~/lib/actions/agentTools'
 import { ALL_ACTIONS } from '~/lib/actions/catalog'
 import { forDevice } from '~/lib/actions/browserActions'
+import { forScreen } from '~/lib/actions/desktopActions'
 import type { ActionCaller, ActionOutcome } from '~/lib/actions/types'
 
 /**
@@ -63,7 +64,10 @@ export function useAgentActions() {
     await Promise.all(ACTION_LOCALES.map((code) => loadLocaleMessages(code)))
     // Spec 065 research R13: a device without an agent browser has no executor for its tools.
     const table = await readyAsync()
-    const catalog = forDevice(ALL_ACTIONS, table?.agentBrowser === true)
+    const catalog = forScreen(
+      forDevice(ALL_ACTIONS, table?.agentBrowser === true),
+      table?.desktopControl === true,
+    )
     await invoke('set_agent_actions', {
       args: {
         actions: listPushedActions(catalog, titleOf),

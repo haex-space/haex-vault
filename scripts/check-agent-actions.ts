@@ -209,7 +209,7 @@ test('contacts.share is destructive, asks for itself and needs the permission to
   // The action says that the user confirms every call, so a model does not ask for the link twice.
   assert.match(share.description, /every call/)
   // Only the actions with a dialog of their own skip the chat's approval: these and the browser
-  // tools that change something (spec 065).
+  // tools that change something (spec 065) and the screen tools (spec 126).
   const confirming = [
     'contacts.share',
     'syncRules.create',
@@ -218,7 +218,7 @@ test('contacts.share is destructive, asks for itself and needs the permission to
   ]
   const asking = ALL_ACTIONS.filter((a) => a.confirmsItself).map((a) => a.id)
   assert.deepEqual(
-    asking.filter((id) => !id.startsWith('browser.')).sort(),
+    asking.filter((id) => !/^(browser|desktop)\./.test(id)).sort(),
     [...confirming].sort(),
   )
   for (const other of ALL_ACTIONS.filter((a) => !asking.includes(a.id)))

@@ -29,6 +29,7 @@ use super::lobby::write_reply;
 use super::prompt::{self, Answer, ExtensionPeerInvitationGoneReason, PromptInfo};
 use super::wire::{self, InviteStatus, Message, ADMISSION_FRAME_LIMIT, VERSION};
 use super::{contact_in_scope, ExtensionRef, PeerState, FEATURE};
+use crate::consent::OpenTicket;
 use crate::contacts::service::{Caller, ContactsService};
 use crate::extensions::host::ExtensionHost;
 use crate::extensions::permissions::store::candidates;
@@ -58,6 +59,8 @@ struct Incoming {
     answer: Option<oneshot::Sender<bool>>,
     /// Ends the invitation here: its extension stopped or its inviter lost the ground.
     end: CancellationToken,
+    /// The question in the consent register, while it waits for the answer.
+    question: Option<OpenTicket>,
 }
 
 /// The invitations this device asks about, by the inviter's id.
@@ -87,12 +90,24 @@ impl Invitations {
         let sent = self
             .0
             .get_mut(&invite)
-            .and_then(|incoming| incoming.answer.take())
+            .and_then(|incoming| {
+                incoming.question = None;
+                incoming.answer.take()
+            })
             .is_some_and(|answer| answer.send(accept).is_ok());
         if sent {
             Answered::Open
         } else {
             Answered::Gone
+        }
+    }
+
+    /// Keeps `question` open with its invitation; one answered meanwhile closes it at once.
+    fn asked(&mut self, invite: Uuid, question: OpenTicket) {
+        if let Some(incoming) = self.0.get_mut(&invite) {
+            if incoming.answer.is_some() {
+                incoming.question = Some(question);
+            }
         }
     }
 
@@ -239,6 +254,7 @@ pub(super) async fn admit_invite(inviting: Inviting<'_>, request: InviteRequest)
         remote: remote.clone(),
         answer: Some(answer),
         end: end.clone(),
+        question: None,
     };
     if !host.peers.invitations().register(invite, incoming) {
         return refuse(&connection);
@@ -254,6 +270,9 @@ pub(super) async fn admit_invite(inviting: Inviting<'_>, request: InviteRequest)
         }
     });
     let mut prompt = prompt::present(host, &ctx.frames, Arc::clone(&info), on_answer).await;
+    // Only now, so that the window has the prompt before anything can close it.
+    let question = invitation_consent::enter(host, &info);
+    host.peers.invitations().asked(invite, question);
     let lifetime = host.peers.timing().invite_lifetime;
     match converse(&mut send, &mut recv, invite, answered, &end, lifetime).await {
         Ended::Gone(reason) => {
@@ -419,6 +438,9 @@ async fn contact_name(ctx: &PeerContext, contact_id: &str) -> Option<String> {
         .ok()
         .map(|contact| contact.name)
 }
+
+#[path = "invitation_consent.rs"]
+mod invitation_consent;
 
 #[cfg(test)]
 #[path = "invited_tests.rs"]

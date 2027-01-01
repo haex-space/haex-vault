@@ -32,6 +32,9 @@ use crate::remote_storage::address::{Resolver, SystemResolver};
 use crate::remote_storage::model::{CredentialsInput, ShownHostKey};
 use crate::remote_storage::{ObjectStore, TestOutcome};
 
+#[path = "remote_storage_dialog_consent.rs"]
+mod consent_entry;
+
 /// A storage dialog nobody answers ends as cancel, like a confirmation dialog.
 pub const DIALOG_WAIT: Duration = Duration::from_secs(300);
 
@@ -107,14 +110,25 @@ struct Answered {
     trial: Option<oneshot::Sender<StorageTrial>>,
 }
 
-type Dialogs = HashMap<String, (String, Sender<Answered>)>;
+/// An open dialog.
+struct OpenDialog {
+    frame: String,
+    answer: Sender<Answered>,
+    /// The open wait has an answer already: the register gets no other. The window may queue
+    /// further ones; it sends them only after a failed test.
+    answered: bool,
+    /// Counts the waits, so that a late answer of the register cannot reach a later one.
+    wait: u64,
+}
+
+type Dialogs = HashMap<String, OpenDialog>;
 
 /// The provider, the resolver and the open storage dialogs of this process.
 #[derive(Default)]
 pub struct StorageState {
     store: OnceLock<Arc<dyn ObjectStore>>,
     resolver: OnceLock<Arc<dyn Resolver>>,
-    /// Open dialogs by request id: the frame that asked and where the answer goes.
+    /// Open dialogs by request id.
     dialogs: Mutex<Dialogs>,
 }
 
@@ -145,10 +159,16 @@ impl StorageState {
     /// Registers a dialog of `frame`; `false` while that frame already has one open.
     fn open(&self, request_id: &str, frame: &str, answer: Sender<Answered>) -> bool {
         let mut dialogs = self.dialogs();
-        if dialogs.values().any(|(f, _)| f == frame) {
+        if dialogs.values().any(|d| d.frame == frame) {
             return false;
         }
-        dialogs.insert(request_id.to_owned(), (frame.to_owned(), answer));
+        let dialog = OpenDialog {
+            frame: frame.to_owned(),
+            answer,
+            answered: false,
+            wait: 0,
+        };
+        dialogs.insert(request_id.to_owned(), dialog);
         true
     }
 
@@ -159,8 +179,8 @@ impl StorageState {
         request_id: &str,
         answer: StorageAnswer,
     ) -> Option<oneshot::Receiver<StorageTrial>> {
-        let dialogs = self.dialogs();
-        let (_, sender) = dialogs.get(request_id)?;
+        let mut dialogs = self.dialogs();
+        let dialog = dialogs.get_mut(request_id)?;
         let (trial, result) = match answer.has_credentials() {
             true => {
                 let (trial, result) = oneshot::channel();
@@ -169,8 +189,41 @@ impl StorageState {
             false => (None, None),
         };
         // The waiting call may have given up already.
-        sender.send(Answered { answer, trial }).ok()?;
+        dialog.answer.send(Answered { answer, trial }).ok()?;
+        dialog.answered = true;
         result
+    }
+
+    /// The number of the wait that is open.
+    fn wait_of(&self, request_id: &str) -> Option<u64> {
+        self.dialogs().get(request_id).map(|d| d.wait)
+    }
+
+    /// The open wait took its answer; a failed test of credentials waits anew.
+    fn next_wait(&self, request_id: &str) {
+        if let Some(dialog) = self.dialogs().get_mut(request_id) {
+            dialog.answered = false;
+            dialog.wait += 1;
+        }
+    }
+
+    /// An answer without credentials to the wait `wait`; `false` once that one has its answer.
+    fn resolve_wait(&self, request_id: &str, wait: u64, answer: StorageAnswer) -> bool {
+        let mut dialogs = self.dialogs();
+        let Some(dialog) = dialogs
+            .get_mut(request_id)
+            .filter(|d| !d.answered && d.wait == wait)
+        else {
+            return false;
+        };
+        dialog.answered = dialog
+            .answer
+            .send(Answered {
+                answer,
+                trial: None,
+            })
+            .is_ok();
+        dialog.answered
     }
 
     /// Ends a dialog: later answers reach nobody.
@@ -180,7 +233,7 @@ impl StorageState {
 
     /// Ends the dialogs of a closed frame: their calls are cancelled.
     pub fn drop_of(&self, frame: &str) {
-        self.dialogs().retain(|_, (f, _)| f != frame);
+        self.dialogs().retain(|_, d| d.frame != frame);
     }
 
     /// Whether a dialog with this id waits (tests).
@@ -220,6 +273,12 @@ fn cancelled() -> BridgeError {
 pub struct Dialog<'a> {
     ctx: &'a CallContext,
     request_id: String,
+    kind: DialogKind,
+    extension_name: String,
+    /// The name of the storage the dialog is about, when the proposal has one.
+    storage_name: Option<String>,
+    /// Other extensions that use the storage.
+    affects: Vec<String>,
     waiting: Receiver<Answered>,
     /// Where the result of the credentials of the last answer goes.
     trial: Option<oneshot::Sender<StorageTrial>>,
@@ -229,7 +288,19 @@ impl Dialog<'_> {
     /// The next answer; cancel, the frame's end or [`DIALOG_WAIT`] is 1002.
     pub fn answer(&mut self) -> Result<StorageAnswer, BridgeError> {
         self.end_trial(StorageTrial::Ended);
-        match recv_answer(&self.waiting, DIALOG_WAIT) {
+        // Open for this answer only: a failed test of credentials asks again.
+        let question = consent_entry::enter(
+            self.ctx,
+            &self.request_id,
+            self.kind,
+            &self.extension_name,
+            self.storage_name.clone(),
+            &self.affects,
+        );
+        let answered = recv_answer(&self.waiting, DIALOG_WAIT);
+        self.ctx.host.storage.next_wait(&self.request_id);
+        drop(question);
+        match answered {
             Some(Answered {
                 answer: answer @ StorageAnswer::Confirm { .. },
                 trial,
@@ -291,6 +362,10 @@ pub fn open<'a>(
     let request_id = token::mint();
     let frame = &ctx.session.frame;
     let (answer, waiting) = mpsc::channel();
+    let storage_name = proposal
+        .get("name")
+        .and_then(Value::as_str)
+        .map(str::to_owned);
     if !ctx.host.storage.open(&request_id, frame, answer) {
         return Err(BridgeError::new(
             ExtensionErrorCode::LimitExceeded,
@@ -311,6 +386,10 @@ pub fn open<'a>(
     Ok(Dialog {
         ctx,
         request_id,
+        kind,
+        extension_name: extension_name.to_owned(),
+        storage_name,
+        affects: other_extensions.to_vec(),
         waiting,
         trial: None,
     })

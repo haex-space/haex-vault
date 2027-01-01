@@ -27,5 +27,6 @@ export function nativeExecutorIds(): string[] {
     ...ids('agent_browser/executor_ids.rs', 'BROWSER_ACTION_IDS'),
     ...ids('agent_memory/executor.rs', 'MEMORY_ACTION_IDS'),
     ...ids('brain/tools.rs', 'BRAIN_ACTION_IDS'),
+    ...ids('desktop/look/executor.rs', 'DESKTOP_ACTION_IDS'),
   ]
 }

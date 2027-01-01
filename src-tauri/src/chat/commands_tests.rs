@@ -224,7 +224,7 @@ fn late_permission_reply_after_cancellation_is_a_noop_but_unknown_id_is_rejected
     chat.pending_tool_approvals
         .lock()
         .unwrap()
-        .insert(request_id, sender);
+        .insert(request_id, sender.into());
     abort_turn(&chat).unwrap();
     assert!(matches!(
         receiver.try_recv(),
