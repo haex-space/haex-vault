@@ -77,7 +77,7 @@ onVaultTablesChanged(['page*', 'removed_content'], loadAsync)
     <p v-if="store.loaded && !wiki" class="text-muted-foreground" role="status">
       {{ t('wiki.graph.missing') }}
     </p>
-    <WikiLoadFailed v-else-if="!edges && failed" @retry="retry" />
+    <WikiLoadFailed v-else-if="failed" @retry="retry" />
     <WikiLoadFailed
       v-else-if="!store.loaded && store.failed"
       @retry="store.reloadAsync"
