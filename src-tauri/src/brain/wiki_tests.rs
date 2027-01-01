@@ -120,6 +120,92 @@ fn a_page_that_does_not_exist_is_no_error() {
     assert_eq!(missing.expect("read"), None);
 }
 
+fn words(terms: &str) -> Wanted {
+    Wanted {
+        terms: terms.to_owned(),
+        ..Wanted::default()
+    }
+}
+
+/// `wanted` as the window sends it.
+fn titles(world: &World, wanted: Value) -> (Vec<String>, usize) {
+    let wanted: Wanted = serde_json::from_value(wanted).expect("what is wanted");
+    let found = search(&world.db, &world.env(), &wanted, "de").expect("a search");
+    let titles = found["pages"]
+        .as_array()
+        .expect("pages")
+        .iter()
+        .map(|hit| hit["page"]["title"].as_str().expect("a title").to_owned())
+        .collect();
+    (titles, found["claims"].as_array().expect("claims").len())
+}
+
+/// The page `title` of the wiki "Physik" with `text`.
+fn written(world: &World, title: &str, text: &str) -> PageId {
+    let added = add_page(&world.db, "Physik", title).expect("a page");
+    let page = PageId::from_uuid(id_of(&added["page"]));
+    save(world, page, text, None);
+    page
+}
+
+#[test]
+fn a_tag_or_a_property_lists_exactly_the_pages_that_carry_it() {
+    let world = World::new();
+    mass(&world);
+    let page = pendulum(&world);
+    written(
+        &world,
+        "Feder",
+        "---\nstatus: fertig\n---\nAus Stahl #mechanik.",
+    );
+    written(
+        &world,
+        "Uhr",
+        "---\nstatus: offen\n---\nAus Messing #Mechanik.",
+    );
+    let own = |wanted| titles(&world, wanted).0;
+
+    assert_eq!(own(json!({ "tag": "mechanik" })), ["Feder", "Uhr"]);
+    assert_eq!(own(json!({ "property": ["status", "offen"] })), ["Uhr"]);
+    assert_eq!(
+        own(json!({ "tag": "mechanik", "terms": "Stahl" })),
+        ["Feder"]
+    );
+    assert_eq!(
+        titles(&world, json!({ "tag": "mechanik", "terms": "Pendel" })),
+        (vec![], 0),
+        "neither the page nor the claim of a page without the tag"
+    );
+
+    save(&world, page, "Es schwingt #mechanik.", None);
+    assert_eq!(
+        titles(&world, json!({ "tag": "mechanik", "terms": "Pendel" })),
+        (vec!["Pendel".to_owned()], 1)
+    );
+}
+
+#[test]
+fn the_labels_are_the_tags_and_properties_of_the_current_texts_with_their_pages() {
+    let world = World::new();
+    assert_eq!(
+        labels(&world.db).expect("labels"),
+        json!({ "tags": [], "properties": [] })
+    );
+    written(&world, "Feder", "---\nstatus: offen\n---\n#stahl #mechanik");
+    let clock = written(&world, "Uhr", "---\nstatus: offen\n---\n#mechanik #alt");
+    let head = open(&world, clock)["heads"][0].clone();
+    let parent = Some(PageVersionId::from_uuid(id_of(&head)));
+    save(&world, clock, "---\nstatus: offen\n---\n#mechanik", parent);
+
+    assert_eq!(
+        labels(&world.db).expect("labels"),
+        json!({
+            "tags": [{ "tag": "mechanik", "pages": 2 }, { "tag": "stahl", "pages": 1 }],
+            "properties": [{ "key": "status", "value": "offen", "pages": 2 }],
+        })
+    );
+}
+
 #[test]
 fn the_search_lists_pages_and_claims_apart() {
     let world = World::new();
@@ -127,11 +213,11 @@ fn the_search_lists_pages_and_claims_apart() {
     let page = pendulum(&world);
     save(&world, page, "Eine Uhr aus Messing.", None);
 
-    let by_text = search(&world.db, &world.env(), "Messing", "de").expect("a search");
+    let by_text = search(&world.db, &world.env(), &words("Messing"), "de").expect("a search");
     assert_eq!(by_text["pages"][0]["kind"], "own_text", "{by_text}");
     assert_eq!(by_text["claims"], json!([]));
 
-    let both = search(&world.db, &world.env(), "Pendel", "de").expect("a search");
+    let both = search(&world.db, &world.env(), &words("Pendel"), "de").expect("a search");
     assert_eq!(both["pages"][0]["kind"], "title", "{both}");
     assert_eq!(both["claims"].as_array().expect("claims").len(), 1);
 }

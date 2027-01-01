@@ -46,8 +46,11 @@ async function confirmAsync() {
     })
     busy.value = false
     if (answer.outcome === 'changed') {
-      // It holds something else than shown; the reload below shows what.
-      toast.error(t('settings.knowledge.stored.dialog.changed'))
+      // It holds something else than shown; the reload below shows what, or says in place of this
+      // that it is gone.
+      toast.error(t('settings.knowledge.stored.dialog.changed'), {
+        id: `knowledge-stored-changed-${version.id}`,
+      })
     } else {
       if (answer.filesLeft) {
         toast.warning(t('settings.knowledge.stored.dialog.filesLeft'))

@@ -6738,6 +6738,11 @@
     },
     "loadFailed": {
       "retry": "Erneut versuchen"
+    },
+    "label": {
+      "tag": "Tags",
+      "property": "Eigenschaften",
+      "clear": "Filter entfernen"
     }
   },
   "desktop": {
