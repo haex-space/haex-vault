@@ -273,9 +273,10 @@ function loadIndexPage(
     openedAsync: (name: string) => Promise<void>
     chooseLanguage: (value: string) => Promise<void>
     holding: { value: boolean }
+    heldByOthers: { value: boolean }
   }>(
     'src/pages/index.vue',
-    ['onSelect', 'openedAsync', 'chooseLanguage', 'holding'],
+    ['onSelect', 'openedAsync', 'chooseLanguage', 'holding', 'heldByOthers'],
     {
       imports: {
         'vue-sonner': { toast: { error: (m: string) => toasts.push(m) } },
@@ -362,6 +363,8 @@ test('pages/index.vue holds still while any way into a vault is busy', () => {
   ] as const) {
     page.sheets[name]!.value = busy
     assert.equal(page.holding.value, true, name)
+    // The paused links are not made inert by their own work: their field keeps the focus.
+    assert.equal(page.heldByOthers.value, name !== 'pausedLinks', name)
     page.sheets[name]!.value = null
     assert.equal(page.holding.value, false, name)
   }

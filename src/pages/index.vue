@@ -28,15 +28,19 @@ const linkSheet = useTemplateRef('linkSheet')
 const pausedLinks = useTemplateRef('pausedLinks')
 /** While a vault is being made, read in, unlocked or opened, nothing else starts beside it, also
  * when the sheet that does it was closed. */
-const holding = computed(
+const heldByOthers = computed(
   (): boolean =>
     createSheet.value?.submitting === true ||
     importSheet.value?.submitting === true ||
     unlockSheet.value?.submitting === true ||
     linkSheet.value?.openingLinked === true ||
-    pausedLinks.value?.busy === true ||
     choosing.value ||
     opening.value,
+)
+/** The paused links stay usable while they work themselves: made inert, their passphrase field
+ * would lose the focus and a wrong passphrase would leave the keyboard elsewhere. */
+const holding = computed(
+  (): boolean => heldByOthers.value || pausedLinks.value?.busy === true,
 )
 const { pausedVaultsAsync } = useDeviceLink()
 // A failed read of the vault list shows as a toast.
@@ -168,73 +172,78 @@ async function onLinked(name: string) {
     <div
       class="relative flex w-full flex-1 flex-col items-center justify-center gap-6 p-8"
       :class="{ 'opacity-60': holding }"
-      :inert="holding"
       data-testid="landing-content"
     >
-      <SettingsSelect
-        class="absolute top-4 right-4 w-auto sm:w-36"
-        :model-value="activeLanguage"
-        :options="languageOptions"
-        :aria-label="t('landing.language')"
-        choice-label-class="hidden sm:block"
-        data-testid="landing-language"
-        @update:model-value="chooseLanguage"
-      />
-      <div class="flex flex-col items-center gap-4">
-        <img
-          :src="logo"
-          alt=""
-          aria-hidden="true"
-          class="h-28 w-auto select-none sm:h-32"
-          draggable="false"
-          data-testid="landing-logo"
+      <div class="contents" :inert="holding">
+        <SettingsSelect
+          class="absolute top-4 right-4 w-auto sm:w-36"
+          :model-value="activeLanguage"
+          :options="languageOptions"
+          :aria-label="t('landing.language')"
+          choice-label-class="hidden sm:block"
+          data-testid="landing-language"
+          @update:model-value="chooseLanguage"
         />
-        <h1
-          class="bg-linear-to-r from-primary to-secondary bg-clip-text text-3xl font-black text-transparent"
-        >
-          {{ t('landing.welcome') }}
-        </h1>
+        <div class="flex flex-col items-center gap-4">
+          <img
+            :src="logo"
+            alt=""
+            aria-hidden="true"
+            class="h-28 w-auto select-none sm:h-32"
+            draggable="false"
+            data-testid="landing-logo"
+          />
+          <h1
+            class="bg-linear-to-r from-primary to-secondary bg-clip-text text-3xl font-black text-transparent"
+          >
+            {{ t('landing.welcome') }}
+          </h1>
+        </div>
+
+        <div class="flex flex-col gap-2 w-full max-w-md">
+          <UiButton
+            class="w-full"
+            data-testid="landing-create"
+            @click="createSheetOpen = true"
+          >
+            {{ t('landing.create') }}
+          </UiButton>
+          <UiButton
+            class="w-full"
+            variant="outline"
+            data-testid="landing-link"
+            @click="linkSheetOpen = true"
+          >
+            {{ t('landing.link') }}
+          </UiButton>
+          <UiButton
+            class="w-full"
+            variant="ghost"
+            data-testid="landing-import"
+            @click="chooseVaultFileAsync"
+          >
+            {{ t('landing.import') }}
+          </UiButton>
+        </div>
       </div>
 
-      <div class="flex flex-col gap-2 w-full max-w-md">
-        <UiButton
-          class="w-full"
-          data-testid="landing-create"
-          @click="createSheetOpen = true"
-        >
-          {{ t('landing.create') }}
-        </UiButton>
-        <UiButton
-          class="w-full"
-          variant="outline"
-          data-testid="landing-link"
-          @click="linkSheetOpen = true"
-        >
-          {{ t('landing.link') }}
-        </UiButton>
-        <UiButton
-          class="w-full"
-          variant="ghost"
-          data-testid="landing-import"
-          @click="chooseVaultFileAsync"
-        >
-          {{ t('landing.import') }}
-        </UiButton>
+      <div class="contents" :inert="heldByOthers">
+        <OnboardingPausedLinks
+          ref="pausedLinks"
+          :vaults="pausedVaults"
+          @resume-started="resumingLink = true"
+          @resume-failed="resumingLink = false"
+          @resumed="onResumed"
+          @changed="readPausedAsync"
+        />
       </div>
 
-      <OnboardingPausedLinks
-        ref="pausedLinks"
-        :vaults="pausedVaults"
-        @resume-started="resumingLink = true"
-        @resume-failed="resumingLink = false"
-        @resumed="onResumed"
-        @changed="readPausedAsync"
-      />
-
-      <OnboardingInstancesSelect
-        :instances="store.instances"
-        @select="onSelect"
-      />
+      <div class="contents" :inert="holding">
+        <OnboardingInstancesSelect
+          :instances="store.instances"
+          @select="onSelect"
+        />
+      </div>
     </div>
 
     <OnboardingCreateSheet
