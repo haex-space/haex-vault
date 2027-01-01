@@ -2,7 +2,7 @@
 /**
  * The graph of a wiki (spec 133, US3): pages as points, their links as lines; a click opens the
  * page. With `?page=` it shows that page and those it is directly linked with. It is moved by
- * dragging and enlarged with the wheel or the buttons, and follows changes from anywhere.
+ * dragging and enlarged with the wheel, two fingers or the buttons, and follows changes from anywhere.
  */
 import { toast } from 'vue-sonner'
 import {
@@ -122,6 +122,12 @@ watch([width, height], () => {
 onMounted(loadAsync)
 onVaultTablesChanged(['page*', 'removed_content'], loadAsync)
 
+/** Cut between characters, never within one. */
+function shortTitle(title: string) {
+  const characters = Array.from(title)
+  return characters.length > 28 ? `${characters.slice(0, 27).join('')}…` : title
+}
+
 /** With many pages, the titles show only once there is room for them. */
 const titled = computed(
   () => points.value.length <= 60 || view.value.scale >= 1,
@@ -147,41 +153,49 @@ function onWheel(event: WheelEvent) {
   })
 }
 
-/** Where a drag began, with the view at that time. */
-let drag: { pointer: number; x: number; y: number; view: View } | null = null
+/** Where the pointers that hold the drawing were last: one moves it, two also enlarge it. */
+const held = new Map<number, Place>()
 /** A click that ends a drag opens no page. */
 let dragged = false
 
 function onPointerDown(event: PointerEvent) {
-  // A second finger does not take over the drag of the first; the same pointer starts a new one.
-  if (event.button !== 0 || (drag && drag.pointer !== event.pointerId)) return
-  dragged = false
-  drag = {
-    pointer: event.pointerId,
-    x: event.clientX,
-    y: event.clientY,
-    view: view.value,
-  }
+  held.delete(event.pointerId)
+  if (event.button !== 0 || held.size > 1) return
+  if (!held.size) dragged = false
+  held.set(event.pointerId, { x: event.clientX, y: event.clientY })
 }
 
 function onPointerMove(event: PointerEvent) {
-  if (event.pointerId !== drag?.pointer) return
+  const before = held.get(event.pointerId)
+  const box = frame.value?.getBoundingClientRect()
+  if (!before || !box) return
   // Released outside, before the pointer was captured.
   if (!(event.buttons & 1)) {
-    drag = null
+    held.delete(event.pointerId)
     return
   }
-  const [x, y] = [event.clientX - drag.x, event.clientY - drag.y]
+  const now = { x: event.clientX, y: event.clientY }
+  const [x, y] = [now.x - before.x, now.y - before.y]
   if (!dragged && Math.hypot(x, y) < 5) return
   // Only now: a captured pointer would keep the click from the point.
-  if (!dragged) frame.value?.setPointerCapture(event.pointerId)
+  frame.value?.setPointerCapture(event.pointerId)
   dragged = true
   moved = true
-  view.value = { ...drag.view, x: drag.view.x + x, y: drag.view.y + y }
+  held.set(event.pointerId, now)
+  const { scale } = view.value
+  const by = 1 / held.size
+  view.value = { x: view.value.x + x * by, y: view.value.y + y * by, scale }
+  const other = [...held].find(([pointer]) => pointer !== event.pointerId)?.[1]
+  if (!other) return
+  const apart = (of: Place) => Math.hypot(of.x - other.x, of.y - other.y)
+  zoom(Math.max(1, apart(now)) / Math.max(1, apart(before)), {
+    x: (now.x + other.x) / 2 - box.left,
+    y: (now.y + other.y) / 2 - box.top,
+  })
 }
 
 function onPointerEnd(event: PointerEvent) {
-  if (event.pointerId === drag?.pointer) drag = null
+  held.delete(event.pointerId)
 }
 
 /** Brings a point into sight that the keyboard reached outside the frame; a pressed one stays. */
@@ -310,6 +324,7 @@ function open(event: MouseEvent, page: string) {
               <circle :r="point.radius + 8" fill="transparent" />
               <circle
                 :r="point.radius"
+                vector-effect="non-scaling-stroke"
                 class="group-focus-visible:stroke-ring group-focus-visible:stroke-3"
                 :class="
                   point.id === around
@@ -325,11 +340,7 @@ function open(event: MouseEvent, page: string) {
                 class="fill-foreground"
                 aria-hidden="true"
               >
-                {{
-                  point.title.length > 28
-                    ? `${point.title.slice(0, 27)}…`
-                    : point.title
-                }}
+                {{ shortTitle(point.title) }}
               </text>
             </g>
           </g>
