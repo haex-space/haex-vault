@@ -14,8 +14,6 @@ const store = useBrowserBridgeStore()
 const question = computed<WriteQuestion | null>(() =>
   store.shown?.question.kind === 'write' ? store.shown.question : null,
 )
-// The tags a new entry can get.
-useShowsPasswordData(() => !!question.value)
 const remember = ref(false)
 const defaultTag = ref('')
 /** The buttons rest for a moment when another question takes this one's place. */

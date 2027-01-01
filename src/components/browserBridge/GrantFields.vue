@@ -20,8 +20,6 @@ const draft = defineModel<GrantDraft>({ required: true })
 const { t } = useI18n()
 const fieldLabels = useFieldLabels()
 const passwords = usePasswordsStore()
-// Lists tags of the password manager.
-useShowsPasswordData(() => true)
 const newTag = ref('')
 
 onMounted(() => {

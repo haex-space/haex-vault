@@ -31,13 +31,6 @@ const store = useAgentBrowserStore()
 
 const shown = computed(() => store.shown)
 const question = computed(() => shown.value?.question ?? null)
-// Entry titles, a username, or the values a page would be sent, which may come from an entry.
-useShowsPasswordData(
-  () =>
-    ['fill', 'entryFill', 'newCredentials'].includes(
-      question.value?.kind ?? '',
-    ) || (question.value?.fields.length ?? 0) > 0,
-)
 /** The buttons rest for a moment when another question takes this one's place. */
 const swapping = useSwapDelay(() => shown.value?.requestId)
 const waiting = computed(() => Math.max(store.prompts.length - 1, 0))

@@ -38,8 +38,6 @@ const noVault = ref(false)
 /** After an unlock whose entry has another address: the question, then the path to open. */
 const asking = ref<{ entry: DriveEntry; path: string } | null>(null)
 
-// Entries to pick from, or the one the address question is about.
-useShowsPasswordData(() => open.value && (picking.value || !!asking.value))
 const name = computed(() => (props.drive ? nameOf(props.drive) : ''))
 const hint = computed(() => {
   if (props.reason === 'several') return t('files.drives.unlock.several')

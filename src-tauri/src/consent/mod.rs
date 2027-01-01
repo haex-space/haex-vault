@@ -9,6 +9,7 @@
 
 mod facts;
 
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, LazyLock, Mutex};
 
 use tokio::sync::watch;
@@ -100,6 +101,8 @@ struct Inner {
     /// How many are open.
     open: watch::Sender<usize>,
     closed: Mutex<Option<ClosedNotice>>,
+    /// How many questions that name passwords were ever entered.
+    with_passwords: AtomicU64,
 }
 
 /// The open questions. Cheap to clone.
@@ -112,6 +115,7 @@ impl Default for ConsentRegister {
             entries: Mutex::new(Vec::new()),
             open: watch::Sender::new(0),
             closed: Mutex::new(None),
+            with_passwords: AtomicU64::new(0),
         }))
     }
 }
@@ -133,6 +137,9 @@ impl ConsentRegister {
         missing: Option<Missing>,
         decide: Decide,
     ) -> OpenTicket {
+        if facts.names_passwords() {
+            self.0.with_passwords.fetch_add(1, Ordering::SeqCst);
+        }
         self.change(|entries| {
             entries.push(Entry {
                 id: id.to_owned(),
@@ -157,6 +164,19 @@ impl ConsentRegister {
                 missing: entry.missing,
             })
             .collect()
+    }
+
+    /// Whether an open question's window can show data of the password manager.
+    pub fn names_passwords(&self) -> bool {
+        lock_or_recover(&self.0.entries)
+            .iter()
+            .any(|entry| entry.facts.names_passwords())
+    }
+
+    /// How many such questions were ever entered: who compares two readings also sees one that
+    /// closed in between.
+    pub fn password_questions(&self) -> u64 {
+        self.0.with_passwords.load(Ordering::SeqCst)
     }
 
     pub fn is_open(&self) -> bool {

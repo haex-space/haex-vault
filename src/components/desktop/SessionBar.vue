@@ -5,7 +5,6 @@
  */
 import { invoke } from '@tauri-apps/api/core'
 import { toast } from 'vue-sonner'
-import { passwordDataShown } from '~/composables/usePasswordDataShown'
 import { coveredForAgent } from '~/lib/desktop/cover'
 import { useWindowManagerStore } from '~/stores/windowManager'
 
@@ -14,15 +13,13 @@ const { errString } = useErrorString()
 const { session } = useDesktopSession()
 
 const wm = useWindowManagerStore()
-const passwordsOpen = computed(
-  () =>
-    passwordDataShown.value ||
-    wm.windows.some((w) => w.tabs.some((tab) => coveredForAgent(tab.appId))),
+const passwordsOpen = computed(() =>
+  wm.windows.some((w) => w.tabs.some((tab) => coveredForAgent(tab.appId))),
 )
 
 // The agent gets no picture until the cover over the passwords is painted, and none while a tab of
-// a covered app or a question with password data is open. That one is open is said at once, before
-// it is drawn; that none is only after the screen shows it.
+// a covered app is open. That one is open is said at once, before it is drawn; that none is only
+// after the screen shows it.
 watch(
   [session, passwordsOpen],
   ([now, open], _, onCleanup) => {

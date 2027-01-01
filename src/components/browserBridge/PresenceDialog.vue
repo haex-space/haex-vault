@@ -18,8 +18,6 @@ const store = useBrowserBridgeStore()
 const question = computed<PresenceQuestion | null>(() =>
   store.shown?.question.kind === 'presence' ? store.shown.question : null,
 )
-// The account, and the entries to choose from.
-useShowsPasswordData(() => !!question.value)
 const picked = ref('0')
 const passphrase = ref('')
 /** The buttons rest for a moment when another question takes this one's place. */

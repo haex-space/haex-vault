@@ -19,8 +19,6 @@ const { t } = useI18n()
 
 const levelOptions = useRightLevelOptions()
 const passwords = usePasswordsStore()
-// Lists tags of the password manager.
-useShowsPasswordData(() => true)
 
 onMounted(() => {
   if (!passwords.hasLoadedOnce) void passwords.reloadAsync()

@@ -17,6 +17,7 @@ use crate::chat::tools::native_action::{
     builtin_only, NativeCall, NativeError, NativeExecutor, NativeReply,
 };
 use crate::chat::tools::ToolImage;
+use crate::consent::ConsentRegister;
 use crate::desktop::control::{DesktopPrompts, DesktopQuestion};
 use crate::locks::lock_or_recover;
 use crate::mcp_server::grants::{covers_whole_area, DesktopLevel, Rights};
@@ -60,6 +61,7 @@ pub struct LookTools<E> {
     pub env: E,
     pub sessions: Sessions,
     pub prompts: DesktopPrompts,
+    pub register: ConsentRegister,
     /// The model the user agreed to in the running session (FR-009).
     pub agreed: Mutex<Option<Reader>>,
     /// The turn that got the last picture.
@@ -140,10 +142,13 @@ impl<E: LookEnv> LookTools<E> {
 
     /// FR-017: an area the profile may not read is neither open nor shown while the agent looks.
     fn refuse_open_passwords(&self) -> Result<(), NativeError> {
-        if self.sessions.shows_passwords() {
+        // Also the window of a question about them, for a session that covers passwords.
+        if self.sessions.shows_passwords()
+            || (self.sessions.hides_passwords() && self.register.names_passwords())
+        {
             return Err(NativeError::new(
                 "passwords_open",
-                "The password manager, the wallet or a question that names entries is on the screen. \
+                "The password manager, the wallet or a question about passwords is on the screen. \
                  Ask the user to close or answer it, then look again.",
             ));
         }
@@ -194,6 +199,7 @@ impl<E: LookEnv> LookTools<E> {
         let shown_before = lock_or_recover(&self.shown_in).take();
         let session = self.sessions.current();
         let opened = self.sessions.passwords_opened();
+        let asked = self.register.password_questions();
         let result = self.sessions.look(always).await.map_err(desktop_error)?;
         // A stop or another model may have come while the picture was taken. An open question
         // is no reason to withhold it (FR-016a).
@@ -202,7 +208,10 @@ impl<E: LookEnv> LookTools<E> {
         }
         self.refuse_open_passwords()?;
         // Also a tab that opened and closed again while the picture was taken.
-        if self.sessions.hides_passwords() && self.sessions.passwords_opened() != opened {
+        if self.sessions.hides_passwords()
+            && (self.sessions.passwords_opened() != opened
+                || self.register.password_questions() != asked)
+        {
             return Err(NativeError::new(
                 "passwords_open",
                 "Passwords came onto the screen meanwhile. Look again.",

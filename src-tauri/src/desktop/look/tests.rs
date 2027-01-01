@@ -91,6 +91,7 @@ fn rig(level: DesktopLevel, yes: bool) -> Rig {
         env: env.clone(),
         sessions,
         prompts,
+        register: register.clone(),
         agreed: Default::default(),
         shown_in: Default::default(),
     };
@@ -204,6 +205,33 @@ async fn an_open_question_does_not_stop_the_look() {
     );
     let seen = rig.call(LOOK, json!({})).await.expect("a picture");
     assert_eq!(seen.images.len(), 1);
+}
+
+#[tokio::test]
+async fn a_question_about_passwords_is_not_shown_to_a_profile_without_their_right() {
+    use crate::consent::{Asker, ConsentKind, Effect, Facts, Lasts};
+    let rig = rig(DesktopLevel::Look, true);
+    rig.start().await.expect("started");
+    for (kind, action) in [
+        (ConsentKind::BrowserEntryFill, None),
+        (ConsentKind::ToolCall, Some("passwords_entry_create")),
+    ] {
+        let mut facts = Facts::new(
+            kind,
+            Asker::Agent("other".into()),
+            Lasts::Once,
+            Effect::Reversible,
+        );
+        facts.action = action.map(str::to_owned);
+        let open = rig
+            .register
+            .enter("passwords", facts, None, Box::new(|_| true));
+        assert_eq!(code(rig.call(LOOK, json!({})).await), "passwords_open");
+        drop(open);
+    }
+    rig.call(LOOK, json!({ "always": true }))
+        .await
+        .expect("a picture once it is answered");
 }
 
 #[tokio::test]
