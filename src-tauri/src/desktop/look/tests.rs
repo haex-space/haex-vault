@@ -229,10 +229,14 @@ async fn a_question_about_passwords_is_not_shown_to_a_profile_without_their_righ
             .enter("passwords", facts, None, Box::new(|_| true));
         assert_eq!(code(rig.call(LOOK, json!({})).await), "passwords_open");
         drop(open);
+        // The window may still show it.
+        assert_eq!(code(rig.call(LOOK, json!({})).await), "passwords_open");
+        std::thread::sleep(crate::consent::PASSWORDS_LINGER);
     }
     let shown = rig.register.shows_passwords();
     assert_eq!(code(rig.call(LOOK, json!({})).await), "passwords_open");
     drop(shown);
+    std::thread::sleep(crate::consent::PASSWORDS_LINGER);
     rig.call(LOOK, json!({ "always": true }))
         .await
         .expect("a picture once it is answered");

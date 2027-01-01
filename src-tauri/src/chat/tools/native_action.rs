@@ -77,6 +77,9 @@ fn native_next(code: &str) -> &'static str {
             "The user moved the pointer. Ask them to press 'Continue' and wait for their answer."
         }
         "no_session" => "Call desktop.session.start first, if the user still wants it.",
+        "passwords_open" => {
+            "Ask the user to close or answer what is on the screen, wait for them, then look again."
+        }
         _ => "Tell the user it did not work; do not repeat the same call.",
     }
 }
