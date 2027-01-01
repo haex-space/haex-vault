@@ -1,16 +1,24 @@
 <script setup lang="ts">
 import type { LinkJoinState } from '@bindings/LinkJoinState'
 import type { PausedVaultInfo } from '@bindings/PausedVaultInfo'
-import type { PickedFile } from '@bindings/PickedFile'
 import { toast } from 'vue-sonner'
 import logo from '~/assets/branding/haex-vault-logo.webp'
 
 const { t } = useI18n()
+const { errString } = useErrorString()
 const colorScheme = useColorScheme()
 const language = useLanguage()
 const { language: activeLanguage, options: languageOptions } = language
 const store = useInstancesStore()
 const { activeNameAsync } = useInstance()
+const { dueAsync } = useOnboarding()
+const {
+  importSheetOpen,
+  importFile,
+  importFileName,
+  chooseVaultFileAsync,
+  openedAsync,
+} = useVaultOpening()
 const { pausedVaultsAsync } = useDeviceLink()
 // A failed read of the vault list shows as a toast.
 watch(
@@ -23,16 +31,14 @@ watch(
 const createSheetOpen = ref(false)
 const linkSheetOpen = ref(false)
 const unlockSheetOpen = ref(false)
-const importSheetOpen = ref(false)
 const selectedName = ref<string | null>(null)
-const { pickOneAsync, nameOfAsync } = usePickedFile()
+/** Nothing shows before it is known that this page stays: no flash before the onboarding. */
+const ready = ref(false)
 /** Vaults whose link was paused when the app closed (spec 106). */
 const pausedVaults = ref<PausedVaultInfo[]>([])
 /** The paused link the person went on with: the link sheet follows it. */
 const resumedLink = ref<LinkJoinState | null>(null)
 const resumingLink = ref(false)
-const importFile = ref<PickedFile | null>(null)
-const importFileName = ref('')
 
 /** Re-syncs so a vault created or closed by another app process appears without a restart (spec
  * 013 US4, FR-021: this process's own `instance-list-changed` listener above only ever hears
@@ -85,13 +91,20 @@ onMounted(async () => {
     return
   }
 
+  try {
+    if (await dueAsync()) {
+      await navigateTo('/onboarding', { replace: true })
+      return
+    }
+  } catch (e) {
+    listenerError ??= e
+  }
+  ready.value = true
+
   await store.syncAsync()
   await readPausedAsync()
   if (listenerError !== undefined) {
-    store.lastError =
-      listenerError instanceof Error
-        ? listenerError.message
-        : String(listenerError)
+    store.lastError = errString(listenerError)
   }
 })
 
@@ -117,23 +130,6 @@ async function chooseLanguage(value: string) {
   }
 }
 
-/** Spec 042 (FR-009): the vault's language wins, a vault without one stores the active one. A read
- * error never keeps the vault from opening. */
-async function applyVaultLanguageAsync() {
-  try {
-    await language.loadAsync()
-  } catch (error) {
-    console.error('[settings] reading the language failed', error)
-  }
-}
-
-/** Activates a newly created instance and opens its workspace-landing. */
-async function onCreated(name: string) {
-  store.setActiveInstance(name)
-  await applyVaultLanguageAsync()
-  await navigateTo(`/workspace/${encodeURIComponent(name)}`, { replace: true })
-}
-
 /** A link finished, but its vault did not open by itself: it is in the list and opens like any
  * other, with the passphrase chosen for it. */
 async function onLinked(name: string) {
@@ -142,29 +138,13 @@ async function onLinked(name: string) {
   await readPausedAsync()
   onSelect(name)
 }
-
-/** Spec 043 (FR-002a): a vault file from elsewhere, chosen in the system's dialog; the sheet asks
- * for its passphrase. On a desktop the dialog shows `.db` files, on Android every file. */
-async function chooseVaultFileAsync() {
-  const file = await pickOneAsync([
-    { name: t('onboarding.import.title'), extensions: ['db'] },
-  ])
-  if (file === null) return
-  importFileName.value = await nameOfAsync(file)
-  importFile.value = file
-  importSheetOpen.value = true
-}
-
-/** Activates an unlocked instance and opens its workspace-landing. */
-async function onUnlocked(name: string) {
-  store.setActiveInstance(name)
-  await applyVaultLanguageAsync()
-  await navigateTo(`/workspace/${encodeURIComponent(name)}`, { replace: true })
-}
 </script>
 
 <template>
-  <main class="haex-safe-area haex-keyboard-room flex min-h-screen flex-col">
+  <main
+    v-if="ready"
+    class="haex-safe-area haex-keyboard-room flex min-h-screen flex-col"
+  >
     <!-- Positioned inside the safe area, so the language choice stays below the status bar. -->
     <div
       class="relative flex w-full flex-1 flex-col items-center justify-center gap-6 p-8"
@@ -236,14 +216,14 @@ async function onUnlocked(name: string) {
 
     <OnboardingCreateSheet
       v-model:open="createSheetOpen"
-      @created="onCreated"
+      @created="openedAsync"
     />
 
     <OnboardingLinkSheet
       v-model:open="linkSheetOpen"
       :resumed="resumedLink"
       :resuming="resumingLink"
-      @opened="onUnlocked"
+      @opened="openedAsync"
       @linked="onLinked"
     />
 
@@ -251,13 +231,13 @@ async function onUnlocked(name: string) {
       v-model:open="importSheetOpen"
       :file="importFile"
       :file-name="importFileName"
-      @imported="onUnlocked"
+      @imported="openedAsync"
     />
 
     <OnboardingUnlockSheet
       v-model:open="unlockSheetOpen"
       :name="selectedName"
-      @unlocked="onUnlocked"
+      @unlocked="openedAsync"
     />
   </main>
 </template>

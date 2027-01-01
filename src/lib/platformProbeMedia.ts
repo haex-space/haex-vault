@@ -65,7 +65,8 @@ function until(element: HTMLMediaElement, test: () => boolean): Promise<void> {
   })
 }
 
-/** A muted player for `url` in the page (no user gesture here); playing past 0.3 s. */
+/** A muted player for `url` in the page (no user gesture here); playing past 0.3 s. It sits in the
+ * viewport: WebKit does not play a muted video that no one can see. */
 async function play(
   tag: 'video' | 'audio',
   url: string,
@@ -73,7 +74,8 @@ async function play(
   const element = document.createElement(tag)
   element.muted = true
   element.preload = 'metadata'
-  element.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0'
+  element.style.cssText =
+    'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0'
   element.src = url
   document.body.append(element)
   await element.play()

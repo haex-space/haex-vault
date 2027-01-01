@@ -15,6 +15,7 @@ pub enum ConsentKind {
     ExtensionStorage,
     /// A job's model failed and another one has to be chosen.
     ModelReplacement,
+    MessageRequest,
     /// A copy of the vault file asks to join the vault.
     DeviceAdmission,
     /// A new device that proved the code asks to be linked.
@@ -147,8 +148,8 @@ impl Facts {
                     action.starts_with("passwords") || action.starts_with("wallet")
                 })
             }
-            PeerInvitation | ModelReplacement | DeviceAdmission | DeviceLink | BrowserSite
-            | BrowserAction | BrowserNewTab | BrowserTakeover | BrowserDownload
+            MessageRequest | PeerInvitation | ModelReplacement | DeviceAdmission | DeviceLink
+            | BrowserSite | BrowserAction | BrowserNewTab | BrowserTakeover | BrowserDownload
             | BrowserSwitchOn | MemoryWrite | StorageAccess | FolderAccess | ContactsAccess
             | FileShare | ContactShare | DesktopSession | SyncRuleCreate | SyncRuleUpdate
             | SyncRuleDelete => false,

@@ -31,6 +31,14 @@ scenario('android-permissions', { needs: { phone: true } }, async (ctx) => {
   const phone = first.phone
   assert.ok(phone !== undefined, 'a phone has its controls')
   const { passphrase } = ctx.credentials()
+  // The onboarding's page holds the same list, and going on needs no permission (US2).
+  await first.click('[data-testid="onboarding-continue"]')
+  await first.waitForDisplayed('[data-testid="permission-microphone"]')
+  await first.waitForDisplayed('onboarding-allow-recommended')
+  await first.click('[data-testid="onboarding-continue"]')
+  await first.waitForDisplayed('onboarding-create')
+  ctx.step('the onboarding lists the permissions and goes on without them')
+
   await createAndUnlock(first, { name: 'phone-permissions', passphrase })
   phone.refuseMicrophone()
 

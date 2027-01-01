@@ -1,9 +1,11 @@
 <script setup lang="ts">
 /**
- * The start page of the wiki (spec 133, US1): every page by wiki, or what a search found, pages
- * apart from claims (haex-brain FR-105). Without any page it says what the wiki is for.
+ * The start page of the wiki (spec 133, US1, US3): every page by wiki, or the pages that carry a
+ * tag or property, or what a search found, pages apart from claims (haex-brain FR-105). A search
+ * looks among the pages of the label. Without any page it says what the wiki is for.
  */
 import { toast } from 'vue-sonner'
+import { labelOf, labelText } from '~/lib/wiki/label'
 import { pagePath } from '~/lib/wiki/registry'
 import { WIKI_TABLES } from '~/stores/wiki'
 import type { WikiHits } from '~/lib/wiki/types'
@@ -15,10 +17,15 @@ const store = useWikiStore()
 
 const adding = ref(false)
 const query = computed(() => (router.route.query.q ?? '').trim())
-/** What the last search found, with its words; it is not shown for others. */
-const found = shallowRef<{ words: string; hits: WikiHits } | null>(null)
+const label = computed(() => labelOf(router.route.query))
+/** What is looked for, as one text; empty when nothing is. */
+const wanted = computed(() =>
+  query.value || label.value ? JSON.stringify([query.value, label.value]) : '',
+)
+/** What the last search found, with what it looked for; it is not shown for anything else. */
+const found = shallowRef<{ wanted: string; hits: WikiHits } | null>(null)
 const hits = computed(() =>
-  found.value?.words === query.value ? found.value.hits : null,
+  found.value?.wanted === wanted.value ? found.value.hits : null,
 )
 const failed = ref(false)
 let latest = 0
@@ -26,16 +33,16 @@ let latest = 0
 /** Reads the hits; an answer that a later search overtook is dropped. */
 async function searchAsync() {
   const run = ++latest
-  const wanted = query.value
-  if (!wanted) {
+  const asked = wanted.value
+  if (!asked) {
     found.value = null
     failed.value = false
     return
   }
   try {
-    const read = await store.searchAsync(wanted)
+    const read = await store.searchAsync(query.value, label.value)
     if (run !== latest) return
-    found.value = { words: wanted, hits: read }
+    found.value = { wanted: asked, hits: read }
     failed.value = false
   } catch (error) {
     if (run !== latest) return
@@ -44,12 +51,12 @@ async function searchAsync() {
   }
 }
 
-// The search for the words before is overtaken now, not only when the next one starts.
-watch(query, () => {
+// The search before is overtaken now, not only when the next one starts.
+watch(wanted, () => {
   latest++
   failed.value = false
 })
-watchDebounced(query, searchAsync, { debounce: 200 })
+watchDebounced(wanted, searchAsync, { debounce: 200 })
 onMounted(searchAsync)
 // The words of claims come in the language they were asked for.
 watch(locale, searchAsync)
@@ -65,7 +72,21 @@ const nothing = computed(
     class="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4"
     data-testid="wiki-home-view"
   >
-    <template v-if="query">
+    <template v-if="wanted">
+      <div v-if="label" class="flex items-center gap-2">
+        <h1
+          class="min-w-0 text-lg font-semibold break-words"
+          data-testid="wiki-label-shown"
+        >
+          {{ labelText(label) }}
+        </h1>
+        <UiButtonClose
+          :label="t('wiki.label.clear')"
+          size="icon-sm"
+          data-testid="wiki-label-clear"
+          @click="router.setQuery({ tag: null, key: null, value: null })"
+        />
+      </div>
       <WikiLoadFailed v-if="!hits && failed" @retry="searchAsync" />
       <p v-else-if="!hits" class="text-sm text-muted-foreground" role="status">
         {{ t('wiki.search.searching') }}

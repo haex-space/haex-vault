@@ -140,8 +140,33 @@
         "label": "Device name",
         "defaultName": "New device",
         "required": "Please enter a name.",
-        "submit": "Done"
+        "submit": "Done",
+        "next": "Next"
+      },
+      "finish": {
+        "title": "All set",
+        "description": "Your vault is set up.",
+        "open": "Open HaexVault",
+        "setupAi": "Set up AI"
       }
+    },
+    "welcome": {
+      "title": "Welcome to HaexVault",
+      "description": "Your data stays on your devices, in a vault only you can open.",
+      "next": "Next"
+    },
+    "permissions": {
+      "title": "Permissions",
+      "description": "You decide what HaexVault may use. You can change this in the settings at any time.",
+      "allowRecommended": "Allow recommended",
+      "next": "Next",
+      "skip": "Continue without"
+    },
+    "vault": {
+      "title": "Your vault",
+      "description": "The vault is your encrypted storage. Nobody can reset the passphrase, so keep it safe.",
+      "openFile": "Open vault file",
+      "otherDevice": "I already use HaexVault on another device"
     }
   },
   "link": {
@@ -6738,6 +6763,11 @@
     },
     "loadFailed": {
       "retry": "Try again"
+    },
+    "label": {
+      "tag": "Tags",
+      "property": "Properties",
+      "clear": "Remove filter"
     }
   },
   "desktop": {

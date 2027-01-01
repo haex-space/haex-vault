@@ -1,7 +1,7 @@
 // What a scenario reads and does in the device view of the settings ("Föderation") and in the server
 // lists, through the hooks the interface has (contracts/settings-app.md, spec 024). Scenario-facing:
 // no platform specifics, only the page.
-import { unwrap, waitForWorkspace } from './flows.ts'
+import { unwrap, waitForWorkspace, openStartPage } from './flows.ts'
 import type { FlowInstance } from './flows.ts'
 import { typeChecked } from './fields.ts'
 import type { Device } from './group.ts'
@@ -173,6 +173,7 @@ export async function submitLinkForm(
   page: FlowInstance,
   link: FormLink,
 ): Promise<void> {
+  await openStartPage(page)
   await page.click('landing-link')
   await page.click('link-manual')
   await page.waitForDisplayed('link-code')
