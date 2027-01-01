@@ -127,13 +127,14 @@ export function fitView(
   const ys = all.map(({ y }) => y)
   const [left, right] = [Math.min(...xs), Math.max(...xs)]
   const [top, bottom] = [Math.min(...ys), Math.max(...ys)]
-  const margin = 60
+  // Half a title beside the outer points, as far as the window has room for it.
+  const [beside, above] = [Math.min(100, width / 4), 60]
   const scale = Math.max(
     SCALE.fit,
     Math.min(
       1,
-      (width - 2 * margin) / Math.max(1, right - left),
-      (height - 2 * margin) / Math.max(1, bottom - top),
+      (width - 2 * beside) / Math.max(1, right - left),
+      (height - 2 * above) / Math.max(1, bottom - top),
     ),
   )
   return {
@@ -143,10 +144,18 @@ export function fitView(
   }
 }
 
-/** `view` enlarged by `factor`; what lies at `at` in the frame stays there. */
-export function zoomView(view: View, factor: number, at: Place): View {
+/**
+ * `view` enlarged by `factor`; what lies at `at` in the frame stays there. It gets no smaller than
+ * the usual limit, or than `whole`, the scale at which everything is seen, if that is smaller.
+ */
+export function zoomView(
+  view: View,
+  factor: number,
+  at: Place,
+  whole: number = SCALE.min,
+): View {
   // A view that is smaller already does not jump.
-  const min = Math.min(SCALE.min, view.scale)
+  const min = Math.min(SCALE.min, whole, view.scale)
   const scale = Math.min(SCALE.max, Math.max(min, view.scale * factor))
   const by = scale / view.scale
   return {
