@@ -11,7 +11,7 @@ depend on its user: one session per device, stop at any moment, no click without
 that is outdated. HaexVault adds six tools to the action catalog, one right in the agent profile, and the questions to the user.
 
 Two pieces in HaexVault make it safe, and both are useful without it. **One register** holds every open consent question, so
-that each can be answered by voice and the agent pauses while one is open. **One gate** at the entrance of all window
+that each can be answered by voice. **One gate** at the entrance of all window
 commands refuses everything that is not expressly allowed while an agent has the pointer, so that a click of the agent never
 answers a question, also not one that is added later.
 

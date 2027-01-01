@@ -173,6 +173,24 @@ export async function answerFirstOpen(
 }
 
 /**
+ * Brings an application that has no vault yet to the start page: a fresh device shows the onboarding
+ * instead (spec 127), which a scenario about the start page leaves through its backend call.
+ */
+export async function openStartPage(instance: FlowInstance): Promise<void> {
+  await instance.waitForDisplayed(
+    '[data-testid="landing-create"], [data-testid="onboarding-page"]',
+    30_000,
+  )
+  const onboarding = await instance.exec<boolean>(
+    `return location.pathname === '/onboarding'`,
+  )
+  if (!onboarding) return
+  unwrap('onboarding_leave', await instance.invoke('onboarding_leave'))
+  await instance.navigate('tauri://localhost/')
+  await instance.waitForDisplayed('landing-create')
+}
+
+/**
  * Waits until the workspace of an opened vault is in place: the route, then the window manager's
  * restored session (spec 022). A window opened before that is replaced by the restore, so a scenario
  * that opens one right after a (re)start would lose it.

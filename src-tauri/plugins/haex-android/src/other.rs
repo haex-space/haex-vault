@@ -85,6 +85,11 @@ impl<R: Runtime> HaexAndroid<R> {
         Ok(false)
     }
 
+    /// No system here has a gesture that leaves the app.
+    pub fn leave_app(&self) -> Result<(), String> {
+        Ok(())
+    }
+
     /// The system has no page per app here.
     pub fn open_app_settings(&self) -> Result<(), String> {
         Err("unsupported".to_owned())

@@ -29,6 +29,8 @@ use crate::storage::query::Query;
 
 #[path = "requests_arrival_tests.rs"]
 mod arrival;
+#[path = "requests_consent_tests.rs"]
+mod consent_questions;
 #[path = "requests_decisions_tests.rs"]
 mod decisions;
 #[path = "requests_switch_tests.rs"]

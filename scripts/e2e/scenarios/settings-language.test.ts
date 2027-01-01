@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { scenario } from '../lib/scenario.ts'
-import { createAndUnlock } from '../lib/flows.ts'
+import { createAndUnlock, openStartPage } from '../lib/flows.ts'
 import { choose, openSettings, waitForLocation } from '../lib/settings.ts'
 
 const text = (instance: { exec<T>(s: string): Promise<T> }, selector: string) =>
@@ -14,6 +14,7 @@ const text = (instance: { exec<T>(s: string): Promise<T> }, selector: string) =>
 scenario('settings-language', {}, async (ctx) => {
   const instance = await ctx.startInstance()
 
+  await openStartPage(instance)
   await choose(instance, 'landing-language', 'en')
   await ctx.waitFor(
     'the start page in English',

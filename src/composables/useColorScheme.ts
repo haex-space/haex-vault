@@ -10,6 +10,8 @@ import {
 /** One state per process: a process holds one vault (spec 013). */
 const scheme = ref<ColorScheme>('system')
 let media: MediaQueryList | null = null
+/** Chosen before a vault was open (spec 127, research R7); the vault without one stores it. */
+let chosen: ColorScheme | null = null
 
 /** Called after the scheme has been applied, however it changed (spec 035, `useAppearance`). */
 const listeners: (() => void)[] = []
@@ -47,15 +49,31 @@ export function useColorScheme() {
     apply()
   }
 
-  /** Reads the vault's value once it is open; a read error leaves the system's scheme. */
+  /** The first start's choice: applies without storing anything. */
+  function show(next: ColorScheme) {
+    chosen = next
+    scheme.value = next
+    watchSystem()
+    apply()
+  }
+
+  /**
+   * Reads the vault's value once it is open; a read error leaves the system's scheme. A vault
+   * without one takes the scheme chosen before it was open.
+   */
   async function loadAsync(): Promise<void> {
     watchSystem()
     // Do not display the previous vault's value while the new vault is loading.
-    scheme.value = 'system'
+    const picked = chosen
+    scheme.value = picked ?? 'system'
     apply()
     const stored = await getPrefAsync({ kind: 'vault' }, COLOR_SCHEME_KEY)
-    scheme.value = parseColorScheme(stored) ?? 'system'
+    scheme.value = parseColorScheme(stored) ?? picked ?? 'system'
     apply()
+    if (picked && stored == null) {
+      await setPrefAsync({ kind: 'vault' }, COLOR_SCHEME_KEY, picked)
+    }
+    chosen = null
   }
 
   /**
@@ -80,6 +98,7 @@ export function useColorScheme() {
   return {
     scheme: readonly(scheme),
     startSystem,
+    show,
     loadAsync,
     refreshAsync,
     setAsync,

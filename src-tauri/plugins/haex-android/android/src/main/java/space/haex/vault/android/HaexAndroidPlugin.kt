@@ -367,6 +367,15 @@ class HaexAndroidPlugin(private val activity: Activity) : Plugin(activity) {
         invoke.resolve(result)
     }
 
+    /** Puts the app in the background without ending it (spec 127, research R12). */
+    @Command
+    fun leaveApp(invoke: Invoke) {
+        activity.runOnUiThread {
+            activity.moveTaskToBack(true)
+            invoke.resolve()
+        }
+    }
+
     /** See [SystemPermissions.openAppPage]. */
     @Command
     fun openAppSettings(invoke: Invoke) = systemPermissions.openAppPage(invoke)
