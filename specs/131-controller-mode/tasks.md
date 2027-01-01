@@ -136,7 +136,7 @@ non-granting control.
 - [x] T041 Hand the scheme to extensions: `src/composables/useExtensionFrame.ts` and `SHIM` in `shim.rs`, tested in
       `scripts/check-controller-shim.ts`
 - [x] T042 `src/composables/useControllerSettings.ts` and `src/components/settings/ControllerView.vue`
-- [ ] T043 Use the released `@haex-space/ui` with `useController` in `package.json`
+- [x] T043 Use the released `@haex-space/ui` with `useController` in `package.json`
 - [ ] T044 haex-doom: confirm and back of the engine's menus by the scheme (repository `haextension`)
 
 ## Dependencies & Execution Order
