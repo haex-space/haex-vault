@@ -34,13 +34,17 @@ test('a window counts while it shows data and until it has left', async () => {
   assert.equal(passwordDataShown.value, false, 'gone with its component')
 })
 
-test('every question that names entries or tags says so', () => {
+test('every component that names entries or tags says so', () => {
   for (const file of [
     'agentBrowser/PromptDialog',
     'browserBridge/PresenceDialog',
-    'browserBridge/ApprovalDialog',
+    'browserBridge/GrantFields',
     'browserBridge/WriteAccessDialog',
-    'StorageCredentialsModal',
+    'agents/PasswordRightsFields',
+    'settings/storage/CredentialsEntryPicker',
+    'settings/storage/CredentialsLinkedEntry',
+    'files/DriveUnlockDialog',
+    'settings/extensions/MarketplaceForm',
   ]) {
     const source = readFileSync(`src/components/${file}.vue`, 'utf8')
     assert.match(source, /useShowsPasswordData\(/, file)

@@ -30,6 +30,8 @@ const candidates = ref<CredentialsCandidate[] | null>(null)
 /** The list could not be read; its error went out as a toast. */
 const loadFailed = ref(false)
 const search = ref('')
+// Lists titles, usernames and addresses of entries.
+useShowsPasswordData(() => true)
 let loadSequence = 0
 
 async function loadAsync() {

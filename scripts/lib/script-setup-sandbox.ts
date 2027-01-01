@@ -124,6 +124,8 @@ export function loadScriptSetup<T>(
     useRightLevelOptions: () => vue.computed(() => []),
     // The pause after a prompt changes is timing only; no case here waits for it.
     useSwapDelay: () => ({ value: false }),
+    // Only tells the desktop session what is on the screen; no case here has one.
+    useShowsPasswordData: () => {},
     useRoute: () => ({ params: globals.params ?? { instance: 'vault' } }),
     useInstance: globals.useInstance ?? notProvided('useInstance'),
     useColorScheme: globals.useColorScheme ?? notProvided('useColorScheme'),

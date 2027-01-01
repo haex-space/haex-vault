@@ -39,6 +39,6 @@ front, where the system tells it, and the kinds of steps.
 
 The errors of the library by the same name, and `not_allowed` (right), `no_session`, `session_taken` (another agent has the
 screen), `user_declined`, `no_answer`. An open
-question is no error: it neither stops nor pauses the agent (FR-016a). One exception for `look`: while a question shows
+question is no error: it neither stops nor pauses the agent (FR-016a). One exception for `look`: while a window outside the password apps shows
 entries, usernames, addresses or tags of the password manager, a profile without the right to passwords gets
 `passwords_open` (FR-017).

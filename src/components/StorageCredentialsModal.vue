@@ -22,17 +22,12 @@ import {
   credentialsInput,
   emptyCredentials,
 } from '~/components/settings/storage/credentials'
-import { useShowsPasswordData } from '~/composables/usePasswordDataShown'
 import { useStorageCredentials } from '~/composables/useStorageRequests'
 
 const { t } = useI18n()
 const { request, confirmAsync, cancel } = useStorageCredentials()
 
 const credentials = ref(emptyCredentials())
-// Choosing an entry lists titles, usernames and addresses.
-useShowsPasswordData(
-  () => !!request.value && credentials.value.source === 'entry',
-)
 const failedWith = ref<TestOutcome | null>(null)
 /** The host key the server showed, waiting for the user's word. */
 const shownKey = ref<ShownHostKey | null>(null)

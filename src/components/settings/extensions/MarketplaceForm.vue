@@ -51,6 +51,8 @@ const deleting = ref(false)
 /** The login of the saved row; the form keeps it unless the user asks for another. */
 const kept = ref<KeptLogin | null>(null)
 const keptEntry = ref<CredentialsEntry | null>(null)
+// Its title is shown below.
+useShowsPasswordData(() => !!keptEntry.value)
 const login = reactive(emptyLogin())
 let loadSequence = 0
 

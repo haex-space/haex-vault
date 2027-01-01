@@ -9,6 +9,8 @@ import type { CredentialsEntry } from '@bindings/CredentialsEntry'
 defineProps<{ entry: CredentialsEntry }>()
 const { t } = useI18n()
 const { openApp } = useWmTab()
+// Names the entry.
+useShowsPasswordData(() => true)
 </script>
 
 <template>
