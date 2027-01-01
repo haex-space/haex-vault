@@ -119,6 +119,7 @@ export function loadScriptSetup<T>(
     onBeforeUnmount: (hook: () => unknown) => unmountHooks.push(hook),
     defineProps: () => reactiveProps,
     defineEmits: () => globals.emit ?? (() => {}),
+    defineExpose: () => {},
     useI18n: () => ({ t: (key: string) => key }),
     // The choices of an agent's right are plain texts; no case looks at them.
     useRightLevelOptions: () => vue.computed(() => []),

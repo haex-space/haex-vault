@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { scenario } from '../lib/scenario.ts'
+import { openStartPage } from '../lib/flows.ts'
 import { addServer, exists, serverRows } from '../lib/sync-ui.ts'
 
 // Spec 024, FR-008, FR-023: the link form on the start page takes the servers of a main device that
@@ -9,6 +10,7 @@ import { addServer, exists, serverRows } from '../lib/sync-ui.ts'
 scenario('link-sheet-servers', {}, async (ctx) => {
   const instance = await ctx.startInstance()
 
+  await openStartPage(instance)
   await instance.click('landing-link')
   await instance.click('link-manual')
   await instance.click('link-servers')

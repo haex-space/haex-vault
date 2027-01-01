@@ -18,6 +18,7 @@ pub mod notify;
 pub mod outbox;
 pub mod ratchet;
 pub mod receive;
+pub(crate) mod request_consent;
 pub mod requests;
 pub mod send;
 pub mod service;

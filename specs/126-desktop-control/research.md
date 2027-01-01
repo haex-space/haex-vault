@@ -259,11 +259,7 @@ Voice and pause would otherwise need code in each.
 **Decision**: a register `src-tauri/src/consent/` of open questions. An entry has kind, facts for the wording, and a function
 that takes the yes or no. `PromptPark` gets the facts through a trait its question type has to implement, so a new
 question without a wording does not compile. Questions outside `PromptPark` (chat approvals, extensions, devices) register themselves. `PromptPark` ends a question after a fixed time today (5 minutes for the browser's). FR-032 wants it to stay, so
-a question ends with its asker instead: when the turn, the call or the connection that waits for it is over. The assistant reads the register and speaks; the desktop session pauses while it is not empty.
-
-**Several vaults**: the register is per process, but the agent of vault A must also wait for a question of vault B. So every
-open question takes the library's `DeviceHold`, a shared lock on a file. The session, whoever owns it, looks at it before
-each input. The gate of vault B then opens by its own hold and need not know anything of vault A.
+a question ends with its asker instead: when the turn, the call or the connection that waits for it is over. The assistant reads the register and speaks. The desktop session does not look at it: a question never pauses the agent (FR-016a).
 
 **Sound the computer plays** must not answer a question (FR-035), so the protection comes with the voice answers themselves
 and not later. HaexVault's own voice is told apart already (`assistant/listen.rs`). While another program plays sound, an answer

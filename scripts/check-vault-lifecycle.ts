@@ -4,6 +4,7 @@
 // harness in `scripts/lib/chat-state-harness.ts`. New frontend cases for this feature go here,
 // never into the oversized `scripts/check-chat-state.ts`.
 import assert from 'node:assert/strict'
+import { ref } from 'vue'
 import { test } from 'node:test'
 import {
   composablePath,
@@ -201,6 +202,7 @@ function loadIndexPage(
   activeName: string | null = null,
   languageLoad: () => Promise<void> = async () => {},
   languageShow: () => Promise<void> = async () => {},
+  onboardingDue = false,
 ) {
   let synced = 0
   const toasts: string[] = []
@@ -233,46 +235,63 @@ function loadIndexPage(
     },
     setActiveInstance() {},
   }
+  const language = () => ({
+    language: { value: 'en' },
+    options: [],
+    showAsync: languageShow,
+    loadAsync: async () => {
+      events.push('language')
+      await languageLoad()
+    },
+  })
+  const pickedFile = () => ({
+    pickOneAsync: async () => null,
+    nameOfAsync: async () => '',
+  })
+  const navigateTo = (path: string) => {
+    navigations.push(path)
+    events.push(`navigate ${path}`)
+  }
+  const errorString = () => ({ errString: String })
+  // The real composable: what follows an unlocked, created or imported vault is its part.
+  const vaultOpening = runComposable(
+    composablePath('useVaultOpening'),
+    () => ({ toast: { error: (m: string) => toasts.push(m) } }),
+    {
+      ref,
+      useInstancesStore: () => store,
+      useLanguage: language,
+      usePickedFile: pickedFile,
+      useErrorString: errorString,
+      navigateTo,
+    },
+  ) as { useVaultOpening: () => unknown }
   const page = loadScriptSetup<{
     onSelect: (name: string) => void
-    onUnlocked: (name: string) => Promise<void>
-    onCreated: (name: string) => Promise<void>
+    openedAsync: (name: string) => Promise<void>
     chooseLanguage: (value: string) => Promise<void>
-  }>(
-    'src/pages/index.vue',
-    ['onSelect', 'onUnlocked', 'onCreated', 'chooseLanguage'],
-    {
-      imports: {
-        'vue-sonner': { toast: { error: (m: string) => toasts.push(m) } },
-      },
-      useInstancesStore: () => store,
-      useColorScheme: () => colorScheme,
-      useInstance: () => ({
-        activeNameAsync: async () => activeName,
-      }),
-      useDeviceLink: () => ({ pausedVaultsAsync: async () => [] }),
-      usePickedFile: () => ({
-        pickOneAsync: async () => null,
-        nameOfAsync: async () => '',
-      }),
-      useLanguage: () => ({
-        language: { value: 'en' },
-        options: [],
-        showAsync: languageShow,
-        loadAsync: async () => {
-          events.push('language')
-          await languageLoad()
-        },
-      }),
-      navigateTo: (path: string) => {
-        navigations.push(path)
-        events.push(`navigate ${path}`)
-      },
-      autoImports: { useAppReturn: appReturn.useAppReturn },
-      window: dom.window,
-      document: dom.document,
+  }>('src/pages/index.vue', ['onSelect', 'openedAsync', 'chooseLanguage'], {
+    imports: {
+      'vue-sonner': { toast: { error: (m: string) => toasts.push(m) } },
     },
-  )
+    useInstancesStore: () => store,
+    useColorScheme: () => colorScheme,
+    useInstance: () => ({
+      activeNameAsync: async () => activeName,
+    }),
+    useDeviceLink: () => ({ pausedVaultsAsync: async () => [] }),
+    usePickedFile: pickedFile,
+    useLanguage: language,
+    useErrorString: errorString,
+    navigateTo,
+    autoImports: {
+      useAppReturn: appReturn.useAppReturn,
+      useVaultOpening: vaultOpening.useVaultOpening,
+      useOnboarding: () => ({ dueAsync: async () => onboardingDue }),
+    },
+    window: dom.window,
+    document: dom.document,
+  })
   const unmount = async () => {
     for (const remove of removers) remove()
     return await page.unmount()
@@ -290,15 +309,22 @@ function loadIndexPage(
 // Spec 042 (FR-009): the vault's language applies before its workspace (or the alias wizard the
 // workspace redirects to) is shown, and a failed read never keeps the vault from opening.
 test('pages/index.vue applies the vault language before opening an unlocked or created vault', async () => {
-  for (const open of ['onUnlocked', 'onCreated'] as const) {
-    const page = loadIndexPage(fakeDom())
-    await page[open]('vault-a')
-    assert.deepEqual(
-      page.events,
-      ['language', 'navigate /workspace/vault-a'],
-      open,
-    )
-  }
+  const page = loadIndexPage(fakeDom())
+  await page.openedAsync('vault-a')
+  assert.deepEqual(page.events, ['language', 'navigate /workspace/vault-a'])
+})
+
+test('pages/index.vue gives way to the onboarding on a device that is due it', async () => {
+  const page = loadIndexPage(
+    fakeDom(),
+    null,
+    async () => {},
+    async () => {},
+    true,
+  )
+  await page.mount()
+  assert.deepEqual(page.navigations, ['/onboarding'])
+  assert.equal(page.syncCount(), 0)
 })
 
 test('pages/index.vue opens the vault even when reading its language fails', async () => {
@@ -308,7 +334,7 @@ test('pages/index.vue opens the vault even when reading its language fails', asy
   const logged = console.error
   console.error = () => {}
   try {
-    await page.onUnlocked('vault-a')
+    await page.openedAsync('vault-a')
   } finally {
     console.error = logged
   }

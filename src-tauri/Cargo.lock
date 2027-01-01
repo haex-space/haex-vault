@@ -1052,7 +1052,7 @@ dependencies = [
 [[package]]
 name = "brain-core"
 version = "0.1.0"
-source = "git+https://github.com/haexhub/haex-brain?rev=a6da213aa2bdb0705616e299132ab74c21cc333d#a6da213aa2bdb0705616e299132ab74c21cc333d"
+source = "git+https://github.com/haexhub/haex-brain?rev=a224278ebef00a347df4a4a6da96dfd59d9e3fbf#a224278ebef00a347df4a4a6da96dfd59d9e3fbf"
 dependencies = [
  "pulldown-cmark",
  "regex",
@@ -1068,7 +1068,7 @@ dependencies = [
 [[package]]
 name = "brain-kb"
 version = "0.1.0"
-source = "git+https://github.com/haexhub/haex-brain?rev=a6da213aa2bdb0705616e299132ab74c21cc333d#a6da213aa2bdb0705616e299132ab74c21cc333d"
+source = "git+https://github.com/haexhub/haex-brain?rev=a224278ebef00a347df4a4a6da96dfd59d9e3fbf#a224278ebef00a347df4a4a6da96dfd59d9e3fbf"
 dependencies = [
  "brain-core",
  "brain-sources",
@@ -1082,7 +1082,7 @@ dependencies = [
 [[package]]
 name = "brain-run"
 version = "0.1.0"
-source = "git+https://github.com/haexhub/haex-brain?rev=a6da213aa2bdb0705616e299132ab74c21cc333d#a6da213aa2bdb0705616e299132ab74c21cc333d"
+source = "git+https://github.com/haexhub/haex-brain?rev=a224278ebef00a347df4a4a6da96dfd59d9e3fbf#a224278ebef00a347df4a4a6da96dfd59d9e3fbf"
 dependencies = [
  "brain-core",
  "brain-kb",
@@ -1097,7 +1097,7 @@ dependencies = [
 [[package]]
 name = "brain-sources"
 version = "0.1.0"
-source = "git+https://github.com/haexhub/haex-brain?rev=a6da213aa2bdb0705616e299132ab74c21cc333d#a6da213aa2bdb0705616e299132ab74c21cc333d"
+source = "git+https://github.com/haexhub/haex-brain?rev=a224278ebef00a347df4a4a6da96dfd59d9e3fbf#a224278ebef00a347df4a4a6da96dfd59d9e3fbf"
 dependencies = [
  "brain-core",
  "flate2",
@@ -1120,7 +1120,7 @@ dependencies = [
 [[package]]
 name = "brain-store"
 version = "0.1.0"
-source = "git+https://github.com/haexhub/haex-brain?rev=a6da213aa2bdb0705616e299132ab74c21cc333d#a6da213aa2bdb0705616e299132ab74c21cc333d"
+source = "git+https://github.com/haexhub/haex-brain?rev=a224278ebef00a347df4a4a6da96dfd59d9e3fbf#a224278ebef00a347df4a4a6da96dfd59d9e3fbf"
 dependencies = [
  "brain-core",
  "haex-crdt",

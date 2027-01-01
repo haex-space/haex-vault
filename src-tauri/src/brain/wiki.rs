@@ -1,5 +1,5 @@
 //! The window's commands for the wiki app (spec 133): the wikis with their pages, a page with its
-//! text and claims, the search, the versions of a text, and adding, saving and merging. Everything
+//! text and claims, the search, the tags and properties in use, the versions of a text, and adding, saving and merging. Everything
 //! runs as the user and answers with the JSON views of `brain-kb`; parsing, marks and links are
 //! decided there. A text or title that is refused is an answer, not an error, so that the editor
 //! keeps what was typed and says what is wrong with it.
@@ -147,20 +147,69 @@ fn page(
         .transpose()
 }
 
-/// Pages whose title or text holds every word, and the claims that do, apart from each other.
-fn search(db: &impl Transactions, env: &Env<'_>, terms: &str, language: &str) -> KbResult<Value> {
+/// Every tag and every value of a property in all wikis, each with its number of pages.
+fn labels(db: &impl Transactions) -> KbResult<Value> {
+    db.read(|r| {
+        let tags = wiki_repo::tags_in_use(r, None)?;
+        let properties = wiki_repo::properties_in_use(r, None)?;
+        Ok(json!({
+            "tags": tags
+                .iter()
+                .map(|used| json!({ "tag": used.tag, "pages": used.pages }))
+                .collect::<Vec<_>>(),
+            "properties": properties
+                .iter()
+                .map(|used| json!({ "key": used.key, "value": used.value, "pages": used.pages }))
+                .collect::<Vec<_>>(),
+        }))
+    })
+}
+
+/// What the user looks for; at least one of the three.
+#[derive(Debug, Default, Deserialize)]
+pub struct Wanted {
+    /// Words; none when blank.
+    #[serde(default)]
+    terms: String,
+    tag: Option<String>,
+    /// The key and one of its values.
+    property: Option<(String, String)>,
+}
+
+/// Pages that carry the tag and the property and whose title or text holds every word, and apart
+/// from them the claims that hold every word, of these pages only when a tag or a property is
+/// given. Without words there are no claims.
+fn search(
+    db: &impl Transactions,
+    env: &Env<'_>,
+    wanted: &Wanted,
+    language: &str,
+) -> KbResult<Value> {
+    let terms = Some(wanted.terms.as_str()).filter(|terms| !terms.trim().is_empty());
+    let carrying = PageFilter {
+        tag: wanted.tag.as_deref(),
+        property: wanted
+            .property
+            .as_ref()
+            .map(|(key, value)| (key.as_str(), value.as_str())),
+        ..PageFilter::default()
+    };
     let mut found = db.read(|r| -> KbResult<Value> {
-        let filter = PageFilter {
-            tag: None,
-            property: None,
-            terms: Some(terms),
-            expert: None,
-        };
-        let pages = find_pages(r, env, &Actor::User, filter)?;
-        let query = Query::Terms(terms.to_owned());
-        let answer = search_with_prose(r, env, &Actor::User, &query, None)?;
+        let pages = find_pages(r, env, &Actor::User, PageFilter { terms, ..carrying })?;
         let mut found = json::pages_json(&pages);
-        found["claims"] = answer.claims.iter().map(json::claim_json).collect();
+        let mut claims = Vec::new();
+        if let Some(terms) = terms {
+            let query = Query::Terms(terms.to_owned());
+            claims = search_with_prose(r, env, &Actor::User, &query, None)?.claims;
+            if carrying.tag.is_some() || carrying.property.is_some() {
+                let of: Vec<PageId> = find_pages(r, env, &Actor::User, carrying)?
+                    .iter()
+                    .map(|found| found.page.id)
+                    .collect();
+                claims.retain(|claim| of.contains(&claim.page.id));
+            }
+        }
+        found["claims"] = claims.iter().map(json::claim_json).collect();
         Ok(found)
     })?;
     say_in(&mut found, env.vocabulary, language)?;
@@ -281,13 +330,19 @@ pub async fn brain_wiki_page(
 pub async fn brain_wiki_search(
     app: AppHandle,
     state: State<'_, AppState>,
-    terms: String,
+    wanted: Wanted,
     language: String,
 ) -> Result<Value> {
     with_ports(&app, &state, move |db, env| {
-        search(db, env, &terms, &language)
+        search(db, env, &wanted, &language)
     })
     .await
+}
+
+/// The tags and properties the user can pick pages by.
+#[tauri::command]
+pub async fn brain_wiki_labels(app: AppHandle, state: State<'_, AppState>) -> Result<Value> {
+    with_ports(&app, &state, |db, _| labels(db)).await
 }
 
 /// Every version of a page's text, oldest first.
