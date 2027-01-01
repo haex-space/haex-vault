@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 
 import { reveal } from '../lib/appearance.ts'
+import { typeChecked } from '../lib/fields.ts'
 import { createAndUnlock } from '../lib/flows.ts'
 import { scenario } from '../lib/scenario.ts'
 import { openWiki, textOf } from '../lib/wiki.ts'
@@ -138,7 +139,7 @@ scenario('wiki-write', {}, async (ctx) => {
   await instance.click('wiki-page-menu')
   await instance.click('wiki-page-rename')
   await instance.waitForDisplayed('wiki-rename-title')
-  await instance.type('wiki-rename-title', ' aus Stahl')
+  await typeChecked(instance, 'wiki-rename-title', 'Faden aus Stahl')
   await instance.click('wiki-rename-confirm')
   await titled('Faden aus Stahl')
   await instance.click('wiki-backlink')
