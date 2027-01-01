@@ -5227,7 +5227,7 @@ dependencies = [
 [[package]]
 name = "haex-desktop-control"
 version = "0.1.0"
-source = "git+https://github.com/haex-space/haex-desktop-control?rev=666ac1da8d785231948689b368ebf3044fdfd4a8#666ac1da8d785231948689b368ebf3044fdfd4a8"
+source = "git+https://github.com/haex-space/haex-desktop-control?rev=62b36eb0fce524dbbf12afccf1b0c762f5b37999#62b36eb0fce524dbbf12afccf1b0c762f5b37999"
 dependencies = [
  "ashpd",
  "async-trait",
@@ -5244,6 +5244,7 @@ dependencies = [
  "pipewire",
  "reis",
  "rustix 1.1.5",
+ "serde",
  "thiserror 2.0.21",
  "tokio",
  "tracing",

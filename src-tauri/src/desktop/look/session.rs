@@ -101,7 +101,10 @@ impl Sessions {
         }
         // Frees the slot again when the start fails or the turn is cancelled.
         let _starting = Starting(&self.0, id);
-        let screen = self.0.backend.access(AccessOptions::default()).await?;
+        // Looking only: the system is not asked for the right to operate.
+        let mut access = AccessOptions::default();
+        access.screen_only = true;
+        let screen = self.0.backend.access(access).await?;
         let session = Session::start(screen, (self.0.options)())
             .await
             .map_err(|not_started| not_started.error)?;
@@ -292,7 +295,12 @@ impl Running for Sessions {
         }
     }
 
-    fn rights_changed(&self, rights: &Rights) {
+    fn rights_changed(&self, of: Option<&Subject>, rights: &Rights) {
+        // These rights were read for a session that has ended; a newer one was started under
+        // the rights as they are.
+        if Running::subject(self).as_ref() != of {
+            return;
+        }
         let may_see_passwords = covers_whole_area(rights, "passwords", ActionEffect::Read);
         let allowed = rights.desktop != DesktopLevel::Off;
         if !allowed || (!may_see_passwords && !self.hides_passwords()) {

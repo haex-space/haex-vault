@@ -86,8 +86,8 @@ pub trait Running: Send + Sync {
     fn covered(&self, passwords_open: bool);
     /// Whose rights the session runs under: the model it was started with, `None` for "Standard".
     fn subject(&self) -> Option<Subject>;
-    /// The rights of that subject changed: a session they no longer allow ends (FR-015).
-    fn rights_changed(&self, rights: &Rights);
+    /// The rights of `of` changed: a session of theirs that they no longer allow ends (FR-015).
+    fn rights_changed(&self, of: Option<&Subject>, rights: &Rights);
     /// The user lets a paused session go on.
     fn resume(&self) -> Result<(), String>;
 }
