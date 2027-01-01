@@ -33,3 +33,11 @@ Two pull requests: the filter first, then the graph.
 - [x] T016 [US3] The tags and properties in use with their number of pages (`brain_wiki_labels`); the search looks among the pages of a tag or property
 - [x] T017 [US3] Sidebar with tags and properties; the pages that carry one; tags and properties of a page lead there; end-to-end step in `wiki-write`
 - [x] T018 [US3] Graph of the pages of a wiki and their links (`brain_wiki_graph`, d3-force places the points); a click opens the page; from a page only what it is linked with; end-to-end step in `wiki-write`
+
+## Phase 5: User Story 2 - Rename pages and the trash
+
+One pull request, after haex-brain has FR-115 and FR-116 (its T188 is this phase).
+
+- [x] T019 [US2] `src-tauri/src/brain/wiki/page_state.rs` with tests: rename, move to the trash and back, the list of the trash; adding a page moves there, since both say why a title is not free
+- [x] T020 [US2] Menu of a page with "Rename" and "Move to the trash"; the confirmation names the claims; the page, its history and the editor while it is in the trash; links that lead there look different
+- [x] T021 [US2] Trash with restore; `DESIGN.md` lines; end-to-end step in `wiki-write`

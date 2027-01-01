@@ -32,6 +32,9 @@ No violation. No path, title or text of a page leaves the vault; files stay unde
   (`lib/brain/decisionPreview.ts`) gives its rendering of a claim in words to
   `lib/brain/statement.ts`; the markdown policy gains the wiki's data attributes; `apps.ts`,
   `appRoutes.ts`.
+- **Reused for the trash**: `rename_page`, `trash_page`, `restore_page`, `trashed_pages`
+  (`brain-kb::page_state`); `find_page` says which page has a title; `onVaultTablesChanged` with
+  `page*` already follows the new tables.
 - **New**: `src-tauri/src/brain/wiki.rs` (the commands), `src-tauri/src/brain/search_index.rs`
   (the index after a synchronisation; nothing rebuilt it before), `src/lib/wiki/` (places, page
   text for rendering), `src/stores/wiki.ts`, `src/components/wiki/`.
@@ -40,11 +43,12 @@ No violation. No path, title or text of a page leaves the vault; files stay unde
 
 - **Reused as it is**: `WmSidebar`, `SidebarRow`, `WmRouterView`, the window header, `UiInput`,
   `UiTextarea`, `UiButton`, the icon buttons, `UiDrawerModal`, `SettingsGroup`, `SettingsRow`,
-  `ShadcnAlertDialog`.
+  `ShadcnAlertDialog`, `UiButtonMenu` with `ShadcnDropdownMenu`.
 - **Extended**: none.
 - **New**: `BrainStatement` (a claim in words), taken out of `KnowledgeDecisionPreview`, and
   `WikiClaimCard` (a claim with quotes, source, credibility and disagreements), each with its line
-  in `DESIGN.md`.
+  in `DESIGN.md`. For renaming and the trash: `WikiRenamePage` and `WikiTrashPage`, the dialogs of
+  the two actions, and `WikiTrashNotice`, which a page, its history and its editor show.
 
 ## Design
 
@@ -69,3 +73,9 @@ the two parts. An embedded page is shown as a link.
 **Editor (US2).** Plain Markdown in a text field with a preview. The draft lives in a store by
 page, so closing a window keeps it, until it is saved or discarded, with the version it started from; that version is the
 parent of the save, so a change made meanwhile becomes a conflict instead of being overwritten.
+
+**Renaming and the trash (US2).** Both are actions on the whole page and stand in its menu, apart
+from the buttons for its text. After a page went to the trash the view stays on it: it says where
+the page is and restores it with one click, which is also the way to undo. The trash is a place of
+its own in the sidebar. haex-brain decides what rests and which titles are free; the vault only
+asks it which page holds a title, to say why it is refused.

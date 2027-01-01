@@ -8,7 +8,7 @@
 
 **Input**: User description: "When do we have a real wiki that the user can browse and maintain, like Obsidian?"
 
-The wiki belongs to haex-brain (its spec 001, Story 10, FR-101 to FR-112). Its crates parse, store, search and link the pages. This feature is the app in the vault that shows and edits them; it is task T172 there.
+The wiki belongs to haex-brain (its spec 001, Story 10, FR-101 to FR-116). Its crates parse, store, search and link the pages. This feature is the app in the vault that shows and edits them; it is task T172 there.
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -49,6 +49,10 @@ A user creates a page, writes its text in Markdown with `[[links]]`, and changes
 6. **Given** a page with versions, **When** the user opens its history, **Then** each version shows author, time and reason and its text can be read. Restoring one saves its text as a new version.
 7. **Given** a page changed on two devices, **When** both have synchronised, **Then** the page says so and shows every version; saving the merged text ends the conflict and keeps all versions in the history.
 8. **Given** a typed statement that shall count as knowledge, **When** the user proposes it with a source, **Then** it goes through intake as a claim. Saving a text never creates one.
+9. **Given** a page that others link to, **When** the user renames it, **Then** it has the new title everywhere, no text changes, and a link with the earlier title still opens it.
+10. **Given** a title that another page has or had, or that belongs to a page in the trash, **When** the user gives it to a page, new or renamed, **Then** it is refused at the field, which says which of these it is.
+11. **Given** a page, **When** the user moves it to the trash, **Then** the app first says how many claims rest with it; afterwards neither the page nor its claims are in the lists, the search or the graph. A link to it still opens it, and the page says where it is.
+12. **Given** a page in the trash, **When** the user restores it, there or on the page, **Then** its text, versions and claims are back. Until then it is not changed.
 
 ### User Story 3 - Find connections (Priority: P2)
 
@@ -70,6 +74,7 @@ A user filters pages by tag and property and looks at how pages are linked.
 - A page has claims and no text, or text and no claims: the missing part is not shown as an error.
 - Two wikis have a page with the same title: a link leads to the page of its own wiki.
 - `[[Title]]` or `{{claim:...}}` inside code stays as typed.
+- A page goes to the trash on another device while its text is edited here: the editor says so, keeps the typed text and saves again once the page is restored.
 - A link leads to a page that was opened by an old address and does not exist: the app says so.
 
 ## Requirements _(mandatory)_
@@ -85,10 +90,12 @@ A user filters pages by tag and property and looks at how pages are linked.
 - **FR-007**: Page text MUST be shown sanitised, without raw HTML and without loading anything from the network.
 - **FR-008**: What arrives from another device MUST be added to the search index of this device, for texts and for claims.
 - **FR-009**: Neither page titles nor text MUST appear in tab titles, paths or logs; paths carry ids only. The query of the start page carries what the user looks for: the typed words, or the picked tag or property value. Who may read the state of the windows can read it there, as with the search of every app.
+- **FR-010**: The user MUST be able to rename a page (haex-brain FR-115). The app MUST NOT rewrite any text for it.
+- **FR-011**: The user MUST be able to move a page to a trash and to restore it from there (haex-brain FR-116). Before, the app MUST name the number of claims that rest with it. Nothing is deleted for good.
 
 ### Not in this feature
 
-Whiteboards, journal pages, templates, folders, attached files, database views, block references and queries in the text (later milestones of haex-brain), plugins and notes as files on disk (not planned). The chat tools for page texts are haex-brain T171.
+Deleting a page for good. Whiteboards, journal pages, templates, folders, attached files, database views, block references and queries in the text (later milestones of haex-brain), plugins and notes as files on disk (not planned). The chat tools for page texts are haex-brain T171.
 
 ## Success Criteria _(mandatory)_
 
