@@ -17,8 +17,27 @@ const {
   importFile,
   importFileName,
   chooseVaultFileAsync,
+  choosing,
+  opening,
   openedAsync,
 } = useVaultOpening()
+const createSheet = useTemplateRef('createSheet')
+const importSheet = useTemplateRef('importSheet')
+const unlockSheet = useTemplateRef('unlockSheet')
+const linkSheet = useTemplateRef('linkSheet')
+const pausedLinks = useTemplateRef('pausedLinks')
+/** While a vault is being made, read in, unlocked or opened, nothing else starts beside it, also
+ * when the sheet that does it was closed. */
+const holding = computed(
+  (): boolean =>
+    createSheet.value?.submitting === true ||
+    importSheet.value?.submitting === true ||
+    unlockSheet.value?.submitting === true ||
+    linkSheet.value?.openingLinked === true ||
+    pausedLinks.value?.busy === true ||
+    choosing.value ||
+    opening.value,
+)
 const { pausedVaultsAsync } = useDeviceLink()
 // A failed read of the vault list shows as a toast.
 watch(
@@ -148,6 +167,9 @@ async function onLinked(name: string) {
     <!-- Positioned inside the safe area, so the language choice stays below the status bar. -->
     <div
       class="relative flex w-full flex-1 flex-col items-center justify-center gap-6 p-8"
+      :class="{ 'opacity-60': holding }"
+      :inert="holding"
+      data-testid="landing-content"
     >
       <SettingsSelect
         class="absolute top-4 right-4 w-auto sm:w-36"
@@ -201,6 +223,7 @@ async function onLinked(name: string) {
       </div>
 
       <OnboardingPausedLinks
+        ref="pausedLinks"
         :vaults="pausedVaults"
         @resume-started="resumingLink = true"
         @resume-failed="resumingLink = false"
@@ -215,11 +238,13 @@ async function onLinked(name: string) {
     </div>
 
     <OnboardingCreateSheet
+      ref="createSheet"
       v-model:open="createSheetOpen"
       @created="openedAsync"
     />
 
     <OnboardingLinkSheet
+      ref="linkSheet"
       v-model:open="linkSheetOpen"
       :resumed="resumedLink"
       :resuming="resumingLink"
@@ -228,6 +253,7 @@ async function onLinked(name: string) {
     />
 
     <OnboardingImportVaultSheet
+      ref="importSheet"
       v-model:open="importSheetOpen"
       :file="importFile"
       :file-name="importFileName"
@@ -235,6 +261,7 @@ async function onLinked(name: string) {
     />
 
     <OnboardingUnlockSheet
+      ref="unlockSheet"
       v-model:open="unlockSheetOpen"
       :name="selectedName"
       @unlocked="openedAsync"

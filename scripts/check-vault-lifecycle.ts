@@ -253,6 +253,8 @@ function loadIndexPage(
     events.push(`navigate ${path}`)
   }
   const errorString = () => ({ errString: String })
+  /** What the page's template refs point to; a case sets a sheet's state here. */
+  const sheets: Record<string, { value: unknown }> = {}
   // The real composable: what follows an unlocked, created or imported vault is its part.
   const vaultOpening = runComposable(
     composablePath('useVaultOpening'),
@@ -270,28 +272,34 @@ function loadIndexPage(
     onSelect: (name: string) => void
     openedAsync: (name: string) => Promise<void>
     chooseLanguage: (value: string) => Promise<void>
-  }>('src/pages/index.vue', ['onSelect', 'openedAsync', 'chooseLanguage'], {
-    imports: {
-      'vue-sonner': { toast: { error: (m: string) => toasts.push(m) } },
+    holding: { value: boolean }
+  }>(
+    'src/pages/index.vue',
+    ['onSelect', 'openedAsync', 'chooseLanguage', 'holding'],
+    {
+      imports: {
+        'vue-sonner': { toast: { error: (m: string) => toasts.push(m) } },
+      },
+      useInstancesStore: () => store,
+      useColorScheme: () => colorScheme,
+      useInstance: () => ({
+        activeNameAsync: async () => activeName,
+      }),
+      useDeviceLink: () => ({ pausedVaultsAsync: async () => [] }),
+      usePickedFile: pickedFile,
+      useLanguage: language,
+      useErrorString: errorString,
+      navigateTo,
+      autoImports: {
+        useAppReturn: appReturn.useAppReturn,
+        useVaultOpening: vaultOpening.useVaultOpening,
+        useTemplateRef: (name: string) => (sheets[name] ??= ref(null)),
+        useOnboarding: () => ({ dueAsync: async () => onboardingDue }),
+      },
+      window: dom.window,
+      document: dom.document,
     },
-    useInstancesStore: () => store,
-    useColorScheme: () => colorScheme,
-    useInstance: () => ({
-      activeNameAsync: async () => activeName,
-    }),
-    useDeviceLink: () => ({ pausedVaultsAsync: async () => [] }),
-    usePickedFile: pickedFile,
-    useLanguage: language,
-    useErrorString: errorString,
-    navigateTo,
-    autoImports: {
-      useAppReturn: appReturn.useAppReturn,
-      useVaultOpening: vaultOpening.useVaultOpening,
-      useOnboarding: () => ({ dueAsync: async () => onboardingDue }),
-    },
-    window: dom.window,
-    document: dom.document,
-  })
+  )
   const unmount = async () => {
     for (const remove of removers) remove()
     return await page.unmount()
@@ -299,6 +307,7 @@ function loadIndexPage(
   return {
     ...page,
     unmount,
+    sheets,
     syncCount: () => synced,
     navigations,
     events,
@@ -341,39 +350,21 @@ test('pages/index.vue opens the vault even when reading its language fails', asy
   assert.deepEqual(page.navigations, ['/workspace/vault-a'])
 })
 
-// Spec 127: the onboarding holds still from the moment a vault is there until its workspace opens.
-test('useVaultOpening says it is opening until the workspace is there', async () => {
-  let loaded = () => {}
-  let arrived = () => {}
-  const opened = runComposable(
-    composablePath('useVaultOpening'),
-    () => ({ toast: { error: () => {} } }),
-    {
-      ref,
-      useInstancesStore: () => ({ setActiveInstance() {} }),
-      useLanguage: () => ({
-        loadAsync: () => new Promise<void>((resolve) => (loaded = resolve)),
-      }),
-      usePickedFile: () => ({}),
-      useErrorString: () => ({ errString: String }),
-      navigateTo: () => new Promise<void>((resolve) => (arrived = resolve)),
-    },
-  ) as {
-    useVaultOpening: () => {
-      opening: { value: boolean }
-      openedAsync: (name: string) => Promise<void>
-    }
+test('pages/index.vue holds still while any way into a vault is busy', () => {
+  const page = loadIndexPage(fakeDom())
+  assert.equal(page.holding.value, false)
+  for (const [name, busy] of [
+    ['createSheet', { submitting: true }],
+    ['importSheet', { submitting: true }],
+    ['unlockSheet', { submitting: true }],
+    ['linkSheet', { openingLinked: true }],
+    ['pausedLinks', { busy: true }],
+  ] as const) {
+    page.sheets[name]!.value = busy
+    assert.equal(page.holding.value, true, name)
+    page.sheets[name]!.value = null
+    assert.equal(page.holding.value, false, name)
   }
-  const { opening, openedAsync } = opened.useVaultOpening()
-
-  const done = openedAsync('vault-a')
-  assert.equal(opening.value, true)
-  loaded()
-  await new Promise((resolve) => setImmediate(resolve))
-  assert.equal(opening.value, true)
-  arrived()
-  await done
-  assert.equal(opening.value, false)
 })
 
 test('pages/index.vue shows a failed change of the language as a toast', async () => {

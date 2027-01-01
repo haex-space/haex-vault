@@ -88,6 +88,8 @@ async function onRemove(name: string) {
 function until(vault: PausedVaultInfo): string {
   return new Date(vault.expiresAt).toLocaleString()
 }
+
+defineExpose({ busy })
 </script>
 
 <template>

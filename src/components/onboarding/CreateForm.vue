@@ -14,6 +14,8 @@ const props = defineProps<{
   /** Another vault is on its way; Enter in a field must not start this one beside it. */
   disabled?: boolean
   onCreated: (name: string) => void
+  /** A prop for the same reason: whoever holds still needs the end also of a removed form. */
+  onSubmitting?: (submitting: boolean) => void
 }>()
 
 const { t } = useI18n()
@@ -50,6 +52,7 @@ const confirmError = computed(() =>
 async function onSubmit() {
   if (!canSubmit.value) return
   submitting.value = true
+  props.onSubmitting?.(true)
   try {
     const result = await createAsync({
       name: name.value,
@@ -64,6 +67,7 @@ async function onSubmit() {
     toast.error(t(`errors.${errorKey(e)}`, t('errors.openFailed')))
   } finally {
     submitting.value = false
+    props.onSubmitting?.(false)
   }
 }
 

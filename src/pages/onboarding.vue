@@ -31,6 +31,7 @@ const {
   importFile,
   importFileName,
   chooseVaultFileAsync,
+  choosing,
   opening,
   openedAsync,
 } = useVaultOpening()
@@ -42,6 +43,7 @@ const holding = computed(
   (): boolean =>
     createForm.value?.submitting === true ||
     importSheet.value?.submitting === true ||
+    choosing.value ||
     opening.value,
 )
 
