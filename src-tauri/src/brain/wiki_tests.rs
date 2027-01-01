@@ -3,11 +3,12 @@
 use brain_core::ids::{PageId, PageVersionId};
 use serde_json::{json, Value};
 
+use super::page_state::add_page;
 use super::*;
 use crate::brain::tools::test_world::{assistant, World, MASS};
 use crate::brain::tools::PROPOSE;
 
-fn id_of(value: &Value) -> Uuid {
+pub(super) fn id_of(value: &Value) -> Uuid {
     value["id"]
         .as_str()
         .expect("an id")
@@ -16,7 +17,7 @@ fn id_of(value: &Value) -> Uuid {
 }
 
 /// The page "Pendel" that every world has.
-fn pendulum(world: &World) -> PageId {
+pub(super) fn pendulum(world: &World) -> PageId {
     let wikis = contents(&world.db).expect("contents");
     PageId::from_uuid(id_of(&wikis[0]["pages"][0]))
 }
@@ -39,14 +40,14 @@ fn version_of(saved: &Value) -> PageVersionId {
     PageVersionId::from_uuid(id_of(&saved["version"]))
 }
 
-fn open(world: &World, id: PageId) -> Value {
+pub(super) fn open(world: &World, id: PageId) -> Value {
     page(&world.db, &world.env(), id, "de")
         .expect("read")
         .expect("the page")
 }
 
 /// A measured mass of the pendulum, integrated; its claim id.
-fn mass(world: &World) -> String {
+pub(super) fn mass(world: &World) -> String {
     let value: Value = serde_json::from_str(MASS).expect("json");
     let text = "Das Pendel hat die Masse m = 0,50 kg.";
     let input = world.quoted("a.txt", text, json!({ "structured": value }));
@@ -128,7 +129,7 @@ fn words(terms: &str) -> Wanted {
 }
 
 /// `wanted` as the window sends it.
-fn titles(world: &World, wanted: Value) -> (Vec<String>, usize) {
+pub(super) fn titles(world: &World, wanted: Value) -> (Vec<String>, usize) {
     let wanted: Wanted = serde_json::from_value(wanted).expect("what is wanted");
     let found = search(&world.db, &world.env(), &wanted, "de").expect("a search");
     let titles = found["pages"]
@@ -141,7 +142,7 @@ fn titles(world: &World, wanted: Value) -> (Vec<String>, usize) {
 }
 
 /// The page `title` of the wiki "Physik" with `text`.
-fn written(world: &World, title: &str, text: &str) -> PageId {
+pub(super) fn written(world: &World, title: &str, text: &str) -> PageId {
     let added = add_page(&world.db, "Physik", title).expect("a page");
     let page = PageId::from_uuid(id_of(&added["page"]));
     save(world, page, text, None);
@@ -243,26 +244,6 @@ fn the_search_lists_pages_and_claims_apart() {
     let both = search(&world.db, &world.env(), &words("Pendel"), "de").expect("a search");
     assert_eq!(both["pages"][0]["kind"], "title", "{both}");
     assert_eq!(both["claims"].as_array().expect("claims").len(), 1);
-}
-
-#[test]
-fn a_title_the_wiki_has_is_refused_and_another_wiki_may_use_it() {
-    let world = World::new();
-    let taken = add_page(&world.db, " Physik ", " Pendel ").expect("an answer");
-    assert_eq!(taken, json!({ "refused": { "kind": "title_taken" } }));
-    let other = add_page(&world.db, "Uhren", "Pendel").expect("an answer");
-    assert_eq!(other["page"]["title"], "Pendel");
-}
-
-#[test]
-fn a_page_without_a_title_or_a_wiki_is_refused() {
-    let world = World::new();
-    for (wiki, title) in [("Physik", " "), (" ", "Feder")] {
-        let answer = add_page(&world.db, wiki, title).expect("an answer");
-        assert_eq!(answer, json!({ "refused": { "kind": "name_missing" } }));
-    }
-    let wikis = contents(&world.db).expect("contents");
-    assert_eq!(wikis.as_array().expect("wikis").len(), 1);
 }
 
 #[test]
@@ -385,19 +366,6 @@ fn a_statement_that_stands_on_another_page_is_answered_with_that_page() {
     let answer = propose(&world.db, &world.env(), again).expect("an answer");
     assert_eq!(answer["claim"], first["claim"], "{answer}");
     assert_eq!(answer["page"], first["page"]);
-}
-
-#[test]
-fn a_title_no_link_could_name_is_refused() {
-    let world = World::new();
-    for title in ["C#", "a|b", "[x", "x]"] {
-        let answer = add_page(&world.db, "Physik", title).expect("an answer");
-        assert_eq!(
-            answer,
-            json!({ "refused": { "kind": "title_not_linkable" } }),
-            "{title}"
-        );
-    }
 }
 
 #[test]

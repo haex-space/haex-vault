@@ -25,7 +25,7 @@ test('a path carries the id of a page and nothing else', () => {
   assert.equal(pagePath('abc'), '/page/abc')
   assert.deepEqual(
     WIKI_LOCATIONS.map(({ pattern }) => pattern),
-    ['', 'page/:id', 'page/:id/edit', 'page/:id/history', 'graph/:id'],
+    ['', 'page/:id', 'page/:id/edit', 'page/:id/history', 'graph/:id', 'trash'],
   )
 })
 
@@ -35,6 +35,7 @@ test('every text whose key is built exists in both languages', () => {
     'removed',
     'retired',
     'proposed',
+    'resting',
     'disputed',
     'expired',
   ]
@@ -57,6 +58,8 @@ test('every text whose key is built exists in both languages', () => {
     'wiki.refused.source_not_permitted',
     'wiki.refused.not_integrated',
     'wiki.refused.title_not_linkable',
+    'wiki.refused.title_earlier',
+    'wiki.refused.title_in_trash',
     ...['firstText', 'outdated', 'merging'].map((n) => `wiki.editor.${n}`),
     ...STATEMENT_TYPES.map((type) => `settings.knowledge.claimTypes.${type}`),
     ...['source', 'quote', 'validation', 'duplicate', 'frame'].map(

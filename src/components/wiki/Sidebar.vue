@@ -9,7 +9,7 @@ import {
   labelText,
   type WikiLabel,
 } from '~/lib/wiki/label'
-import { graphPath, pagePath } from '~/lib/wiki/registry'
+import { graphPath, pagePath, TRASH_PATH } from '~/lib/wiki/registry'
 
 const emit = defineEmits<{ navigated: [] }>()
 
@@ -158,5 +158,13 @@ function go(path: Parameters<typeof router.push>[0]) {
         </li>
       </ul>
     </section>
+    <SidebarRow
+      icon="lucide:trash-2"
+      :active="router.route.path === TRASH_PATH"
+      data-testid="wiki-trash-open"
+      @click="go(TRASH_PATH)"
+    >
+      {{ t('wiki.trash.title') }}
+    </SidebarRow>
   </nav>
 </template>

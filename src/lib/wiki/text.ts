@@ -80,13 +80,14 @@ export function pageParts(
 
 /**
  * The Markdown parser for the text of `head`: it writes links and claim marks as HTML with the
- * attributes the page reads on a click. `explain` says in words what a mark leads to. Every piece
- * knows the link targets (`[name]: https://…`) of the whole text, wherever an embed cut it.
+ * attributes the page reads on a click. `explain` says in words what a mark leads to, `inTrash` that
+ * a link leads to a page in the trash. Every piece knows the link targets (`[name]: https://…`) of the whole text, wherever an embed cut it.
  */
 export function pageParser(
   head: WikiHead,
   entries: ReadonlyMap<string, ClaimEntry>,
   explain: (number: number | null, state: ClaimState) => string,
+  inTrash: string,
 ): Marked {
   const { links } = wikiMarkdown().lexer(withoutProperties(head.own_text ?? ''))
   const pages = new Map(head.links.map((link) => [link.target, link.page]))
@@ -108,8 +109,11 @@ export function pageParser(
     if (!pages.has(target)) return null
     const page = pages.get(target)
     const shown = escapeHtml(alias || written)
+    const trashed = page?.trashed
+      ? ` data-wiki-trashed title="${escapeHtml(inTrash)}"`
+      : ''
     return page
-      ? `<a href="#wiki-page" data-wiki-page="${escapeHtml(page.id)}">${shown}</a>`
+      ? `<a href="#wiki-page" data-wiki-page="${escapeHtml(page.id)}"${trashed}>${shown}</a>`
       : `<a href="#wiki-missing" data-wiki-missing="${escapeHtml(target)}">${shown}</a>`
   }
   return wikiMarkdown().use({

@@ -396,7 +396,8 @@
       "page": "Wiki-Seite",
       "edit": "Text bearbeiten",
       "history": "Verlauf",
-      "graph": "Wiki-Graph"
+      "graph": "Wiki-Graph",
+      "trash": "Papierkorb"
     }
   },
   "chat": {
@@ -6644,9 +6645,11 @@
         "proposed": "noch nicht angenommen",
         "disputed": "umstritten",
         "expired": "nicht mehr aktuell",
-        "recheck": "muss geprüft werden"
+        "recheck": "muss geprüft werden",
+        "resting": "Seite im Papierkorb"
       },
-      "unnumbered": "Aussage ansehen"
+      "unnumbered": "Aussage ansehen",
+      "inTrash": "Seite im Papierkorb"
     },
     "claim": {
       "unreadable": "Diese Aussage lässt sich hier nicht vollständig anzeigen.",
@@ -6663,7 +6666,8 @@
         "proposed": "Diese Aussage ist noch nicht angenommen. Sie gilt noch nicht als belegt.",
         "disputed": "Umstritten: Eine andere Aussage widerspricht ihr.",
         "expired": "Nicht mehr aktuell seit {date}.",
-        "recheck": "Muss erneut an der Quelle geprüft werden."
+        "recheck": "Muss erneut an der Quelle geprüft werden.",
+        "resting": "Ruht, weil ihre Seite im Papierkorb liegt. Suche und Antworten nutzen sie nicht."
       },
       "otherUnreadable": "Die andere Aussage lässt sich hier nicht anzeigen.",
       "against": "Dagegen steht:"
@@ -6685,7 +6689,8 @@
       },
       "edit": "Text bearbeiten",
       "merge": "Versionen zusammenführen",
-      "unsaved": "Zu dieser Seite gibt es einen ungespeicherten Entwurf. Öffne den Text, um weiterzuschreiben."
+      "unsaved": "Zu dieser Seite gibt es einen ungespeicherten Entwurf. Öffne den Text, um weiterzuschreiben.",
+      "more": "Weitere Aktionen für die Seite"
     },
     "cancel": "Abbrechen",
     "new": {
@@ -6760,7 +6765,9 @@
         "frame": "Die Aussage gilt nur in einem bestimmten Rahmen, der fehlt.",
         "other": "Die Aussage wurde bei der Prüfung abgelehnt."
       },
-      "not_integrated": "Die Aussage wurde geprüft, aber nicht aufgenommen. Prüfe, wer sie sagt und von wann sie ist."
+      "not_integrated": "Die Aussage wurde geprüft, aber nicht aufgenommen. Prüfe, wer sie sagt und von wann sie ist.",
+      "title_earlier": "So hieß früher die Seite „{title}“. Links mit diesem Titel führen dorthin.",
+      "title_in_trash": "Dieser Titel gehört zu einer Seite im Papierkorb. Stelle sie dort wieder her oder wähle einen anderen Titel."
     },
     "loadFailed": {
       "retry": "Erneut versuchen"
@@ -6781,6 +6788,23 @@
       "fit": "Alles zeigen",
       "noLinks": "Hier ist noch keine Seite verlinkt. Schreibe in einen Text [[Titel]], um auf eine Seite zu verweisen.",
       "missing": "Dieses Wiki gibt es nicht."
+    },
+    "rename": {
+      "title": "Seite umbenennen",
+      "action": "Umbenennen",
+      "links": "Deine Texte bleiben, wie sie sind. Links mit dem bisherigen Titel führen weiter zu dieser Seite."
+    },
+    "trash": {
+      "title": "Papierkorb",
+      "move": "In den Papierkorb",
+      "restore": "Wiederherstellen",
+      "empty": "Der Papierkorb ist leer.",
+      "since": "im Papierkorb seit {at}",
+      "notice": "Diese Seite liegt im Papierkorb. Stelle sie wieder her, um sie zu ändern.",
+      "ask": "„{title}“ in den Papierkorb?",
+      "claims": "Die Seite hat keine Aussagen. Sie verschwindet aus Listen, Suche und Graph, bis du sie wiederherstellst. | Mit der Seite ruht {count} Aussage. Beides verschwindet aus Listen, Suche und Antworten, bis du die Seite wiederherstellst. | Mit der Seite ruhen {count} Aussagen. Alles verschwindet aus Listen, Suche und Antworten, bis du die Seite wiederherstellst.",
+      "links": "Links auf die Seite bleiben stehen und zeigen, dass sie im Papierkorb liegt.",
+      "unsaved": "Zu dieser Seite gibt es einen ungespeicherten Entwurf. Er bleibt nur, bis du den Vault schließt."
     }
   },
   "desktop": {

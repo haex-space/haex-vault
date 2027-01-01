@@ -52,9 +52,11 @@ const notice = computed(() => {
   if (outdated.value) return 'outdated'
   return merging.value ? 'merging' : null
 })
-const canSave = computed(
+const changed = computed(
   () => draft.value !== null && (isDirty(draft.value) || merging.value),
 )
+/** A page in the trash keeps its draft and takes no version. */
+const canSave = computed(() => changed.value && !page.value?.page.trashed)
 
 // Also when another window on this page saved or discarded the draft they share, and after a save,
 // which holds the draft back. `page` is read by a getter: a shallow ref in the list makes Vue call
@@ -169,6 +171,7 @@ function discard() {
     </p>
     <template v-else-if="page && draft">
       <h1 class="text-2xl font-semibold break-words">{{ page.page.title }}</h1>
+      <WikiTrashNotice v-if="page.page.trashed" :page="page.page.id" />
       <p
         v-if="notice"
         class="flex items-start gap-2 rounded-xl bg-muted p-4 text-sm"
@@ -226,7 +229,7 @@ function discard() {
           data-testid="wiki-editor-discard"
           @click="discard"
         >
-          {{ t(canSave ? 'wiki.editor.discard' : 'wiki.cancel') }}
+          {{ t(changed ? 'wiki.editor.discard' : 'wiki.cancel') }}
         </UiButton>
         <UiButton
           type="button"

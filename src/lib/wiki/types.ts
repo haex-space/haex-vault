@@ -8,6 +8,8 @@ export interface WikiPageRef {
   id: string
   title: string
   kind: 'concept' | 'frame' | 'definition' | 'overview'
+  /** In the trash: it is only shown and can be restored. */
+  trashed: boolean
 }
 
 /** A wiki by the name of its expert, with its pages by title. */
@@ -35,6 +37,8 @@ export interface WikiClaim {
   type: string
   status: 'proposed' | 'integrated' | 'disagreeing' | 'retired'
   recheck: boolean
+  /** Its page is in the trash, so nothing uses it. */
+  resting: boolean
   /** `null` when it was removed permanently or is withheld. */
   content: ClaimContent | null
   credibility: { level: CredibilityLevel; independent_sources: number }
@@ -121,6 +125,13 @@ export interface WikiPage {
   backlinks: { page: WikiPageRef }[]
   unlinked_mentions: WikiPageRef[]
   claims: WikiClaim[]
+}
+
+/** A page in the trash. */
+export interface WikiTrashedPage {
+  page: WikiPageRef
+  wiki: string | null
+  at: string
 }
 
 /** A page that links to another one. */

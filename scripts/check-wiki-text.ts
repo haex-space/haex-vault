@@ -25,6 +25,7 @@ function claim(n: number, more: Partial<WikiClaim> = {}): WikiClaim {
     type: 'measurement',
     status: 'integrated',
     recheck: false,
+    resting: false,
     content: { free_text: `Claim ${n}` } as WikiClaim['content'],
     credibility: { level: 'high', independent_sources: 1 },
     freshness: { state: 'fresh', until: null },
@@ -62,7 +63,12 @@ const parts = (page: WikiHead, claims: WikiClaim[] = []) =>
 /** The page as HTML, before it is sanitised. */
 function rendered(page: WikiHead, claims: WikiClaim[] = []): string {
   const entries = claimEntries([page], claims)
-  const parser = pageParser(page, entries, (n, state) => `${n} ${state}`)
+  const parser = pageParser(
+    page,
+    entries,
+    (n, state) => `${n} ${state}`,
+    'in the "trash"',
+  )
   return parts(page, claims)
     .map((part) =>
       part.kind === 'markdown' ? parser.parse(part.text, { async: false }) : '',
@@ -77,7 +83,7 @@ test('a link leads to its page, and one without a page is told apart', () => {
     links: [
       {
         target: 'Iron',
-        page: { id: ID(1), title: 'Iron', kind: 'concept' },
+        page: { id: ID(1), title: 'Iron', kind: 'concept', trashed: false },
       },
       { target: 'Steel', page: null },
     ],
@@ -86,6 +92,16 @@ test('a link leads to its page, and one without a page is told apart', () => {
   assert.ok(text.includes(`data-wiki-page="${ID(1)}">Iron</a>`))
   assert.ok(text.includes(`data-wiki-page="${ID(1)}">Iron#Rust</a>`))
   assert.ok(text.includes('data-wiki-missing="Steel">the alloy</a>'))
+})
+
+test('a link to a page in the trash still leads there and says so', () => {
+  const page = { id: ID(1), title: 'Iron', kind: 'concept', trashed: true }
+  const links = [{ target: 'Iron', page }] as WikiHead['links']
+  assert.ok(
+    rendered(head('See [[Iron]].', { links })).includes(
+      `data-wiki-page="${ID(1)}" data-wiki-trashed title="in the &quot;trash&quot;">Iron</a>`,
+    ),
+  )
 })
 
 test('a link in code or one the page does not hold stays as typed', () => {
@@ -237,6 +253,10 @@ test('the worst thing about a claim is the one that is said', () => {
   assert.equal(
     claimState(claim(1, { status: 'proposed', disagreements })),
     'proposed',
+  )
+  assert.equal(
+    claimState(claim(1, { resting: true, disagreements })),
+    'resting',
   )
   assert.equal(
     claimState(claim(1, { recheck: true, disagreements })),

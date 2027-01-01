@@ -9,7 +9,12 @@ import {
   zoomView,
 } from '../src/lib/wiki/graph.ts'
 
-const page = (id: string) => ({ id, title: id, kind: 'concept' as const })
+const page = (id: string) => ({
+  id,
+  title: id,
+  kind: 'concept' as const,
+  trashed: false,
+})
 const pages = ['a', 'b', 'c', 'd'].map(page)
 
 test('two pages that link to each other have one line, and strangers none', () => {

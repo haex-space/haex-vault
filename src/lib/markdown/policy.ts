@@ -54,6 +54,7 @@ export const MARKDOWN_ATTRIBUTES = [
   'data-memory-missing',
   'data-wiki-page',
   'data-wiki-missing',
+  'data-wiki-trashed',
   'data-wiki-claim',
 ] as const
 

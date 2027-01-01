@@ -105,6 +105,7 @@ async function restoreAsync(version: WikiVersion) {
       <p v-if="page.conflict" class="text-sm text-muted-foreground">
         {{ t('wiki.history.conflict') }}
       </p>
+      <WikiTrashNotice v-if="page.page.trashed" :page="page.page.id" />
       <SettingsGroup :label="t('wiki.history.title')">
         <template v-for="version in versions" :key="version.id">
           <SettingsRow
@@ -142,7 +143,7 @@ async function restoreAsync(version: WikiVersion) {
               type="button"
               class="self-end"
               :loading="busy"
-              :disabled="page.conflict"
+              :disabled="page.conflict || page.page.trashed"
               data-testid="wiki-version-restore"
               @click="restoreAsync(version)"
             >

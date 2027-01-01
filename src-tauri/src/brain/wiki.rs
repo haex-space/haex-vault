@@ -1,8 +1,8 @@
 //! The window's commands for the wiki app (spec 133): the wikis with their pages, a page with its
-//! text and claims, the search, the tags and properties in use, the versions of a text, and adding, saving and merging. Everything
-//! runs as the user and answers with the JSON views of `brain-kb`; parsing, marks and links are
-//! decided there. A text or title that is refused is an answer, not an error, so that the editor
-//! keeps what was typed and says what is wrong with it.
+//! text and claims, the search, the tags and properties in use, the versions of a text, saving and
+//! merging. Everything runs as the user and answers with the JSON views of `brain-kb`; parsing,
+//! marks and links are decided there. A text or title that is refused is an answer, not an error,
+//! so that the editor keeps what was typed and says what is wrong with it.
 
 use brain_core::actor::Actor;
 use brain_core::claim::{ClaimStatus, PartialDate, Position};
@@ -15,7 +15,7 @@ use brain_kb::view::claim_view;
 use brain_kb::{json, page_text, pages, Env, KbError, KbResult};
 use brain_sources::archive::SourcesError;
 use brain_store::db::Transactions;
-use brain_store::wiki_repo::{self, PageKind, StoredPageVersion};
+use brain_store::wiki_repo::{self, StoredPageVersion};
 use brain_store::StoreError;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -27,6 +27,8 @@ use super::preview::{say_in, with_ports};
 use super::tools::ops::{self, Op};
 use crate::error::Result;
 use crate::state::AppState;
+
+pub mod page_state;
 
 #[cfg(test)]
 #[path = "wiki_tests.rs"]
@@ -40,6 +42,12 @@ pub enum WikiRefusal {
     /// A page needs the name of a wiki and a title.
     NameMissing,
     TitleTaken,
+    /// The title is an earlier one of the page `title`; links with it lead there.
+    TitleEarlier {
+        title: String,
+    },
+    /// The title belongs to a page in the trash.
+    TitleInTrash,
     /// The title holds a character that ends or splits a `[[link]]`, so no text could lead to it.
     TitleNotLinkable,
     TooLong,
@@ -226,28 +234,6 @@ fn search(
     Ok(found)
 }
 
-/// What a title cannot hold: `[[title#heading|shown]]`.
-const LINK_SYNTAX: [char; 4] = ['#', '|', '[', ']'];
-
-/// Adds a page; a wiki that has no page yet is created with its expert.
-fn add_page(db: &impl Transactions, wiki: &str, title: &str) -> KbResult<Value> {
-    if wiki.trim().is_empty() || title.trim().is_empty() {
-        return Ok(refused(&WikiRefusal::NameMissing));
-    }
-    if title.contains(LINK_SYNTAX) {
-        return Ok(refused(&WikiRefusal::TitleNotLinkable));
-    }
-    db.write(|tx| {
-        if let Some(expert) = wiki_repo::find_expert(tx, wiki.trim())? {
-            if wiki_repo::find_page(tx, expert.wiki_id, title.trim())?.is_some() {
-                return Ok(refused(&WikiRefusal::TitleTaken));
-            }
-        }
-        let page = pages::add_page(tx, &Actor::User, wiki, title, PageKind::Concept)?;
-        Ok(json!({ "page": json::page_json(&page) }))
-    })
-}
-
 /// The stored version, or why the text cannot be one.
 fn stored(saved: KbResult<StoredPageVersion>) -> KbResult<Value> {
     match saved {
@@ -379,17 +365,6 @@ pub async fn brain_wiki_history(
         Ok(json::page_history_json(&versions))
     })
     .await
-}
-
-/// Answers `{ page }` or `{ refused }` ([`WikiRefusal`]).
-#[tauri::command]
-pub async fn brain_wiki_add_page(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    wiki: String,
-    title: String,
-) -> Result<Value> {
-    with_ports(&app, &state, move |db, _| add_page(db, &wiki, &title)).await
 }
 
 /// Saves a text as the version after `parent`, the one the editor started from; `reason`

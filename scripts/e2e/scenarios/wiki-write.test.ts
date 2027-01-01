@@ -8,7 +8,8 @@ import { openWiki, textOf } from '../lib/wiki.ts'
 // Spec 133, US2 and US3: the wiki without a model. A page is created with its wiki, its text links a page
 // that does not exist, which is created from the link; a refused text and a left editor lose
 // nothing; the first version is read in the history and restored; a tag lists the one of two pages
-// that carries it, and the graph links both and opens one.
+// that carries it, and the graph links both and opens one. That one is renamed, and the link with its
+// earlier title still opens it; it goes to the trash and is restored from there.
 scenario('wiki-write', {}, async (ctx) => {
   const instance = await ctx.startInstance()
   await createAndUnlock(instance, { name: 'e2e-wiki' })
@@ -125,10 +126,48 @@ scenario('wiki-write', {}, async (ctx) => {
   await instance.clickAt(point.x, point.y)
   await instance.waitForDisplayed('wiki-page')
   // By its heading: the text of the other page names this one too.
-  await ctx.waitFor('the page of the point', () =>
-    instance.exec<boolean>(
-      `return document.querySelector('[data-testid="wiki-page"] h1')?.innerText.trim() === 'Faden'`,
-    ),
-  )
+  const titled = (title: string) =>
+    ctx.waitFor(`the page "${title}"`, () =>
+      instance.exec<boolean>(
+        `return document.querySelector('[data-testid="wiki-page"] h1')?.innerText.trim() === '${title}'`,
+      ),
+    )
+  await titled('Faden')
   ctx.step('the graph links both pages and opens one')
+
+  await instance.click('wiki-page-menu')
+  await instance.click('wiki-page-rename')
+  await instance.waitForDisplayed('wiki-rename-title')
+  await instance.type('wiki-rename-title', ' aus Stahl')
+  await instance.click('wiki-rename-confirm')
+  await titled('Faden aus Stahl')
+  await instance.click('wiki-backlink')
+  await titled('Pendel')
+  assert.ok((await textOf(instance, 'wiki-text')).includes('einem Faden.'))
+  await instance.click('[data-wiki-page]')
+  await titled('Faden aus Stahl')
+  ctx.step('the link with the earlier title opens the renamed page')
+
+  const pages = (count: number) =>
+    ctx.waitFor(`${count} pages on the start page`, () =>
+      instance.exec<boolean>(
+        `return document.querySelectorAll('[data-testid="wiki-page-row"]').length === ${count}`,
+      ),
+    )
+  await instance.click('wiki-page-menu')
+  await instance.click('wiki-page-trash')
+  await instance.click('wiki-trash-confirm')
+  await instance.waitForDisplayed('wiki-trashed')
+  await instance.click('wiki-home')
+  await pages(1)
+  await instance.click('wiki-trash-open')
+  await instance.waitForDisplayed('wiki-trash-row')
+  assert.ok(
+    (await textOf(instance, 'wiki-trash-row')).includes('Faden aus Stahl'),
+  )
+  await instance.click('wiki-restore')
+  await instance.waitForDisplayed('wiki-trash-empty')
+  await instance.click('wiki-home')
+  await pages(2)
+  ctx.step('a page goes to the trash and comes back')
 })

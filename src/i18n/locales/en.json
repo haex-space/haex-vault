@@ -396,7 +396,8 @@
       "page": "Wiki page",
       "edit": "Edit text",
       "history": "History",
-      "graph": "Wiki graph"
+      "graph": "Wiki graph",
+      "trash": "Trash"
     }
   },
   "chat": {
@@ -6644,9 +6645,11 @@
         "proposed": "not accepted yet",
         "disputed": "disputed",
         "expired": "out of date",
-        "recheck": "needs a check"
+        "recheck": "needs a check",
+        "resting": "page in the trash"
       },
-      "unnumbered": "Show claim"
+      "unnumbered": "Show claim",
+      "inTrash": "Page in the trash"
     },
     "claim": {
       "unreadable": "This claim cannot be shown here in full.",
@@ -6663,7 +6666,8 @@
         "proposed": "This claim has not been accepted yet. It does not count as proven.",
         "disputed": "Disputed: another claim contradicts it.",
         "expired": "Out of date since {date}.",
-        "recheck": "Needs to be checked against its source again."
+        "recheck": "Needs to be checked against its source again.",
+        "resting": "At rest because its page is in the trash. Search and answers do not use it."
       },
       "otherUnreadable": "The other claim cannot be shown here.",
       "against": "Set against it:"
@@ -6685,7 +6689,8 @@
       },
       "edit": "Edit text",
       "merge": "Merge versions",
-      "unsaved": "This page has an unsaved draft. Open the text to keep writing."
+      "unsaved": "This page has an unsaved draft. Open the text to keep writing.",
+      "more": "More actions for the page"
     },
     "cancel": "Cancel",
     "new": {
@@ -6760,7 +6765,9 @@
         "frame": "The claim holds only within a certain frame, which is missing.",
         "other": "The claim was rejected by the checks."
       },
-      "not_integrated": "The claim was checked but not added. Check who says it and as of when."
+      "not_integrated": "The claim was checked but not added. Check who says it and as of when.",
+      "title_earlier": "This is an earlier title of the page “{title}”. Links with this title lead there.",
+      "title_in_trash": "This title belongs to a page in the trash. Restore it there or choose another title."
     },
     "loadFailed": {
       "retry": "Try again"
@@ -6781,6 +6788,23 @@
       "fit": "Show all",
       "noLinks": "No page is linked here yet. Write [[Title]] in a text to link to a page.",
       "missing": "This wiki does not exist."
+    },
+    "rename": {
+      "title": "Rename page",
+      "action": "Rename",
+      "links": "Your texts stay as they are. Links with the current title keep leading to this page."
+    },
+    "trash": {
+      "title": "Trash",
+      "move": "Move to the trash",
+      "restore": "Restore",
+      "empty": "The trash is empty.",
+      "since": "in the trash since {at}",
+      "notice": "This page is in the trash. Restore it to change it.",
+      "ask": "Move “{title}” to the trash?",
+      "claims": "The page has no claims. It disappears from lists, search and graph until you restore it. | {count} claim rests with the page. Both disappear from lists, search and answers until you restore the page. | {count} claims rest with the page. All of it disappears from lists, search and answers until you restore the page.",
+      "links": "Links to the page stay and show that it is in the trash.",
+      "unsaved": "This page has an unsaved draft. It only lasts until you close the vault."
     }
   },
   "desktop": {

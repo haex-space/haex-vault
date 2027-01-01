@@ -30,9 +30,15 @@ const adding = ref(false)
 /** The title a link names that no page has. */
 const missingTitle = ref('')
 const proposing = ref(false)
+const renaming = ref(false)
+const trashing = ref(false)
 /** The page a statement is offered for: it stays when the page is gone, with what was typed. */
 const proposeTo = shallowRef<{ wiki: string; page: WikiPageRef } | null>(null)
-watch(id, () => (proposing.value = false))
+watch(id, () => {
+  proposing.value = false
+  renaming.value = false
+  trashing.value = false
+})
 
 function propose() {
   if (!page.value) return
@@ -44,6 +50,12 @@ function propose() {
 const showLabel = (label: WikiLabel) => router.push(labelLocation(label))
 const unsaved = computed(
   () => page.value != null && drafts.unsaved(page.value.page.id),
+)
+
+/** The claims that count now and would rest with the page. */
+const resting = computed(
+  () =>
+    page.value?.claims.filter(({ status }) => status !== 'retired').length ?? 0,
 )
 
 const entries = computed(() =>
@@ -109,6 +121,7 @@ function addMissing(title: string) {
         </h1>
         <div class="flex flex-wrap gap-2 pt-2">
           <UiButton
+            v-if="!page.page.trashed"
             type="button"
             data-testid="wiki-edit"
             @click="router.push(editPath(page.page.id))"
@@ -116,6 +129,7 @@ function addMissing(title: string) {
             {{ t(page.conflict ? 'wiki.page.merge' : 'wiki.page.edit') }}
           </UiButton>
           <UiButton
+            v-if="!page.page.trashed"
             type="button"
             variant="outline"
             data-testid="wiki-propose-open"
@@ -141,11 +155,37 @@ function addMissing(title: string) {
           >
             {{ t('wiki.graph.links') }}
           </UiButton>
+          <ShadcnDropdownMenu v-if="!page.page.trashed">
+            <ShadcnDropdownMenuTrigger as-child>
+              <UiButtonMenu
+                :label="t('wiki.page.more')"
+                data-testid="wiki-page-menu"
+              />
+            </ShadcnDropdownMenuTrigger>
+            <ShadcnDropdownMenuContent align="end">
+              <ShadcnDropdownMenuItem
+                data-testid="wiki-page-rename"
+                @select="renaming = true"
+              >
+                <Icon name="lucide:pencil" class="size-4" />
+                {{ t('wiki.rename.action') }}
+              </ShadcnDropdownMenuItem>
+              <ShadcnDropdownMenuItem
+                data-testid="wiki-page-trash"
+                @select="trashing = true"
+              >
+                <Icon name="lucide:trash-2" class="size-4" />
+                {{ t('wiki.trash.move') }}
+              </ShadcnDropdownMenuItem>
+            </ShadcnDropdownMenuContent>
+          </ShadcnDropdownMenu>
         </div>
       </header>
 
+      <WikiTrashNotice v-if="page.page.trashed" :page="page.page.id" />
+
       <p
-        v-if="unsaved"
+        v-if="unsaved && !page.page.trashed"
         class="rounded-xl bg-muted p-4 text-sm"
         role="status"
         data-testid="wiki-unsaved"
@@ -279,6 +319,14 @@ function addMissing(title: string) {
           data-testid="wiki-mention"
         />
       </SettingsGroup>
+
+      <WikiRenamePage v-model:open="renaming" :page="page.page" />
+      <WikiTrashPage
+        v-model:open="trashing"
+        :page="page.page"
+        :claims="resting"
+        :unsaved="unsaved"
+      />
     </template>
 
     <!-- Apart from the page: one that is gone meanwhile must not close them. -->

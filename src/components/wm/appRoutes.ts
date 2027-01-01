@@ -356,6 +356,7 @@ const WIKI_VIEWS: Record<WikiLocation['id'], Component> = {
   edit: defineAsyncComponent(() => import('~/components/wiki/Editor.vue')),
   history: defineAsyncComponent(() => import('~/components/wiki/History.vue')),
   graph: defineAsyncComponent(() => import('~/components/wiki/Graph.vue')),
+  trash: defineAsyncComponent(() => import('~/components/wiki/Trash.vue')),
 }
 
 const APP_ROUTES: Record<string, readonly AppRouteRecord[]> = {

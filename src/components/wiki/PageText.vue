@@ -33,7 +33,12 @@ function explain(number: number | null, state: ClaimState): string {
 }
 
 const parts = computed(() => {
-  const parser = pageParser(props.head, props.entries, explain)
+  const parser = pageParser(
+    props.head,
+    props.entries,
+    explain,
+    t('wiki.text.inTrash'),
+  )
   return pageParts(props.head, props.entries).map((part) =>
     part.kind === 'claim'
       ? { ...part, entry: props.entries.get(part.id) }
@@ -77,7 +82,8 @@ function onClick(event: MouseEvent) {
 </template>
 
 <style scoped>
-.wiki-text :deep([data-wiki-missing]) {
+.wiki-text :deep([data-wiki-missing]),
+.wiki-text :deep([data-wiki-trashed]) {
   color: var(--muted-foreground);
   text-decoration: underline dotted;
 }

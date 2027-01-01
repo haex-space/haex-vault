@@ -8,6 +8,7 @@ export type ClaimState =
   | 'removed'
   | 'retired'
   | 'proposed'
+  | 'resting'
   | 'disputed'
   | 'expired'
   | 'recheck'
@@ -19,6 +20,7 @@ export function claimState(claim: WikiClaim | null): ClaimState {
   if (claim.status === 'retired') return 'retired'
   // A text may reference one that has not passed intake; the page does not list it.
   if (claim.status === 'proposed') return 'proposed'
+  if (claim.resting) return 'resting'
   if (claim.disagreements.length > 0) return 'disputed'
   if (claim.freshness.state === 'expired') return 'expired'
   return claim.recheck ? 'recheck' : 'ok'

@@ -13,6 +13,7 @@ import type {
   WikiPage,
   WikiPageRef,
   WikiStatement,
+  WikiTrashedPage,
   WikiVersion,
 } from '~/lib/wiki/types'
 
@@ -133,6 +134,24 @@ export const useWikiStore = defineStore('wiki', () => {
     })
   }
 
+  /** Gives a page another title; links with the one it had keep leading to it. */
+  function renamePageAsync(id: string, title: string) {
+    return invoke<WikiAnswer<{ page: WikiPageRef }>>('brain_wiki_rename_page', {
+      id,
+      title,
+    })
+  }
+
+  /** Moves a page to the trash, or takes it out of it. */
+  function setTrashedAsync(id: string, trashed: boolean) {
+    return invoke<WikiPageRef>('brain_wiki_set_trashed', { id, trashed })
+  }
+
+  /** The pages in the trash of every wiki, the latest first. */
+  function trashAsync() {
+    return invoke<WikiTrashedPage[]>('brain_wiki_trash')
+  }
+
   function saveAsync(id: string, text: string, reason: string, how: WikiSave) {
     type Answer = WikiAnswer<{ version: WikiVersion }>
     return how.kind === 'merge'
@@ -172,6 +191,9 @@ export const useWikiStore = defineStore('wiki', () => {
     disagreementAsync,
     historyAsync,
     addPageAsync,
+    renamePageAsync,
+    setTrashedAsync,
+    trashAsync,
     saveAsync,
     proposeAsync,
   }
