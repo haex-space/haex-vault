@@ -6767,7 +6767,8 @@
       },
       "not_integrated": "The claim was checked but not added. Check who says it and as of when.",
       "title_earlier": "This is an earlier title of the page “{title}”. Links with this title lead there.",
-      "title_in_trash": "This title belongs to a page in the trash. Restore it there or choose another title."
+      "title_in_trash": "This title belongs to a page in the trash. Restore it there or choose another title.",
+      "page_in_trash": "This page is in the trash. Restore it to change it."
     },
     "loadFailed": {
       "retry": "Try again"
@@ -6804,7 +6805,8 @@
       "ask": "Move “{title}” to the trash?",
       "claims": "The page has no claims. It disappears from lists, search and graph until you restore it. | {count} claim rests with the page. Both disappear from lists, search and answers until you restore the page. | {count} claims rest with the page. All of it disappears from lists, search and answers until you restore the page.",
       "links": "Links to the page stay and show that it is in the trash.",
-      "unsaved": "This page has an unsaved draft. It only lasts until you close the vault."
+      "unsaved": "This page has an unsaved draft. It only lasts until you close the vault.",
+      "draft": "This page has an unsaved draft. Restore the page to keep writing. The draft only lasts until you close the vault."
     }
   },
   "desktop": {

@@ -317,7 +317,7 @@ fn two_edits_of_one_version_are_a_conflict_until_they_are_merged() {
 }
 
 /// The user's statement about the pendulum, resting on `quote` from a source that says `served`.
-fn statement(world: &World, served: &str, quote: &str) -> Value {
+pub(super) fn statement(world: &World, served: &str, quote: &str) -> Value {
     world.quoted("a.txt", served, json!({}));
     proposal(&Statement {
         wiki: "Physik".into(),

@@ -60,6 +60,8 @@ test('every text whose key is built exists in both languages', () => {
     'wiki.refused.title_not_linkable',
     'wiki.refused.title_earlier',
     'wiki.refused.title_in_trash',
+    'wiki.refused.page_in_trash',
+    'wiki.trash.draft',
     ...['firstText', 'outdated', 'merging'].map((n) => `wiki.editor.${n}`),
     ...STATEMENT_TYPES.map((type) => `settings.knowledge.claimTypes.${type}`),
     ...['source', 'quote', 'validation', 'duplicate', 'frame'].map(

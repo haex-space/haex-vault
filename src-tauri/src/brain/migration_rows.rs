@@ -21,6 +21,12 @@ pub(super) const ROWS: &[(&str, &str, &str)] = &[
         "id, origin_id, wiki_id, title, kind",
         "'f1', 'o2', 'w1', 'SI-Einheiten', 'frame'",
     ),
+    (
+        "page_name",
+        "id, title_id, page_id, title, named_at",
+        "'pn1', 'p3', 'p1', 'Schwerependel', 't'",
+    ),
+    ("page_trash", "id, trashed, at", "'p1', 1, 't'"),
     ("page_link", "id, from_page, to_page", "'pl1', 'p1', 'f1'"),
     (
         "page_version",

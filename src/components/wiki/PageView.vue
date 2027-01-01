@@ -185,12 +185,12 @@ function addMissing(title: string) {
       <WikiTrashNotice v-if="page.page.trashed" :page="page.page.id" />
 
       <p
-        v-if="unsaved && !page.page.trashed"
+        v-if="unsaved"
         class="rounded-xl bg-muted p-4 text-sm"
         role="status"
         data-testid="wiki-unsaved"
       >
-        {{ t('wiki.page.unsaved') }}
+        {{ t(page.page.trashed ? 'wiki.trash.draft' : 'wiki.page.unsaved') }}
       </p>
 
       <p

@@ -82,8 +82,11 @@ fn rename(db: &impl Transactions, env: &Env<'_>, id: PageId, title: &str) -> KbR
         return Ok(refused(&refusal));
     }
     db.write(|tx| {
-        let wiki = wiki_repo::page(tx, id)?.wiki_id;
-        if let Some(refusal) = not_free(tx, wiki, title, Some(id))? {
+        let page = wiki_repo::page(tx, id)?;
+        if page.trashed {
+            return Ok(refused(&WikiRefusal::PageInTrash));
+        }
+        if let Some(refusal) = not_free(tx, page.wiki_id, title, Some(id))? {
             return Ok(refused(&refusal));
         }
         let page = rename_page(tx, env, &Actor::User, id, title)?;

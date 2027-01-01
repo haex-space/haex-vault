@@ -3,8 +3,8 @@
 
 use serde_json::{json, Value};
 
-use super::super::tests::{id_of, mass, open, pendulum, titles, written};
-use super::super::{contents, graph};
+use super::super::tests::{id_of, mass, open, pendulum, statement, titles, written};
+use super::super::{contents, graph, propose, save};
 use super::*;
 use crate::brain::tools::test_world::World;
 
@@ -140,4 +140,27 @@ fn a_page_in_the_trash_rests_with_its_claims_until_it_is_restored() {
     assert_eq!(listed(&world), ["Pendel", "Uhr"]);
     assert_eq!((found().1, edges()), (1, 1));
     assert_eq!(trash(&world.db).expect("the trash"), json!([]));
+}
+
+#[test]
+fn a_page_in_the_trash_is_not_changed_by_a_window_that_still_shows_it() {
+    let world = World::new();
+    let page = pendulum(&world);
+    let quote = "Das Pendel ist schwer.";
+    let statement = statement(&world, quote, quote);
+    move_page(&world, page, true);
+    let (db, env) = (&world.db, &world.env());
+    for answer in [
+        super::rename(db, env, page, "Schwerependel"),
+        save(db, env, page, "Neuer Text.", "", None),
+        propose(db, env, statement),
+    ] {
+        let answer = answer.expect("an answer");
+        assert_eq!(answer["refused"]["kind"], "page_in_trash", "{answer}");
+    }
+    let shown = open(&world, page);
+    assert_eq!(
+        (&shown["heads"], &shown["claims"]),
+        (&json!([]), &json!([]))
+    );
 }

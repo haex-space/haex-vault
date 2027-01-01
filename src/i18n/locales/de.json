@@ -6767,7 +6767,8 @@
       },
       "not_integrated": "Die Aussage wurde geprüft, aber nicht aufgenommen. Prüfe, wer sie sagt und von wann sie ist.",
       "title_earlier": "So hieß früher die Seite „{title}“. Links mit diesem Titel führen dorthin.",
-      "title_in_trash": "Dieser Titel gehört zu einer Seite im Papierkorb. Stelle sie dort wieder her oder wähle einen anderen Titel."
+      "title_in_trash": "Dieser Titel gehört zu einer Seite im Papierkorb. Stelle sie dort wieder her oder wähle einen anderen Titel.",
+      "page_in_trash": "Diese Seite liegt im Papierkorb. Stelle sie wieder her, um sie zu ändern."
     },
     "loadFailed": {
       "retry": "Erneut versuchen"
@@ -6804,7 +6805,8 @@
       "ask": "„{title}“ in den Papierkorb?",
       "claims": "Die Seite hat keine Aussagen. Sie verschwindet aus Listen, Suche und Graph, bis du sie wiederherstellst. | Mit der Seite ruht {count} Aussage. Beides verschwindet aus Listen, Suche und Antworten, bis du die Seite wiederherstellst. | Mit der Seite ruhen {count} Aussagen. Alles verschwindet aus Listen, Suche und Antworten, bis du die Seite wiederherstellst.",
       "links": "Links auf die Seite bleiben stehen und zeigen, dass sie im Papierkorb liegt.",
-      "unsaved": "Zu dieser Seite gibt es einen ungespeicherten Entwurf. Er bleibt nur, bis du den Vault schließt."
+      "unsaved": "Zu dieser Seite gibt es einen ungespeicherten Entwurf. Er bleibt nur, bis du den Vault schließt.",
+      "draft": "Zu dieser Seite gibt es einen ungespeicherten Entwurf. Stelle die Seite wieder her, um weiterzuschreiben. Der Entwurf bleibt nur, bis du den Vault schließt."
     }
   },
   "desktop": {

@@ -48,6 +48,8 @@ pub enum WikiRefusal {
     },
     /// The title belongs to a page in the trash.
     TitleInTrash,
+    /// The page itself is in the trash, where nothing of it changes.
+    PageInTrash,
     /// The title holds a character that ends or splits a `[[link]]`, so no text could lead to it.
     TitleNotLinkable,
     TooLong,
@@ -234,6 +236,12 @@ fn search(
     Ok(found)
 }
 
+/// The refusal of a change to a page in the trash, where another window or device moved it.
+fn in_trash(db: &impl Transactions, id: PageId) -> KbResult<Option<Value>> {
+    let page = db.read(|r| wiki_repo::page(r, id))?;
+    Ok(page.trashed.then(|| refused(&WikiRefusal::PageInTrash)))
+}
+
 /// The stored version, or why the text cannot be one.
 fn stored(saved: KbResult<StoredPageVersion>) -> KbResult<Value> {
     match saved {
@@ -247,6 +255,12 @@ fn stored(saved: KbResult<StoredPageVersion>) -> KbResult<Value> {
 /// claim it became or supports with the page that holds it, which is another one when the same
 /// statement stands there already, and how many others it contradicts; or why it was refused.
 fn propose(db: &impl Transactions, env: &Env<'_>, statement: Value) -> KbResult<Value> {
+    let named = |field: &str| statement[field].as_str().unwrap_or_default().to_owned();
+    let (expert, title) = (named("expert"), named("page"));
+    let page = db.read(|r| pages::find_page(r, &Actor::User, &expert, &title))?;
+    if page.trashed {
+        return Ok(refused(&WikiRefusal::PageInTrash));
+    }
     let outcome = match ops::run(db, env, &Actor::User, None, true, Op::Propose(statement)) {
         Err(KbError::Sources(SourcesError::Port(PortError::NotPermitted { .. }))) => {
             return Ok(refused(&WikiRefusal::SourceNotPermitted));
@@ -288,6 +302,9 @@ fn save(
     note: &str,
     parent: Option<PageVersionId>,
 ) -> KbResult<Value> {
+    if let Some(refusal) = in_trash(db, id)? {
+        return Ok(refusal);
+    }
     let reason = match note.trim() {
         "" => NO_NOTE,
         note => note,
@@ -402,12 +419,16 @@ pub async fn brain_wiki_merge(
     heads: Vec<Uuid>,
 ) -> Result<Value> {
     with_ports(&app, &state, move |db, env| {
+        let id = PageId::from_uuid(id);
+        if let Some(refusal) = in_trash(db, id)? {
+            return Ok(refusal);
+        }
         let heads: Vec<PageVersionId> = heads.into_iter().map(PageVersionId::from_uuid).collect();
         stored(page_text::merge_page_text(
             db,
             env,
             &Actor::User,
-            PageId::from_uuid(id),
+            id,
             &text,
             &heads,
         ))
