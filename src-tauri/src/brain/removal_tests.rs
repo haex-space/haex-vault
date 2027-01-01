@@ -221,6 +221,26 @@ async fn second_device(first: &Fixture) -> Fixture {
     }
 }
 
+/// A further quote of the stored version, written on `device`.
+fn quote_again(device: &Device) {
+    device
+        .db()
+        .write(|tx| {
+            tx.execute(
+                "INSERT INTO quote (id, source_extraction_id, text, language, span_start,
+                                    span_end, normalized_start, normalized_end, excerpt_text,
+                                    excerpt_start, excerpt_end, excerpt_cut, verified_at,
+                                    verified_on_device, verifier_version)
+                 VALUES ('00000000-0000-4000-8000-000000000005', ?1, 'Der', 'de', 0, 3, 0, 3,
+                         'Der Inhalt', 0, 10, 'quote_only', '2026-01-02T00:00:00Z', 'dev',
+                         'verify/1')",
+                params![EXTRACTION],
+            )?;
+            Ok(())
+        })
+        .expect("quote again");
+}
+
 /// What a device does with rows it received: the pass of [`crate::brain::startup`].
 async fn apply(f: Fixture) -> Fixture {
     tokio::task::spawn_blocking(move || {
@@ -292,6 +312,8 @@ async fn a_removal_reaches_a_second_device() {
 async fn a_removal_reaches_a_device_that_missed_the_delete_markers() {
     let first = fixture().await;
     let second = second_device(&first).await;
+    // While away it cites the version once more; the first device never hears of this quote.
+    quote_again(&second.device);
     let (first, answer) = remove(first, confirmed("Test")).await;
     answer.expect("remove");
     // What maintenance does with markers older than the retention.
@@ -313,6 +335,11 @@ async fn a_removal_reaches_a_device_that_missed_the_delete_markers() {
             .exists(&second.copy)
             .expect("look for the copy"),
         "the file is still there, named only by the removal"
+    );
+    assert_eq!(
+        count(&second, "quote"),
+        1,
+        "the snapshot keeps its own quote"
     );
     let second = apply(second).await;
 
