@@ -23,6 +23,9 @@ const question = computed<ApprovalQuestion | null>(() =>
   store.shown?.question.kind === 'approval' ? store.shown.question : null,
 )
 
+// The tags of the password manager to choose the scope from.
+useShowsPasswordData(() => !!question.value)
+
 const draft = ref<GrantDraft>(draftOf('read', null, null))
 const remember = ref(false)
 

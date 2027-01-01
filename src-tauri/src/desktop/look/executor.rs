@@ -143,7 +143,8 @@ impl<E: LookEnv> LookTools<E> {
         if self.sessions.shows_passwords() {
             return Err(NativeError::new(
                 "passwords_open",
-                "The password manager or the wallet is open. Ask the user to close it, then look again.",
+                "The password manager, the wallet or a question that names entries is on the screen. \
+                 Ask the user to close or answer it, then look again.",
             ));
         }
         Ok(())
@@ -204,7 +205,7 @@ impl<E: LookEnv> LookTools<E> {
         if self.sessions.hides_passwords() && self.sessions.passwords_opened() != opened {
             return Err(NativeError::new(
                 "passwords_open",
-                "The password manager or the wallet was opened meanwhile. Look again.",
+                "Passwords came onto the screen meanwhile. Look again.",
             ));
         }
         match result {
