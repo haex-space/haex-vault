@@ -81,7 +81,9 @@ fn native_next(code: &str) -> &'static str {
             "Wait a moment and look again. If refused again, ask the user to close or answer what is \
              on the screen."
         }
-        "cover_not_ready" => "Wait a moment, then call desktop.look again.",
+        "cover_not_ready" => {
+            "Wait a moment and look again. If refused again, tell the user it did not work."
+        }
         _ => "Tell the user it did not work; do not repeat the same call.",
     }
 }
