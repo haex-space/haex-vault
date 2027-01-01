@@ -341,6 +341,41 @@ test('pages/index.vue opens the vault even when reading its language fails', asy
   assert.deepEqual(page.navigations, ['/workspace/vault-a'])
 })
 
+// Spec 127: the onboarding holds still from the moment a vault is there until its workspace opens.
+test('useVaultOpening says it is opening until the workspace is there', async () => {
+  let loaded = () => {}
+  let arrived = () => {}
+  const opened = runComposable(
+    composablePath('useVaultOpening'),
+    () => ({ toast: { error: () => {} } }),
+    {
+      ref,
+      useInstancesStore: () => ({ setActiveInstance() {} }),
+      useLanguage: () => ({
+        loadAsync: () => new Promise<void>((resolve) => (loaded = resolve)),
+      }),
+      usePickedFile: () => ({}),
+      useErrorString: () => ({ errString: String }),
+      navigateTo: () => new Promise<void>((resolve) => (arrived = resolve)),
+    },
+  ) as {
+    useVaultOpening: () => {
+      opening: { value: boolean }
+      openedAsync: (name: string) => Promise<void>
+    }
+  }
+  const { opening, openedAsync } = opened.useVaultOpening()
+
+  const done = openedAsync('vault-a')
+  assert.equal(opening.value, true)
+  loaded()
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(opening.value, true)
+  arrived()
+  await done
+  assert.equal(opening.value, false)
+})
+
 test('pages/index.vue shows a failed change of the language as a toast', async () => {
   const page = loadIndexPage(
     fakeDom(),

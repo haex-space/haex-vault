@@ -53,7 +53,7 @@ async function readPausedAsync() {
   try {
     pausedVaults.value = await pausedVaultsAsync()
   } catch (e) {
-    toast.error(e instanceof Error ? e.message : String(e), {
+    toast.error(errString(e), {
       id: 'link-paused-read',
     })
   }
@@ -125,7 +125,7 @@ async function chooseLanguage(value: string) {
     await language.showAsync(value)
   } catch (error) {
     toast.error(t('landing.languageFailed'), {
-      description: error instanceof Error ? error.message : String(error),
+      description: errString(error),
     })
   }
 }

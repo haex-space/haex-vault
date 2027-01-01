@@ -11,6 +11,8 @@ import { errorKey } from '~/lib/onboarding/errorKey'
 // vault was being made (back, or a closed sheet), and the vault is open by then.
 const props = defineProps<{
   formId: string
+  /** Another vault is on its way; Enter in a field must not start this one beside it. */
+  disabled?: boolean
   onCreated: (name: string) => void
 }>()
 
@@ -34,7 +36,8 @@ const canSubmit = computed(
     name.value.length > 0 &&
     passphrase.value.length >= 8 &&
     passphrase.value === passphraseConfirm.value &&
-    !submitting.value,
+    !submitting.value &&
+    !props.disabled,
 )
 
 /** Shown under the repeat field (red) once it holds something that differs from the passphrase. */
