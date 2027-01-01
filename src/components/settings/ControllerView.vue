@@ -25,6 +25,8 @@ const asked = ref<ControllerAction | null>(null)
 const refused = ref(false)
 const padId = ref('')
 let waitUntil = 0
+/** The button of the action asked for; the wait lasts only while it has the focus. */
+let asker: HTMLElement | null = null
 /** Down when the wait began, or not released since: such a button answers nothing. */
 let held = new Set<number>()
 
@@ -48,29 +50,47 @@ function pressedButtons(): number[] {
   )
 }
 
-function ask(action: ControllerAction) {
+function stop() {
+  asked.value = null
+  // Another settings page may have taken over.
+  if (controllerAskedBy.value === asker) controllerAskedBy.value = null
+  pause()
+}
+
+function ask(action: ControllerAction, event: MouseEvent) {
   refused.value = false
-  asked.value = asked.value === action ? null : action
+  if (asked.value === action) return stop()
+  asked.value = action
   held = new Set(pressedButtons())
   waitUntil = performance.now() + WAIT_MS
-  if (asked.value) resume()
-  else pause()
+  // WebKit on macOS does not focus a button that is clicked.
+  asker = event.currentTarget as HTMLElement
+  asker.focus()
+  // Extensions beside the settings must not take the press for theirs.
+  controllerAskedBy.value = asker
+  resume()
+}
+
+function reset() {
+  refused.value = false
+  stop()
+  void saveAsync({ ...DEFAULT_CONTROLLER_SCHEME })
 }
 
 const { pause, resume } = useRafFn(
   () => {
     const action = asked.value
     if (!action) return pause()
-    // A press for a dialog that came up, or for another window, is not the answer.
+    // A press for a dialog that came up, or for another window or tab, is not the answer.
     if (
       performance.now() > waitUntil ||
       controllerOperating.value ||
       document.hidden ||
-      !document.hasFocus()
-    ) {
-      asked.value = null
-      return pause()
-    }
+      !document.hasFocus() ||
+      document.activeElement !== asker ||
+      !asker?.getClientRects().length
+    )
+      return stop()
     const pressed = pressedButtons()
     for (const button of held)
       if (!pressed.includes(button)) held.delete(button)
@@ -81,13 +101,13 @@ const { pause, resume } = useRafFn(
     held.add(button)
     refused.value = !mayAssign(action, button)
     if (refused.value) return
-    asked.value = null
-    pause()
+    stop()
     void saveAsync(assignButton(controllerScheme.value, action, button))
   },
   { immediate: false },
 )
 
+onBeforeUnmount(stop)
 onMounted(() => (padId.value = connectedPadId()))
 useEventListener('gamepadconnected', () => (padId.value = connectedPadId()))
 </script>
@@ -114,7 +134,7 @@ useEventListener('gamepadconnected', () => (padId.value = connectedPadId()))
             })
           "
           :data-testid="`settings-controller-${action}`"
-          @click="ask(action)"
+          @click="ask(action, $event)"
         >
           {{
             asked === action ? t('settings.controller.press') : nameOf(action)
@@ -133,7 +153,7 @@ useEventListener('gamepadconnected', () => (padId.value = connectedPadId()))
       class="self-start"
       :disabled="isDefault"
       data-testid="settings-controller-reset"
-      @click="saveAsync({ ...DEFAULT_CONTROLLER_SCHEME })"
+      @click="reset"
     >
       {{ t('settings.controller.reset') }}
     </ShadcnButton>

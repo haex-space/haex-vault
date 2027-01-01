@@ -30,6 +30,7 @@ import { createFrameShimChannel } from '~/lib/extensions/frame-shim-channel'
 import { detectPlatform, embeddedShortcuts } from '~/lib/wm/keybindings'
 import { useFrameStorageDialog } from '~/composables/useStorageRequests'
 import { formatLocation, type TabLocation } from '~/lib/wm/navigation'
+import { controllerAskedBy } from '~/composables/useControllerSettings'
 import { useErrorString } from '~/composables/useErrorString'
 import { useTabRouter } from '~/composables/useTabRouter'
 import { useExtensionHeader } from '~/composables/useExtensionHeader'
@@ -212,16 +213,19 @@ export function useExtensionFrame(
     target.postMessage({ type: PORT_INIT }, '*', [channel.port2])
   }
 
-  /** While haex-vault operates a dialog by controller, the frame reads resting pads; and what the
-   * buttons mean is the same there as here (spec 131). */
+  /** While a press is meant for haex-vault (a dialog, its settings), the frame reads resting pads;
+   * and what the buttons mean is the same there as here (spec 131). */
   function tellController(): void {
     shimChannel?.post({
       type: 'controller',
-      held: controllerOperating.value,
+      held: controllerOperating.value || controllerAskedBy.value !== null,
       scheme: { ...controllerScheme.value },
     })
   }
-  watch([controllerOperating, controllerScheme], tellController)
+  watch(
+    [controllerOperating, controllerAskedBy, controllerScheme],
+    tellController,
+  )
 
   function applyShim(data: unknown): void {
     const effect = readShimMessage(data, shortcuts)

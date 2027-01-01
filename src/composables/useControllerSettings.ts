@@ -1,3 +1,4 @@
+import { shallowRef } from 'vue'
 import { toast } from 'vue-sonner'
 import {
   controllerScheme,
@@ -10,10 +11,16 @@ import { usePreferences, type PrefScope } from '~/composables/usePreferences'
 const KEY = 'controller.scheme'
 
 let writing = 0
+/** Counts the saves, so a read that began before one is not applied after it. */
+let generation = 0
+let writes: Promise<void> = Promise.resolve()
+/** The button in the settings that waits for a press of the controller, which is meant for it alone. */
+export const controllerAskedBy = shallowRef<HTMLElement | null>(null)
 
 /**
  * The one controller scheme as the person set it on this device (spec 131). It is in effect in
- * haex-vault's dialogs at once, and `useExtensionFrame` hands it to every extension.
+ * haex-vault's dialogs at once, and `useExtensionFrame` hands it to every extension. Saves run one
+ * after another in the order they were asked for.
  */
 export function useControllerSettings() {
   const { getPrefAsync, setPrefAsync } = usePreferences()
@@ -29,8 +36,9 @@ export function useControllerSettings() {
   /** Also after a change in another window of this device. */
   async function loadAsync(): Promise<void> {
     if (writing > 0) return
+    const before = generation
     const stored = await getPrefAsync(await scopeAsync(), KEY)
-    if (writing > 0) return
+    if (before !== generation) return
     let value: unknown = null
     try {
       value = stored && JSON.parse(stored)
@@ -45,9 +53,14 @@ export function useControllerSettings() {
   async function saveAsync(next: ControllerScheme): Promise<void> {
     controllerScheme.value = next
     writing += 1
+    generation += 1
     let failed = false
     try {
-      await setPrefAsync(await scopeAsync(), KEY, JSON.stringify(next))
+      const write = writes.then(async () =>
+        setPrefAsync(await scopeAsync(), KEY, JSON.stringify(next)),
+      )
+      writes = write.catch(() => {})
+      await write
     } catch (error: unknown) {
       failed = true
       toast.error(t('settings.controller.saveFailed'), {

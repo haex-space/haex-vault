@@ -15,7 +15,11 @@ const { mode } = useInputMode()
     <div
       v-if="controllerOperating && mode === 'gamepad'"
       class="pointer-events-none fixed inset-x-0 z-60 flex justify-center px-2"
-      :class="wm.compact ? 'top-2' : 'bottom-2'"
+      :class="
+        wm.compact
+          ? 'top-[calc(var(--haex-inset-top,0px)+0.5rem)]'
+          : 'bottom-[calc(var(--haex-inset-bottom,0px)+0.5rem)]'
+      "
       data-testid="controller-hints"
     >
       <UiControllerHints

@@ -68,6 +68,9 @@ function frameWithBackend() {
     '#haex-ui/lib/controller/scheme': {
       controllerScheme: vue.shallowRef({}),
     },
+    '~/composables/useControllerSettings': {
+      controllerAskedBy: vue.shallowRef(null),
+    },
     '~/composables/useFrameConfirmDialog': {
       useFrameConfirmDialog: () => ({
         dialog: vue.ref(null),
