@@ -81,6 +81,8 @@ async function onSubmit() {
     submitting.value = false
   }
 }
+
+defineExpose({ submitting })
 </script>
 
 <template>
