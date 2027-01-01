@@ -13,7 +13,7 @@ gives a button a meaning in a menu, a list or a dialog. What buttons do in a run
 | `back`     | B (1)   | the same                                           |
 | `pageUp`   | LB (4)  | the same                                           |
 | `pageDown` | RB (5)  | the same                                           |
-| `menu`     | Y (3)   | the same except LB, RB, Start; pressed with Select |
+| `menu`     | B (1)   | the same except LB, RB, Start; pressed with Select |
 
 A button in use changes places with the old one. `menu` may share its button, since Select is held with it. A stored or
 sent scheme in which two of the other actions share a button counts as none.
