@@ -112,14 +112,12 @@ scenario('brain-external-agent', { timeoutMs: 360_000 }, async (ctx) => {
       { tool: 'brain_add_page', input: { expert: 'Physik', title: 'Pendel' } },
       { tool: 'brain_propose', input: claim('Masse', 0.5, 'kg', QUOTE) },
     ]
+    type Request = { tools?: unknown[]; messages?: { content: unknown }[] }
     const turns = () =>
       provider
         .requests()
-        .filter(
-          (request) =>
-            ((request.body as { tools?: unknown[] } | undefined)?.tools
-              ?.length ?? 0) > 0,
-        ).length
+        .map((request) => request.body as Request | undefined)
+        .filter((body) => (body?.tools?.length ?? 0) > 0)
     provider.behave({ kind: 'script', steps: [...steps, { text: 'fertig' }] })
     await instance.type('chat-input', 'Lege die Seite an')
     await instance.click('chat-send')
@@ -131,9 +129,18 @@ scenario('brain-external-agent', { timeoutMs: 360_000 }, async (ctx) => {
              .find((b) => b.textContent.trim() === 'Erlauben' && !b.disabled)
              ?.click()`,
         )
-        return turns() > steps.length
+        return turns().length > steps.length
       },
       { timeoutMs: 90_000 },
+    )
+    const results = (turns().at(-1)?.messages ?? [])
+      .flatMap((message) =>
+        Array.isArray(message.content) ? message.content : [],
+      )
+      .filter((block) => block.type === 'tool_result')
+    assert.ok(
+      JSON.stringify(results.at(-1)).includes('integrated'),
+      JSON.stringify(results),
     )
     ctx.step('the chat made the page and its claim')
 
@@ -213,7 +220,11 @@ scenario('brain-external-agent', { timeoutMs: 360_000 }, async (ctx) => {
         title: 'Fremd',
       })
       ctx.step(tool, JSON.stringify(refused).slice(0, 300))
-      assert.equal(refused.isError, true, `${tool} is the user's`)
+      assert.equal(
+        refused.structuredContent?.code,
+        'not_allowed',
+        `${tool} is the user's`,
+      )
     }
 
     await knowledge({ 'knowledge.read': 'write' })

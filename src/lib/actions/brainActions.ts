@@ -108,7 +108,7 @@ export const BRAIN_ACTIONS: readonly ActionDefinition[] = [
   {
     id: 'brain.disagreements',
     titleKey: 'actions.brain.disagreements',
-    description: `List the open disagreements of the knowledge base, oldest first: both claims in full with their sources, why they disagree and how certain that is. Show both sides; only the user settles one, in haex-vault's own chat with brain_decide. With settled, which only that chat may ask for, also the decided ones, each with its decision and reason, to correct one that no longer holds. ${QUOTED}`,
+    description: `List the open disagreements of the knowledge base, oldest first: both claims in full with their sources, why they disagree and how certain that is. Show both sides; only the user settles one, through haex-vault's built-in assistant with brain_decide. With settled, which only that assistant may ask for, also the decided ones, each with its decision and reason, to correct one that no longer holds. ${QUOTED}`,
     input: {
       type: 'object',
       properties: {

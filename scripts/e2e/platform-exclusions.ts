@@ -59,6 +59,14 @@ export const EXCLUSIONS: PlatformExclusion[] = [
     counterCase: 'android-mcp-agent',
   },
   {
+    scenario: 'brain-external-agent',
+    platform: 'android',
+    kind: 'excluded',
+    reason:
+      'the stand-in agent starts the `--mcp-agent` helper, which a phone does not have (FR-016, spec 021 research R12); what an agent is offered and may call is the same Rust code as on desktop, and the HTTP way is covered by android-mcp-agent',
+    counterCase: 'android-mcp-agent',
+  },
+  {
     scenario: 'agent-profiles',
     platform: 'android',
     kind: 'excluded',
