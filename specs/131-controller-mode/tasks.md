@@ -115,9 +115,9 @@ non-granting control.
 
 - [x] T030 [P] [US3] Add the focus treatment for `[data-controller-mode] :focus` with the ring token to
       `src/assets/css/tailwind.css`; the composable of T006 sets the attribute
-- [ ] T031 [P] [US3] Build `src/components/controller/HintBar.vue`: directions, A, B with what they do, symbols by maker
+- [x] T031 [P] [US3] (as `UiControllerHints` and `lib/controller/names.ts` in `@haex-space/ui`) Build `src/components/controller/HintBar.vue`: directions, A, B with what they do, symbols by maker
       (a pure function in `src/lib/controller/symbols.ts`, tested in `scripts/check-controller-symbols.ts`); texts in `src/i18n/locales/{de,en}.json`
-- [ ] T032 [US3] Mount the hint bar in `src/components/wm/Desktop.vue`, above dialog overlays, not catching pointer input
+- [x] T032 [US3] Mount the hint bar in `src/components/wm/Desktop.vue`, above dialog overlays, not catching pointer input
 - [ ] T033 [US3] Add to `DESIGN.md` §4 the folder request dialog and the hint bar, and to §6 the controller mode (a person
       reviews and merges this)
 
@@ -127,7 +127,17 @@ non-granting control.
 - [ ] T035 Soak test with the real controller for 30 minutes (quickstart §5, research R8); on a hang, save the stacks and
       diagnose before release
 - [ ] T036 Unplug test, and quickstart §1, §4, §6 on Windows and macOS (needs those machines)
-- [ ] T037 After release: remove the gamepad notice of haex-arcade in the `haextension` repository
+- [x] T037 Remove the gamepad notice of haex-arcade in the `haextension` repository
+
+## Phase 7: One scheme (FR-019, FR-020)
+
+- [x] T040 Move `pad.ts`, `spatial.ts` and the composable of T006 to `@haex-space/ui` as `useController`, with the scheme in
+      `lib/controller/scheme.ts`; haex-vault and haex-arcade use it and lose their own code
+- [x] T041 Hand the scheme to extensions: `src/composables/useExtensionFrame.ts` and `SHIM` in `shim.rs`, tested in
+      `scripts/check-controller-shim.ts`
+- [x] T042 `src/composables/useControllerSettings.ts` and `src/components/settings/ControllerView.vue`
+- [ ] T043 Use the released `@haex-space/ui` with `useController` in `package.json`
+- [ ] T044 haex-doom: confirm and back of the engine's menus by the scheme (repository `haextension`)
 
 ## Dependencies & Execution Order
 

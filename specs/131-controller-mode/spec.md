@@ -29,6 +29,10 @@ The reason to start here: an extension that is played or operated by controller 
 - Q: How is a prompt kept from being answered by accident? → A: A and B act only after the prompt has been visible for half a second; the directions act at once.
 - Q: Where does the folder dialog start when the extension names no folder? → A: In the folder last taken for this extension on this device; the first time in the overview of places and drives.
 
+### Session 2027-01-01
+
+- Q: May menus differ in what the buttons mean? → A: No. There is exactly one scheme everywhere, and the person can configure it. Buttons in a running game stay separate, per game.
+
 ## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - Choose a folder for an extension by controller (Priority: P1)
@@ -111,7 +115,9 @@ Nobody turns controller mode on in the settings. With the first button press it 
 - **FR-003**: A press or held direction that began before a dialog appeared MUST have no effect on it. A and B MUST additionally have no effect during the first half second a dialog is visible; the directions act at once.
 - **FR-004**: While a haex-vault dialog is open, controller input MUST NOT act on anything behind it, including the extension that was in use.
 - **FR-005**: After the dialog closes, the extension or view used before MUST have input again without a mouse click.
-- **FR-006**: Controller mode MUST switch on with the first controller press and off with mouse, touch or keyboard use, without a setting.
+- **FR-019**: There MUST be exactly one controller scheme. Confirm, back, paging and the menu of a running game mean the same button in every dialog, list and menu of haex-vault and of every extension; back never accepts anything, and the on-screen keyboard opens with confirm only.
+- **FR-020**: The person MUST be able to set the scheme in haex-vault's settings by choosing an action and pressing the button for it, and to restore the defaults. It applies at once, also in open extensions, and stays on this device. The hints MUST show the buttons as set.
+- **FR-006**: Controller mode MUST switch on with the first controller press and off with mouse, touch or keyboard use, without a setting to turn it on.
 - **FR-007**: In controller mode the selection MUST be marked clearly enough to see from two metres away, and a hint bar MUST name the available actions.
 - **FR-008**: Hints and new texts MUST exist in every language haex-vault offers.
 
