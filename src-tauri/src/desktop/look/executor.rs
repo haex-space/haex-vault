@@ -148,8 +148,8 @@ impl<E: LookEnv> LookTools<E> {
         {
             return Err(NativeError::new(
                 "passwords_open",
-                "The password manager, the wallet or a question about passwords is on the screen. \
-                 Ask the user to close or answer it, then look again.",
+                "The password manager, the wallet or a question that may show them is on the \
+                 screen. Ask the user to close or answer it, then look again.",
             ));
         }
         Ok(())

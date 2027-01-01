@@ -280,6 +280,8 @@ pub struct Dialog<'a> {
     /// Other extensions that use the storage.
     affects: Vec<String>,
     waiting: Receiver<Answered>,
+    /// The window can show entries to pick from, also while credentials are tested.
+    _shown: crate::consent::ShownDialog,
     /// Where the result of the credentials of the last answer goes.
     trial: Option<oneshot::Sender<StorageTrial>>,
 }
@@ -372,6 +374,8 @@ pub fn open<'a>(
             "a storage dialog of this frame is already open",
         ));
     }
+    // Before the window hears of it, so that no picture is taken of it unnoticed.
+    let shown = crate::consent::register().shows_passwords();
     ctx.emitter.emit(
         "extension-storage-request",
         json!({
@@ -392,6 +396,7 @@ pub fn open<'a>(
         affects: other_extensions.to_vec(),
         waiting,
         trial: None,
+        _shown: shown,
     })
 }
 

@@ -215,6 +215,7 @@ async fn a_question_about_passwords_is_not_shown_to_a_profile_without_their_righ
     for (kind, action) in [
         (ConsentKind::BrowserEntryFill, None),
         (ConsentKind::ToolCall, Some("passwords_entry_create")),
+        (ConsentKind::ExtensionConfirm, None),
     ] {
         let mut facts = Facts::new(
             kind,
@@ -229,6 +230,9 @@ async fn a_question_about_passwords_is_not_shown_to_a_profile_without_their_righ
         assert_eq!(code(rig.call(LOOK, json!({})).await), "passwords_open");
         drop(open);
     }
+    let shown = rig.register.shows_passwords();
+    assert_eq!(code(rig.call(LOOK, json!({})).await), "passwords_open");
+    drop(shown);
     rig.call(LOOK, json!({ "always": true }))
         .await
         .expect("a picture once it is answered");
