@@ -274,12 +274,13 @@ impl Running for Sessions {
     }
 
     fn covered(&self, passwords_open: bool) {
-        if passwords_open {
-            self.0.passwords_opened.fetch_add(1, Ordering::SeqCst);
-        }
         if let Slot::Running(active) = &mut *lock_or_recover(&self.0.slot) {
             active.covered = true;
             active.passwords_open = passwords_open;
+        }
+        // After the flag: who reads the new count also finds the tab.
+        if passwords_open {
+            self.0.passwords_opened.fetch_add(1, Ordering::SeqCst);
         }
     }
 

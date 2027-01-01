@@ -122,3 +122,37 @@ impl Facts {
         }
     }
 }
+
+impl Facts {
+    /// Whether the window of this question can show entries, usernames, addresses or tags of the
+    /// password manager (spec 126 FR-017). Every kind is named, so a new one has to be placed.
+    pub fn names_passwords(&self) -> bool {
+        use ConsentKind::*;
+        match self.kind {
+            // The entries to pick from, or the values a page is sent.
+            BrowserFill
+            | BrowserEntryFill
+            | BrowserNewCredentials
+            | BrowserSubmit
+            | BrowserRequest
+            | PasskeyCreate
+            | PasskeyUse
+            | ExtensionStorage => true,
+            // Tags to choose the scope from, or the ones a profile is limited to.
+            BridgeConnect | BridgeWrite | AgentRegistration => true,
+            // Title and text are the extension's own and may name a login.
+            ExtensionConfirm => true,
+            // A call or a permission of the password manager shows what it is about.
+            ToolCall | AgentCall | ExtensionPermission => {
+                self.action.as_deref().is_some_and(|action| {
+                    action.starts_with("passwords") || action.starts_with("wallet")
+                })
+            }
+            MessageRequest | PeerInvitation | ModelReplacement | DeviceAdmission | DeviceLink
+            | BrowserSite | BrowserAction | BrowserNewTab | BrowserTakeover | BrowserDownload
+            | BrowserSwitchOn | MemoryWrite | StorageAccess | FolderAccess | ContactsAccess
+            | FileShare | ContactShare | DesktopSession | SyncRuleCreate | SyncRuleUpdate
+            | SyncRuleDelete => false,
+        }
+    }
+}

@@ -142,10 +142,14 @@ impl<E: LookEnv> LookTools<E> {
 
     /// FR-017: an area the profile may not read is neither open nor shown while the agent looks.
     fn refuse_open_passwords(&self) -> Result<(), NativeError> {
-        if self.sessions.shows_passwords() {
+        // Also the window of a question about them, for a session that covers passwords.
+        if self.sessions.shows_passwords()
+            || (self.sessions.hides_passwords() && self.register.names_passwords())
+        {
             return Err(NativeError::new(
                 "passwords_open",
-                "The password manager or the wallet is open. Ask the user to close it, then look again.",
+                "The password manager, the wallet or a question that may show them is on the \
+                 screen, or was until just now.",
             ));
         }
         Ok(())
@@ -167,13 +171,6 @@ impl<E: LookEnv> LookTools<E> {
                 "The model changed. Start a new session.",
             ));
         }
-        // What the user is asked about is not for the agent to see meanwhile (FR-016a).
-        if self.register.is_open() {
-            return Err(NativeError::new(
-                "question_open",
-                "The user is being asked something. Wait for the answer.",
-            ));
-        }
         // The window covers passwords as the session started; a right taken since counts too.
         if !self.sessions.hides_passwords()
             && !covers_whole_area(&rights, "passwords", ActionEffect::Read)
@@ -190,6 +187,9 @@ impl<E: LookEnv> LookTools<E> {
                 "The window has not covered the passwords yet. Try again.",
             ));
         }
+        // Read before the check, so that nothing opening in between goes unnoticed.
+        let opened = self.sessions.passwords_opened();
+        let asked = self.register.password_questions();
         self.refuse_open_passwords()?;
         let turn = self.env.turn();
         let always = input
@@ -200,25 +200,22 @@ impl<E: LookEnv> LookTools<E> {
         // Set again only when a picture reaches the agent: a later look must not answer
         // "unchanged" against one that was thrown away.
         let shown_before = lock_or_recover(&self.shown_in).take();
-        let (session, asked) = (self.sessions.current(), self.register.opened());
-        let opened = self.sessions.passwords_opened();
+        let session = self.sessions.current();
         let result = self.sessions.look(always).await.map_err(desktop_error)?;
-        // A question, a stop or another model may have come while the picture was taken.
-        if self.register.opened() != asked {
-            return Err(NativeError::new(
-                "question_open",
-                "The user was asked something meanwhile. Look again.",
-            ));
-        }
+        // A stop or another model may have come while the picture was taken. An open question
+        // is no reason to withhold it (FR-016a).
         if self.sessions.current() != session || !self.agreed_to(&self.env.reader()) {
             return Err(NativeError::new("no_session", "The session has ended."));
         }
         self.refuse_open_passwords()?;
         // Also a tab that opened and closed again while the picture was taken.
-        if self.sessions.hides_passwords() && self.sessions.passwords_opened() != opened {
+        if self.sessions.hides_passwords()
+            && (self.sessions.passwords_opened() != opened
+                || self.register.password_questions() != asked)
+        {
             return Err(NativeError::new(
                 "passwords_open",
-                "The password manager or the wallet was opened meanwhile. Look again.",
+                "Passwords came onto the screen meanwhile. Look again.",
             ));
         }
         match result {

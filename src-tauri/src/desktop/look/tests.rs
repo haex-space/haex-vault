@@ -189,7 +189,7 @@ async fn another_model_needs_a_new_yes() {
 }
 
 #[tokio::test]
-async fn nothing_is_seen_while_the_user_is_asked_something() {
+async fn an_open_question_does_not_stop_the_look() {
     let rig = rig(DesktopLevel::Look, true);
     rig.start().await.expect("started");
     let _open = rig.register.enter(
@@ -203,7 +203,45 @@ async fn nothing_is_seen_while_the_user_is_asked_something() {
         None,
         Box::new(|_| true),
     );
-    assert_eq!(code(rig.call(LOOK, json!({})).await), "question_open");
+    let seen = rig.call(LOOK, json!({})).await.expect("a picture");
+    assert_eq!(seen.images.len(), 1);
+}
+
+#[tokio::test]
+async fn a_question_about_passwords_is_not_shown_to_a_profile_without_their_right() {
+    use crate::consent::{Asker, ConsentKind, Effect, Facts, Lasts};
+    let rig = rig(DesktopLevel::Look, true);
+    rig.start().await.expect("started");
+    tokio::time::pause();
+    for (kind, action) in [
+        (ConsentKind::BrowserEntryFill, None),
+        (ConsentKind::ToolCall, Some("passwords_entry_create")),
+        (ConsentKind::ExtensionConfirm, None),
+    ] {
+        let mut facts = Facts::new(
+            kind,
+            Asker::Agent("other".into()),
+            Lasts::Once,
+            Effect::Reversible,
+        );
+        facts.action = action.map(str::to_owned);
+        let open = rig
+            .register
+            .enter("passwords", facts, None, Box::new(|_| true));
+        assert_eq!(code(rig.call(LOOK, json!({})).await), "passwords_open");
+        drop(open);
+        // The window may still show it.
+        assert_eq!(code(rig.call(LOOK, json!({})).await), "passwords_open");
+        tokio::time::advance(crate::consent::PASSWORDS_LINGER).await;
+    }
+    let shown = rig.register.shows_passwords();
+    assert_eq!(code(rig.call(LOOK, json!({})).await), "passwords_open");
+    drop(shown);
+    assert_eq!(code(rig.call(LOOK, json!({})).await), "passwords_open");
+    tokio::time::advance(crate::consent::PASSWORDS_LINGER).await;
+    rig.call(LOOK, json!({ "always": true }))
+        .await
+        .expect("a picture once it is answered");
 }
 
 #[tokio::test]

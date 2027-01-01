@@ -73,11 +73,17 @@ fn native_next(code: &str) -> &'static str {
         "user_declined" | "denied_by_user" => {
             "Do not propose it again: answer with what you have, or ask the user how to go on."
         }
-        "question_open" => "Wait until the user has answered, then call again.",
         "paused" => {
             "The user moved the pointer. Ask them to press 'Continue' and wait for their answer."
         }
         "no_session" => "Call desktop.session.start first, if the user still wants it.",
+        "passwords_open" => {
+            "Wait a moment and look again. If refused again, ask the user to close or answer what is \
+             on the screen."
+        }
+        "cover_not_ready" => {
+            "Wait a moment and look again. If refused again, tell the user it did not work."
+        }
         _ => "Tell the user it did not work; do not repeat the same call.",
     }
 }

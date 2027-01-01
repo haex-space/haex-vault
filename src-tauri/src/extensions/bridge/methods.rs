@@ -147,6 +147,9 @@ pub fn dialog_confirm(ctx: &CallContext, params: &Value) -> Result<Value, Bridge
             "a dialog of this frame is already open",
         ));
     }
+    // Registered before the window hears of it, so that no picture is taken of it unnoticed.
+    let texts = [title.as_deref(), Some(message), confirm_label.as_deref()];
+    let question = dialog_consent::enter(ctx, &request_id, &texts);
     ctx.emitter.emit(
         "extension-dialog-request",
         json!({
@@ -159,8 +162,6 @@ pub fn dialog_confirm(ctx: &CallContext, params: &Value) -> Result<Value, Bridge
             "destructive": destructive,
         }),
     );
-    let texts = [title.as_deref(), Some(message), confirm_label.as_deref()];
-    let question = dialog_consent::enter(ctx, &request_id, &texts);
     let confirmed = recv_answer(&waiting, DIALOG_WAIT).unwrap_or(false);
     drop(question);
     // After a timeout or a cancel the dialog is still registered; answering it later must not
