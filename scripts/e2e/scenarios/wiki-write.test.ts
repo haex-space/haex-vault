@@ -110,7 +110,19 @@ scenario('wiki-write', {}, async (ctx) => {
        return count('wiki-graph-point') === 2 && count('wiki-graph-line') === 1`,
     ),
   )
-  await instance.click('[data-testid="wiki-graph-point"][aria-label="Faden"]')
+  // At its place, once it stands still: WebKit's driver clicks no group of an SVG.
+  let point = { x: 0, y: 0 }
+  await ctx.waitFor('the point to stand still', async () => {
+    const before = point
+    point = await instance.exec<{ x: number; y: number }>(
+      `const r = document
+         .querySelector('[data-testid="wiki-graph-point"][aria-label="Faden"] circle')
+         .getBoundingClientRect()
+       return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }`,
+    )
+    return point.x === before.x && point.y === before.y
+  })
+  await instance.clickAt(point.x, point.y)
   await instance.waitForDisplayed('wiki-page')
   // By its heading: the text of the other page names this one too.
   await ctx.waitFor('the page of the point', () =>
