@@ -136,3 +136,20 @@ test('a view of single permissions does not report one it cannot read', async ()
   await another({ reportUnread: false }).readAsync()
   assert.deepEqual(toasts, [])
 })
+
+test("another view's older answer does not undo a newer one", async () => {
+  const answers: ((entries: Entry[]) => void)[] = []
+  const { view, another } = load(
+    () => new Promise<Entry[]>((resolve) => answers.push(resolve)),
+  )
+  const hint = another()
+  const older = hint.readAsync()
+  const newer = view.readAsync()
+  answers[1]!([{ permission: 'camera', state: 'granted' }])
+  await newer
+  answers[0]!([{ permission: 'camera', state: 'undecided' }])
+  await older
+  await nextTick()
+  assert.equal(view.entries.value?.[0]?.state, 'granted')
+  assert.equal(hint.entries.value?.[0]?.state, 'granted')
+})

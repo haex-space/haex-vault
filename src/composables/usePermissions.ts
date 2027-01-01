@@ -8,6 +8,9 @@ import { recommendedToAsk } from '~/lib/permissions/registry'
 /** The answer any view got last. A hint stays mounted while its window is hidden, so what the
  * permissions page reads meanwhile has to reach it. */
 const latest = shallowRef<SystemPermissionEntry[] | null>(null)
+/** Reads of all views in the order they were asked, and the one `latest` answers. */
+let asked = 0
+let answered = 0
 
 /**
  * The states of the system's permissions (spec 127, FR-010, FR-011): read when a view opens and
@@ -28,14 +31,19 @@ export function usePermissions({ reportUnread = true } = {}) {
 
   async function readAsync(): Promise<void> {
     const mine = ++request
+    const order = ++asked
     try {
       const read = await invoke<SystemPermissionEntry[]>(
         'system_permissions_list',
       )
       // An answer a newer read has overtaken says what was, not what is.
       if (mine !== request) return
-      entries.value = read
-      latest.value = read
+      // Another view may have asked later and been answered first: its answer holds.
+      if (order > answered) {
+        answered = order
+        latest.value = read
+      }
+      entries.value = latest.value
       failed.value = false
       if (reportUnread && read.some((entry) => entry.state === 'unknown'))
         toast.error(t('permissions.readFailed'), { id: 'permissions-read' })
