@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Pages as points and their links as lines (spec 133, US3), with the buttons that enlarge it beside
- * what the slot holds. It is moved by dragging, enlarged with the wheel, two fingers or the
+ * what the slot holds and the slot `note` below them. It is moved by dragging, enlarged with the wheel, two fingers or the
  * buttons, and opens a point by click or Enter. A change of `graph` moves little and keeps the view
  * the user chose; for another graph, give it another `key`.
  */
@@ -198,6 +198,7 @@ function open(event: MouseEvent, page: string) {
         ><Icon name="lucide:maximize"
       /></UiButtonIcon>
     </header>
+    <slot name="note" />
     <div
       ref="frame"
       class="min-h-60 flex-1 cursor-grab touch-none overflow-hidden rounded-xl bg-muted/40 select-none active:cursor-grabbing"

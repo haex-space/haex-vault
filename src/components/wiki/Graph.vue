@@ -109,14 +109,15 @@ onVaultTablesChanged(['page*', 'removed_content'], loadAsync)
       >
         {{ t('wiki.graph.all') }}
       </UiButton>
+      <template v-if="!graph.lines.length" #note>
+        <p
+          class="text-sm text-muted-foreground"
+          role="status"
+          data-testid="wiki-graph-no-links"
+        >
+          {{ t('wiki.graph.noLinks') }}
+        </p>
+      </template>
     </WikiGraphDrawing>
-    <p
-      v-if="graph && !graph.lines.length"
-      class="text-sm text-muted-foreground"
-      role="status"
-      data-testid="wiki-graph-no-links"
-    >
-      {{ t('wiki.graph.noLinks') }}
-    </p>
   </section>
 </template>
