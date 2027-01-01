@@ -174,7 +174,8 @@ without desktop control, and on the phone.
    the dialog draws attention, and a clear yes or no decides it.
 2. **Given** an open question, **When** the user says nothing, **Then** nothing is allowed and the question stays open.
 3. **Given** an open question, **When** the user's spoken answer is unclear, **Then** HaexVault asks once for
-   clarification; if that answer is unclear too, nothing is allowed and the question is declined, as in spec 066 FR-024.
+   clarification; if that answer is unclear too, it stops asking, nothing is allowed or declined and the question stays
+   open. Only a clear no declines (this replaces the declining of spec 066 FR-024).
 4. **Given** an open question, **When** the agent tries to answer it by clicking, by a key or by sound from the
    loudspeaker, **Then** the question stays open.
 5. **Given** a profile that allows protected settings by voice, **When** the user asks for a change, **Then** HaexVault says
@@ -248,9 +249,11 @@ without desktop control, and on the phone.
 - **FR-016**: While an agent has pointer and keyboard, no click and no key MUST answer a consent question or change a
   protected setting: a click of the agent looks like a click of the user. This MUST be enforced where the answer or the
   change takes effect, and MUST cover new questions and settings without a further list.
-- **FR-016a**: While a consent question is open, the agent MUST be paused in every program. Clicks and keys, also from a
-  switch, an eye tracker or an on-screen keyboard, then are accepted as the user's. While a desktop session is open, one
-  of them answers a consent question only together with the proof of FR-016d.
+- **FR-016a**: A consent question MUST NOT stop or pause the agent: the question waits until the user answers it
+  (operator, 2026-12-31). It may also go on looking at the screen, an open question included. While the agent runs, the user answers by voice; a click or key, also from a switch, an eye
+  tracker or an on-screen keyboard, is accepted as the user's once the session is paused, which the user's own movement, the
+  pause button or the voice does. While a desktop session is open, a click or key answers a consent question only together
+  with the proof of FR-016d.
 - **FR-016d**: While a desktop session is open, also a paused one, an answer to any consent question MUST come with the
   proof of FR-035, whether it is given by voice, click or key: a click may come from a script the agent started earlier
   (operator, 2026-12-25).

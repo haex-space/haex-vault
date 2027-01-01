@@ -44,17 +44,16 @@ Never a picture, never the typed text: a typed step is logged by its length.
 | `state`    | see below                                                               |
 
 ```text
-        user agrees                     question open, own movement, pause
+        user agrees                          own movement, pause
  none ─────────────▶ running ◀─────────────────────────────────────────────▶ paused
-                        │        question answered / user says "weiter"         │
+                        │                  user says "weiter"                    │
                         └───────────────▶ ended ◀───────────────────────────────┘
         stop · vault closes · screen locks · right taken away · system ends the sharing
 ```
 
-- The session has two reasons to pause, kept apart, and it runs only when neither holds. **Questions**: each open question holds
-  the device (`DeviceHold`), also one of another vault's process, and it lets go when it is answered. **The user**: own movement
-  or the pause button, which ends only when the user says so.
-- While paused for either reason the agent can neither operate nor look.
+- The session pauses only for the user: own movement or the pause button, which ends only when the user says so. An open
+  consent question does not pause it (FR-016a).
+- While paused the agent can neither operate nor look.
 - An ended session does not start again; the next one asks.
 
 ### Gate state (Rust, one per process)

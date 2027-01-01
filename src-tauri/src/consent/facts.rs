@@ -15,6 +15,7 @@ pub enum ConsentKind {
     ExtensionStorage,
     /// A job's model failed and another one has to be chosen.
     ModelReplacement,
+    MessageRequest,
     /// A copy of the vault file asks to join the vault.
     DeviceAdmission,
     /// A new device that proved the code asks to be linked.

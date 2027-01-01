@@ -15,14 +15,15 @@ check opens a fullscreen window of its own and operates nothing else.
 Use invented data and a test profile. Keep the stop bar in view.
 
 1. **Questions by voice**: give the test profile the right to decide every question by voice and start a voice conversation. Install an extension that asks for contacts. The dialog pulses, HaexVault
-   says who wants what. Say nothing: it stays. Say "vielleicht" twice: it is refused. Ask again and say "ja": it is allowed.
+   says who wants what. Say nothing: it stays. Say "vielleicht" twice: it stops asking and the question stays open. Say "ja": it is allowed.
 2. **Every kind**: repeat with an approval, a website, a storage, a program that wants to connect and a new device.
 3. **Without the right**: ask the agent in the profile "Standard" to type into a text editor. It says which right is missing.
 4. **Start**: give a test profile "Bedienen" and ask again. The question names model and receiver of the pictures. After the yes,
    the system's dialog appears, then the stop bar; the agent types the text.
 5. **Stop**: let it type a long text and stop it by the bar. Start again and stop it by voice. Start again and move the mouse:
    that pauses it, and "weiter" continues.
-6. **The gate**: while a question is open, the agent does nothing and the question stays. Answer it. Then tell the agent to change
+6. **The gate**: while a question is open, the agent goes on and the question stays. Tell the agent to click the answer: that
+   fails with a notice. Answer it by voice, or pause the agent and click. Then tell the agent to change
    its own profile by clicking: that fails with a notice, and the log names it.
 7. **The password manager**: without the password right, tell the agent to open it by clicking. It stays covered. It also does with a
    right for one tag only.

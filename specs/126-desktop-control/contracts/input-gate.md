@@ -33,9 +33,9 @@ otherwise                                      → refused: agent_has_input
 
 The gate opens when all of these hold:
 
-1. There is no session, or it is paused, by the user or by an open question.
+1. There is no session, or the user paused it.
 2. 500 ms have passed since the system took the agent's last input. `device_state()` of the library gives that time after a
-   pause and after an end; `DeviceHold::held_for()` gives it while this process holds the device for a question.
+   pause and after an end.
 3. The window has answered a round trip that began after that. Input already in the window's queue is handled before the answer,
    also when the window is busy and takes it late. Input that is still on its way through the system is covered by the
    500 ms only; T016 measures that way.
