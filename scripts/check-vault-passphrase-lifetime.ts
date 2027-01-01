@@ -57,9 +57,9 @@ function loadUnlockSheet(
   })
 }
 
-function loadCreateSheet(
+function loadCreateForm(
   createAsync: (args?: unknown) => Promise<{ info: { name: string } }>,
-  emit: (event: string, ...args: unknown[]) => void = () => {},
+  onCreated: (name: string) => void = () => {},
   useInstance: () => {
     createAsync: (args?: unknown) => Promise<{ info: { name: string } }>
   } = () => ({ createAsync }),
@@ -69,9 +69,10 @@ function loadCreateSheet(
     name: { value: string }
     passphrase: { value: string }
     passphraseConfirm: { value: string }
+    reset: () => void
   }>(
-    'src/components/onboarding/CreateSheet.vue',
-    ['onSubmit', 'name', 'passphrase', 'passphraseConfirm'],
+    'src/components/onboarding/CreateForm.vue',
+    ['onSubmit', 'name', 'passphrase', 'passphraseConfirm', 'reset'],
     {
       imports: {
         'vue-sonner': sonner,
@@ -82,8 +83,7 @@ function loadCreateSheet(
         input: { value: {} },
         password: { value: {} },
       }),
-      props: { open: true },
-      emit,
+      props: { formId: 'create-form', onCreated },
     },
   )
 }
@@ -184,7 +184,7 @@ test('UnlockSheet clears the passphrase when the sheet is dismissed', async () =
   assert.equal(sheet.passphrase.value, '')
 })
 
-test('CreateSheet clears the passphrase before emitting created, and it reaches no Pinia store', async () => {
+test('CreateForm clears the passphrase before emitting created, and it reaches no Pinia store', async () => {
   const testPinia = pinia.createPinia()
   pinia.setActivePinia(testPinia)
   const instancesStore = loadInstancesStore()
@@ -214,10 +214,10 @@ test('CreateSheet clears the passphrase before emitting created, and it reaches 
   }
   const emittedPassphrase: Record<string, string> = {}
   const passphraseRef: { current: { value: string } | null } = { current: null }
-  const { onSubmit, name, passphrase, passphraseConfirm } = loadCreateSheet(
+  const { onSubmit, name, passphrase, passphraseConfirm } = loadCreateForm(
     async () => ({ info: { name: 'vault' } }),
-    (event) => {
-      emittedPassphrase[event] = passphraseRef.current!.value
+    () => {
+      emittedPassphrase.created = passphraseRef.current!.value
     },
     realInstance.useInstance,
   )
@@ -241,8 +241,8 @@ test('CreateSheet clears the passphrase before emitting created, and it reaches 
   )
 })
 
-test('CreateSheet keeps the passphrase after a failed attempt', async () => {
-  const { onSubmit, name, passphrase, passphraseConfirm } = loadCreateSheet(
+test('CreateForm keeps the passphrase after a failed attempt', async () => {
+  const { onSubmit, name, passphrase, passphraseConfirm } = loadCreateForm(
     () => {
       throw { kind: 'openFailed' }
     },
@@ -257,17 +257,34 @@ test('CreateSheet keeps the passphrase after a failed attempt', async () => {
   assert.equal(passphraseConfirm.value, PASSPHRASE_MARKER)
 })
 
-test('CreateSheet clears the passphrase when the sheet is dismissed', async () => {
-  const sheet = loadCreateSheet(async () => ({ info: { name: 'vault' } }))
-  sheet.name.value = 'vault'
-  sheet.passphrase.value = PASSPHRASE_MARKER
-  sheet.passphraseConfirm.value = PASSPHRASE_MARKER
+test('CreateForm forgets both passphrase fields on reset', () => {
+  const form = loadCreateForm(async () => ({ info: { name: 'vault' } }))
+  form.passphrase.value = PASSPHRASE_MARKER
+  form.passphraseConfirm.value = PASSPHRASE_MARKER
+
+  form.reset()
+
+  assert.equal(form.passphrase.value, '')
+  assert.equal(form.passphraseConfirm.value, '')
+})
+
+test('CreateSheet resets the form when the sheet is dismissed', async () => {
+  let resets = 0
+  const sheet = loadScriptSetup<Record<string, never>>(
+    'src/components/onboarding/CreateSheet.vue',
+    [],
+    {
+      autoImports: {
+        useTemplateRef: () => ({ value: { reset: () => resets++ } }),
+      },
+      props: { open: true },
+    },
+  )
 
   sheet.props.open = false
   await nextTick()
 
-  assert.equal(sheet.passphrase.value, '')
-  assert.equal(sheet.passphraseConfirm.value, '')
+  assert.equal(resets, 1)
 })
 
 // Overlapping reads (T079, US5, FR-025, quickstart scenario 7): `active_model_info` deliberately

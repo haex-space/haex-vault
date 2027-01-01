@@ -9,8 +9,11 @@ scenario('smoke-start', {}, async (ctx) => {
       .exec<string>('return document.readyState')
       .then((s) => s === 'complete'),
   )
+  // A device without a vault goes on from '/' to the onboarding (spec 127).
   await ctx.waitFor('the start screen', () =>
-    instance.exec<string>('return location.pathname').then((p) => p === '/'),
+    instance
+      .exec<string>('return location.pathname')
+      .then((p) => p === '/' || p === '/onboarding'),
   )
   const picture = await instance.screenshot()
   if (picture.length === 0)

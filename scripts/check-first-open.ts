@@ -40,8 +40,12 @@ const pagesSource = () =>
 test('the device name cannot be skipped, the pages cannot be left', () => {
   const pages = pagesSource()
   assert.match(pages, /data-testid="first-open-contact-skip"/)
-  // The one second way belongs to the contact page; the device page has its main button only.
-  assert.match(pages, /<template v-if="step === 'contact'" #second>/)
+  // A second way belongs to the contact page and the last one; the device page has its main button
+  // only.
+  assert.match(
+    pages,
+    /<template v-if="step === 'contact' \|\| step === 'finish'" #second>/,
+  )
   assert.doesNotMatch(pages, /first-open-device-skip|UiDrawerModal|@back=/)
 })
 

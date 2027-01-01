@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { scenario } from '../lib/scenario.ts'
-import { unwrap } from '../lib/flows.ts'
+import { openStartPage, unwrap } from '../lib/flows.ts'
 import { addThread, expectThreads, NO_IROH_RELAY } from '../lib/sync-flows.ts'
 import { typeChecked } from '../lib/fields.ts'
 import {
@@ -54,6 +54,7 @@ scenario('link-qr', { timeoutMs: 360_000 }, async (ctx) => {
     'the known passphrase is not carried as a link field',
   )
   await phone.startUnopened()
+  await openStartPage(phone.page)
   await phone.page.click('landing-link')
   assert.equal(
     await exists(phone.page, 'link-vault-name'),
