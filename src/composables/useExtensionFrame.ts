@@ -35,7 +35,8 @@ import { useTabRouter } from '~/composables/useTabRouter'
 import { useExtensionHeader } from '~/composables/useExtensionHeader'
 import { useWmTab } from '~/composables/useWmTab'
 import { useExtensionCloseGuard } from '~/composables/useExtensionCloseGuard'
-import { controllerDialogOpen } from '~/composables/useControllerDialog'
+import { controllerOperating } from '#haex-ui/composables/useController'
+import { controllerScheme } from '#haex-ui/lib/controller/scheme'
 import {
   useFrameConfirmDialog,
   type FrameDialog,
@@ -211,11 +212,16 @@ export function useExtensionFrame(
     target.postMessage({ type: PORT_INIT }, '*', [channel.port2])
   }
 
-  /** While haex-vault operates a dialog by controller, the frame reads resting pads (spec 131). */
+  /** While haex-vault operates a dialog by controller, the frame reads resting pads; and what the
+   * buttons mean is the same there as here (spec 131). */
   function tellController(): void {
-    shimChannel?.post({ type: 'controller', held: controllerDialogOpen.value })
+    shimChannel?.post({
+      type: 'controller',
+      held: controllerOperating.value,
+      scheme: { ...controllerScheme.value },
+    })
   }
-  watch(controllerDialogOpen, tellController)
+  watch([controllerOperating, controllerScheme], tellController)
 
   function applyShim(data: unknown): void {
     const effect = readShimMessage(data, shortcuts)

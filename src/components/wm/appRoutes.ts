@@ -77,6 +77,9 @@ const SETTINGS_VIEWS: Record<string, Component> = {
   'general.appearance': defineAsyncComponent(
     () => import('~/components/settings/AppearanceView.vue'),
   ),
+  'general.controller': defineAsyncComponent(
+    () => import('~/components/settings/ControllerView.vue'),
+  ),
   'general.dock': defineAsyncComponent(
     () => import('~/components/settings/DockView.vue'),
   ),

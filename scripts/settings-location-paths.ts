@@ -9,6 +9,7 @@ export const LOCATION_PATHS: Record<string, string> = {
   'general.permissions.for': '/general/permissions/for/camera',
   'general.appearance': '/general/appearance',
   'general.dock': '/general/dock',
+  'general.controller': '/general/controller',
   'general.licenses': '/general/licenses',
   'general.localData': '/general/local-data',
   ai: '/ai',

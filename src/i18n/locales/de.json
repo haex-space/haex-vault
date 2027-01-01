@@ -1320,6 +1320,11 @@
           "description": "Position, Stil und Einträge des Docks.",
           "keywords": "Dock Leiste Taskleiste Rad anheften Position Kante Ecke automatisch ausblenden"
         },
+        "controller": {
+          "title": "Controller",
+          "description": "Welche Taste was bedeutet, in HaexVault und allen Erweiterungen.",
+          "keywords": "Gamepad Controller Joystick Tasten Tastenbelegung Belegung Xbox PlayStation Nintendo bestätigen zurück"
+        },
         "licenses": {
           "title": "Lizenzen",
           "description": "Die Lizenzen der mitgelieferten Icon-Sets, Stimmen und Sprachmodelle.",
@@ -1529,6 +1534,29 @@
       "remove": "Entfernen",
       "add": "Hinzufügen",
       "unavailable": "Auf diesem Gerät nicht verfügbar"
+    },
+    "controller": {
+      "intro": "Diese Belegung gilt auf diesem Gerät in allen Menüs, Listen und Dialogen, auch in Erweiterungen. Was die Tasten im laufenden Spiel tun, stellst du im Spiel ein.",
+      "actions": {
+        "confirm": "Bestätigen",
+        "back": "Zurück",
+        "pageUp": "Seite zurückblättern",
+        "pageDown": "Seite weiterblättern",
+        "menu": "Spielmenü"
+      },
+      "hints": {
+        "confirm": "Wählt aus und öffnet auf einem Textfeld die Bildschirmtastatur.",
+        "back": "Geht einen Schritt zurück oder bricht ab. Übernimmt nie etwas.",
+        "pageUp": "In langen Listen und Texten.",
+        "pageDown": "In langen Listen und Texten.",
+        "menu": "Öffnet das Menü eines laufenden Spiels, zusammen mit Select."
+      },
+      "press": "Taste drücken …",
+      "change": "{action} ändern, jetzt {button}",
+      "waiting": "Drücke die Taste am Controller. Eine schon belegte Taste tauscht ihren Platz. Ohne Eingabe endet das Warten nach acht Sekunden.",
+      "refused": "Diese Taste hat hier schon eine feste Bedeutung. Nimm eine andere.",
+      "reset": "Standard wiederherstellen",
+      "saveFailed": "Die Controller-Belegung konnte nicht gespeichert werden."
     },
     "licenses": {
       "intro": "Diese Icon-Sets liefert HaexVault mit. Jedes steht unter einer freien Lizenz. Die Marken und Logos von Firmen, Produkten und Werkzeugen, die manche Bilder des Sets Material zeigen, gehören ihren Inhabern und kennzeichnen nur den Dateityp.",

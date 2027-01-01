@@ -213,7 +213,7 @@ function onArrow(step: 'up' | 'down') {
   if (next !== null) void focusRow(next)
 }
 
-useControllerDialog({
+useController({
   root: () => root.value,
   open: () => Boolean(shown.value),
   key: () => shown.value?.requestId,

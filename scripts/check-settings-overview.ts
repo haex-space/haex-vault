@@ -25,6 +25,7 @@ test('overview rows of general (spec 042) and ai; federation has none', () => {
     'general.messages',
     'general.appearance',
     'general.dock',
+    'general.controller',
     'general.licenses',
     'general.localData',
   ])
@@ -46,6 +47,6 @@ test('the ai overview groups its rows by task, one heading each', () => {
   // Rows without a group stay one list each, in order.
   assert.deepEqual(
     overviewGroups('general').map((g) => [g.group, g.rows.length]),
-    Array.from({ length: 7 }, () => [undefined, 1]),
+    Array.from({ length: 8 }, () => [undefined, 1]),
   )
 })
