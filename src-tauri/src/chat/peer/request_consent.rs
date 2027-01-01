@@ -6,17 +6,19 @@
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
+use haex_crdt::rusqlite::params;
 use tokio::sync::broadcast::{self, error::RecvError};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use super::delivery::now_ms;
 use super::requests::{self, Answer};
-use super::store::{self, ListFilter};
+use super::store;
 use crate::consent::{self, Asker, ConsentKind, Effect, Facts, Lasts, Missing, OpenTicket};
 use crate::locks::lock_or_recover;
-use crate::sync::keys;
+use crate::storage::query::Query as _;
 use crate::vault_gate::VaultDb;
 
 /// Tables whose change may open or end a request.
@@ -25,6 +27,9 @@ const TABLES: [&str; 3] = [
     "chat_members",
     "haex_contacts_blocked_vaults",
 ];
+
+/// Changes that follow each other are read once.
+const GATHER: Duration = Duration::from_millis(200);
 
 /// The id a request has in the register.
 fn id_of(thread: Uuid) -> String {
@@ -66,20 +71,19 @@ impl MessageRequests {
         }
     }
 
-    /// The open requests, each with the name its card gives.
+    /// The open requests, each with the name its card gives. Reads only those, not the list of
+    /// conversations: this runs while others arrive by the thousand.
     fn requests(&self) -> crate::error::Result<Vec<(Uuid, String)>> {
         self.db.read_blocking(|r| -> haex_crdt::Result<_> {
-            let Some(own) = keys::vault_pubkey(r)? else {
-                return Ok(Vec::new());
-            };
-            let filter = ListFilter {
-                kind: None,
-                requests: true,
-                blocked: false,
-            };
+            let ids: Vec<String> = r.query_map(
+                "SELECT id FROM chat_threads WHERE state = 'request' AND (peer_vault IS NULL \
+                   OR peer_vault NOT IN (SELECT vault_pubkey FROM haex_contacts_blocked_vaults))",
+                params![],
+                |row| row.get(0),
+            )?;
             let mut requests = Vec::new();
-            for conversation in store::list(r, &keys::hex(&own), filter)? {
-                let Ok(thread) = Uuid::parse_str(&conversation.id) else {
+            for id in ids {
+                let Ok(thread) = Uuid::parse_str(&id) else {
                     continue;
                 };
                 let name = store::request_card(r, thread)?.map(|signed| signed.card.name);
@@ -157,6 +161,13 @@ impl MessageRequests {
                     Err(RecvError::Closed) => break 'session,
                 }
             }
+            // A fixed wait, so that a stream of changes does not put the read off for good.
+            tokio::select! {
+                () = token.cancelled() => break 'session,
+                () = tokio::time::sleep(GATHER) => {}
+            }
+            // What came meanwhile is in the next read.
+            changes = changes.resubscribe();
         }
         lock_or_recover(&self.open).clear();
     }
