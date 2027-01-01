@@ -122,7 +122,7 @@ watch([width, height], () => {
 onMounted(loadAsync)
 onVaultTablesChanged(['page*', 'removed_content'], loadAsync)
 
-/** Cut between characters, never within one. */
+/** Cut between code points, so no emoji of one becomes a broken character. */
 function shortTitle(title: string) {
   const characters = Array.from(title)
   return characters.length > 28 ? `${characters.slice(0, 27).join('')}…` : title
@@ -159,7 +159,8 @@ const held = new Map<number, Place>()
 let dragged = false
 
 function onPointerDown(event: PointerEvent) {
-  held.delete(event.pointerId)
+  // The first finger or the mouse starts anew: a release elsewhere was not told here.
+  if (event.isPrimary) held.clear()
   if (event.button !== 0 || held.size > 1) return
   if (!held.size) dragged = false
   held.set(event.pointerId, { x: event.clientX, y: event.clientY })
