@@ -92,11 +92,7 @@ describe('clicking a header control', () => {
       if (script.includes('aria-expanded')) return false
       if (script.includes('requestAnimationFrame')) return true
       // The old header has the toggle; the one that replaces it has the control in its row.
-      if (
-        script.includes('wm-header-overflow') ||
-        hook === 'wm-header-overflow'
-      )
-        return !replaced
+      if (hook === 'wm-header-overflow') return !replaced
       if (hook === 'wm-header-q') return replaced
       return false
     })
@@ -112,6 +108,24 @@ describe('clicking a header control', () => {
     }
     await clickHeaderControl(instance, 'wm-header-q')
     assert.deepEqual(base.clicks, ['wm-header-q'])
+  })
+
+  it('gives the click error when a drawn toggle cannot be clicked', async () => {
+    const base = page(
+      async (_script, args) => args?.[0] === 'wm-header-overflow',
+    )
+    const instance = {
+      ...base,
+      click: async () => {
+        // Stands for the time a real click waits before it fails.
+        await new Promise((resolve) => setTimeout(resolve, 1000))
+        throw new Error('the toggle is covered')
+      },
+    }
+    await assert.rejects(
+      clickHeaderControl(instance, 'wm-header-q'),
+      /the toggle is covered/,
+    )
   })
 
   it('says what the header held when nothing shows up', async () => {

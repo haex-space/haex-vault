@@ -101,7 +101,8 @@ async function revealHeaderControl(
     if ((await overflowOpen(instance)) || (await drawn(instance, testId)))
       return
     try {
-      await instance.click('wm-header-overflow')
+      // Short: a toggle that is gone must leave time to look again.
+      await instance.click('wm-header-overflow', 1000)
       return
     } catch (error) {
       if (!(await drawn(instance, testId)) && Date.now() >= end) throw error
