@@ -23,8 +23,9 @@ PASSING = {"success", "skipped", "neutral"}
 
 # Jobs of ci.yml and platform-probes.yml that run only in full mode. If one is missing or skipped, the run was a quick one.
 FULL_SUITE = (
-    "End-to-end suite shard (1/2)",
-    "End-to-end suite shard (2/2)",
+    "End-to-end suite shard (1/3)",
+    "End-to-end suite shard (2/3)",
+    "End-to-end suite shard (3/3)",
     "Android end-to-end (1/3)",
     "Android end-to-end (2/3)",
     "Android end-to-end (3/3)",

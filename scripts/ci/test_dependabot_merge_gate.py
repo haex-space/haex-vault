@@ -52,7 +52,7 @@ class MergeGateTest(unittest.TestCase):
     def test_a_quick_run_without_the_heavy_suites_blocks(self):
         quick = [run(name, "skipped") if name.startswith("Android end") else run(name) for name in gate.FULL_SUITE]
         found = problems(quick[1:])
-        self.assertIn("End-to-end suite shard (1/2): did not run (the complete suite must pass)", found)
+        self.assertIn("End-to-end suite shard (1/3): did not run (the complete suite must pass)", found)
         self.assertIn("Android end-to-end (1/3): skipped (the complete suite must pass)", found)
 
     def test_only_the_newest_run_of_a_check_counts(self):
