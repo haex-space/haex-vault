@@ -35,6 +35,7 @@ const appearance = useAppearance()
 const language = useLanguage()
 const background = useWorkspaceBackground()
 const dock = useDock()
+const controllerSettings = useControllerSettings()
 const { errString } = useErrorString()
 const { listVaultDevicesAsync } = useDevice()
 const { ensureAskedAsync } = useLocalNetwork()
@@ -49,6 +50,8 @@ onVaultTablesChanged(['preferences'], language.refreshAsync)
 onVaultTablesChanged(['preferences'], background.refreshAsync)
 // And the dock's entries (spec 045, FR-040); its placement is this device's, but lives in the same table.
 onVaultTablesChanged(['preferences'], dock.refreshAsync)
+// And what a controller's buttons mean (spec 131), set in another window of this device.
+onVaultTablesChanged(['preferences'], controllerSettings.loadAsync)
 // So is "Sitzung wiederherstellen" (spec 023 FR-024): turned on on another device, this one starts
 // saving its session at once.
 onVaultTablesChanged(['preferences'], wm.refreshSessionRestoreAsync)
@@ -176,6 +179,7 @@ onMounted(async () => {
   void background.loadAsync().catch(preferenceReadFailed)
   // Spec 045: a read error leaves the default dock.
   void dock.loadAsync().catch(preferenceReadFailed)
+  void controllerSettings.loadAsync().catch(preferenceReadFailed)
   // The extension list first: a restored tab of an extension unknown at that moment is dropped.
   await extensionHost.startAsync().catch((error: unknown) => {
     console.error('[extensions] loading the extension list failed', error)

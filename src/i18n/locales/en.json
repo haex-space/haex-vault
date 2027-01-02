@@ -1358,6 +1358,11 @@
           "description": "Position, style and entries of the dock.",
           "keywords": "dock bar taskbar wheel pin position edge corner auto hide"
         },
+        "controller": {
+          "title": "Controller",
+          "description": "What each button means, in HaexVault and all extensions.",
+          "keywords": "gamepad controller joystick buttons mapping assign Xbox PlayStation Nintendo confirm back"
+        },
         "licenses": {
           "title": "Licenses",
           "description": "The licences of the bundled icon sets, voices and speech models.",
@@ -1567,6 +1572,29 @@
       "remove": "Remove",
       "add": "Add",
       "unavailable": "Not available on this device"
+    },
+    "controller": {
+      "intro": "These buttons apply on this device in all menus, lists and dialogs, in extensions too. What the buttons do in a running game is set in the game.",
+      "actions": {
+        "confirm": "Confirm",
+        "back": "Back",
+        "pageUp": "Page up",
+        "pageDown": "Page down",
+        "menu": "Game menu"
+      },
+      "hints": {
+        "confirm": "Chooses, and opens the on-screen keyboard on a text field.",
+        "back": "Goes back a step or cancels. Never accepts anything.",
+        "pageUp": "In long lists and texts.",
+        "pageDown": "In long lists and texts.",
+        "menu": "Opens the menu of a running game, together with Select."
+      },
+      "press": "Press a button …",
+      "change": "Change {action}, now {button}",
+      "waiting": "Press the button on the controller. A button already in use changes places. Without a press the wait ends after eight seconds.",
+      "refused": "This button already has a fixed meaning here. Take another one.",
+      "reset": "Restore defaults",
+      "saveFailed": "The controller buttons could not be saved."
     },
     "licenses": {
       "intro": "HaexVault ships these icon sets. Each is under an open license. The marks and logos of companies, products and tools that some images of the Material set show belong to their owners and only mark the file type.",

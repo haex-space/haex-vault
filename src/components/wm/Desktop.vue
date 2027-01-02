@@ -93,5 +93,6 @@ const backgroundStyle = computed(() =>
     <AgentsMemoryNotice />
     <ExtensionsEncryptedFolderChooser />
     <StorageCredentialsModal />
+    <ControllerHintBar />
   </div>
 </template>

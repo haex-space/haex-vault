@@ -14,7 +14,7 @@ A person can use haex-vault from the sofa with a game controller. The whole cont
 
 1. **This feature**: the basics, the dialogs and permission prompts that appear on their own or through an extension, and choosing a folder for an extension.
 2. Launcher, windows and menus, including who receives the controller: haex-vault or an extension. Dialogs opened from there come with it.
-3. An on-screen keyboard for text fields, including unlocking the vault.
+3. Unlocking the vault. The on-screen keyboard for text fields came earlier than planned, with `@haex-space/ui`; it opens in every dialog this feature covers.
 4. The single views (files, passwords, chat, settings), especially where right-click or drag and drop is needed today.
 
 Controller mode is the same interface as with mouse and keyboard, not a second one.
@@ -28,6 +28,10 @@ The reason to start here: an extension that is played or operated by controller 
 - Q: Which dialogs must part 1 make operable by controller? → A: Only those that appear on their own or through an extension (permission prompts, agent and browser bridge prompts, invitations, model replacement, notices, storage credentials) and the folder dialog; the others come with the parts that make their views reachable.
 - Q: How is a prompt kept from being answered by accident? → A: A and B act only after the prompt has been visible for half a second; the directions act at once.
 - Q: Where does the folder dialog start when the extension names no folder? → A: In the folder last taken for this extension on this device; the first time in the overview of places and drives.
+
+### Session 2027-01-01
+
+- Q: May menus differ in what the buttons mean? → A: No. There is exactly one scheme everywhere, and the person can configure it. Buttons in a running game stay separate, per game.
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -65,8 +69,8 @@ While the person uses the controller, haex-vault asks something: a permission pr
 
 1. **Given** a permission prompt appears, **When** it opens, **Then** the selection is on an answer that grants nothing
 2. **Given** the person holds or is pressing A while a prompt appears, **When** the prompt is shown, **Then** that press answers nothing; only a press of A or B that begins after the prompt has been visible for half a second counts
-3. **Given** a dialog with several controls, lists or drop-downs, **When** the person uses directions, A and B, **Then** every control except text fields can be reached and operated
-4. **Given** a dialog that needs text to be completed, **When** the person uses only the controller, **Then** the hint bar says that typing needs a keyboard, and B closes the dialog
+3. **Given** a dialog with several controls, lists or drop-downs, **When** the person uses directions, A and B, **Then** every control can be reached and operated
+4. **Given** a dialog that needs text to be completed, **When** the person uses only the controller, **Then** A on the text field opens an on-screen keyboard, B closes that keyboard and leaves the selection on the field, and B again closes the dialog
 5. **Given** a haex-vault dialog is open over an extension, **When** the person uses the controller, **Then** only the dialog reacts
 
 ---
@@ -111,7 +115,9 @@ Nobody turns controller mode on in the settings. With the first button press it 
 - **FR-003**: A press or held direction that began before a dialog appeared MUST have no effect on it. A and B MUST additionally have no effect during the first half second a dialog is visible; the directions act at once.
 - **FR-004**: While a haex-vault dialog is open, controller input MUST NOT act on anything behind it, including the extension that was in use.
 - **FR-005**: After the dialog closes, the extension or view used before MUST have input again without a mouse click.
-- **FR-006**: Controller mode MUST switch on with the first controller press and off with mouse, touch or keyboard use, without a setting.
+- **FR-019**: There MUST be exactly one controller scheme. Confirm, back, paging and the menu of a running game mean the same button in every dialog, list and menu of haex-vault and of every extension; back never accepts anything, and the on-screen keyboard opens with confirm only.
+- **FR-020**: The person MUST be able to set the scheme in haex-vault's settings by choosing an action and pressing the button for it, and to restore the defaults. It applies at once, also in open extensions, and stays on this device. The hints MUST show the buttons as set.
+- **FR-006**: Controller mode MUST switch on with the first controller press and off with mouse, touch or keyboard use, without a setting to turn it on.
 - **FR-007**: In controller mode the selection MUST be marked clearly enough to see from two metres away, and a hint bar MUST name the available actions.
 - **FR-008**: Hints and new texts MUST exist in every language haex-vault offers.
 
@@ -127,7 +133,7 @@ Nobody turns controller mode on in the settings. With the first button press it 
 - **FR-013**: Looking through folders MUST grant the extension nothing and tell it nothing; only the taken folder is handed to it, with the same access as today.
 - **FR-014**: Folders haex-vault protects today MUST stay refused.
 - **FR-015**: The dialog MUST name the asking extension and what it gets (reading the folder, or saving a given number of files into it), and MUST honour the title and start folder the extension gives. Without a start folder from the extension it MUST start in the folder last taken for this extension on this device, the first time at the overview of places and drives. The remembered folder stays on this device and grants nothing by itself.
-- **FR-016**: The person MUST be able to create a folder in the open folder with mouse and keyboard.
+- **FR-016**: The person MUST be able to create a folder in the open folder with mouse, keyboard and controller.
 - **FR-017**: Extensions MUST NOT need any change to get the new dialog.
 
 **Stability**

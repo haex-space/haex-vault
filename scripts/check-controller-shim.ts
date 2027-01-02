@@ -95,6 +95,8 @@ function frame({ told = true, nested = false } = {}) {
     pads,
     hold: (held: boolean) =>
       port.onmessage!({ data: { type: 'controller', held } }),
+    /** What the host says over the port. */
+    tell: (data: unknown) => port.onmessage!({ data }),
     read: () => navigator.getGamepads()[0] as Pad,
   }
 }
@@ -217,4 +219,18 @@ test('a frame passes the state on to the frames inside it, also to one that asks
   f.message({}, { type: 'haex:frame:held?' })
   const held = { type: 'haex:frame:held', held: true }
   assert.deepEqual(plain(told), [held, held])
+})
+
+test('what the buttons mean reaches the page, now and on every change', () => {
+  const f = frame()
+  const events: string[] = []
+  f.window.dispatchEvent = (event: Event) => events.push(event.type)
+  const scheme = { confirm: 1, back: 0, pageUp: 4, pageDown: 5, menu: 3 }
+  f.tell({ type: 'controller', held: false, scheme })
+  const given = f.window.haexController as { scheme: unknown }
+  assert.deepEqual({ ...(given.scheme as object) }, scheme)
+  assert.deepEqual(events, ['haexcontrollerchange'])
+  // An older haex-vault says nothing about it, and that changes nothing.
+  f.hold(true)
+  assert.equal(f.window.haexController, given)
 })

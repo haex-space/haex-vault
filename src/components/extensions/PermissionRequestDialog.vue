@@ -95,7 +95,7 @@ async function answerAsync(decision: 'allow' | 'deny') {
 }
 
 const root = ref<HTMLElement | null>(null)
-useControllerDialog({
+useController({
   root: () => root.value,
   open: () => Boolean(store.shown),
   key: () => store.shown?.requestId,

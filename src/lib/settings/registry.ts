@@ -220,6 +220,18 @@ export const SETTINGS_LOCATIONS: readonly SettingsLocation[] = [
       'settings.dock.items',
     ],
   }),
+  // Spec 131: what a game controller's buttons mean, here and in every extension.
+  subView('general.controller', 'general/controller', 'general', {
+    icon: 'lucide:gamepad-2',
+    overviewRow: true,
+    settingKeys: [
+      'settings.controller.actions.confirm',
+      'settings.controller.actions.back',
+      'settings.controller.actions.pageUp',
+      'settings.controller.actions.pageDown',
+      'settings.controller.actions.menu',
+    ],
+  }),
   // Spec 053: the licenses of the bundled icon sets.
   subView('general.licenses', 'general/licenses', 'general', {
     icon: 'lucide:scale',

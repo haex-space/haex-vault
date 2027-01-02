@@ -217,7 +217,17 @@ pub const SHIM: &str = r#"(() => {
   const HELD = 'haex:frame:held';
   const ASK_HELD = 'haex:frame:held?';
   const inner = () => Array.from({ length: window.length || 0 }, (_, i) => window[i]);
-  const tell = (child, held) => child.postMessage({ type: HELD, held }, '*');
+  // What the buttons mean in menus: the person sets it in haex-vault, `@haex-space/ui` reads it here.
+  let scheme = null;
+  const setScheme = (next) => {
+    if (!next || typeof next !== 'object') return;
+    scheme = Object.freeze({ ...next });
+    window.haexController = Object.freeze({ scheme });
+    window.dispatchEvent(new Event('haexcontrollerchange'));
+    for (const child of inner()) tell(child, padsHeld);
+  };
+  const tell = (child, held) => child.postMessage(
+    scheme ? { type: HELD, held, scheme } : { type: HELD, held }, '*');
   const setHeld = (held) => {
     if (padsHeld && !held) padsDraining = true;
     padsHeld = held;
@@ -234,6 +244,7 @@ pub const SHIM: &str = r#"(() => {
       window.location.hash = '#' + data.path + (query ? '?' + query : '');
     } else if (data.type === 'controller' && typeof data.held === 'boolean') {
       setHeld(data.held);
+      setScheme(data.scheme);
     } else if (data.type === 'shortcuts') {
       shortcuts = readShortcuts(data.list);
     }
@@ -250,6 +261,7 @@ pub const SHIM: &str = r#"(() => {
     if (data && data.type === HELD && typeof data.held === 'boolean'
       && window.parent !== window.top) {
       setHeld(data.held);
+      setScheme(data.scheme);
       return;
     }
     if (!data || data.type !== 'haex:frame:init' || !event.ports || !event.ports[0]) return;

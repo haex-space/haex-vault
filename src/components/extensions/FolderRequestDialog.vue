@@ -213,7 +213,7 @@ function onArrow(step: 'up' | 'down') {
   if (next !== null) void focusRow(next)
 }
 
-useControllerDialog({
+useController({
   root: () => root.value,
   open: () => Boolean(shown.value),
   key: () => shown.value?.requestId,
@@ -273,7 +273,7 @@ useControllerDialog({
         </div>
 
         <!-- One height for loading, message and list: the dialog must not jump between folders. -->
-        <div class="h-[min(16rem,35dvh)]">
+        <div class="h-[min(16rem,35dvh)]" :aria-busy="loading">
           <div v-if="loading" class="flex h-full items-center justify-center">
             <Icon
               name="lucide:loader-circle"
