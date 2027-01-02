@@ -16,6 +16,8 @@ let generation = 0
 let writes: Promise<void> = Promise.resolve()
 /** A change asked to be read while a save was under way: read once the saves are done. */
 let missed = false
+/** Counts the reads: only the answer of the latest one is applied. */
+let reads = 0
 /** The button in the settings that waits for a press of the controller, which is meant for it alone. */
 export const controllerAskedBy = shallowRef<HTMLElement | null>(null)
 
@@ -42,7 +44,9 @@ export function useControllerSettings() {
       return
     }
     const before = generation
+    const mine = ++reads
     const stored = await getPrefAsync(await scopeAsync(), KEY)
+    if (mine !== reads) return
     // A save came in between: what was read may be from before it.
     if (before !== generation) return loadAsync()
     let value: unknown = null

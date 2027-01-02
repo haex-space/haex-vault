@@ -94,3 +94,15 @@ test('a change from another window during a save is read after it', async () => 
   await Promise.all([save, load])
   assert.deepEqual(controllerScheme.value, { confirm: 5 })
 })
+
+test('an older read that answers last does not replace a newer one', async () => {
+  const { settings, pending, db, controllerScheme } = setUp()
+  const older = settings.loadAsync()
+  await setImmediate()
+  db.stored = JSON.stringify({ confirm: 5 })
+  const newer = settings.loadAsync()
+  // The newest call finishes first.
+  await finish(pending)
+  await Promise.all([older, newer])
+  assert.deepEqual(controllerScheme.value, { confirm: 5 })
+})
