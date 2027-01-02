@@ -4,6 +4,7 @@ use super::super::memory_rights::{MemoryLevel, MEMORY_READ_SCOPE, MEMORY_WRITE_S
 use super::{
     AccessLevel, DataRights, OperateLevel, PasswordLevel, Rights, BROWSER_SCOPE, PASSWORD_SCOPES,
 };
+use crate::brain::tools::{KNOWLEDGE_PROPOSE_SCOPE, VERIFY};
 use crate::chat::action_commands::GUARDRAILS_SCOPE;
 use crate::chat::tools::action_tool::{ActionEffect, ActionRunner, AgentActionDef};
 use crate::chat::tools::Tool;
@@ -24,6 +25,13 @@ pub struct Reach {
 pub(super) fn covers(rights: &Rights, reach: &Reach, def: &AgentActionDef) -> bool {
     // A native executor that serves only the built-in agent would refuse the call.
     if def.runner == Some(ActionRunner::Native) && !reach.native.contains(def.action_id.as_str()) {
+        return false;
+    }
+    // `brain-kb` lets an agent re-check a quote only when it may also propose (haex-brain
+    // contracts/knowledge-access.md), so without that the tool would only be refused.
+    if def.action_id == VERIFY
+        && !covers_operate(rights, KNOWLEDGE_PROPOSE_SCOPE, ActionEffect::Write)
+    {
         return false;
     }
     covers_scope(rights, reach.data, def)

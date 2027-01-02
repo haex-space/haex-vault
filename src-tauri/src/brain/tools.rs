@@ -1,16 +1,16 @@
-//! The knowledge base as actions of the built-in agent (haex-brain T068, its
+//! The knowledge base as actions of haex-vault's agents (haex-brain T068 and T132, its
 //! `contracts/chat-tools.md`): native actions of the catalog (`src/lib/actions/brainActions.ts`)
 //! that call `brain-kb` and answer with its JSON views. They decide nothing themselves.
 //!
 //! - Who calls: the read and propose actions run as the assistant, attributed to the model of the
 //!   running turn; `brain_add_page`, `brain_decide`, `brain_rate_source` and `brain_keep_full_copy`
 //!   are the user's decisions, run as the user and only after the user approved the call; Plan mode
-//!   blocks these changes ([`NativeExecutor::always_asking_action_ids`], contract rule 2). Agents outside haex-vault are
-//!   never offered any of them: the executor serves only the built-in agent until the rights group
-//!   `knowledge` of haex-brain T131 exists.
+//!   blocks these changes ([`NativeExecutor::always_asking_action_ids`], contract rule 2). Agents over
+//!   haex-vault's MCP server get the read and propose actions of their profile and run as
+//!   themselves, never the user's decisions ([`caller`], haex-brain T132).
 //! - Fetching: the brain's permitted sources and, in front of them, the profile's browser rights
 //!   ([`grant`], host-ports rule 3).
-//! - The model: `brain_propose` asks the model of the running turn for help
+//! - The model: `brain_propose` of the built-in agent asks the model of the running turn for help
 //!   ([`super::model_port`]), and only when the profile also lets it read the knowledge base, since
 //!   the question about conflicts shows it claims of others.
 //! - Ports: one set per open vault, kept here with the per-host rate limit of its fetch port and
@@ -45,9 +45,7 @@ use super::settings;
 use crate::agent_profiles::local::{builtin_subject, rights_for};
 use crate::agent_profiles::Subject;
 use crate::chat::tools::agent_task;
-use crate::chat::tools::native_action::{
-    builtin_only, NativeCall, NativeError, NativeExecutor, NativeReply,
-};
+use crate::chat::tools::native_action::{NativeCall, NativeError, NativeExecutor, NativeReply};
 use crate::chat::tools::turn_model;
 use crate::device::commands::resolve_vault_device_uuid;
 use crate::error::HaexError;
@@ -99,10 +97,12 @@ fn cancelled_error<E: From<StoreError>>() -> E {
     StoreError::Crdt(CrdtError::consumer(ActionCancelled)).into()
 }
 
+mod caller;
 mod grant;
 mod input;
 pub(super) mod ops;
 
+pub use caller::AGENT_ACTION_IDS;
 pub use grant::granted;
 use grant::GrantedPermit;
 
@@ -271,7 +271,7 @@ fn refused(error: KbError, browser: Option<&BrowserRights>) -> NativeError {
             NativeError::new(
                 "not_allowed",
                 format!(
-                    "The agent profile of this model does not give the website of {locator} in its \
+                    "The agent profile that applies does not give the website of {locator} in its \
                      browser rights, so the knowledge base cannot fetch it. The agent profile has \
                      to allow it."
                 ),
@@ -342,6 +342,10 @@ impl<E: BrainEnv + 'static> NativeExecutor for BrainActions<E> {
         USER_ACTION_IDS
     }
 
+    fn external_action_ids(&self) -> &'static [&'static str] {
+        AGENT_ACTION_IDS
+    }
+
     async fn run(
         &self,
         action_id: &str,
@@ -349,7 +353,7 @@ impl<E: BrainEnv + 'static> NativeExecutor for BrainActions<E> {
         call: &NativeCall,
         cancel: &CancellationToken,
     ) -> Result<NativeReply, NativeError> {
-        builtin_only(call)?;
+        let agent = caller::agent_of(call, action_id)?;
         let op = ops::parse_op(action_id, input).unwrap_or_else(|| {
             Err(NativeError::new(
                 "unknown_action",
@@ -357,7 +361,11 @@ impl<E: BrainEnv + 'static> NativeExecutor for BrainActions<E> {
             ))
         })?;
         let db = self.env.database().map_err(internal)?;
-        let rights = Self::profile_rights(&db).await;
+        let open = self.env.open_vault(&db).await.map_err(internal)?;
+        let rights = match agent {
+            Some(agent) => caller::agent_rights(&db, open.key.device, agent).await,
+            None => Self::profile_rights(&db).await,
+        };
         let (scope, write) = op.required_profile_scope();
         if !profile_allows_scope(&rights, scope, write) {
             return Err(NativeError::new(
@@ -371,21 +379,23 @@ impl<E: BrainEnv + 'static> NativeExecutor for BrainActions<E> {
         } else {
             None
         };
-        let identity = if USER_ACTION_IDS.contains(&action_id) {
+        // Only the built-in agent's proposal gets the help of the model of its turn.
+        let identity = if agent.is_some() || USER_ACTION_IDS.contains(&action_id) {
             None
         } else {
             Some(turn_identity(&db).await?)
         };
-        let actor = identity
-            .as_ref()
-            .map_or(Actor::User, |identity| Actor::Assistant {
+        let actor = match (agent, &identity) {
+            (Some(agent), _) => caller::agent_actor(agent, &rights, action_id)?,
+            (None, Some(identity)) => Actor::Assistant {
                 model_identity_id: identity.id(),
-            });
+            },
+            (None, None) => Actor::User,
+        };
         let model = identity
             .filter(|_| matches!(op, ops::Op::Propose(_)))
             .and_then(|identity| intake_model(&rights, identity, cancel));
         let reads = profile_allows_scope(&rights, KNOWLEDGE_READ_SCOPE, false);
-        let open = self.env.open_vault(&db).await.map_err(internal)?;
         let slot = Arc::clone(&self.ports);
         let cancel = cancel.clone();
         let result = tauri::async_runtime::spawn_blocking(move || {

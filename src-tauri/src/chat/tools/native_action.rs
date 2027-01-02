@@ -166,6 +166,16 @@ pub trait NativeExecutor: Send + Sync {
         false
     }
 
+    /// The action ids of it that an external agent may call: all or none, unless the executor
+    /// keeps some for the built-in agent.
+    fn external_action_ids(&self) -> &'static [&'static str] {
+        if self.serves_external_agents() {
+            self.action_ids()
+        } else {
+            &[]
+        }
+    }
+
     async fn run(
         &self,
         action_id: &str,
@@ -213,7 +223,7 @@ impl NativeExecutors {
     pub fn external_ids(&self) -> HashSet<&'static str> {
         lock_or_recover(&self.by_id)
             .iter()
-            .filter(|(_, executor)| executor.serves_external_agents())
+            .filter(|(id, executor)| executor.external_action_ids().contains(*id))
             .map(|(id, _)| *id)
             .collect()
     }
