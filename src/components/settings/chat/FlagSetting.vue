@@ -28,12 +28,16 @@ const prefScope = computed<PrefScope>(() =>
 )
 
 const on = ref(true)
+const loaded = ref(false)
+/** What is stored, for a hint beside the switch: not the assumed value before the first read. */
+defineExpose({ enabled: computed(() => loaded.value && on.value) })
 const busy = ref(false)
 let reloadPending = false
 
 async function loadAsync() {
   try {
     on.value = (await getPrefAsync(prefScope.value, props.prefKey)) !== 'false'
+    loaded.value = true
   } catch (cause) {
     toast.error(errString(cause))
   }

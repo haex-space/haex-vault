@@ -15,6 +15,7 @@ import {
   assistantLabelKey,
   CONVERSATION_LANGUAGE_KEY,
   CONVERSATION_LANGUAGES,
+  ENABLED_KEY,
   parseConversationLanguage,
   spokenLanguage,
   type ConversationLanguage,
@@ -79,6 +80,8 @@ const continueOptions = computed(() =>
   })),
 )
 const loading = ref(true)
+/** Whether the assistant was left on, for the hint about the microphone. */
+const assistantOn = ref(false)
 /** The settings could not be read (shown as a toast); the page then shows no controls. */
 const loadFailed = ref(false)
 const saving = ref(false)
@@ -87,11 +90,13 @@ async function reloadAsync(quiet = false) {
   if (!quiet) loading.value = true
   loadFailed.value = false
   try {
-    const [pause, language, continued] = await Promise.all([
+    const [pause, language, continued, enabled] = await Promise.all([
       getPrefAsync(scope.value, PAUSE_KEY),
       getPrefAsync(scope.value, CONVERSATION_LANGUAGE_KEY),
       getPrefAsync(scope.value, CONTINUE_MINS_KEY),
+      getPrefAsync(scope.value, ENABLED_KEY),
     ])
+    assistantOn.value = enabled === 'true'
     continueMins.value = parseContinueMins(continued)
     pauseMs.value = parsePause(pause)
     conversationLanguage.value = parseConversationLanguage(language)
@@ -182,6 +187,7 @@ onVaultTablesChanged(['preferences'], () => {
     </div>
 
     <template v-if="!loading && !loadFailed">
+      <PermissionsHint v-if="assistantOn" feature="voiceAssistant" />
       <SettingsGroup>
         <SettingsRow
           :title="t(assistantLabelKey('assistant.language'))"

@@ -44,6 +44,7 @@ onMounted(reloadAsync)
 
 <template>
   <section class="flex flex-col gap-2">
+    <PermissionsHint v-if="enabled" feature="deviceFiles" />
     <SettingsGroup v-if="enabled !== null">
       <SettingsRow
         :title="t('settings.federation.deviceAccess.title')"

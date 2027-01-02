@@ -13,6 +13,11 @@ gerne", with the Android app Gadgetbridge as the model.
 
 ## Clarifications
 
+### Session 2027-01-01 (operator)
+
+- Q: Does a dismissed hint hold per vault and device, or for the whole device? → A: Per vault and device. Another
+  vault on the same device shows the hint again.
+
 ### Session 2026-12-25 (operator)
 
 - Q: Where do the own name and the device name come? → A: In any case before linking with further devices.
@@ -36,13 +41,6 @@ gerne", with the Android app Gadgetbridge as the model.
 - FR-012: "not asked again" holds for questions HaexVault raises by itself. Scanning, recording and the contacts sync cannot
   work without their permission, so a tap there may ask again after a first refusal (research R3).
 - SC-002: the agreed pages take 5 taps on a desktop and 7 on Android, not 6 (research R9).
-
-## Open questions
-
-- **Scope of a dismissed hint** (operator): this spec says "on this device" (Key Entities), but the plan stores it as a
-  device-scoped preference, which lives inside one vault. A hint dismissed in one vault shows again in another vault on
-  the same device. Should a dismissal hold per vault and device (as planned; then this spec's wording changes) or for
-  the whole device (then it needs storage outside the vaults)? To be answered before the hints are built (PR E).
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -261,7 +259,7 @@ device; the workspace of the vault opens by itself with the data of the main dev
 - **Onboarding state**: whether this device has completed or left the onboarding; device-local.
 - **Permission**: name, reason, group (recommended or optional), the features that need it, and its current state from the
   system (allowed, not decided, refused once, refused for good, not present).
-- **Dismissed hint**: which missing permissions the person has seen and dismissed on this device.
+- **Dismissed hint**: which missing permissions the person has seen and dismissed in this vault on this device.
 
 ## Success Criteria _(mandatory)_
 

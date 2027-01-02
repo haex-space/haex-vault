@@ -265,6 +265,18 @@
         "name": "Kontakte",
         "reason": "Adressbuch und das des Telefons gleich halten"
       }
+    },
+    "hint": {
+      "title": "„{name}“ ist nicht erlaubt",
+      "open": "Zur Berechtigung",
+      "dismiss": "Ausblenden",
+      "effect": {
+        "contactsSync": "Der Abgleich mit dem Telefonbuch läuft deshalb nicht.",
+        "chatNotifications": "Du bekommst deshalb keine Benachrichtigungen über neue Nachrichten.",
+        "deviceFiles": "Deine anderen Geräte sehen deshalb nicht alle Dateien dieses Geräts.",
+        "deviceSync": "Deine Geräte verbinden sich deshalb über ein iroh-Relay, das ist langsamer.",
+        "voiceAssistant": "Der Sprachassistent kann dich deshalb nicht hören."
+      }
     }
   },
   "wm": {

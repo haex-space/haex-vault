@@ -151,3 +151,39 @@ export function recommendedToAsk(
     return state === 'undecided' || state === 'refused'
   }).map((description) => description.id)
 }
+
+/** Where the dismissal of a feature's hint is kept, in the device scope (research R10). */
+export function hintPrefKey(feature: PermissionFeature): string {
+  return `permissions.hint.${feature}`
+}
+
+/** A value that cannot be read counts as not dismissed. */
+function dismissedPermissions(value: string | null): string[] {
+  if (value === null) return []
+  try {
+    const parsed: unknown = JSON.parse(value)
+    return Array.isArray(parsed)
+      ? parsed.filter((id) => typeof id === 'string')
+      : []
+  } catch {
+    return []
+  }
+}
+
+/**
+ * The permissions the hint of a feature that is on names (FR-015): every missing one, and none at
+ * all when each of them was already missing as the person dismissed the hint. A state that could
+ * not be read is not called missing.
+ */
+export function hintPermissions(
+  entries: readonly Entry[],
+  feature: PermissionFeature,
+  dismissed: string | null,
+): SystemPermission[] {
+  const missing = PERMISSION_FEATURES[feature].permissions.filter((id) => {
+    const state = entries.find((e) => e.permission === id)?.state
+    return state !== undefined && state !== 'granted' && state !== 'unknown'
+  })
+  const seen = dismissedPermissions(dismissed)
+  return missing.some((id) => !seen.includes(id)) ? missing : []
+}

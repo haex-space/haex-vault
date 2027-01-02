@@ -70,6 +70,44 @@ scenario('android-permissions', { needs: { phone: true } }, async (ctx) => {
     assert.ok(rows.includes(listed), `the list holds ${rows.join(', ')}`)
   ctx.step('the page lists the permissions', rows.join(', '))
 
+  // US4: the other devices may open this device's files by default, and this start lacks the
+  // permission for all files, so the setting says so.
+  const HINT = '[data-testid="permission-hint-deviceFiles"]'
+  const openFederation = () =>
+    runAction(first, 'wm.app.open', {
+      appId: 'system.settings',
+      at: '/federation',
+    })
+  await openFederation()
+  await first.waitForDisplayed(HINT)
+  await first.click('[data-testid="permission-hint-deviceFiles-open"]')
+  await waitForLocation(first, 'general.permissions.for')
+  await first.waitForDisplayed('[data-testid="permission-allFiles"]')
+  await openFederation()
+  await first.click('[data-testid="permission-hint-deviceFiles-dismiss"]')
+  const hintGone = () =>
+    first.exec<boolean>(
+      `return document.querySelector(arguments[0]) === null`,
+      [HINT],
+    )
+  await ctx.waitFor('the hint to go', hintGone, { timeoutMs: 15_000 })
+  await runAction(first, 'wm.app.open', {
+    appId: 'system.settings',
+    at: '/general/permissions',
+  })
+  await waitForLocation(first, 'general.permissions')
+  await openFederation()
+  await first.waitForDisplayed('[data-testid="file-device-access-switch"]')
+  // The hint renders only after its own two reads, which nothing else announces.
+  await new Promise((resolve) => setTimeout(resolve, 3_000))
+  assert.ok(await hintGone(), 'a dismissed hint stays away')
+  ctx.step('a setting hints at its missing permission until dismissed')
+  await runAction(first, 'wm.app.open', {
+    appId: 'system.settings',
+    at: '/general/permissions',
+  })
+  await waitForLocation(first, 'general.permissions')
+
   // Hidden and shown again the page stays mounted and nothing else says it came back.
   const windowId = (await wmSnapshot(first)).windows.find((window) =>
     window.tabs.some((tab) => tab.appId === 'system.settings'),

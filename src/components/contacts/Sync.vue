@@ -163,6 +163,7 @@ onMounted(() => {
       </h1>
     </div>
     <SettingsNotOnThisDevice v-if="capabilities && !available" />
+    <PermissionsHint v-if="on" feature="contactsSync" />
     <SettingsGroup>
       <SettingsRow
         :title="t('contacts.sync.switch')"
@@ -232,7 +233,7 @@ onMounted(() => {
     </p>
 
     <p
-      v-if="denied || status?.paused === 'permission'"
+      v-if="denied"
       class="px-1 text-sm text-destructive"
       role="alert"
       data-testid="contacts-phone-denied"

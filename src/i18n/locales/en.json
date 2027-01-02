@@ -265,6 +265,18 @@
         "name": "Contacts",
         "reason": "Keep the address book and the phone's in step"
       }
+    },
+    "hint": {
+      "title": "\"{name}\" is not allowed",
+      "open": "Go to the permission",
+      "dismiss": "Dismiss",
+      "effect": {
+        "contactsSync": "So the sync with the phone’s address book does not run.",
+        "chatNotifications": "So you get no notifications about new messages.",
+        "deviceFiles": "So your other devices do not see all files of this device.",
+        "deviceSync": "So your devices connect through an iroh relay, which is slower.",
+        "voiceAssistant": "So the voice assistant cannot hear you."
+      }
     }
   },
   "wm": {

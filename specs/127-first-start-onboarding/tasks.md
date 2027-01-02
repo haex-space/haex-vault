@@ -117,8 +117,8 @@ No setup: the feature adds no dependency and no project structure.
 
 **Independent test**: quickstart, phone step 5.
 
-- [ ] T030 [P] [US4] Blocked until the spec's open question on the scope of a dismissal is answered. The five features of research R10 in `src/lib/permissions/registry.ts`, and when a hint shows: "a permission is missing that is not in" `permissions.hint.<feature>`; `voiceAssistant` counts as on by `assistant.enabled`, not by the running state (research R10); a value that cannot be read counts as not dismissed. Extend `scripts/check-permissions.ts`.
-- [ ] T031 [US4] `src/components/permissions/Hint.vue` with its line in `DESIGN.md`, above the five settings named in the plan (needs T030).
+- [x] T030 [P] [US4] The five features of research R10 in `src/lib/permissions/registry.ts`, and when a hint shows: "a permission is missing that is not in" `permissions.hint.<feature>`; `voiceAssistant` counts as on by `assistant.enabled`, not by the running state (research R10); a value that cannot be read counts as not dismissed. Extend `scripts/check-permissions.ts`.
+- [x] T031 [US4] `src/components/permissions/Hint.vue` with its line in `DESIGN.md`, above the five settings named in the plan (needs T030).
 
 ---
 

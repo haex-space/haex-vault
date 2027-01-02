@@ -5,6 +5,7 @@
  * receipts, notifications) and the blocked vaults (spec 099 FR-015, FR-016).
  */
 const { t } = useI18n()
+const notifications = useTemplateRef('notifications')
 </script>
 
 <template>
@@ -14,6 +15,10 @@ const { t } = useI18n()
       <SettingsChatBlossomKeySetting />
       <SettingsChatAutoDownloadSetting />
     </SettingsGroup>
+    <PermissionsHint
+      v-if="notifications?.enabled"
+      feature="chatNotifications"
+    />
     <SettingsGroup :label="t('settings.chat.groups.messages')">
       <SettingsChatFlagSetting
         pref-key="chat.requests.allowStrangers"
@@ -30,6 +35,7 @@ const { t } = useI18n()
         test-id="settings-chat-read-receipts"
       />
       <SettingsChatFlagSetting
+        ref="notifications"
         pref-key="chat.notifications"
         scope="device"
         :title="t('settings.chat.notifications.label')"

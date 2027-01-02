@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
 import {
+  hintPermissions,
   PERMISSION_FEATURES,
   permissionFeature,
   permissionSections,
@@ -149,4 +150,38 @@ test('the address with a setting is the same page and never a hit of its own', (
   assert.ok(
     pathsFor('Berechtigungen', true).every((path) => !path.includes('/for/')),
   )
+})
+
+test('a hint names the missing permission, and nothing when it is granted or unread', () => {
+  const state = (value: 'granted' | 'unknown' | 'denied'): Entries => [
+    { permission: 'contacts', state: value },
+  ]
+  assert.deepEqual(hintPermissions(state('denied'), 'contactsSync', null), [
+    'contacts',
+  ])
+  assert.deepEqual(hintPermissions(state('granted'), 'contactsSync', null), [])
+  assert.deepEqual(hintPermissions(state('unknown'), 'contactsSync', null), [])
+  // A system without the permission has nothing to hint at.
+  assert.deepEqual(hintPermissions([], 'contactsSync', null), [])
+})
+
+test('a dismissed hint stays away, and a value that cannot be read does not dismiss it', () => {
+  const denied: Entries = [{ permission: 'contacts', state: 'denied' }]
+  const shown = (dismissed: string) =>
+    hintPermissions(denied, 'contactsSync', dismissed)
+  assert.deepEqual(shown('["contacts"]'), [])
+  assert.deepEqual(shown('["camera"]'), ['contacts'])
+  assert.deepEqual(shown('not json'), ['contacts'])
+  assert.deepEqual(shown('"contacts"'), ['contacts'])
+})
+
+test('every feature says in both languages what does not work', () => {
+  for (const language of ['de', 'en'] as const) {
+    const messages = locale(language)
+    for (const feature of Object.keys(PERMISSION_FEATURES))
+      assert.ok(
+        textOf(messages, `permissions.hint.effect.${feature}`),
+        `${language}: ${feature}`,
+      )
+  }
 })
