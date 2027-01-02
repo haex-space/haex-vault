@@ -166,7 +166,8 @@ fn offered(rights: &[(&str, OperateLevel)]) -> Vec<String> {
             } else {
                 "knowledge.user"
             };
-            let reads = [SEARCH, PROPOSALS].contains(id);
+            // As `brainActions.ts` declares them.
+            let reads = ![PROPOSE, VERIFY].contains(id) && !USER_ACTION_IDS.contains(id);
             serde_json::from_value(json!({
                 "toolName": id.replace('.', "_"),
                 "actionId": id,
@@ -191,8 +192,26 @@ fn offered(rights: &[(&str, OperateLevel)]) -> Vec<String> {
 
 #[test]
 fn the_offer_follows_the_knowledge_rights_of_the_profile() {
-    use OperateLevel::Write;
+    use OperateLevel::{Read, Write};
     assert!(offered(&[]).is_empty());
+    let mut only_reading = offered(&[(KNOWLEDGE_READ_SCOPE, Read)]);
+    only_reading.sort_unstable();
+    assert_eq!(
+        only_reading,
+        [
+            "brain.ask",
+            "brain.disagreements",
+            "brain.search",
+            "brain.viewpoints",
+            "brain.where.from",
+        ]
+    );
+    let listing = offered(&[
+        (KNOWLEDGE_READ_SCOPE, Read),
+        (KNOWLEDGE_PROPOSE_SCOPE, Read),
+    ]);
+    assert_eq!(listing.len(), only_reading.len() + 1);
+    assert!(listing.iter().any(|id| id == PROPOSALS));
     let reading = offered(&[(KNOWLEDGE_READ_SCOPE, Write)]);
     assert!(reading.iter().any(|id| id == SEARCH));
     assert!(!reading.iter().any(|id| id == PROPOSE || id == VERIFY));
