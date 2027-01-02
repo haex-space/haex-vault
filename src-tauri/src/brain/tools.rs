@@ -2,8 +2,8 @@
 //! `contracts/chat-tools.md`): native actions of the catalog (`src/lib/actions/brainActions.ts`)
 //! that call `brain-kb` and answer with its JSON views. They decide nothing themselves.
 //!
-//! - Who calls: the read and propose actions run as the assistant, attributed to the model of the
-//!   running turn; `brain_add_page`, `brain_decide`, `brain_rate_source` and `brain_keep_full_copy`
+//! - Who calls: for the built-in agent the read and propose actions run as the assistant,
+//!   attributed to the model of the running turn; `brain_add_page`, `brain_decide`, `brain_rate_source` and `brain_keep_full_copy`
 //!   are the user's decisions, run as the user and only after the user approved the call; Plan mode
 //!   blocks these changes ([`NativeExecutor::always_asking_action_ids`], contract rule 2). Agents over
 //!   haex-vault's MCP server get the read and propose actions of their profile and run as
@@ -340,6 +340,10 @@ impl<E: BrainEnv + 'static> NativeExecutor for BrainActions<E> {
 
     fn always_asking_action_ids(&self) -> &'static [&'static str] {
         USER_ACTION_IDS
+    }
+
+    fn serves_external_agents(&self) -> bool {
+        true
     }
 
     fn external_action_ids(&self) -> &'static [&'static str] {
