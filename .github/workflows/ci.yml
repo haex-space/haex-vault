@@ -710,8 +710,8 @@ jobs:
     if: needs.changes.outputs.full == 'true'
     permissions:
       contents: read
-    # A full shard has reached the 45-minute scenario-run cap before its last scenario; leave room
-    # for the build and runner setup when allowing up to 60 minutes for scenarios.
+    # The scenarios get up to 60 minutes (`--run-timeout` below); leave room for the build and the
+    # runner setup.
     timeout-minutes: 90
     # Three shards (`--shard i/3` takes every third scenario): the whole suite no longer fits the
     # run limit of fewer jobs, and the scenarios past it are skipped.
