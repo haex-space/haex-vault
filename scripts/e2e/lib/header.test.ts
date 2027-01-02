@@ -85,6 +85,35 @@ describe('clicking a header control', () => {
     assert.deepEqual(instance.clicks, ['wm-header-q'])
   })
 
+  it('looks again when the overflow toggle is gone by the time it is clicked', async () => {
+    let replaced = false
+    const base = page(async (script, args) => {
+      const hook = String(args?.[0] ?? '')
+      if (script.includes('aria-expanded')) return false
+      if (script.includes('requestAnimationFrame')) return true
+      // The old header has the toggle; the one that replaces it has the control in its row.
+      if (
+        script.includes('wm-header-overflow') ||
+        hook === 'wm-header-overflow'
+      )
+        return !replaced
+      if (hook === 'wm-header-q') return replaced
+      return false
+    })
+    const instance = {
+      ...base,
+      click: async (hook: string) => {
+        if (hook === 'wm-header-overflow') {
+          replaced = true
+          throw new Error('hook "wm-header-overflow" was not displayed')
+        }
+        base.clicks.push(hook)
+      },
+    }
+    await clickHeaderControl(instance, 'wm-header-q')
+    assert.deepEqual(base.clicks, ['wm-header-q'])
+  })
+
   it('says what the header held when nothing shows up', async () => {
     const instance = page(async (script) =>
       script.includes('querySelectorAll') ? ['wm-header-x'] : false,

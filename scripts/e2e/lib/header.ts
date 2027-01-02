@@ -86,15 +86,36 @@ async function headerSettled(
 }
 
 /**
+ * Brings the header control `testId` on screen: in the row, or in the overflow sidebar. The toggle
+ * seen a moment ago can be the one of the header that is just being replaced (after a viewer
+ * closes), so a toggle that is gone when clicked means looking at the header again.
+ */
+async function revealHeaderControl(
+  instance: Instance,
+  testId: string,
+  deadlineMs = 5000,
+) {
+  const end = Date.now() + deadlineMs
+  for (;;) {
+    await headerSettled(instance, testId)
+    if ((await overflowOpen(instance)) || (await drawn(instance, testId)))
+      return
+    try {
+      await instance.click('wm-header-overflow')
+      return
+    } catch (error) {
+      if (!(await drawn(instance, testId)) && Date.now() >= end) throw error
+    }
+  }
+}
+
+/**
  * Clicks the header control `testId`, opening the overflow sidebar first when it is not in the row.
  * Over the content the sidebar closes after a click, as a column (a wide window) it stays; this
  * closes it then too, and returns once it is gone, so the next call finds the row.
  */
 export async function clickHeaderControl(instance: Instance, testId: string) {
-  await headerSettled(instance, testId)
-  const inMenu = await overflowOpen(instance)
-  if (!inMenu && !(await drawn(instance, testId)))
-    await instance.click('wm-header-overflow')
+  await revealHeaderControl(instance, testId)
   await instance.click(testId)
   // The toggle's `aria-expanded` is the logical state: a sidebar that closed after the click is
   // still drawn for its slide-out, and clicking the toggle then would open it again.
