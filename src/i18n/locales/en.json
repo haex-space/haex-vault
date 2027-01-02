@@ -5920,7 +5920,7 @@
         },
         "knowledgeRead": {
           "title": "Read and check the knowledge base",
-          "description": "Ask and search the knowledge base, show sources, disagreements and viewpoints, and check quotes (an external agent also needs the right to propose to check them)"
+          "description": "Ask and search the knowledge base, show sources, disagreements and viewpoints, and check quotes. Checking needs “Read and change” here, and for external agents also under “Propose knowledge”"
         },
         "knowledgePropose": {
           "title": "Propose knowledge",
