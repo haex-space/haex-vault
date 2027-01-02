@@ -78,7 +78,12 @@ export function useControllerSettings() {
     if (failed) missed = true
     if (writing === 0 && missed) {
       missed = false
-      await loadAsync().catch(() => {})
+      await loadAsync().catch((error: unknown) => {
+        toast.error(t('wm.preferencesLoadFailed'), {
+          id: 'workspace-preferences-load-failed',
+          description: errString(error),
+        })
+      })
     }
   }
 
