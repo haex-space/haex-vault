@@ -9,7 +9,11 @@ import { composablePath, runComposable } from './lib/composable-sandbox.ts'
 function setUp() {
   const controllerScheme = vue.ref<unknown>({ confirm: 0 })
   const pending: (() => void)[] = []
-  const db = { stored: JSON.stringify({ confirm: 0 }) }
+  const db = {
+    stored: JSON.stringify({ confirm: 0 }),
+    /** What another window writes right after a save of this one. */
+    otherWindow: '',
+  }
   const wait = () => new Promise<void>((resolve) => pending.push(resolve))
   const imports: Record<string, unknown> = {
     vue,
@@ -27,7 +31,7 @@ function setUp() {
         },
         setPrefAsync: async (_scope: unknown, _key: string, value: string) => {
           await wait()
-          db.stored = value
+          db.stored = db.otherWindow || value
         },
       }),
     },
@@ -77,4 +81,16 @@ test('a read that began before a change does not take it back', async () => {
   await finish(pending)
   await load
   assert.deepEqual(controllerScheme.value, { confirm: 3 })
+})
+
+test('a change from another window during a save is read after it', async () => {
+  const { settings, pending, db, controllerScheme } = setUp()
+  const save = settings.saveAsync({ confirm: 3 })
+  await setImmediate()
+  // The other window's change is announced before this save is reported done.
+  db.otherWindow = JSON.stringify({ confirm: 5 })
+  const load = settings.loadAsync()
+  await finish(pending)
+  await Promise.all([save, load])
+  assert.deepEqual(controllerScheme.value, { confirm: 5 })
 })

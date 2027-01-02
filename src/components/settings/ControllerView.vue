@@ -52,6 +52,7 @@ function pressedButtons(): number[] {
 
 function stop() {
   asked.value = null
+  refused.value = false
   // Another settings page may have taken over.
   if (controllerAskedBy.value === asker) controllerAskedBy.value = null
   pause()
@@ -72,7 +73,6 @@ function ask(action: ControllerAction, event: MouseEvent) {
 }
 
 function reset() {
-  refused.value = false
   stop()
   void saveAsync({ ...DEFAULT_CONTROLLER_SCHEME })
 }

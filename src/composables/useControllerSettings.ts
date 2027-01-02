@@ -14,6 +14,8 @@ let writing = 0
 /** Counts the saves, so a read that began before one is not applied after it. */
 let generation = 0
 let writes: Promise<void> = Promise.resolve()
+/** A change asked to be read while a save was under way: read once the saves are done. */
+let missed = false
 /** The button in the settings that waits for a press of the controller, which is meant for it alone. */
 export const controllerAskedBy = shallowRef<HTMLElement | null>(null)
 
@@ -35,10 +37,14 @@ export function useControllerSettings() {
 
   /** Also after a change in another window of this device. */
   async function loadAsync(): Promise<void> {
-    if (writing > 0) return
+    if (writing > 0) {
+      missed = true
+      return
+    }
     const before = generation
     const stored = await getPrefAsync(await scopeAsync(), KEY)
-    if (before !== generation) return
+    // A save came in between: what was read may be from before it.
+    if (before !== generation) return loadAsync()
     let value: unknown = null
     try {
       value = stored && JSON.parse(stored)
@@ -69,7 +75,11 @@ export function useControllerSettings() {
     } finally {
       writing -= 1
     }
-    if (failed) await loadAsync().catch(() => {})
+    if (failed) missed = true
+    if (writing === 0 && missed) {
+      missed = false
+      await loadAsync().catch(() => {})
+    }
   }
 
   return { loadAsync, saveAsync }
