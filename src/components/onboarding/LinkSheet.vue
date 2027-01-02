@@ -69,6 +69,8 @@ const nostrRelays = ref<string[]>([])
 const irohRelays = ref<string[]>([])
 const disabledRelays = ref<string[]>([])
 const submitting = ref(false)
+/** The finished link's vault is being opened, which goes on when the sheet is closed. */
+const openingLinked = ref(false)
 /** The servers came with a link text, not from the person's own input. */
 const serversFromLink = ref(false)
 /** The accordion with the servers is open. */
@@ -250,6 +252,7 @@ async function onCancel() {
  */
 async function openLinkedAsync(name: string) {
   const run = sheetRun
+  openingLinked.value = true
   try {
     const info = await joinOpenAsync()
     emit('opened', info.name)
@@ -257,6 +260,8 @@ async function openLinkedAsync(name: string) {
     const key = openErrorKey(e) ?? errorKey(e)
     toast.error(t(`errors.${key}`, t('errors.openFailed')), { id: 'link-open' })
     emit('linked', name)
+  } finally {
+    openingLinked.value = false
   }
   // Closed and opened again while the vault opened: that sheet is not this one's to close.
   if (run === sheetRun) emit('update:open', false)
@@ -274,6 +279,8 @@ const title = computed(() => {
     ? t('onboarding.link.title')
     : t('onboarding.link.formTitle')
 })
+
+defineExpose({ openingLinked })
 </script>
 
 <template>

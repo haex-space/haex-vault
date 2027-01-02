@@ -17,10 +17,13 @@ export function useVaultOpening() {
   const importFileName = ref('')
   /** A vault is there and its workspace is not open yet. */
   const opening = ref(false)
+  /** The system's file dialog is on its way: what it returns opens the import sheet. */
+  const choosing = ref(false)
 
   /** Spec 043 (FR-002a): a vault file from elsewhere, chosen in the system's dialog; the sheet asks
    * for its passphrase. On a desktop the dialog shows `.db` files, on Android every file. */
   async function chooseVaultFileAsync() {
+    choosing.value = true
     try {
       const file = await pickOneAsync([
         { name: t('onboarding.import.title'), extensions: ['db'] },
@@ -31,6 +34,8 @@ export function useVaultOpening() {
       importSheetOpen.value = true
     } catch (error) {
       toast.error(errString(error))
+    } finally {
+      choosing.value = false
     }
   }
 
@@ -49,6 +54,9 @@ export function useVaultOpening() {
       await navigateTo(`/workspace/${encodeURIComponent(name)}`, {
         replace: true,
       })
+    } catch (error) {
+      // The vault is open by now; without a word the page would just stand there.
+      toast.error(errString(error))
     } finally {
       opening.value = false
     }
@@ -59,6 +67,7 @@ export function useVaultOpening() {
     importFile,
     importFileName,
     chooseVaultFileAsync,
+    choosing,
     opening,
     openedAsync,
   }

@@ -36,7 +36,7 @@
     "check:permissions": "node --test scripts/check-permissions*.ts",
     "check:onboarding": "node --test scripts/check-first-open.ts scripts/check-onboarding-pages.ts scripts/check-onboarding-state.ts scripts/check-instance-choice.ts scripts/check-error-key.ts",
     "check:link": "node --test scripts/check-link-progress.ts scripts/check-connection-info.ts",
-    "check:vault-lifecycle": "node scripts/check-vault-lifecycle.ts",
+    "check:vault-lifecycle": "node --test scripts/check-vault-lifecycle.ts scripts/check-vault-opening.ts",
     "check:vault-passphrase-lifetime": "node scripts/check-vault-passphrase-lifetime.ts",
     "check:templates": "node scripts/check-vue-templates.ts && node --test scripts/check-i18n-keys.ts",
     "check:android-versions": "node --test scripts/check-android-versions.ts",

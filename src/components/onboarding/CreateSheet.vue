@@ -7,6 +7,12 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const form = useTemplateRef('form')
+/** Kept here: the form goes with the drawer, which can be closed while the vault is being made. */
+const submitting = ref(false)
+
+function onSubmitting(value: boolean) {
+  submitting.value = value
+}
 
 watch(
   () => props.open,
@@ -19,6 +25,8 @@ function onCreated(name: string) {
   emit('created', name)
   emit('update:open', false)
 }
+
+defineExpose({ submitting })
 </script>
 
 <template>
@@ -32,6 +40,7 @@ function onCreated(name: string) {
         <OnboardingCreateForm
           ref="form"
           form-id="create-form"
+          :on-submitting="onSubmitting"
           @created="onCreated"
         />
       </div>
