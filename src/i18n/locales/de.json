@@ -5920,7 +5920,7 @@
         },
         "knowledgeRead": {
           "title": "Wissensbasis lesen und prüfen",
-          "description": "Wissensbasis fragen, durchsuchen, Quellen, Widersprüche und Standpunkte anzeigen und Zitate prüfen. Zum Prüfen ist hier „Lesen und ändern“ nötig, bei externen Agenten auch bei „Wissen vorschlagen“"
+          "description": "Wissensbasis fragen, durchsuchen, Quellen, Widersprüche und Standpunkte anzeigen und Zitate prüfen. Zum Prüfen ist hier „Lesen und ändern“ nötig, bei externen Agenten und Abo-Agenten auch bei „Wissen vorschlagen“"
         },
         "knowledgePropose": {
           "title": "Wissen vorschlagen",
