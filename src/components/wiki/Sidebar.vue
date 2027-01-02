@@ -9,7 +9,7 @@ import {
   labelText,
   type WikiLabel,
 } from '~/lib/wiki/label'
-import { pagePath } from '~/lib/wiki/registry'
+import { graphPath, pagePath } from '~/lib/wiki/registry'
 
 const emit = defineEmits<{ navigated: [] }>()
 
@@ -26,12 +26,12 @@ const activeLabel = computed(() =>
   router.route.path === '/' ? labelOf(router.route.query) : null,
 )
 
-/** Whether the wikis or labels could not be read and the start page does not offer to try again. */
+/** Whether the wikis or labels could not be read and the view shown does not offer to try again. */
 const failed = computed(
   () =>
-    store.lastError !== null &&
+    store.failed &&
     (store.loaded ||
-      router.route.path !== '/' ||
+      (router.route.path !== '/' && !router.route.path.startsWith('/graph/')) ||
       Boolean(activeLabel.value || router.route.query.q?.trim())),
 )
 
@@ -132,7 +132,19 @@ function go(path: Parameters<typeof router.push>[0]) {
       class="flex flex-col gap-1"
       data-testid="wiki-group"
     >
-      <h2 class="px-3 text-sm font-semibold break-words">{{ wiki.name }}</h2>
+      <div class="flex items-center gap-1 pl-3">
+        <h2 class="min-w-0 flex-1 text-sm font-semibold break-words">
+          {{ wiki.name }}
+        </h2>
+        <UiButtonIcon
+          v-if="wiki.pages.length"
+          :label="t('wiki.graph.of', { name: wiki.name })"
+          size="icon-sm"
+          data-testid="wiki-graph-open"
+          @click="go(graphPath(wiki.id))"
+          ><Icon name="lucide:waypoints" class="size-4"
+        /></UiButtonIcon>
+      </div>
       <ul class="flex flex-col gap-0.5">
         <li v-for="page in wiki.pages" :key="page.id">
           <SidebarRow

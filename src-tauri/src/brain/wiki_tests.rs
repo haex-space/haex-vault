@@ -207,6 +207,29 @@ fn the_labels_are_the_tags_and_properties_of_the_current_texts_with_their_pages(
 }
 
 #[test]
+fn the_graph_holds_the_links_between_the_pages_of_one_wiki() {
+    let world = World::new();
+    let pendulum = pendulum(&world);
+    let spring = written(&world, "Feder", "Siehe [[Pendel]] und [[Fehlt]].");
+    let cell = add_page(&world.db, "Biologie", "Zelle").expect("a page");
+    save(
+        &world,
+        PageId::from_uuid(id_of(&cell["page"])),
+        "Nur [[Zelle]].",
+        None,
+    );
+    let wikis = contents(&world.db).expect("contents");
+    let of = |index: usize| graph(&world.db, id_of(&wikis[index])).expect("a graph");
+
+    assert_eq!(wikis[1]["name"], "Physik");
+    assert_eq!(
+        of(1),
+        json!([{ "from": spring.to_string(), "to": pendulum.to_string() }])
+    );
+    assert_eq!(of(0), json!([]), "a page has no line to itself");
+}
+
+#[test]
 fn the_search_lists_pages_and_claims_apart() {
     let world = World::new();
     mass(&world);

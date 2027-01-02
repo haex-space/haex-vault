@@ -25,7 +25,7 @@ test('a path carries the id of a page and nothing else', () => {
   assert.equal(pagePath('abc'), '/page/abc')
   assert.deepEqual(
     WIKI_LOCATIONS.map(({ pattern }) => pattern),
-    ['', 'page/:id', 'page/:id/edit', 'page/:id/history'],
+    ['', 'page/:id', 'page/:id/edit', 'page/:id/history', 'graph/:id'],
   )
 })
 

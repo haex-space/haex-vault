@@ -123,6 +123,12 @@ export interface WikiPage {
   claims: WikiClaim[]
 }
 
+/** A page that links to another one. */
+export interface WikiEdge {
+  from: string
+  to: string
+}
+
 /** The tags and properties of all wikis, each with its number of pages. */
 export interface WikiLabels {
   tags: { tag: string; pages: number }[]

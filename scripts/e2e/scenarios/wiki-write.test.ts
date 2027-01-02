@@ -8,7 +8,7 @@ import { openWiki, textOf } from '../lib/wiki.ts'
 // Spec 133, US2 and US3: the wiki without a model. A page is created with its wiki, its text links a page
 // that does not exist, which is created from the link; a refused text and a left editor lose
 // nothing; the first version is read in the history and restored; a tag lists the one of two pages
-// that carries it.
+// that carries it, and the graph links both and opens one.
 scenario('wiki-write', {}, async (ctx) => {
   const instance = await ctx.startInstance()
   await createAndUnlock(instance, { name: 'e2e-wiki' })
@@ -101,4 +101,34 @@ scenario('wiki-write', {}, async (ctx) => {
   assert.equal((await textOf(instance, 'wiki-label-shown')).trim(), '#mechanik')
   assert.equal((await textOf(instance, 'wiki-page-hit')).trim(), 'Pendel')
   ctx.step('the tag lists exactly the page that carries it')
+
+  await instance.click('wiki-graph-open')
+  await instance.waitForDisplayed('wiki-graph-frame')
+  await ctx.waitFor('both pages and their link', () =>
+    instance.exec<boolean>(
+      `const count = (hook) => document.querySelectorAll('[data-testid="' + hook + '"]').length
+       return count('wiki-graph-point') === 2 && count('wiki-graph-line') === 1`,
+    ),
+  )
+  // At its place, once it stands still: WebKit's driver clicks no group of an SVG.
+  let point = { x: 0, y: 0 }
+  await ctx.waitFor('the point to stand still', async () => {
+    const before = point
+    point = await instance.exec<{ x: number; y: number }>(
+      `const r = document
+         .querySelector('[data-testid="wiki-graph-point"][aria-label="Faden"] circle')
+         .getBoundingClientRect()
+       return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }`,
+    )
+    return point.x === before.x && point.y === before.y
+  })
+  await instance.clickAt(point.x, point.y)
+  await instance.waitForDisplayed('wiki-page')
+  // By its heading: the text of the other page names this one too.
+  await ctx.waitFor('the page of the point', () =>
+    instance.exec<boolean>(
+      `return document.querySelector('[data-testid="wiki-page"] h1')?.innerText.trim() === 'Faden'`,
+    ),
+  )
+  ctx.step('the graph links both pages and opens one')
 })

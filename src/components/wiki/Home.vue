@@ -126,7 +126,7 @@ const nothing = computed(
     </template>
 
     <WikiLoadFailed
-      v-else-if="!store.loaded && store.lastError"
+      v-else-if="!store.loaded && store.failed"
       @retry="store.reloadAsync"
     />
     <p v-else-if="!store.loaded" class="text-muted-foreground" role="status">
